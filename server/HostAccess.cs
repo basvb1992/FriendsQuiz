@@ -38,6 +38,11 @@ internal sealed class HostAccess
 
     public string? GetOwner(HttpContext context)
     {
+        return GetAdministrator(context) ?? context.Items["FriendsQuiz.HostOwner"] as string;
+    }
+
+    public string? GetAdministrator(HttpContext context)
+    {
         if (Development) return context.User.FindFirstValue(ClaimTypes.NameIdentifier) == LocalOwner ? LocalOwner : null;
 
         // App Service Authentication removes externally supplied principal headers before forwarding requests.
@@ -58,6 +63,7 @@ internal sealed class HostAccess
     }
 
     public string RequireOwner(HttpContext context) => GetOwner(context) ?? throw new GameError(401, "Meld je aan als quizmaster.");
+    public string RequireAdministrator(HttpContext context) => GetAdministrator(context) ?? throw new GameError(403, "Alleen de beheerder kan quizmasters beheren.");
 
     public void ValidateLocalKey(string? key)
     {

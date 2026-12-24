@@ -1,6 +1,6 @@
 import { QRCodeSVG } from 'qrcode.react';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
-import { controlRoom, createRoom, enterHostRoom, errorMessage, joinRoom, voteInRoom, type Control, type Game, type Role, type Standing } from './api';
+import { controlRoom, createRoom, enterHostRoom, errorMessage, joinRoom, suggestInRoom, voteInRoom, type Control, type Game, type Role, type Standing } from './api';
 import { useCountdown, useGame } from './useGame';
 import { HostDashboard } from './HostDashboard';
 import { avatars, english, switchLanguage, tr } from './language';
@@ -10,6 +10,7 @@ const tokenKey = (role: Role, code: string) => `friendsquiz:${role}:${code}`;
 const controls: { action: Control; label: string }[] = [
   { action: 'start', label: tr('Start de vraag', 'Start the question') },
   { action: 'open', label: tr('Open de vraag', 'Open the question') },
+  { action: 'review', label: tr('Antwoorden controleren', 'Review answers') },
   { action: 'pause', label: tr('Pauzeren', 'Pause') },
   { action: 'resume', label: tr('Verder spelen', 'Resume') },
   { action: 'close', label: tr('Stemmen sluiten', 'Close voting') },
@@ -115,6 +116,7 @@ function Room({ role, code }: { role: Role; code: string }) {
     : localStorage.getItem(tokenKey(role, code)) || '');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [copyStatus, setCopyStatus] = useState('');
   const [hostName, setHostName] = useState('');
   const { snapshot, error, live, refresh } = useGame(code, token);
   const reload = useCallback(() => { void refresh.current(); }, [refresh]);
@@ -144,6 +146,8 @@ function Room({ role, code }: { role: Role; code: string }) {
   const screenToken = host ? localStorage.getItem(`friendsquiz:display:${code}`) : null;
   const actions = game?.phase === 'Lobby' ? ['start']
     : game?.phase === 'RoundIntroduction' || game?.phase === 'QuestionReady' ? ['open']
+    : game?.phase === 'CollectingAnswers' ? ['review']
+    : game?.phase === 'ReviewingAnswers' ? ['open']
     : game?.phase === 'QuestionActive' && remaining !== 0 ? ['pause', 'close']
       : game?.phase === 'Paused' ? ['resume', 'close']
         : game?.phase === 'VotingClosed' ? ['reveal']
@@ -165,6 +169,11 @@ function Room({ role, code }: { role: Role; code: string }) {
       {game.phase === 'Lobby'
         ? <Lobby game={game} showCode={host || screen} />
         : game.phase === 'RoundIntroduction' || game.phase === 'QuestionReady' ? <Intro game={game} host={host} />
+          : game.phase === 'CollectingAnswers' || game.phase === 'ReviewingAnswers'
+            ? <OpenAnswers game={game} role={role} remaining={remaining} busy={busy || Boolean(error)}
+              onSuggest={text => void act(() => suggestInRoom(code, token, text))}
+              onRemove={id => void act(() => controlRoom(code, token, 'removeSuggestion', id))}
+              onAdd={text => void act(() => controlRoom(code, token, 'addSuggestion', undefined, text))} />
           : game.phase === 'Highlights' ? <Recap game={game} observedAt={snapshot?.observedAt ?? 0} />
             : game.phase === 'GameFinished' || game.phase === 'Leaderboard' ? <FinalStandings game={game} />
               : <Round game={game} role={role} remaining={remaining} busy={busy || Boolean(error)}
@@ -178,13 +187,28 @@ function Room({ role, code }: { role: Role; code: string }) {
       {host && <div className="actions">
         {controls.filter(({ action }) => actions.includes(action)).map(({ action, label }) =>
           <button key={action} className={`button ${action === 'start' || action === 'reveal' ? 'primary' : ''}`}
-            disabled={busy || Boolean(error) || ((action === 'start' || action === 'open') && game.players.length < 2)}
+            disabled={busy || Boolean(error) || ((action === 'start' || action === 'open') && game.players.length < 2) ||
+              (action === 'open' && game.phase === 'ReviewingAnswers' && (game.suggestions?.length ?? 0) < 2)}
             onClick={() => void act(() => controlRoom(code, token, action))}>
-            {action === 'start' && game.prepared ? tr('Start quiz', 'Start quiz') : label}
+            {action === 'start' && game.prepared ? tr('Start quiz', 'Start quiz')
+              : action === 'open' && game.phase === 'ReviewingAnswers' ? tr('Open stemming', 'Open voting') : label}
           </button>)}
         {screenToken && <a className="button" href={`/?screen=${code}#${screenToken}`} target="_blank" rel="noreferrer">
           {tr('Open tv-scherm', 'Open TV screen')}
         </a>}
+        {screenToken && <button className="button" onClick={() => {
+          const link = new URL(`/?screen=${code}#${screenToken}`, location.origin).href;
+          setCopyStatus('');
+          if (!navigator.clipboard) {
+            setActionError(tr('Kopiëren is niet beschikbaar in deze browser.', 'Copying is not available in this browser.'));
+            return;
+          }
+          void navigator.clipboard.writeText(link).then(() => {
+            setActionError('');
+            setCopyStatus(tr('Privé-tv-link gekopieerd. Deel deze alleen met vertrouwde schermen.', 'Private TV link copied. Share it only with trusted displays.'));
+          })
+            .catch(reason => setActionError(errorMessage(reason)));
+        }}>{tr('Kopieer tv-link', 'Copy TV link')}</button>}
         {game.prepared && <a className="button" href="/?host=dashboard">{tr('Bibliotheek', 'Library')}</a>}
         {game.prepared && !actions.includes('finish') && game.phase !== 'GameFinished' && game.phase !== 'Highlights' &&
           <button className="button" disabled={busy} onClick={() => {
@@ -215,12 +239,52 @@ function Room({ role, code }: { role: Role; code: string }) {
           </li>)}</ul>
         </details>}
       {actionError && <p className="error mt-4" role="alert">{actionError}</p>}
+      {copyStatus && <p className="notice mt-4" role="status">{copyStatus}</p>}
       {screen && document.fullscreenEnabled && <button className="button mt-4" onClick={() => {
         void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())
           .catch(reason => setActionError(errorMessage(reason)));
       }}>{tr('Volledig scherm', 'Fullscreen')}</button>}
     </>}
   </Shell>;
+}
+
+function OpenAnswers({ game, role, remaining, busy, onSuggest, onRemove, onAdd }: {
+  game: Game; role: Role; remaining: number | null; busy: boolean;
+  onSuggest: (text: string) => void; onRemove: (id: string) => void; onAdd: (text: string) => void;
+}) {
+  const [text, setText] = useState('');
+  const collecting = game.phase === 'CollectingAnswers';
+  const participant = role === 'player' || (role === 'host' && game.myPlayerId !== null);
+  return <section className="panel">
+    <div className="flex flex-wrap gap-3 justify-between items-center">
+      <p className="eyebrow">{game.roundName} · {game.questionNumber}/{game.questionCount}</p>
+      {collecting && remaining !== null && <span className="countdown" aria-label={tr(`${remaining} seconden over`, `${remaining} seconds left`)}>{remaining}s</span>}
+    </div>
+    <h1>{game.question}</h1>
+    <p className="muted mt-4" role="status">{collecting
+      ? tr(`${game.suggestionCount} van ${game.eligibleCount} antwoorden ontvangen`, `${game.suggestionCount} of ${game.eligibleCount} answers received`)
+      : tr('De quizmaster controleert de antwoorden.', 'The quizmaster is reviewing the answers.')}</p>
+    {collecting && participant && game.hasSubmitted && <p className="notice">{tr('Je antwoord is ingestuurd.', 'Your answer was submitted.')}</p>}
+    {collecting && participant && !game.mayVote && <p className="notice">{tr('Je kunt vanaf de volgende vraag meedoen.', 'You can participate starting with the next question.')}</p>}
+    {collecting && participant && game.mayVote && !game.hasSubmitted && <form className="grid gap-4 mt-4" onSubmit={event => {
+      event.preventDefault(); onSuggest(text);
+    }}>
+      <label>{tr('Jouw anonieme antwoord', 'Your anonymous answer')}<input value={text} onChange={event => setText(event.target.value)} maxLength={50} required /></label>
+      <button className="button primary" disabled={busy || remaining === 0}>{tr('Antwoord insturen', 'Submit answer')}</button>
+    </form>}
+    {!collecting && role === 'host' && <>
+      <p className="notice mt-4">{tr('Verwijder ongepaste antwoorden. Voeg zo nodig antwoorden toe; er zijn er minstens twee nodig.',
+        'Remove inappropriate answers. Add answers if needed; at least two are required.')}</p>
+      <ul className="library-list">{game.suggestions?.map(option => <li key={option.id}>
+        <span>{option.name}</span><button className="button" disabled={busy} onClick={() => onRemove(option.id)}
+          aria-label={tr(`Verwijder antwoord ${option.name}`, `Remove answer ${option.name}`)}>{tr('Verwijderen', 'Remove')}</button>
+      </li>)}</ul>
+      <form className="actions" onSubmit={event => { event.preventDefault(); onAdd(text); }}>
+        <label>{tr('Antwoord toevoegen', 'Add answer')}<input value={text} onChange={event => setText(event.target.value)} maxLength={50} required /></label>
+        <button className="button" disabled={busy}>{tr('Toevoegen', 'Add')}</button>
+      </form>
+    </>}
+  </section>;
 }
 
 function Lobby({ game, showCode }: { game: Game; showCode: boolean }) {
@@ -265,7 +329,7 @@ function Round({ game, role, remaining, busy, onVote }: {
     </div>
     <h1>{game.question}</h1>
     <div className="chips" aria-label={tr('Puntentelling', 'Scoring')}>
-      <span>{tr('Meeste stemmen wint', 'Most votes wins')}</span>
+      <span>{game.questionMode === 'trivia' ? tr('Goed antwoord scoort', 'Correct answer scores') : tr('Meeste stemmen wint', 'Most votes wins')}</span>
       {game.doublePoints && <span>{tr('Dubbele punten', 'Double points')}</span>}
       {game.unanimityBonus && <span>{tr('Unanimiteitsbonus', 'Unanimity bonus')}</span>}
       {game.multiplier > 1 && <span>{game.multiplier}× {tr('rondepunten', 'round points')}</span>}
@@ -293,7 +357,7 @@ function Results({ game, result }: { game: Game; result: NonNullable<Game['resul
   return <div className="results">
     <div>
       <h2>{tr('De uitslag', 'Results')}</h2>
-      <p className="notice">{winners.length > 0 ? `${tr('Winnaar', 'Winner')}: ${winners.map(entry => entry.name).join(' & ')}` : tr('Geen stemmen, geen winnaar.', 'No votes, no winner.')}</p>
+      <p className="notice">{winners.length > 0 ? `${game.questionMode === 'trivia' ? tr('Juist antwoord', 'Correct answer') : tr('Winnaar', 'Winner')}: ${winners.map(entry => entry.name).join(' & ')}` : tr('Geen stemmen, geen winnaar.', 'No votes, no winner.')}</p>
       {result.unanimous && <p className="mt-2">{tr('Iedereen koos hetzelfde. Bonus!', 'Everyone picked the same answer. Bonus!')}</p>}
       <ul className="chart" aria-label={tr('Stemverdeling', 'Vote distribution')}>
         {result.distribution.map(entry => <li key={entry.playerId}>

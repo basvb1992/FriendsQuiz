@@ -1,6 +1,6 @@
 import { type DragEvent, type FormEvent, useEffect, useState } from 'react';
 import { enterHostRoom, errorMessage, hostApi, type Quiz, type QuizQuestion, type QuizRound, type SavedQuiz,
-  type Session, type SessionDetail, type Theme } from './api';
+  type Session, type SessionDetail, type Theme, type HostAccount, type HostInvite } from './api';
 import { tr } from './language';
 import { sampleQuiz } from './sample';
 
@@ -20,7 +20,9 @@ function moved<T>(items: T[], from: number, to: number) {
 }
 
 export function HostDashboard() {
-  const [auth, setAuth] = useState<{ authenticated: boolean; development: boolean } | null>(null);
+  const [auth, setAuth] = useState<{ authenticated: boolean; development: boolean; administrator: boolean } | null>(null);
+  const [accounts, setAccounts] = useState<HostAccount[]>([]);
+  const [invite, setInvite] = useState<HostInvite | null>(null);
   const [quizzes, setQuizzes] = useState<SavedQuiz[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -36,6 +38,7 @@ export function HostDashboard() {
       const [saved, played] = await Promise.all([hostApi.quizzes(), hostApi.sessions()]);
       setQuizzes(saved);
       setSessions(played);
+      if (identity.administrator) setAccounts(await hostApi.accounts());
     }
   }
 
@@ -54,6 +57,34 @@ export function HostDashboard() {
     event.preventDefault();
     const key = String(new FormData(event.currentTarget).get('key'));
     await act(async () => { await hostApi.login(key); await load(); });
+  }
+
+  async function accountLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    await act(async () => {
+      await hostApi.accountLogin(String(data.get('name')), String(data.get('password')));
+      form.reset();
+      await load();
+    });
+  }
+
+  async function redeem(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const password = String(data.get('password'));
+    if (password !== String(data.get('confirm'))) {
+      setError(tr('De wachtwoorden komen niet overeen.', 'The passwords do not match.'));
+      return;
+    }
+    await act(async () => {
+      await hostApi.redeem(String(data.get('code')).trim(), password);
+      form.reset();
+      setMessage(tr('Account geactiveerd. Meld je nu aan met je quizmasternaam en wachtwoord.',
+        'Account activated. Sign in with your quizmaster name and password.'));
+    });
   }
 
   function save(draft: boolean) {
@@ -82,6 +113,21 @@ export function HostDashboard() {
           {tr('Aanmelden met Microsoft', 'Sign in with Microsoft')}
         </a>}
       {auth.development && <a className="text-link" href="/?host=new">{tr('Snel één vraag spelen', 'Play one quick question')}</a>}
+      <details className="mt-4"><summary>{tr('Aanmelden met quizmasteraccount', 'Sign in with a quizmaster account')}</summary>
+        <form className="grid gap-4 mt-4" onSubmit={accountLogin}>
+          <label>{tr('Quizmasternaam', 'Quizmaster name')}<input name="name" autoComplete="username" required maxLength={32} /></label>
+          <label>{tr('Wachtwoord', 'Password')}<input name="password" type="password" autoComplete="current-password" required maxLength={256} /></label>
+          <button className="button" disabled={busy}>{tr('Account aanmelden', 'Sign in to account')}</button>
+        </form>
+      </details>
+      <details className="mt-4"><summary>{tr('Uitnodigingscode gebruiken', 'Redeem an invitation code')}</summary>
+        <form className="grid gap-4 mt-4" onSubmit={redeem}>
+          <label>{tr('Uitnodigingscode', 'Invitation code')}<input name="code" autoComplete="off" required maxLength={43} /></label>
+          <label>{tr('Nieuw wachtwoord', 'New password')}<input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256} /></label>
+          <label>{tr('Herhaal wachtwoord', 'Confirm password')}<input name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={256} /></label>
+          <button className="button" disabled={busy}>{tr('Account activeren', 'Activate account')}</button>
+        </form>
+      </details>
     </section>}
     {auth?.authenticated && <>
       <section className="panel mb-5">
@@ -94,7 +140,7 @@ export function HostDashboard() {
           <button className="button" disabled={busy} onClick={() => setEditing({ quiz: sampleQuiz() })}>
             {tr('Voorbeeld met 50 vragen', 'Example with 50 questions')}
           </button>
-          {auth.development
+          {auth.development || !auth.administrator
             ? <button className="button" disabled={busy} onClick={() => void act(async () => { await hostApi.logout(); setEditing(null); await load(); })}>
               {tr('Afmelden', 'Sign out')}
             </button>
@@ -123,6 +169,48 @@ export function HostDashboard() {
       </section>
       {editing && <QuizEditor key={editing.id ?? 'new'} editing={editing}
         setQuiz={quiz => setEditing(current => current ? { ...current, quiz } : null)} save={save} close={() => setEditing(null)} busy={busy} />}
+      {auth.administrator && <section className="panel mt-5">
+        <h2>{tr('Quizmasters beheren', 'Manage quizmasters')}</h2>
+        <button className="button mt-3" disabled={busy} onClick={() => void act(async () => setAccounts(await hostApi.accounts()))}>
+          {tr('Ververs quizmasters', 'Refresh quizmasters')}
+        </button>
+        <p className="muted mt-2">{tr('Maak een account en deel de eenmalige code veilig. De ontvanger kiest zelf een wachtwoord; de code verloopt na zeven dagen.',
+          'Create an account and share the single-use code securely. The recipient chooses their own password; the code expires after seven days.')}</p>
+        <form className="actions" onSubmit={event => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const name = String(new FormData(form).get('name'));
+          setInvite(null);
+          void act(async () => { const created = await hostApi.createAccount(name); setInvite(created); form.reset(); await load(); });
+        }}>
+          <label>{tr('Nieuwe quizmasternaam', 'New quizmaster name')}<input name="name" minLength={3} maxLength={32} pattern="[A-Za-z0-9_-]+" required /></label>
+          <button className="button" disabled={busy}>{tr('Uitnodiging maken', 'Create invitation')}</button>
+        </form>
+        {invite && <div className="notice mt-4" role="status">
+          <p>{tr('Deel deze code veilig met', 'Share this code securely with')} <strong>{invite.name}</strong>. {tr('De code wordt maar één keer getoond.', 'The code is shown only once.')}</p>
+          <p><code>{invite.code}</code></p>
+          <p>{tr('Geldig tot', 'Expires')}: {new Date(invite.expiresUtc).toLocaleString()}</p>
+          <button className="button" onClick={() => setInvite(null)}>{tr('Code verbergen', 'Hide code')}</button>
+        </div>}
+        <ul className="library-list">{accounts.map(account => <li key={account.name}>
+          <div><strong>{account.name}</strong> · {account.state === 'active' ? tr('Actief', 'Active') : account.state === 'pending' ? tr('Uitgenodigd', 'Invited') : tr('Ingetrokken', 'Revoked')}</div>
+          {account.state === 'pending' && <button className="button" disabled={busy} onClick={() => {
+            if (!window.confirm(tr('De vorige code wordt ongeldig. Nieuwe code maken?', 'The previous code will stop working. Create a new code?'))) return;
+            setInvite(null);
+            void act(async () => setInvite(await hostApi.reissueInvite(account.name)));
+          }}>{tr('Nieuwe code', 'New code')}</button>}
+          {account.state === 'active' && <button className="button" disabled={busy} onClick={() => {
+            if (!window.confirm(tr(`Wachtwoord van ${account.name} herstellen? De huidige toegang stopt direct.`,
+              `Reset ${account.name}'s password? Current access stops immediately.`))) return;
+            setInvite(null);
+            void act(async () => { const created = await hostApi.resetAccount(account.name); setInvite(created); await load(); });
+          }}>{tr('Wachtwoord herstellen', 'Reset password')}</button>}
+          {account.state !== 'revoked' && <button className="button" disabled={busy} onClick={() => {
+            if (!window.confirm(tr(`Toegang van ${account.name} intrekken?`, `Revoke access for ${account.name}?`))) return;
+            void act(async () => { await hostApi.revokeAccount(account.name); setInvite(null); await load(); });
+          }}>{tr('Toegang intrekken', 'Revoke access')}</button>}
+        </li>)}</ul>
+      </section>}
       <section className="panel mt-5">
         <h2>{tr('Spelgeschiedenis', 'Game history')}</h2>
         {sessions.length === 0 && <p className="muted mt-4">{tr('Nog geen gespeelde sessies.', 'No game sessions yet.')}</p>}
@@ -247,20 +335,44 @@ function QuizEditor({ editing, setQuiz, save, close, busy }: {
             <label>{tr('Tijd in seconden', 'Time in seconds')}<input type="number" min={5} max={180} value={question.seconds}
               onChange={event => changeQuestion(ri, qi, { ...question, seconds: event.target.valueAsNumber || 5 })} /></label>
           </div>
+          <label className="mt-3">{tr('Vraagtype', 'Question type')}
+            <select value={question.mode ?? 'majority'} onChange={event => {
+              const mode = event.target.value === 'trivia' ? 'trivia' : event.target.value === 'open' ? 'open' : 'majority';
+              if (mode === 'open' && (question.answers.length > 0 || question.excludedNames.length > 0) &&
+                !window.confirm(tr('De bestaande antwoorden en uitgesloten namen worden verwijderd. Doorgaan?',
+                  'Existing answers and excluded names will be removed. Continue?'))) return;
+              changeQuestion(ri, qi, { ...question, mode, correctAnswer: null,
+                ...(mode === 'open' ? { answers: [], excludedNames: [] } : {}) });
+            }}>
+              <option value="majority">{tr('Meeste stemmen wint', 'Most votes wins')}</option>
+              <option value="trivia">{tr('Kennisvraag: juist antwoord', 'Trivia: correct answer')}</option>
+              <option value="open">{tr('Open antwoorden en stemmen', 'Open answers and voting')}</option>
+            </select>
+          </label>
+          {question.mode === 'open' && <p className="muted mt-2">{tr(
+            'Spelers sturen anoniem een antwoord in. Controleer de antwoorden voordat iedereen stemt. De tijd geldt voor beide fasen.',
+            'Players submit an anonymous answer. Review the answers before everyone votes. The time limit applies to both phases.')}</p>}
           <div className="flex flex-wrap gap-4 mt-3">
             <label className="check"><input type="checkbox" checked={question.doublePoints}
               onChange={event => changeQuestion(ri, qi, { ...question, doublePoints: event.target.checked })} />{tr('Dubbele punten', 'Double points')}</label>
             <label className="check"><input type="checkbox" checked={question.unanimityBonus}
               onChange={event => changeQuestion(ri, qi, { ...question, unanimityBonus: event.target.checked })} />{tr('Bonus bij unanimiteit', 'Unanimity bonus')}</label>
           </div>
-          <details className="mt-3"><summary>{tr('Antwoorden aanpassen', 'Customize answers')}</summary>
+          {question.mode !== 'open' && <details className="mt-3" open={question.mode === 'trivia' ? true : undefined}><summary>{tr('Antwoorden aanpassen', 'Customize answers')}</summary>
             <label className="mt-3">{tr('Eigen antwoorden (één per regel; leeg gebruikt spelersnamen)', 'Custom answers (one per line; leave blank to use players’ names)')}
               <textarea rows={2} maxLength={650} value={question.answers.join('\n')}
                 onChange={event => changeQuestion(ri, qi, { ...question, answers: event.target.value === '' ? [] : event.target.value.split('\n') })} /></label>
+            {question.mode === 'trivia' && <label className="mt-3">{tr('Juiste antwoord', 'Correct answer')}
+              <select value={question.correctAnswer ?? ''} onChange={event => changeQuestion(ri, qi, { ...question, correctAnswer: event.target.value || null })}>
+                <option value="">{tr('Kies een antwoord', 'Choose an answer')}</option>
+                {question.answers.filter(answer => answer.trim()).map((answer, index) =>
+                  <option key={index} value={answer.trim()}>{answer.trim()}</option>)}
+              </select>
+            </label>}
             <label className="mt-3">{tr('Uitgesloten namen (één per regel)', 'Excluded names (one per line)')}
               <textarea rows={2} maxLength={1300} value={question.excludedNames.join('\n')}
                 onChange={event => changeQuestion(ri, qi, { ...question, excludedNames: event.target.value === '' ? [] : event.target.value.split('\n') })} /></label>
-          </details>
+          </details>}
         </div>)}
         <button type="button" className="button mt-3" disabled={total >= 60} onClick={() => changeRound(ri, { ...round, questions: [...round.questions, blankQuestion()] })}>
           {tr('Vraag toevoegen', 'Add question')}

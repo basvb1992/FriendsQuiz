@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace FriendsQuiz;
 
-internal enum Phase { Lobby, QuestionActive, Paused, VotingClosed, ResultsRevealed, RoundIntroduction, QuestionReady, Leaderboard, GameFinished, Highlights }
+internal enum Phase { Lobby, QuestionActive, Paused, VotingClosed, ResultsRevealed, RoundIntroduction, QuestionReady, Leaderboard, GameFinished, Highlights, CollectingAnswers, ReviewingAnswers }
 internal enum Audience { Host, Screen, Player }
 
 internal sealed record Member(Guid Id, string Name, string TokenHash, string Avatar = "star", int EligibleFrom = 0, bool Removed = false, bool IsHost = false);
@@ -27,6 +27,10 @@ internal sealed record GameView(
     Guid[]? Excluded, bool CanExclude, DateTimeOffset? HighlightsStartedUtc)
 {
     public Guid[]? ConnectedPlayers { get; init; }
+    public string QuestionMode { get; init; } = "majority";
+    public PlayerOption[]? Suggestions { get; init; }
+    public int SuggestionCount { get; init; }
+    public bool HasSubmitted { get; init; }
 }
 
 internal sealed class Game(string question, int seconds, bool doublePoints, bool unanimityBonus,
@@ -59,6 +63,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public Dictionary<Guid, int> Streaks { get; set; } = [];
     public Dictionary<Guid, int> BestStreaks { get; set; } = [];
     public Dictionary<Guid, int> WorstRanks { get; set; } = [];
+    public List<PlayerOption> Suggestions { get; set; } = [];
+    public HashSet<Guid> SubmittedAnswers { get; set; } = [];
 
     [JsonIgnore] public string Title => Quiz?.Title ?? Question;
     [JsonIgnore] public int TotalQuestions => Quiz?.Rounds.Sum(round => round.Questions.Length) ?? 1;
@@ -81,18 +87,19 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     }
 
     private Phase CurrentPhase(DateTimeOffset now) =>
-        Stage == Phase.QuestionActive && DeadlineUtc <= now ? Phase.VotingClosed : Stage;
+        Stage == Phase.QuestionActive && DeadlineUtc <= now ? Phase.VotingClosed :
+        Stage == Phase.CollectingAnswers && DeadlineUtc <= now ? Phase.ReviewingAnswers : Stage;
 
     public GameView View(string code, Viewer viewer, DateTimeOffset now)
     {
         var phase = CurrentPhase(now);
-        var questionVisible = viewer.Audience == Audience.Host || phase is Phase.QuestionActive or Phase.Paused or Phase.VotingClosed or Phase.ResultsRevealed;
+        var questionVisible = viewer.Audience == Audience.Host || phase is Phase.QuestionActive or Phase.Paused or Phase.VotingClosed or Phase.ResultsRevealed or Phase.CollectingAnswers or Phase.ReviewingAnswers;
         var eligible = Quiz is null ? ActivePlayers.Count() : Eligible.Count;
         var mayVote = viewer.PlayerId is { } playerId && CanVote(playerId);
         var final = phase is Phase.GameFinished or Phase.Highlights;
         return new(code, phase.ToString(), questionVisible && (Quiz is null || phase != Phase.Lobby || viewer.Audience == Audience.Host) ? CurrentQuestion.Text : null,
             ActivePlayers.Select(Option).ToArray(), Votes.Count,
-            EffectiveDouble, CurrentQuestion.UnanimityBonus, now, phase == Phase.QuestionActive ? DeadlineUtc : null,
+            EffectiveDouble, CurrentQuestion.UnanimityBonus, now, phase is Phase.QuestionActive or Phase.CollectingAnswers ? DeadlineUtc : null,
             PausedMilliseconds, viewer.PlayerId, viewer.PlayerId is { } id && Votes.TryGetValue(id, out var vote) ? vote : null,
             phase == Phase.ResultsRevealed ? Result : null, Title, Quiz?.Theme ?? "party", CurrentRound?.Name, CurrentRound?.Description,
             RoundIndex + 1, Quiz?.Rounds.Length ?? 1, Number + 1, TotalQuestions, CurrentRound?.Multiplier ?? 1,
@@ -104,8 +111,14 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             phase == Phase.Leaderboard || final ? Leaderboard() : null,
             phase == Phase.Highlights ? Recap() : null,
             viewer.Audience == Audience.Host ? Excluded.ToArray() : null,
-            Quiz is not null && CurrentQuestion.Answers.Length == 0 && (phase is Phase.RoundIntroduction or Phase.QuestionReady),
-            phase == Phase.Highlights ? HighlightsStartedUtc : null);
+            Quiz is not null && CurrentQuestion.Mode == "majority" && CurrentQuestion.Answers.Length == 0 && (phase is Phase.RoundIntroduction or Phase.QuestionReady),
+            phase == Phase.Highlights ? HighlightsStartedUtc : null)
+        {
+            QuestionMode = CurrentQuestion.Mode,
+            Suggestions = viewer.Audience == Audience.Host && phase == Phase.ReviewingAnswers ? [.. Suggestions] : null,
+            SuggestionCount = SubmittedAnswers.Count,
+            HasSubmitted = viewer.PlayerId is { } submittingPlayer && SubmittedAnswers.Contains(submittingPlayer),
+        };
     }
 
     public void Join(Member member)
@@ -130,6 +143,18 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         if (!Votes.TryAdd(playerId, answerId)) throw new GameError(409, "Je hebt al gestemd.");
     }
 
+    public void Suggest(Viewer viewer, string? text, DateTimeOffset now)
+    {
+        if (viewer.PlayerId is not { } playerId) throw new GameError(403, "Alleen spelers kunnen antwoorden insturen.");
+        if (CurrentPhase(now) != Phase.CollectingAnswers) throw new GameError(409, "Antwoorden insturen is gesloten.");
+        if (!CanVote(playerId)) throw new GameError(409, "Je kunt vanaf de volgende vraag meedoen.");
+        if (SubmittedAnswers.Contains(playerId)) throw new GameError(409, "Je hebt al een antwoord ingestuurd.");
+        var answer = QuizRules.Text(text, 50, "Gebruik een antwoord van 1 tot 50 tekens.");
+        SubmittedAnswers.Add(playerId);
+        if (!Suggestions.Any(option => string.Equals(option.Name, answer, StringComparison.OrdinalIgnoreCase)))
+            Suggestions.Add(new(Guid.NewGuid(), answer, ""));
+    }
+
     public void Control(Viewer viewer, string? action, DateTimeOffset now, Guid? target = null, string? name = null)
     {
         if (viewer.Audience != Audience.Host) throw new GameError(403, "Alleen de quizmaster kan dit doen.");
@@ -143,6 +168,32 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 break;
             case "open" when phase is Phase.RoundIntroduction or Phase.QuestionReady:
                 OpenQuestion(now);
+                break;
+            case "review" when phase == Phase.CollectingAnswers:
+                DeadlineUtc = null;
+                Stage = Phase.ReviewingAnswers;
+                break;
+            case "removeSuggestion" when phase == Phase.ReviewingAnswers:
+                if (target is not { } suggestion || Suggestions.RemoveAll(option => option.Id == suggestion) != 1)
+                    throw new GameError(400, "Kies een geldig antwoord.");
+                DeadlineUtc = null;
+                Stage = Phase.ReviewingAnswers;
+                break;
+            case "addSuggestion" when phase == Phase.ReviewingAnswers:
+                var suggestionText = QuizRules.Text(name, 50, "Gebruik een antwoord van 1 tot 50 tekens.");
+                if (Suggestions.Count >= 50 || Suggestions.Any(option => string.Equals(option.Name, suggestionText, StringComparison.OrdinalIgnoreCase)))
+                    throw new GameError(400, "Gebruik een uniek antwoord; maximaal 50 antwoorden zijn toegestaan.");
+                Suggestions.Add(new(Guid.NewGuid(), suggestionText, ""));
+                DeadlineUtc = null;
+                Stage = Phase.ReviewingAnswers;
+                break;
+            case "open" when phase == Phase.ReviewingAnswers:
+                if (Suggestions.Count < 2) throw new GameError(409, "Er zijn minstens twee antwoorden nodig.");
+                Options = [.. Suggestions];
+                Suggestions.Clear();
+                SubmittedAnswers.Clear();
+                DeadlineUtc = now.AddSeconds(CurrentQuestion.Seconds);
+                Stage = Phase.QuestionActive;
                 break;
             case "joinHost" when phase == Phase.Lobby && Quiz?.HostVotes == true && !ActivePlayers.Any(player => player.IsHost):
                 Join(new(Guid.NewGuid(), QuizRules.Text(name, 24, "Gebruik een naam van 1 tot 24 tekens."), "", "crown", IsHost: true));
@@ -194,6 +245,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 DeadlineUtc = null;
                 PausedMilliseconds = null;
                 Votes.Clear();
+                Suggestions.Clear();
+                SubmittedAnswers.Clear();
                 Stage = Phase.GameFinished;
                 break;
             case "highlights" when phase == Phase.GameFinished:
@@ -219,7 +272,10 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         var distribution = options.Select(player =>
         {
             var count = counts.GetValueOrDefault(player.Id);
-            return new Tally(player.Id, player.Name, count, count > 0 && count == highest);
+            var winner = CurrentQuestion.Mode == "trivia"
+                ? string.Equals(player.Name, CurrentQuestion.CorrectAnswer, StringComparison.OrdinalIgnoreCase)
+                : count > 0 && count == highest;
+            return new Tally(player.Id, player.Name, count, winner);
         }).OrderByDescending(entry => entry.Votes).ToArray();
         var winners = distribution.Where(entry => entry.Winner).Select(entry => entry.PlayerId).ToHashSet();
         var unanimous = CurrentQuestion.UnanimityBonus && highest > 0 && highest == (Quiz is null ? Players.Count : Eligible.Count);
@@ -243,7 +299,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         History.Add(new(Number, CurrentQuestion.Text, Votes.Count, highest,
             highest - distribution.Skip(1).Select(entry => entry.Votes).FirstOrDefault(),
             distribution.Where(entry => entry.Winner).Select(entry => entry.Name).ToArray(),
-            awarded, CurrentQuestion.Answers.Length == 0 ? counts : [],
+            awarded, CurrentQuestion.Mode == "majority" && CurrentQuestion.Answers.Length == 0 ? counts : [],
             namedVotes is not null ? new(Votes) : null));
         return new(distribution, leaderboard, unanimous, namedVotes);
     }
@@ -298,6 +354,12 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         var question = CurrentQuestion;
         var available = ActivePlayers.ToArray();
         Eligible = available.Where(player => player.EligibleFrom <= Number).Select(player => player.Id).ToList();
+        if (question.Mode == "open")
+        {
+            Stage = Phase.CollectingAnswers;
+            DeadlineUtc = now.AddSeconds(question.Seconds);
+            return;
+        }
         Options = question.Answers.Length > 0
             ? question.Answers.Select(answer => new PlayerOption(Guid.NewGuid(), answer, "")).ToArray()
             : available.Where(player => !Excluded.Contains(player.Id) && !question.ExcludedNames.Contains(player.Name, StringComparer.OrdinalIgnoreCase))
@@ -313,6 +375,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         Eligible.Clear();
         Excluded.Clear();
         Votes.Clear();
+        Suggestions.Clear();
+        SubmittedAnswers.Clear();
         Result = null;
     }
 

@@ -13,15 +13,19 @@ var tables = hostAccess.Development
         ?? throw new InvalidOperationException("Set FRIENDSQUIZ_TABLE_ENDPOINT.")), new ManagedIdentityCredential());
 var gamesTable = tables.GetTableClient("FriendsQuizGames");
 var quizzesTable = tables.GetTableClient("FriendsQuizQuizzes");
+var hostsTable = tables.GetTableClient("FriendsQuizHosts");
 builder.Services.AddSingleton(hostAccess);
 builder.Services.AddSingleton(new GameStore(gamesTable));
 builder.Services.AddSingleton(new QuizStore(quizzesTable));
+builder.Services.AddSingleton(new HostAccountStore(hostsTable));
 builder.Services.AddSingleton<RoomPresence>();
 builder.Services.AddHostedService<GameRetention>();
 builder.Services.AddAuthentication(HostAccess.Cookie).AddCookie(HostAccess.Cookie, options =>
 {
     options.Cookie.Name = "FriendsQuiz.LocalHost";
     options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
     options.ExpireTimeSpan = TimeSpan.FromHours(12);
 });
 builder.Services.AddSignalR();
@@ -31,14 +35,24 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("join", context => Limit(context, 90));
     options.AddPolicy("create", context => Limit(context, 12));
+    options.AddPolicy("hostauth", context => Limit(context, 12));
+    options.AddPolicy("hostredeem", context => Limit(context, 12));
+    options.AddPolicy("hostmanage", context => Limit(context, 12));
     options.AddPolicy("vote", context => Limit(context, 240));
 });
 
 var app = builder.Build();
-await Task.WhenAll(gamesTable.CreateIfNotExistsAsync(), quizzesTable.CreateIfNotExistsAsync());
+await Task.WhenAll(gamesTable.CreateIfNotExistsAsync(), quizzesTable.CreateIfNotExistsAsync(), hostsTable.CreateIfNotExistsAsync());
 app.UseExceptionHandler();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    if (context.User.HasClaim(claim => claim.Type == "host-stamp"))
+        context.Items["FriendsQuiz.HostOwner"] = await context.RequestServices.GetRequiredService<HostAccountStore>()
+            .Resolve(context.User, context.RequestAborted);
+    await next(context);
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.Use(async (context, next) =>
@@ -94,6 +108,9 @@ app.MapGet("/api/rooms/{code}", async (string code, HttpContext context, GameSto
     var token = RoomToken(context, access);
     var game = await store.Read(code, ct);
     var viewer = game.Authorize(token);
+    if (viewer.Audience == Audience.Host && (game.Quiz is not null || !access.Development) &&
+        access.RequireOwner(context) != game.Owner)
+        throw new GameError(404, "Kamer niet gevonden.");
     var view = game.View(code, viewer, DateTimeOffset.UtcNow);
     return Results.Ok(viewer.Audience == Audience.Host ? view with { ConnectedPlayers = presence.Players(code) } : view);
 });
@@ -108,6 +125,21 @@ app.MapPost("/api/rooms/{code}/vote", async (string code, VoteRequest request, H
         var viewer = game.Authorize(token);
         if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
         game.Vote(viewer, request.AnswerId, DateTimeOffset.UtcNow);
+    }, ct);
+    await Notify(hub, code);
+    return Results.NoContent();
+}).RequireRateLimiting("vote");
+
+app.MapPost("/api/rooms/{code}/suggestion", async (string code, SuggestionRequest request, HttpContext context,
+    GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
+{
+    code = GameStore.NormalizeCode(code);
+    var token = RoomToken(context, access);
+    await store.Change(code, game =>
+    {
+        var viewer = game.Authorize(token);
+        if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
+        game.Suggest(viewer, request.Text, DateTimeOffset.UtcNow);
     }, ct);
     await Notify(hub, code);
     return Results.NoContent();
@@ -158,6 +190,7 @@ static string RoomToken(HttpContext context, HostAccess access)
 internal sealed record CreateRequest(string? Question, int Seconds, bool DoublePoints, bool UnanimityBonus);
 internal sealed record JoinRequest(string? Name, string? Avatar);
 internal sealed record VoteRequest(Guid AnswerId);
+internal sealed record SuggestionRequest(string? Text);
 internal sealed record ControlRequest(string? Action, Guid? Target, string? Name);
 
 internal sealed class GameHub(GameStore store, RoomPresence presence) : Hub

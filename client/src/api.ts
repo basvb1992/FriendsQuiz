@@ -1,7 +1,8 @@
 export type Phase = 'Lobby' | 'QuestionActive' | 'Paused' | 'VotingClosed' | 'ResultsRevealed' |
-  'RoundIntroduction' | 'QuestionReady' | 'Leaderboard' | 'GameFinished' | 'Highlights';
+  'RoundIntroduction' | 'QuestionReady' | 'Leaderboard' | 'GameFinished' | 'Highlights' | 'CollectingAnswers' | 'ReviewingAnswers';
 export type Control = 'start' | 'pause' | 'resume' | 'close' | 'reveal' | 'open' | 'next' |
-  'leaderboard' | 'finish' | 'highlights' | 'nextHighlight' | 'podium' | 'joinHost' | 'exclude' | 'remove';
+  'leaderboard' | 'finish' | 'highlights' | 'nextHighlight' | 'podium' | 'joinHost' | 'exclude' | 'remove' |
+  'review' | 'removeSuggestion' | 'addSuggestion';
 export type Role = 'host' | 'player' | 'screen';
 
 export type Player = { id: string; name: string; avatar: string };
@@ -48,11 +49,15 @@ export type Game = {
   canExclude: boolean;
   connectedPlayers: string[] | null;
   highlightsStartedUtc: string | null;
+  questionMode: 'majority' | 'trivia' | 'open';
+  suggestions: Player[] | null;
+  suggestionCount: number;
+  hasSubmitted: boolean;
 };
 
 export type Theme = 'party' | 'neon' | 'classic';
 export type QuizQuestion = { text: string; seconds: number; doublePoints: boolean; unanimityBonus: boolean;
-  answers: string[]; excludedNames: string[] };
+  answers: string[]; excludedNames: string[]; mode?: 'majority' | 'trivia' | 'open'; correctAnswer?: string | null };
 export type QuizRound = { name: string; description: string; multiplier: number; questions: QuizQuestion[] };
 export type Quiz = { title: string; theme: Theme; draft: boolean; anonymous: boolean; hostVotes: boolean;
   doubleFinale: boolean; rounds: QuizRound[] };
@@ -61,6 +66,8 @@ export type RoomAccess = { code: string; hostToken: string; screenToken: string 
 export type Session = { code: string; title: string; phase: Phase; createdUtc: string; finishedUtc: string | null; playerCount: number };
 export type SessionDetail = { title: string; finishedUtc: string | null; leaderboard: Standing[]; highlights: Highlight[];
   questions: { question: string; total: number; winners: string[] }[] };
+export type HostAccount = { name: string; state: 'pending' | 'active' | 'revoked'; createdUtc: string };
+export type HostInvite = { name: string; code: string; expiresUtc: string };
 
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string) { super(message); }
@@ -109,6 +116,10 @@ export async function voteInRoom(code: string, token: string, answerId: string) 
   await request(`/rooms/${encodeURIComponent(code)}/vote`, 'POST', token, { answerId });
 }
 
+export async function suggestInRoom(code: string, token: string, text: string) {
+  await request(`/rooms/${encodeURIComponent(code)}/suggestion`, 'POST', token, { text });
+}
+
 export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : tr('Er ging iets mis. Probeer het opnieuw.', 'Something went wrong. Try again.');
 }
@@ -118,9 +129,16 @@ async function hostJson<T>(path: string, method: 'GET' | 'POST' | 'PUT' = 'GET',
 }
 
 export const hostApi = {
-  auth: () => hostJson<{ authenticated: boolean; development: boolean }>('/auth'),
+  auth: () => hostJson<{ authenticated: boolean; development: boolean; administrator: boolean }>('/auth'),
   login: async (key: string) => { await request('/host/login', 'POST', undefined, { key }); },
   logout: async () => { await request('/host/logout', 'POST'); },
+  accountLogin: async (name: string, password: string) => { await request('/host/account/login', 'POST', undefined, { name, password }); },
+  redeem: async (code: string, password: string) => { await request('/host/account/redeem', 'POST', undefined, { code, password }); },
+  accounts: () => hostJson<HostAccount[]>('/accounts'),
+  createAccount: (name: string) => hostJson<HostInvite>('/accounts', 'POST', { name }),
+  reissueInvite: (name: string) => hostJson<HostInvite>(`/accounts/${encodeURIComponent(name)}/invite`, 'POST'),
+  resetAccount: (name: string) => hostJson<HostInvite>(`/accounts/${encodeURIComponent(name)}/reset`, 'POST'),
+  revokeAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}`, 'DELETE'); },
   quizzes: () => hostJson<SavedQuiz[]>('/quizzes'),
   save: (quiz: Quiz, id?: string) => hostJson<SavedQuiz>(id ? `/quizzes/${id}` : '/quizzes', id ? 'PUT' : 'POST', quiz),
   duplicate: (id: string) => hostJson<SavedQuiz>(`/quizzes/${id}/duplicate`, 'POST'),

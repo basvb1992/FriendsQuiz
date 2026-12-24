@@ -6,7 +6,7 @@ internal sealed record Quiz(string Title, string Theme, bool Draft, bool Anonymo
 internal sealed record QuizRound(string Name, string Description, int Multiplier, QuizQuestion[] Questions);
 
 internal sealed record QuizQuestion(string Text, int Seconds, bool DoublePoints, bool UnanimityBonus,
-    string[] Answers, string[] ExcludedNames);
+    string[] Answers, string[] ExcludedNames, string Mode = "majority", string? CorrectAnswer = null);
 
 internal static class QuizRules
 {
@@ -42,15 +42,25 @@ internal static class QuizRules
             throw new GameError(400, "Voeg 2 tot 12 antwoorden toe, of gebruik spelersnamen.");
         if (question.ExcludedNames is not { Length: <= 50 })
             throw new GameError(400, "Je kunt maximaal 50 spelersnamen uitsluiten.");
+        if (question.Mode is not ("majority" or "trivia" or "open"))
+            throw new GameError(400, "Kies een geldig vraagtype.");
         var answers = question.Answers.Where(answer => !string.IsNullOrWhiteSpace(answer))
             .Select(answer => Text(answer, 50, "Gebruik maximaal 50 tekens per antwoord.")).ToArray();
         if (!draft && answers.Length == 1) throw new GameError(400, "Voeg 2 tot 12 antwoorden toe, of gebruik spelersnamen.");
         if (answers.Distinct(StringComparer.OrdinalIgnoreCase).Count() != answers.Length)
             throw new GameError(400, "Antwoorden moeten uniek zijn.");
+        var correct = string.IsNullOrWhiteSpace(question.CorrectAnswer) ? null
+            : Text(question.CorrectAnswer, 50, "Gebruik maximaal 50 tekens voor het juiste antwoord.");
+        if (question.Mode == "trivia" && !draft && (answers.Length < 2 ||
+            correct is null || !answers.Contains(correct, StringComparer.OrdinalIgnoreCase)))
+            throw new GameError(400, "Voeg minstens twee antwoorden toe en kies het juiste antwoord.");
+        if (question.Mode == "open" && (answers.Length != 0 || question.ExcludedNames.Length != 0))
+            throw new GameError(400, "Bij open antwoorden worden antwoorden door spelers voorgesteld.");
         return question with
         {
             Text = Text(question.Text, 160, "Voer een vraag van 1 tot 160 tekens in.", optional: draft),
             Answers = answers,
+            CorrectAnswer = question.Mode == "trivia" ? correct : null,
             ExcludedNames = question.ExcludedNames.Where(name => !string.IsNullOrWhiteSpace(name))
                 .Select(name => Text(name, 24, "Gebruik een naam van 1 tot 24 tekens."))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),

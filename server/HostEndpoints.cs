@@ -18,17 +18,55 @@ internal static class HostEndpoints
         {
             authenticated = access.GetOwner(http) is not null,
             development = access.Development,
+            administrator = access.GetAdministrator(http) is not null,
         }));
         host.MapPost("/login", async (LoginRequest request, HttpContext http, HostAccess access) =>
         {
             await access.Login(http, request.Key);
             return Results.NoContent();
-        }).RequireRateLimiting("create");
+        }).RequireRateLimiting("hostauth");
         host.MapPost("/logout", async (HttpContext http) =>
         {
             await http.SignOutAsync(HostAccess.Cookie);
             return Results.NoContent();
         });
+        host.MapPost("/account/login", async (AccountLogin request, HttpContext http, HostAccountStore accounts, CancellationToken ct) =>
+        {
+            var principal = await accounts.Authenticate(request.Name, request.Password, ct);
+            await http.SignInAsync(HostAccess.Cookie, principal);
+            return Results.NoContent();
+        }).RequireRateLimiting("hostauth");
+        host.MapPost("/account/redeem", async (AccountRedeem request, HostAccountStore accounts, CancellationToken ct) =>
+        {
+            await accounts.Redeem(request.Code, request.Password, ct);
+            return Results.NoContent();
+        }).RequireRateLimiting("hostredeem");
+        host.MapGet("/accounts", async (HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            return Results.Ok(await accounts.List(ct));
+        });
+        host.MapPost("/accounts", async (AccountCreate request, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            return Results.Ok(await accounts.Create(request.Name, ct));
+        }).RequireRateLimiting("hostmanage");
+        host.MapDelete("/accounts/{name}", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            await accounts.Revoke(name, ct);
+            return Results.NoContent();
+        });
+        host.MapPost("/accounts/{name}/invite", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            return Results.Ok(await accounts.Reissue(name, ct));
+        }).RequireRateLimiting("hostmanage");
+        host.MapPost("/accounts/{name}/reset", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            return Results.Ok(await accounts.Reset(name, ct));
+        }).RequireRateLimiting("hostmanage");
 
         host.MapGet("/quizzes", async (HttpContext http, HostAccess access, QuizStore store, CancellationToken ct) =>
             Results.Ok(await store.List(access.RequireOwner(http), ct)));
@@ -135,4 +173,7 @@ internal static class HostEndpoints
         $"\"{(value.Length > 0 && value[0] is '=' or '+' or '-' or '@' ? "'" : "")}{value.Replace("\"", "\"\"")}\"";
 
     private sealed record LoginRequest(string? Key);
+    private sealed record AccountLogin(string? Name, string? Password);
+    private sealed record AccountRedeem(string? Code, string? Password);
+    private sealed record AccountCreate(string? Name);
 }
