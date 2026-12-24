@@ -14,12 +14,14 @@ export default defineConfig({
   use: { ...devices['Desktop Chrome'], baseURL: frontend, trace: 'retain-on-failure' },
   webServer: [
     {
+      name: 'Azurite',
       command: `npm exec -- azurite-table --silent --inMemoryPersistence --tablePort ${storagePort}`,
       port: storagePort,
       reuseExistingServer: false,
       env: { AZURITE_ACCOUNTS: `quiztest:${storageKey}` },
     },
     {
+      name: 'Quiz API',
       command: `dotnet run --project server --artifacts-path .artifacts/test --no-launch-profile -- --urls ${backend}`,
       url: `${backend}/health`,
       reuseExistingServer: false,
@@ -30,7 +32,8 @@ export default defineConfig({
       },
     },
     {
-      command: 'npm exec -- vite --port 15173 --strictPort',
+      name: 'Quiz frontend',
+      command: 'npm exec -- vite --host 127.0.0.1 --port 15173 --strictPort',
       url: frontend,
       reuseExistingServer: false,
       env: { FRIENDSQUIZ_BACKEND: backend },
