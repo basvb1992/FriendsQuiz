@@ -46,34 +46,81 @@ internal static class HostEndpoints
             access.RequireAdministrator(http);
             return Results.Ok(await accounts.List(ct));
         });
-        host.MapPost("/accounts", async (AccountCreate request, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
+        host.MapGet("/accounts/audit", async (HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
         {
             access.RequireAdministrator(http);
-            return Results.Ok(await accounts.Create(request.Name, ct));
+            return Results.Ok(await accounts.RecentAudit(ct));
+        });
+        host.MapPost("/accounts", async (AccountCreate request, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
+        {
+            return Results.Ok(await accounts.Create(request.Name, access.RequireAdministrator(http), ct));
         }).RequireRateLimiting("hostmanage");
         host.MapDelete("/accounts/{name}", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
         {
-            access.RequireAdministrator(http);
-            await accounts.Revoke(name, ct);
+            await accounts.Revoke(name, access.RequireAdministrator(http), ct);
             return Results.NoContent();
         });
+        host.MapDelete("/accounts/{name}/data", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts,
+            QuizStore quizzes, GameStore games, FeedbackStore feedback, IHubContext<GameHub> hub, CancellationToken ct) =>
+        {
+            await accounts.Delete(name, access.RequireAdministrator(http), quizzes, games, feedback,
+                code => hub.Clients.Group(code).SendAsync("GameChanged", ct), ct);
+            return Results.NoContent();
+        }).RequireRateLimiting("hostmanage");
         host.MapPost("/accounts/{name}/invite", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
         {
-            access.RequireAdministrator(http);
-            return Results.Ok(await accounts.Reissue(name, ct));
+            return Results.Ok(await accounts.Reissue(name, access.RequireAdministrator(http), ct));
         }).RequireRateLimiting("hostmanage");
         host.MapPost("/accounts/{name}/reset", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
         {
-            access.RequireAdministrator(http);
-            return Results.Ok(await accounts.Reset(name, ct));
+            return Results.Ok(await accounts.Reset(name, access.RequireAdministrator(http), ct));
         }).RequireRateLimiting("hostmanage");
+
+        host.MapGet("/feedback", async (HttpContext http, HostAccess access, FeedbackStore feedback, CancellationToken ct) =>
+        {
+            if (access.GetAdministrator(http) is { } administrator)
+                return Results.Ok(await feedback.ListAll(ct));
+            return Results.Ok(await feedback.List(access.RequireOwner(http), ct));
+        });
+        host.MapPost("/feedback", async (FeedbackRequest request, HttpContext http, HostAccess access,
+            FeedbackStore feedback, CancellationToken ct) =>
+            Results.Ok(await feedback.Create(access.RequireOwner(http), request.Category, request.Title, request.Details, ct)))
+            .RequireRateLimiting("feedback");
+        host.MapPut("/feedback/{owner}/{id:guid}", async (string owner, Guid id, FeedbackStatusRequest request,
+            HttpContext http, HostAccess access, FeedbackStore feedback, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            return Results.Ok(await feedback.SetStatus(owner, id, request.Status, ct));
+        });
 
         host.MapGet("/quizzes", async (HttpContext http, HostAccess access, QuizStore store, CancellationToken ct) =>
             Results.Ok(await store.List(access.RequireOwner(http), ct)));
         host.MapPost("/quizzes", async (Quiz quiz, HttpContext http, HostAccess access, QuizStore store, CancellationToken ct) =>
             Results.Ok(await store.Create(access.RequireOwner(http), quiz, ct)));
+        host.MapPost("/quizzes/import", async (QuizTemplate template, HttpContext http, HostAccess access, QuizStore store, CancellationToken ct) =>
+        {
+            var owner = access.RequireOwner(http);
+            if (template.Version != 1 || template.Quiz is not { } quiz)
+                throw new GameError(400, "Kies een geldig Friends Quiz-sjabloon.");
+            return Results.Ok(await store.Create(owner, quiz with { Draft = true }, ct));
+        });
         host.MapPut("/quizzes/{id:guid}", async (Guid id, Quiz quiz, HttpContext http, HostAccess access, QuizStore store, CancellationToken ct) =>
-            Results.Ok(await store.Update(access.RequireOwner(http), id, quiz, ct)));
+            Results.Ok(await store.Update(access.RequireOwner(http), id, quiz, http.Request.Headers.IfMatch, ct)));
+        host.MapGet("/quizzes/{id:guid}/collaborators", async (Guid id, HttpContext http, HostAccess access,
+            QuizStore store, CancellationToken ct) =>
+            Results.Ok(await store.Collaborators(access.RequireOwner(http), id, ct)));
+        host.MapPost("/quizzes/{id:guid}/collaborators", async (Guid id, ShareQuizRequest request, HttpContext http,
+            HostAccess access, HostAccountStore accounts, QuizStore store, CancellationToken ct) =>
+        {
+            var account = await accounts.ActiveOwner(request.Name, ct);
+            return Results.Ok(await store.Share(access.RequireOwner(http), id, account.Owner, account.Name, ct));
+        });
+        host.MapDelete("/quizzes/{id:guid}/collaborators/{name}", async (Guid id, string name, HttpContext http,
+            HostAccess access, QuizStore store, CancellationToken ct) =>
+        {
+            await store.Unshare(access.RequireOwner(http), id, name, ct);
+            return Results.NoContent();
+        });
         host.MapDelete("/quizzes/{id:guid}", async (Guid id, HttpContext http, HostAccess access, QuizStore store, CancellationToken ct) =>
         {
             await store.Delete(access.RequireOwner(http), id, ct);
@@ -83,7 +130,7 @@ internal static class HostEndpoints
             QuizStore store, CancellationToken ct) =>
         {
             var owner = access.RequireOwner(http);
-            var original = (await store.Get(owner, id, ct)).Quiz;
+            var original = (await store.GetAccessible(owner, id, ct)).Quiz;
             var title = original.Title[..Math.Min(59, original.Title.Length)] + " (kopie)";
             return Results.Ok(await store.Create(owner, original with { Title = title, Draft = true }, ct));
         });
@@ -91,7 +138,7 @@ internal static class HostEndpoints
             GameStore games, CancellationToken ct) =>
         {
             var owner = access.RequireOwner(http);
-            var quiz = (await quizzes.Get(owner, id, ct)).Quiz;
+            var quiz = (await quizzes.GetAccessible(owner, id, ct)).Quiz;
             if (quiz.Draft) throw new GameError(409, "Publiceer de quiz voordat je hem speelt.");
             var first = quiz.Rounds[0].Questions[0];
             var hostToken = Tokens.Generate();
@@ -126,6 +173,9 @@ internal static class HostEndpoints
                 RequireRoomOwner(http, access, game);
                 game.HostHash = Tokens.Hash(hostToken);
                 game.ScreenHash = Tokens.Hash(screenToken);
+                game.PairedScreenHashes.Clear();
+                game.PairingHash = null;
+                game.PairingExpiresUtc = null;
             }, ct);
             await hub.Clients.Group(code).SendAsync("GameChanged", ct);
             return Results.Ok(new { code, hostToken, screenToken });
@@ -176,4 +226,8 @@ internal static class HostEndpoints
     private sealed record AccountLogin(string? Name, string? Password);
     private sealed record AccountRedeem(string? Code, string? Password);
     private sealed record AccountCreate(string? Name);
+    private sealed record ShareQuizRequest(string? Name);
+    private sealed record FeedbackRequest(string? Category, string? Title, string? Details);
+    private sealed record FeedbackStatusRequest(string? Status);
+    private sealed record QuizTemplate(int Version, Quiz? Quiz);
 }

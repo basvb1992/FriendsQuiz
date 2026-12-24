@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Globalization;
 using Azure;
 using Azure.Data.Tables;
 using Microsoft.AspNetCore.Identity;
@@ -11,7 +12,7 @@ internal sealed class HostAccountStore(TableClient table)
     private readonly PasswordHasher<string> _passwords = new();
     private readonly string _dummyHash = new PasswordHasher<string>().HashPassword("unknown", "not-a-real-account-password");
 
-    public async Task<HostInvite> Create(string? username, CancellationToken ct)
+    public async Task<HostInvite> Create(string? username, string actor, CancellationToken ct)
     {
         var name = Normalize(username);
         var code = Tokens.Generate();
@@ -35,7 +36,8 @@ internal sealed class HostAccountStore(TableClient table)
         {
             await table.SubmitTransactionAsync([
                 new(TableTransactionActionType.Add, account),
-                new(TableTransactionActionType.Add, invitation)
+                new(TableTransactionActionType.Add, invitation),
+                Audit(name, "created", actor, now)
             ], ct);
         }
         catch (RequestFailedException error) when (error.Status == 409)
@@ -96,6 +98,15 @@ internal sealed class HostAccountStore(TableClient table)
         ], HostAccess.Cookie));
     }
 
+    public async Task<(string Name, string Owner)> ActiveOwner(string? username, CancellationToken ct)
+    {
+        var name = Normalize(username);
+        var account = await Find(name, ct);
+        if (account?.GetString("State") != "active")
+            throw new GameError(404, "Actieve quizmaster niet gevonden.");
+        return (name, account.GetString("Owner") ?? throw new InvalidOperationException("Account owner is missing."));
+    }
+
     public async Task<string?> Resolve(ClaimsPrincipal principal, CancellationToken ct)
     {
         var name = principal.FindFirstValue(ClaimTypes.Name);
@@ -117,11 +128,25 @@ internal sealed class HostAccountStore(TableClient table)
         return [.. accounts.OrderBy(account => account.Name)];
     }
 
-    public Task<HostInvite> Reissue(string? username, CancellationToken ct) => Issue(username, false, ct);
+    public async Task<HostAudit[]> RecentAudit(CancellationToken ct)
+    {
+        var entries = new List<HostAudit>();
+        await foreach (var entry in table.QueryAsync<TableEntity>(
+            TableClient.CreateQueryFilter($"PartitionKey eq {Partition} and RowKey ge {"a_"} and RowKey lt {"a`"}"),
+            maxPerPage: 50, cancellationToken: ct))
+        {
+            entries.Add(new(entry.GetDateTimeOffset("OccurredUtc")!.Value, entry.GetString("Name")!,
+                entry.GetString("Action")!, entry.GetString("Actor")!));
+            if (entries.Count == 50) break;
+        }
+        return [.. entries];
+    }
 
-    public Task<HostInvite> Reset(string? username, CancellationToken ct) => Issue(username, true, ct);
+    public Task<HostInvite> Reissue(string? username, string actor, CancellationToken ct) => Issue(username, actor, false, ct);
 
-    private async Task<HostInvite> Issue(string? username, bool reset, CancellationToken ct)
+    public Task<HostInvite> Reset(string? username, string actor, CancellationToken ct) => Issue(username, actor, true, ct);
+
+    private async Task<HostInvite> Issue(string? username, string actor, bool reset, CancellationToken ct)
     {
         var name = Normalize(username);
         var account = await Find(name, ct) ?? throw new GameError(404, "Quizmaster niet gevonden.");
@@ -131,7 +156,8 @@ internal sealed class HostAccountStore(TableClient table)
             throw new GameError(409, "Alleen een openstaande uitnodiging kan opnieuw worden aangemaakt.");
         var code = Tokens.Generate();
         var version = Guid.NewGuid().ToString("N");
-        var expires = DateTimeOffset.UtcNow.AddDays(7);
+        var now = DateTimeOffset.UtcNow;
+        var expires = now.AddDays(7);
         account["InviteVersion"] = version;
         if (reset)
         {
@@ -149,7 +175,8 @@ internal sealed class HostAccountStore(TableClient table)
         {
             await table.SubmitTransactionAsync([
                 new(TableTransactionActionType.UpdateReplace, account, account.ETag),
-                new(TableTransactionActionType.Add, invitation)
+                new(TableTransactionActionType.Add, invitation),
+                Audit(name, reset ? "reset" : "reissued", actor, now)
             ], ct);
         }
         catch (RequestFailedException error) when (error.Status is 404 or 409 or 412)
@@ -159,18 +186,65 @@ internal sealed class HostAccountStore(TableClient table)
         return new(name, code, expires);
     }
 
-    public async Task Revoke(string? username, CancellationToken ct)
+    public async Task Revoke(string? username, string actor, CancellationToken ct)
     {
-        var account = await Find(Normalize(username), ct) ?? throw new GameError(404, "Quizmaster niet gevonden.");
+        var name = Normalize(username);
+        var account = await Find(name, ct) ?? throw new GameError(404, "Quizmaster niet gevonden.");
         if (account.GetString("State") == "revoked") return;
         account["State"] = "revoked";
         account.Remove("PasswordHash");
         account.Remove("SecurityStamp");
-        try { await table.UpdateEntityAsync(account, account.ETag, TableUpdateMode.Replace, ct); }
-        catch (RequestFailedException error) when (error.Status == 412)
+        account.Remove("InviteVersion");
+        try
+        {
+            await table.SubmitTransactionAsync([
+                new(TableTransactionActionType.UpdateReplace, account, account.ETag),
+                Audit(name, "revoked", actor, DateTimeOffset.UtcNow)
+            ], ct);
+        }
+        catch (RequestFailedException error) when (error.Status is 404 or 412)
         {
             throw new GameError(409, "De quizmaster is gewijzigd. Probeer het opnieuw.");
         }
+    }
+
+    public async Task Delete(string? username, string actor, QuizStore quizzes, GameStore games, FeedbackStore feedback,
+        Func<string, Task> onRoomDeleted, CancellationToken ct)
+    {
+        var name = Normalize(username);
+        var account = await Find(name, ct) ?? throw new GameError(404, "Quizmaster niet gevonden.");
+        if (account.GetString("State") != "revoked")
+            throw new GameError(409, "Trek de toegang in voordat je dit account verwijdert.");
+        var owner = account.GetString("Owner") ?? throw new InvalidOperationException("Account owner is missing.");
+
+        await games.DeleteOwned(owner, onRoomDeleted, ct);
+        await quizzes.DeleteOwned(owner, ct);
+        await feedback.DeleteOwned(owner, ct);
+        var invitationFilter = TableClient.CreateQueryFilter(
+            $"PartitionKey eq {Partition} and RowKey ge {"i_"} and RowKey lt {"i`"} and Account eq {account.RowKey}");
+        await foreach (var invitation in table.QueryAsync<TableEntity>(invitationFilter, select: ["RowKey", "PartitionKey"], cancellationToken: ct))
+            await table.DeleteEntityAsync(invitation, invitation.ETag, ct);
+
+        try
+        {
+            await table.SubmitTransactionAsync([
+                new(TableTransactionActionType.Delete, account, account.ETag),
+                Audit(name, "deleted", actor, DateTimeOffset.UtcNow)
+            ], ct);
+        }
+        catch (RequestFailedException error) when (error.Status is 404 or 412)
+        {
+            throw new GameError(409, "De quizmaster is gewijzigd. Probeer het opnieuw.");
+        }
+    }
+
+    private static TableTransactionAction Audit(string name, string action, string actor, DateTimeOffset now)
+    {
+        var reverseTicks = (DateTime.MaxValue.Ticks - now.UtcTicks).ToString("D19", CultureInfo.InvariantCulture);
+        return new(TableTransactionActionType.Add, new TableEntity(Partition, $"a_{reverseTicks}_{Guid.NewGuid():N}")
+        {
+            ["Name"] = name, ["Action"] = action, ["Actor"] = actor, ["OccurredUtc"] = now
+        });
     }
 
     private async Task<TableEntity?> Find(string name, CancellationToken ct)
@@ -192,3 +266,4 @@ internal sealed class HostAccountStore(TableClient table)
 
 internal sealed record HostInvite(string Name, string Code, DateTimeOffset ExpiresUtc);
 internal sealed record HostAccount(string Name, string State, DateTimeOffset CreatedUtc);
+internal sealed record HostAudit(DateTimeOffset OccurredUtc, string Name, string Action, string Actor);

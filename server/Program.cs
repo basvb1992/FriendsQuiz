@@ -13,10 +13,13 @@ var tables = hostAccess.Development
         ?? throw new InvalidOperationException("Set FRIENDSQUIZ_TABLE_ENDPOINT.")), new ManagedIdentityCredential());
 var gamesTable = tables.GetTableClient("FriendsQuizGames");
 var quizzesTable = tables.GetTableClient("FriendsQuizQuizzes");
+var quizSharesTable = tables.GetTableClient("FriendsQuizQuizShares");
+var feedbackTable = tables.GetTableClient("FriendsQuizFeedback");
 var hostsTable = tables.GetTableClient("FriendsQuizHosts");
 builder.Services.AddSingleton(hostAccess);
 builder.Services.AddSingleton(new GameStore(gamesTable));
-builder.Services.AddSingleton(new QuizStore(quizzesTable));
+builder.Services.AddSingleton(new QuizStore(quizzesTable, quizSharesTable));
+builder.Services.AddSingleton(new FeedbackStore(feedbackTable));
 builder.Services.AddSingleton(new HostAccountStore(hostsTable));
 builder.Services.AddSingleton<RoomPresence>();
 builder.Services.AddHostedService<GameRetention>();
@@ -38,11 +41,14 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("hostauth", context => Limit(context, 12));
     options.AddPolicy("hostredeem", context => Limit(context, 12));
     options.AddPolicy("hostmanage", context => Limit(context, 12));
+    options.AddPolicy("feedback", context => Limit(context, 6));
+    options.AddPolicy("screenpair", context => Limit(context, 12));
     options.AddPolicy("vote", context => Limit(context, 240));
 });
 
 var app = builder.Build();
-await Task.WhenAll(gamesTable.CreateIfNotExistsAsync(), quizzesTable.CreateIfNotExistsAsync(), hostsTable.CreateIfNotExistsAsync());
+await Task.WhenAll(gamesTable.CreateIfNotExistsAsync(), quizzesTable.CreateIfNotExistsAsync(),
+    quizSharesTable.CreateIfNotExistsAsync(), feedbackTable.CreateIfNotExistsAsync(), hostsTable.CreateIfNotExistsAsync());
 app.UseExceptionHandler();
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -124,7 +130,7 @@ app.MapPost("/api/rooms/{code}/vote", async (string code, VoteRequest request, H
     {
         var viewer = game.Authorize(token);
         if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
-        game.Vote(viewer, request.AnswerId, DateTimeOffset.UtcNow);
+        game.Vote(viewer, request.AnswerId, request.Order, DateTimeOffset.UtcNow);
     }, ct);
     await Notify(hub, code);
     return Results.NoContent();
@@ -144,6 +150,30 @@ app.MapPost("/api/rooms/{code}/suggestion", async (string code, SuggestionReques
     await Notify(hub, code);
     return Results.NoContent();
 }).RequireRateLimiting("vote");
+
+app.MapPost("/api/rooms/{code}/screen-code", async (string code, HttpContext context, GameStore store,
+    HostAccess access, CancellationToken ct) =>
+{
+    code = GameStore.NormalizeCode(code);
+    var token = RoomToken(context, access);
+    var pairingCode = GameStore.NewCode(8);
+    var expiresUtc = DateTimeOffset.UtcNow.AddMinutes(5);
+    await store.Change(code, game =>
+    {
+        if (game.Authorize(token).Audience != Audience.Host) throw new GameError(403, "Alleen de quizmaster kan dit doen.");
+        if (game.Quiz is not null || !access.Development) HostEndpoints.RequireRoomOwner(context, access, game);
+        game.BeginPairing(pairingCode, expiresUtc);
+    }, ct);
+    return Results.Ok(new { pairingCode, expiresUtc });
+}).RequireRateLimiting("screenpair");
+
+app.MapPost("/api/rooms/{code}/pair-screen", async (string code, PairScreenRequest request, GameStore store, CancellationToken ct) =>
+{
+    code = GameStore.NormalizeCode(code);
+    var token = Tokens.Generate();
+    await store.Change(code, game => game.PairScreen(request.PairingCode, token, DateTimeOffset.UtcNow), ct);
+    return Results.Ok(new { token });
+}).RequireRateLimiting("screenpair");
 
 app.MapPost("/api/rooms/{code}/control", async (string code, ControlRequest request, HttpContext context,
     GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
@@ -189,8 +219,9 @@ static string RoomToken(HttpContext context, HostAccess access)
 
 internal sealed record CreateRequest(string? Question, int Seconds, bool DoublePoints, bool UnanimityBonus);
 internal sealed record JoinRequest(string? Name, string? Avatar);
-internal sealed record VoteRequest(Guid AnswerId);
+internal sealed record VoteRequest(Guid? AnswerId, Guid[]? Order);
 internal sealed record SuggestionRequest(string? Text);
+internal sealed record PairScreenRequest(string? PairingCode);
 internal sealed record ControlRequest(string? Action, Guid? Target, string? Name);
 
 internal sealed class GameHub(GameStore store, RoomPresence presence) : Hub

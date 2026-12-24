@@ -12,10 +12,11 @@ internal sealed record Viewer(Audience Audience, Guid? PlayerId = null);
 internal sealed record Tally(Guid PlayerId, string Name, int Votes, bool Winner);
 internal sealed record Standing(Guid PlayerId, string Name, int Score, int Rank);
 internal sealed record NamedVote(string Player, string Answer);
-internal sealed record RoundResult(Tally[] Distribution, Standing[] Leaderboard, bool Unanimous, NamedVote[]? IndividualVotes = null);
+internal sealed record RoundResult(Tally[] Distribution, Standing[] Leaderboard, bool Unanimous, NamedVote[]? IndividualVotes = null,
+    string[]? CorrectOrder = null, int? CorrectCount = null, int SpeedBonusCount = 0);
 internal sealed record PlayerOption(Guid Id, string Name, string Avatar = "star");
 internal sealed record PlayedQuestion(int Number, string Question, int Total, int Highest, int Margin, string[] Winners,
-    Dictionary<Guid, int> Points, Dictionary<Guid, int> Nominations, Dictionary<Guid, Guid>? Votes);
+    Dictionary<Guid, int> Points, Dictionary<Guid, int> Nominations, Dictionary<Guid, Guid>? Votes, bool Ranked = false);
 internal sealed record Highlight(string Key, string Value, int Count);
 internal sealed record GameView(
     string Code, string Phase, string? Question, PlayerOption[] Players, int VoteCount,
@@ -31,6 +32,9 @@ internal sealed record GameView(
     public PlayerOption[]? Suggestions { get; init; }
     public int SuggestionCount { get; init; }
     public bool HasSubmitted { get; init; }
+    public bool HasRanked { get; init; }
+    public bool SpeedBonus { get; init; }
+    public QuestionMedia? Media { get; init; }
 }
 
 internal sealed class Game(string question, int seconds, bool doublePoints, bool unanimityBonus,
@@ -42,11 +46,16 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public bool UnanimityBonus { get; } = unanimityBonus;
     public string HostHash { get; set; } = hostHash;
     public string ScreenHash { get; set; } = screenHash;
+    public List<string> PairedScreenHashes { get; set; } = [];
+    public string? PairingHash { get; set; }
+    public DateTimeOffset? PairingExpiresUtc { get; set; }
     public Phase Stage { get; set; }
     public DateTimeOffset? DeadlineUtc { get; set; }
     public long? PausedMilliseconds { get; set; }
     public List<Member> Players { get; set; } = [];
     public Dictionary<Guid, Guid> Votes { get; set; } = [];
+    public Dictionary<Guid, Guid[]> Rankings { get; set; } = [];
+    public HashSet<Guid> FastVotes { get; set; } = [];
     public RoundResult? Result { get; set; }
     public string Owner { get; set; } = "";
     public DateTimeOffset CreatedUtc { get; set; } = DateTimeOffset.UtcNow;
@@ -78,12 +87,29 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     {
         var hash = Tokens.Hash(token);
         if (Tokens.Equal(hash, HostHash)) return new(Audience.Host, ActivePlayers.FirstOrDefault(player => player.IsHost)?.Id);
-        if (Tokens.Equal(hash, ScreenHash)) return new(Audience.Screen);
+        if (Tokens.Equal(hash, ScreenHash) || PairedScreenHashes.Any(screen => Tokens.Equal(hash, screen))) return new(Audience.Screen);
         var member = Players.Find(player => !player.IsHost && Tokens.Equal(hash, player.TokenHash));
         if (member?.Removed == true) throw new GameError(403, "Je bent uit de kamer verwijderd.");
         return member is null
             ? throw new GameError(401, "Ongeldige sessiesleutel.")
             : new(Audience.Player, member.Id);
+    }
+
+    public void BeginPairing(string code, DateTimeOffset expiresUtc)
+    {
+        PairingHash = Tokens.Hash(code);
+        PairingExpiresUtc = expiresUtc;
+    }
+
+    public void PairScreen(string? code, string token, DateTimeOffset now)
+    {
+        if (code?.Length != 8 || PairingHash is null || PairingExpiresUtc is not { } expires || expires <= now ||
+            !Tokens.Equal(PairingHash, Tokens.Hash(code.ToUpperInvariant())))
+            throw new GameError(400, "De tv-code is onjuist, verlopen of al gebruikt.");
+        PairingHash = null;
+        PairingExpiresUtc = null;
+        if (PairedScreenHashes.Count >= 8) PairedScreenHashes.RemoveAt(0);
+        PairedScreenHashes.Add(Tokens.Hash(token));
     }
 
     private Phase CurrentPhase(DateTimeOffset now) =>
@@ -98,7 +124,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         var mayVote = viewer.PlayerId is { } playerId && CanVote(playerId);
         var final = phase is Phase.GameFinished or Phase.Highlights;
         return new(code, phase.ToString(), questionVisible && (Quiz is null || phase != Phase.Lobby || viewer.Audience == Audience.Host) ? CurrentQuestion.Text : null,
-            ActivePlayers.Select(Option).ToArray(), Votes.Count,
+            ActivePlayers.Select(Option).ToArray(), phase == Phase.ResultsRevealed
+                ? History.LastOrDefault()?.Total ?? Votes.Count : Votes.Count + Rankings.Count,
             EffectiveDouble, CurrentQuestion.UnanimityBonus, now, phase is Phase.QuestionActive or Phase.CollectingAnswers ? DeadlineUtc : null,
             PausedMilliseconds, viewer.PlayerId, viewer.PlayerId is { } id && Votes.TryGetValue(id, out var vote) ? vote : null,
             phase == Phase.ResultsRevealed ? Result : null, Title, Quiz?.Theme ?? "party", CurrentRound?.Name, CurrentRound?.Description,
@@ -118,6 +145,10 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             Suggestions = viewer.Audience == Audience.Host && phase == Phase.ReviewingAnswers ? [.. Suggestions] : null,
             SuggestionCount = SubmittedAnswers.Count,
             HasSubmitted = viewer.PlayerId is { } submittingPlayer && SubmittedAnswers.Contains(submittingPlayer),
+            HasRanked = viewer.PlayerId is { } rankingPlayer && Rankings.ContainsKey(rankingPlayer),
+            SpeedBonus = CurrentQuestion.SpeedBonus,
+            Media = questionVisible && phase is (Phase.QuestionActive or Phase.Paused or Phase.VotingClosed or
+                Phase.ResultsRevealed or Phase.CollectingAnswers or Phase.ReviewingAnswers) ? CurrentQuestion.Media : null,
         };
     }
 
@@ -132,15 +163,26 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         Players.Add(member with { EligibleFrom = eligibleFrom });
     }
 
-    public void Vote(Viewer viewer, Guid answerId, DateTimeOffset now)
+    public void Vote(Viewer viewer, Guid? answerId, Guid[]? order, DateTimeOffset now)
     {
         if (viewer.PlayerId is not { } playerId) throw new GameError(403, "Alleen spelers kunnen stemmen.");
         if (CurrentPhase(now) != Phase.QuestionActive) throw new GameError(409, "Stemmen is niet meer mogelijk.");
         if (!CanVote(playerId)) throw new GameError(409, "Je kunt vanaf de volgende vraag stemmen.");
-        if (!(Options.Length == 0 && Quiz is null ? ActivePlayers.Any(player => player.Id == answerId)
-                : Options.Any(option => option.Id == answerId)))
+        if (CurrentQuestion.Mode == "ranking")
+        {
+            if (answerId is not null || order is null || order.Length != Options.Length ||
+                order.Distinct().Count() != order.Length || order.Any(id => !Options.Any(option => option.Id == id)))
+                throw new GameError(400, "Zet elk antwoord precies één keer in de volgorde.");
+            if (!Rankings.TryAdd(playerId, order)) throw new GameError(409, "Je hebt al gestemd.");
+            return;
+        }
+        if (order is not null || answerId is not { } answer ||
+            !(Options.Length == 0 && Quiz is null ? ActivePlayers.Any(player => player.Id == answer)
+                : Options.Any(option => option.Id == answer)))
             throw new GameError(400, "Kies een geldig antwoord.");
-        if (!Votes.TryAdd(playerId, answerId)) throw new GameError(409, "Je hebt al gestemd.");
+        if (!Votes.TryAdd(playerId, answer)) throw new GameError(409, "Je hebt al gestemd.");
+        if (CurrentQuestion.SpeedBonus && DeadlineUtc - now >= TimeSpan.FromSeconds(CurrentQuestion.Seconds / 2.0))
+            FastVotes.Add(playerId);
     }
 
     public void Suggest(Viewer viewer, string? text, DateTimeOffset now)
@@ -198,7 +240,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             case "joinHost" when phase == Phase.Lobby && Quiz?.HostVotes == true && !ActivePlayers.Any(player => player.IsHost):
                 Join(new(Guid.NewGuid(), QuizRules.Text(name, 24, "Gebruik een naam van 1 tot 24 tekens."), "", "crown", IsHost: true));
                 break;
-            case "exclude" when (phase is Phase.RoundIntroduction or Phase.QuestionReady) && CurrentQuestion.Answers.Length == 0:
+            case "exclude" when (phase is Phase.RoundIntroduction or Phase.QuestionReady) &&
+                CurrentQuestion.Mode == "majority" && CurrentQuestion.Answers.Length == 0:
                 if (target is not { } answer || !ActivePlayers.Any(player => player.Id == answer))
                     throw new GameError(400, "Kies een geldige speler.");
                 if (!Excluded.Add(answer)) Excluded.Remove(answer);
@@ -226,6 +269,9 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 break;
             case "reveal" when phase == Phase.VotingClosed:
                 Result = Score();
+                if (Quiz?.Anonymous != false) Votes.Clear();
+                Rankings.Clear();
+                FastVotes.Clear();
                 DeadlineUtc = null;
                 Stage = Phase.ResultsRevealed;
                 if (Quiz is null) FinishedUtc = now;
@@ -245,6 +291,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 DeadlineUtc = null;
                 PausedMilliseconds = null;
                 Votes.Clear();
+                Rankings.Clear();
+                FastVotes.Clear();
                 Suggestions.Clear();
                 SubmittedAnswers.Clear();
                 Stage = Phase.GameFinished;
@@ -266,10 +314,13 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
 
     private RoundResult Score()
     {
+        var ranked = CurrentQuestion.Mode == "ranking";
+        var answers = CurrentQuestion.Answers;
         var counts = Votes.Values.CountBy(id => id).ToDictionary();
         var highest = counts.Count == 0 ? 0 : counts.Values.Max();
         var options = Options.Length == 0 && Quiz is null ? ActivePlayers.Select(Option).ToArray() : Options;
-        var distribution = options.Select(player =>
+        var names = options.ToDictionary(option => option.Id, option => option.Name);
+        Tally[] distribution = ranked ? [] : options.Select(player =>
         {
             var count = counts.GetValueOrDefault(player.Id);
             var winner = CurrentQuestion.Mode == "trivia"
@@ -278,30 +329,39 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             return new Tally(player.Id, player.Name, count, winner);
         }).OrderByDescending(entry => entry.Votes).ToArray();
         var winners = distribution.Where(entry => entry.Winner).Select(entry => entry.PlayerId).ToHashSet();
-        var unanimous = CurrentQuestion.UnanimityBonus && highest > 0 && highest == (Quiz is null ? Players.Count : Eligible.Count);
-        var points = (unanimous ? 2 : 1) * (EffectiveDouble ? 2 : 1) * (CurrentRound?.Multiplier ?? 1);
+        var unanimous = !ranked && CurrentQuestion.UnanimityBonus && highest > 0 &&
+            highest == (Quiz is null ? Players.Count : Eligible.Count) && winners.Any(id => counts.GetValueOrDefault(id) == highest);
+        var multiplier = (EffectiveDouble ? 2 : 1) * (CurrentRound?.Multiplier ?? 1);
         var awarded = new Dictionary<Guid, int>();
+        var speedBonusCount = 0;
         foreach (var player in Players)
         {
-            var correct = Votes.TryGetValue(player.Id, out var answer) && winners.Contains(answer);
+            var correct = ranked
+                ? Rankings.TryGetValue(player.Id, out var order) && order.Select(id => names[id]).SequenceEqual(answers)
+                : Votes.TryGetValue(player.Id, out var answer) && winners.Contains(answer);
             var streak = correct ? Streaks.GetValueOrDefault(player.Id) + 1 : 0;
             Streaks[player.Id] = streak;
             BestStreaks[player.Id] = Math.Max(streak, BestStreaks.GetValueOrDefault(player.Id));
             if (!correct) continue;
+            var fast = FastVotes.Contains(player.Id);
+            if (fast) speedBonusCount++;
+            var points = (1 + (unanimous ? 1 : 0) + (fast ? 1 : 0)) * multiplier;
             awarded[player.Id] = points;
             Scores[player.Id] = Scores.GetValueOrDefault(player.Id) + points;
         }
         var leaderboard = Leaderboard();
         foreach (var entry in leaderboard) WorstRanks[entry.PlayerId] = Math.Max(WorstRanks.GetValueOrDefault(entry.PlayerId), entry.Rank);
-        var namedVotes = Quiz?.Anonymous == false
-            ? Votes.Select(vote => new NamedVote(Players.First(player => player.Id == vote.Key).Name,
-                options.First(option => option.Id == vote.Value).Name)).ToArray() : null;
-        History.Add(new(Number, CurrentQuestion.Text, Votes.Count, highest,
+        var namedVotes = Quiz?.Anonymous == false ? (ranked
+            ? Rankings.Select(vote => new NamedVote(Players.First(player => player.Id == vote.Key).Name,
+                string.Join(" → ", vote.Value.Select(id => names[id])))).ToArray()
+            : Votes.Select(vote => new NamedVote(Players.First(player => player.Id == vote.Key).Name, names[vote.Value])).ToArray()) : null;
+        History.Add(new(Number, CurrentQuestion.Text, Votes.Count + Rankings.Count, highest,
             highest - distribution.Skip(1).Select(entry => entry.Votes).FirstOrDefault(),
-            distribution.Where(entry => entry.Winner).Select(entry => entry.Name).ToArray(),
+            ranked ? answers : distribution.Where(entry => entry.Winner).Select(entry => entry.Name).ToArray(),
             awarded, CurrentQuestion.Mode == "majority" && CurrentQuestion.Answers.Length == 0 ? counts : [],
-            namedVotes is not null ? new(Votes) : null));
-        return new(distribution, leaderboard, unanimous, namedVotes);
+            namedVotes is not null && !ranked ? new(Votes) : null, ranked));
+        return new(distribution, leaderboard, unanimous, namedVotes, ranked ? answers : null,
+            ranked ? awarded.Count : null, speedBonusCount);
     }
 
     public Standing[] Leaderboard()
@@ -321,7 +381,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public Highlight[] Recap()
     {
         var result = new List<Highlight>();
-        var voted = History.Where(question => question.Total > 0).ToArray();
+        var voted = History.Where(question => question.Total > 0 && !question.Ranked).ToArray();
         if (voted.Length > 0)
         {
             var most = voted.MaxBy(question => (double)question.Highest / question.Total)!;
@@ -365,6 +425,12 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             : available.Where(player => !Excluded.Contains(player.Id) && !question.ExcludedNames.Contains(player.Name, StringComparer.OrdinalIgnoreCase))
                 .Select(Option).ToArray();
         if (Options.Length < 2) throw new GameError(409, "Er zijn minstens twee antwoorden nodig.");
+        if (question.Mode == "ranking")
+        {
+            Random.Shared.Shuffle(Options);
+            if (Options.Select(option => option.Name).SequenceEqual(question.Answers))
+                (Options[0], Options[^1]) = (Options[^1], Options[0]);
+        }
         Stage = Phase.QuestionActive;
         DeadlineUtc = now.AddSeconds(question.Seconds);
     }
@@ -375,6 +441,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         Eligible.Clear();
         Excluded.Clear();
         Votes.Clear();
+        Rankings.Clear();
+        FastVotes.Clear();
         Suggestions.Clear();
         SubmittedAnswers.Clear();
         Result = null;

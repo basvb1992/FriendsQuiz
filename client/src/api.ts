@@ -8,6 +8,8 @@ export type Role = 'host' | 'player' | 'screen';
 export type Player = { id: string; name: string; avatar: string };
 export type Standing = { playerId: string; name: string; score: number; rank: number };
 export type Highlight = { key: string; value: string; count: number };
+export type QuestionMode = 'majority' | 'poll' | 'trivia' | 'open' | 'ranking';
+export type QuestionMedia = { kind: 'image' | 'audio'; url: string; description: string };
 export type Game = {
   code: string;
   phase: Phase;
@@ -26,6 +28,9 @@ export type Game = {
     leaderboard: Standing[];
     unanimous: boolean;
     individualVotes: { player: string; answer: string }[] | null;
+    correctOrder: string[] | null;
+    correctCount: number | null;
+    speedBonusCount: number;
   } | null;
   title: string;
   theme: Theme;
@@ -49,35 +54,45 @@ export type Game = {
   canExclude: boolean;
   connectedPlayers: string[] | null;
   highlightsStartedUtc: string | null;
-  questionMode: 'majority' | 'trivia' | 'open';
+  questionMode: QuestionMode;
   suggestions: Player[] | null;
   suggestionCount: number;
   hasSubmitted: boolean;
+  hasRanked: boolean;
+  speedBonus: boolean;
+  media: QuestionMedia | null;
 };
 
-export type Theme = 'party' | 'neon' | 'classic';
+export type Theme = 'party' | 'neon' | 'classic' | 'contrast';
 export type QuizQuestion = { text: string; seconds: number; doublePoints: boolean; unanimityBonus: boolean;
-  answers: string[]; excludedNames: string[]; mode?: 'majority' | 'trivia' | 'open'; correctAnswer?: string | null };
+  answers: string[]; excludedNames: string[]; mode?: QuestionMode; correctAnswer?: string | null;
+  speedBonus?: boolean; media?: QuestionMedia | null };
 export type QuizRound = { name: string; description: string; multiplier: number; questions: QuizQuestion[] };
 export type Quiz = { title: string; theme: Theme; draft: boolean; anonymous: boolean; hostVotes: boolean;
   doubleFinale: boolean; rounds: QuizRound[] };
-export type SavedQuiz = { id: string; quiz: Quiz; updatedUtc: string };
+export type SavedQuiz = { id: string; quiz: Quiz; updatedUtc: string; version: string; sharedWithMe: boolean };
+export type QuizCollaborator = { name: string; sharedUtc: string };
+export type FeedbackItem = { id: string; owner: string; category: 'idea' | 'bug' | 'other'; title: string; details: string;
+  status: 'new' | 'backlog' | 'planned' | 'done' | 'declined'; createdUtc: string };
 export type RoomAccess = { code: string; hostToken: string; screenToken: string };
 export type Session = { code: string; title: string; phase: Phase; createdUtc: string; finishedUtc: string | null; playerCount: number };
 export type SessionDetail = { title: string; finishedUtc: string | null; leaderboard: Standing[]; highlights: Highlight[];
   questions: { question: string; total: number; winners: string[] }[] };
 export type HostAccount = { name: string; state: 'pending' | 'active' | 'revoked'; createdUtc: string };
 export type HostInvite = { name: string; code: string; expiresUtc: string };
+export type HostAudit = { occurredUtc: string; name: string; action: 'created' | 'reissued' | 'reset' | 'revoked' | 'deleted'; actor: string };
 
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string) { super(message); }
 }
 
-async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', token?: string, data?: object, signal?: AbortSignal) {
+async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', token?: string, data?: object,
+  signal?: AbortSignal, ifMatch?: string) {
   const headers = new Headers();
   if (token && path === '/rooms') headers.set('Authorization', `Bearer ${token}`);
   else if (token) headers.set('X-FriendsQuiz-Room', token);
   if (data) headers.set('Content-Type', 'application/json');
+  if (ifMatch) headers.set('If-Match', ifMatch);
   if (method !== 'GET') headers.set('X-FriendsQuiz-Request', '1');
   const response = await fetch(`/api${path}`, {
     method, headers, body: data && JSON.stringify(data), signal,
@@ -104,7 +119,7 @@ export async function joinRoom(code: string, name: string, avatar: string): Prom
   return (await request(`/rooms/${encodeURIComponent(code)}/join`, 'POST', undefined, { name, avatar })).json();
 }
 
-export async function readRoom(code: string, token: string, signal: AbortSignal): Promise<Game> {
+export async function readRoom(code: string, token: string, signal?: AbortSignal): Promise<Game> {
   return (await request(`/rooms/${encodeURIComponent(code)}`, 'GET', token, undefined, signal)).json();
 }
 
@@ -112,20 +127,30 @@ export async function controlRoom(code: string, token: string, action: Control, 
   await request(`/rooms/${encodeURIComponent(code)}/control`, 'POST', token, { action, target, name });
 }
 
-export async function voteInRoom(code: string, token: string, answerId: string) {
-  await request(`/rooms/${encodeURIComponent(code)}/vote`, 'POST', token, { answerId });
+export async function voteInRoom(code: string, token: string, choice: string | string[]) {
+  await request(`/rooms/${encodeURIComponent(code)}/vote`, 'POST', token,
+    typeof choice === 'string' ? { answerId: choice } : { order: choice });
 }
 
 export async function suggestInRoom(code: string, token: string, text: string) {
   await request(`/rooms/${encodeURIComponent(code)}/suggestion`, 'POST', token, { text });
 }
 
+export async function createPairingCode(code: string, token: string): Promise<{ pairingCode: string; expiresUtc: string }> {
+  return (await request(`/rooms/${encodeURIComponent(code)}/screen-code`, 'POST', token)).json();
+}
+
+export async function pairScreen(code: string, pairingCode: string): Promise<{ token: string }> {
+  return (await request(`/rooms/${encodeURIComponent(code)}/pair-screen`, 'POST', undefined, { pairingCode })).json();
+}
+
 export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : tr('Er ging iets mis. Probeer het opnieuw.', 'Something went wrong. Try again.');
 }
 
-async function hostJson<T>(path: string, method: 'GET' | 'POST' | 'PUT' = 'GET', data?: object): Promise<T> {
-  return (await request(`/host${path}`, method, undefined, data)).json();
+async function hostJson<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
+  data?: object, ifMatch?: string): Promise<T> {
+  return (await request(`/host${path}`, method, undefined, data, undefined, ifMatch)).json();
 }
 
 export const hostApi = {
@@ -135,14 +160,28 @@ export const hostApi = {
   accountLogin: async (name: string, password: string) => { await request('/host/account/login', 'POST', undefined, { name, password }); },
   redeem: async (code: string, password: string) => { await request('/host/account/redeem', 'POST', undefined, { code, password }); },
   accounts: () => hostJson<HostAccount[]>('/accounts'),
+  accountAudit: () => hostJson<HostAudit[]>('/accounts/audit'),
   createAccount: (name: string) => hostJson<HostInvite>('/accounts', 'POST', { name }),
   reissueInvite: (name: string) => hostJson<HostInvite>(`/accounts/${encodeURIComponent(name)}/invite`, 'POST'),
   resetAccount: (name: string) => hostJson<HostInvite>(`/accounts/${encodeURIComponent(name)}/reset`, 'POST'),
   revokeAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}`, 'DELETE'); },
+  deleteAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}/data`, 'DELETE'); },
   quizzes: () => hostJson<SavedQuiz[]>('/quizzes'),
-  save: (quiz: Quiz, id?: string) => hostJson<SavedQuiz>(id ? `/quizzes/${id}` : '/quizzes', id ? 'PUT' : 'POST', quiz),
+  save: (quiz: Quiz, id?: string, version?: string) =>
+    hostJson<SavedQuiz>(id ? `/quizzes/${id}` : '/quizzes', id ? 'PUT' : 'POST', quiz, version),
   duplicate: (id: string) => hostJson<SavedQuiz>(`/quizzes/${id}/duplicate`, 'POST'),
+  importTemplate: (template: object) => hostJson<SavedQuiz>('/quizzes/import', 'POST', template),
   deleteQuiz: async (id: string) => { await request(`/host/quizzes/${id}`, 'DELETE'); },
+  collaborators: (id: string) => hostJson<QuizCollaborator[]>(`/quizzes/${id}/collaborators`),
+  share: (id: string, name: string) => hostJson<QuizCollaborator>(`/quizzes/${id}/collaborators`, 'POST', { name }),
+  unshare: async (id: string, name: string) => {
+    await request(`/host/quizzes/${id}/collaborators/${encodeURIComponent(name)}`, 'DELETE');
+  },
+  feedback: () => hostJson<FeedbackItem[]>('/feedback'),
+  submitFeedback: (category: FeedbackItem['category'], title: string, details: string) =>
+    hostJson<FeedbackItem>('/feedback', 'POST', { category, title, details }),
+  updateFeedback: (item: FeedbackItem, status: FeedbackItem['status']) =>
+    hostJson<FeedbackItem>(`/feedback/${encodeURIComponent(item.owner)}/${item.id}`, 'PUT', { status }),
   play: (id: string) => hostJson<RoomAccess>(`/quizzes/${id}/play`, 'POST'),
   sessions: () => hostJson<Session[]>('/sessions'),
   session: (code: string) => hostJson<SessionDetail>(`/sessions/${code}`),

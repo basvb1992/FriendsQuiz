@@ -23,11 +23,7 @@ internal sealed class GameStore(TableClient table)
     {
         for (var attempt = 0; attempt < 8; attempt++)
         {
-            var code = string.Create(6, Alphabet, (span, alphabet) =>
-            {
-                for (var i = 0; i < span.Length; i++)
-                    span[i] = alphabet[RandomNumberGenerator.GetInt32(alphabet.Length)];
-            });
+            var code = NewCode(6);
             try
             {
                 var entity = new TableEntity(code, RowKey);
@@ -42,6 +38,12 @@ internal sealed class GameStore(TableClient table)
         }
         throw new GameError(503, "Er kon geen kamercode worden gemaakt. Probeer het opnieuw.");
     }
+
+    public static string NewCode(int length) => string.Create(length, Alphabet, (span, alphabet) =>
+    {
+        for (var i = 0; i < span.Length; i++)
+            span[i] = alphabet[RandomNumberGenerator.GetInt32(alphabet.Length)];
+    });
 
     public async Task<Game> Read(string code, CancellationToken ct) => TablePayload.Read<Game>(await Load(code, ct));
 
@@ -98,6 +100,17 @@ internal sealed class GameStore(TableClient table)
         catch (RequestFailedException error) when (error.Status == 412)
         {
             throw new GameError(409, "De kamer is gewijzigd. Probeer het opnieuw.");
+        }
+    }
+
+    public async Task DeleteOwned(string owner, Func<string, Task> onDeleted, CancellationToken ct)
+    {
+        await foreach (var entity in table.QueryAsync<TableEntity>(
+            TableClient.CreateQueryFilter($"RowKey eq {RowKey} and OwnerKey eq {owner}"),
+            select: ["PartitionKey", "RowKey"], cancellationToken: ct))
+        {
+            await table.DeleteEntityAsync(entity.PartitionKey, entity.RowKey, ETag.All, ct);
+            await onDeleted(entity.PartitionKey);
         }
     }
 

@@ -7,6 +7,7 @@ export type Snapshot = { game: Game; observedAt: number };
 export function useGame(code: string, token: string) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState('');
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [live, setLive] = useState(false);
   const refresh = useRef<() => Promise<void>>(async () => {});
 
@@ -37,10 +38,16 @@ export function useGame(code: string, token: string) {
             if (active) {
               setSnapshot({ game, observedAt: performance.now() });
               setError('');
+              setErrorStatus(null);
             }
           } catch (reason) {
             if (active) {
-              if (reason instanceof ApiError && [401, 403, 404].includes(reason.status)) setSnapshot(null);
+              if (reason instanceof ApiError) {
+                setErrorStatus(reason.status);
+                if ([401, 403, 404].includes(reason.status)) setSnapshot(null);
+              } else {
+                setErrorStatus(null);
+              }
               setError(errorMessage(reason));
             }
           }
@@ -108,7 +115,7 @@ export function useGame(code: string, token: string) {
     };
   }, [code, token]);
 
-  return { snapshot, error, live, refresh };
+  return { snapshot, error, errorStatus, live, refresh };
 }
 
 export function useCountdown(snapshot: Snapshot | null, refresh: () => void) {
