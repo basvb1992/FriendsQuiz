@@ -1,0 +1,31 @@
+{
+  "name": "friends-quiz",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "^22.12.0 || >=24.0.0" },
+  "scripts": {
+    "dev": "vite --port 5173 --strictPort",
+    "storage": "azurite-table --location .azurite --silent",
+    "build": "tsc --noEmit && vite build",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@microsoft/signalr": "10.0.0",
+    "qrcode.react": "4.2.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.59.1",
+    "@tailwindcss/vite": "4.2.1",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "azurite": "3.35.0",
+    "tailwindcss": "4.2.1",
+    "typescript": "~5.9.3",
+    "vite": "7.3.6"
+  }
+}

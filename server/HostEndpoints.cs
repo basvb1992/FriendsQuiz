@@ -1,0 +1,138 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.SignalR;
+
+namespace FriendsQuiz;
+
+internal static class HostEndpoints
+{
+    public static void Map(WebApplication app)
+    {
+        var host = app.MapGroup("/api/host").AddEndpointFilter(async (invocation, next) =>
+        {
+            if (!HttpMethods.IsGet(invocation.HttpContext.Request.Method)) RequireSameOriginRequest(invocation.HttpContext);
+            return await next(invocation);
+        });
+
+        host.MapGet("/auth", (HttpContext http, HostAccess access) => Results.Ok(new
+        {
+            authenticated = access.GetOwner(http) is not null,
+            development = access.Development,
+        }));
+        host.MapPost("/login", async (LoginRequest request, HttpContext http, HostAccess access) =>
+        {
+            await access.Login(http, request.Key);
+            return Results.NoContent();
+        }).RequireRateLimiting("create");
+        host.MapPost("/logout", async (HttpContext http) =>
+        {
+            await http.SignOutAsync(HostAccess.Cookie);
+            return Results.NoContent();
+        });
+
+        host.MapGet("/quizzes", async (HttpContext http, HostAccess access, QuizStore store, CancellationToken ct) =>
+            Results.Ok(await store.List(access.RequireOwner(http), ct)));
+        host.MapPost("/quizzes", async (Quiz quiz, HttpContext http, HostAccess access, QuizStore store, CancellationToken ct) =>
+            Results.Ok(await store.Create(access.RequireOwner(http), quiz, ct)));
+        host.MapPut("/quizzes/{id:guid}", async (Guid id, Quiz quiz, HttpContext http, HostAccess access, QuizStore store, CancellationToken ct) =>
+            Results.Ok(await store.Update(access.RequireOwner(http), id, quiz, ct)));
+        host.MapDelete("/quizzes/{id:guid}", async (Guid id, HttpContext http, HostAccess access, QuizStore store, CancellationToken ct) =>
+        {
+            await store.Delete(access.RequireOwner(http), id, ct);
+            return Results.NoContent();
+        });
+        host.MapPost("/quizzes/{id:guid}/duplicate", async (Guid id, HttpContext http, HostAccess access,
+            QuizStore store, CancellationToken ct) =>
+        {
+            var owner = access.RequireOwner(http);
+            var original = (await store.Get(owner, id, ct)).Quiz;
+            var title = original.Title[..Math.Min(59, original.Title.Length)] + " (kopie)";
+            return Results.Ok(await store.Create(owner, original with { Title = title, Draft = true }, ct));
+        });
+        host.MapPost("/quizzes/{id:guid}/play", async (Guid id, HttpContext http, HostAccess access, QuizStore quizzes,
+            GameStore games, CancellationToken ct) =>
+        {
+            var owner = access.RequireOwner(http);
+            var quiz = (await quizzes.Get(owner, id, ct)).Quiz;
+            if (quiz.Draft) throw new GameError(409, "Publiceer de quiz voordat je hem speelt.");
+            var first = quiz.Rounds[0].Questions[0];
+            var hostToken = Tokens.Generate();
+            var screenToken = Tokens.Generate();
+            var game = new Game(first.Text, first.Seconds, first.DoublePoints, first.UnanimityBonus,
+                Tokens.Hash(hostToken), Tokens.Hash(screenToken)) { Owner = owner, Quiz = quiz };
+            var code = await games.Create(game, ct);
+            return Results.Ok(new { code, hostToken, screenToken });
+        }).RequireRateLimiting("create");
+
+        host.MapGet("/sessions", async (HttpContext http, HostAccess access, GameStore store, CancellationToken ct) =>
+            Results.Ok(await store.List(access.RequireOwner(http), ct)));
+        host.MapGet("/sessions/{code}", async (string code, HttpContext http, HostAccess access, GameStore store, CancellationToken ct) =>
+        {
+            var game = await OwnedGame(code, http, access, store, ct);
+            return Results.Ok(new
+            {
+                game.Title, game.FinishedUtc,
+                Leaderboard = game.Leaderboard(),
+                Highlights = game.Recap(),
+                Questions = game.History.Select(question => new { question.Question, question.Total, question.Winners }),
+            });
+        });
+        host.MapPost("/sessions/{code}/access", async (string code, HttpContext http, HostAccess access, GameStore store,
+            IHubContext<GameHub> hub, CancellationToken ct) =>
+        {
+            code = GameStore.NormalizeCode(code);
+            var hostToken = Tokens.Generate();
+            var screenToken = Tokens.Generate();
+            await store.Change(code, game =>
+            {
+                RequireRoomOwner(http, access, game);
+                game.HostHash = Tokens.Hash(hostToken);
+                game.ScreenHash = Tokens.Hash(screenToken);
+            }, ct);
+            await hub.Clients.Group(code).SendAsync("GameChanged", ct);
+            return Results.Ok(new { code, hostToken, screenToken });
+        });
+        host.MapDelete("/sessions/{code}", async (string code, HttpContext http, HostAccess access, GameStore store,
+            IHubContext<GameHub> hub, CancellationToken ct) =>
+        {
+            code = GameStore.NormalizeCode(code);
+            await store.Delete(code, access.RequireOwner(http), ct);
+            await hub.Clients.Group(code).SendAsync("GameChanged", ct);
+            return Results.NoContent();
+        });
+        host.MapGet("/sessions/{code}/csv", async (string code, HttpContext http, HostAccess access, GameStore store,
+            CancellationToken ct) =>
+        {
+            var game = await OwnedGame(code, http, access, store, ct);
+            if (game.FinishedUtc is null) throw new GameError(409, "Rond het spel af om de eindstand te exporteren.");
+            var output = new StringBuilder("rank,player,score\r\n");
+            foreach (var row in game.Leaderboard()) output.Append(row.Rank).Append(',').Append(Csv(row.Name)).Append(',').Append(row.Score).Append("\r\n");
+            return Results.File(Encoding.UTF8.GetBytes(output.ToString()), "text/csv; charset=utf-8",
+                $"friends-quiz-{GameStore.NormalizeCode(code)}.csv");
+        });
+    }
+
+    public static void RequireRoomOwner(HttpContext context, HostAccess access, Game game)
+    {
+        RequireSameOriginRequest(context);
+        if (access.RequireOwner(context) != game.Owner) throw new GameError(404, "Kamer niet gevonden.");
+    }
+
+    private static async Task<Game> OwnedGame(string code, HttpContext http, HostAccess access, GameStore store, CancellationToken ct)
+    {
+        var owner = access.RequireOwner(http);
+        var game = await store.Read(GameStore.NormalizeCode(code), ct);
+        return game.Owner == owner ? game : throw new GameError(404, "Kamer niet gevonden.");
+    }
+
+    private static void RequireSameOriginRequest(HttpContext context)
+    {
+        if (context.Request.Headers["X-FriendsQuiz-Request"] != "1")
+            throw new GameError(403, "Dit verzoek is niet toegestaan.");
+    }
+
+    private static string Csv(string value) =>
+        $"\"{(value.Length > 0 && value[0] is '=' or '+' or '-' or '@' ? "'" : "")}{value.Replace("\"", "\"\"")}\"";
+
+    private sealed record LoginRequest(string? Key);
+}

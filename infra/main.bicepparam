@@ -1,0 +1,6 @@
+using 'main.bicep'
+
+param appName = readEnvironmentVariable('FRIENDSQUIZ_AZURE_APP')
+param hostEntraClientId = readEnvironmentVariable('FRIENDSQUIZ_ENTRA_CLIENT_ID')
+param hostObjectIds = readEnvironmentVariable('FRIENDSQUIZ_HOST_OBJECT_IDS')
+param hostEntraClientSecret = readEnvironmentVariable('FRIENDSQUIZ_ENTRA_CLIENT_SECRET')

@@ -1,0 +1,134 @@
+import { HubConnectionBuilder, HubConnectionState } from '@microsoft/signalr';
+import { useEffect, useRef, useState } from 'react';
+import { ApiError, errorMessage, readRoom, type Game } from './api';
+
+export type Snapshot = { game: Game; observedAt: number };
+
+export function useGame(code: string, token: string) {
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [error, setError] = useState('');
+  const [live, setLive] = useState(false);
+  const refresh = useRef<() => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    let subscribed = false;
+    let reading = false;
+    let refreshRequested = false;
+    const controller = new AbortController();
+    const connection = new HubConnectionBuilder()
+      .withUrl('/live')
+      .withAutomaticReconnect([0, 1_000, 2_000, 4_000])
+      .build();
+
+    async function read() {
+      if (!active) return;
+      if (reading) {
+        refreshRequested = true;
+        return;
+      }
+      reading = true;
+      try {
+        do {
+          refreshRequested = false;
+          try {
+            const game = await readRoom(code, token, controller.signal);
+            if (active) {
+              setSnapshot({ game, observedAt: performance.now() });
+              setError('');
+            }
+          } catch (reason) {
+            if (active) {
+              if (reason instanceof ApiError && [401, 403, 404].includes(reason.status)) setSnapshot(null);
+              setError(errorMessage(reason));
+            }
+          }
+        } while (active && refreshRequested);
+      } finally {
+        reading = false;
+      }
+    }
+
+    function disconnected() {
+      subscribed = false;
+      if (active) setLive(false);
+    }
+
+    async function subscribe() {
+      try {
+        await connection.invoke('Subscribe', code, token);
+        subscribed = connection.state === HubConnectionState.Connected;
+        if (active) setLive(subscribed);
+      } catch {
+        disconnected();
+      }
+      await read();
+    }
+
+    async function reconnect() {
+      if (connection.state === HubConnectionState.Disconnected) {
+        try {
+          await connection.start();
+        } catch {
+          disconnected();
+          return;
+        }
+      }
+      if (active && !subscribed && connection.state === HubConnectionState.Connected) await subscribe();
+    }
+
+    function onVisibilityChange() {
+      if (!document.hidden) void read();
+    }
+
+    refresh.current = read;
+    connection.on('GameChanged', read);
+    connection.onreconnecting(disconnected);
+    connection.onclose(disconnected);
+    connection.onreconnected(subscribe);
+    window.addEventListener('focus', read);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    void read().then(() => { if (active) void reconnect(); });
+    const recovery = window.setInterval(() => {
+      if (!subscribed) {
+        void read();
+        void reconnect();
+      }
+    }, 3_000);
+
+    return () => {
+      active = false;
+      controller.abort();
+      window.removeEventListener('focus', read);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.clearInterval(recovery);
+      refresh.current = async () => {};
+      void connection.stop();
+    };
+  }, [code, token]);
+
+  return { snapshot, error, live, refresh };
+}
+
+export function useCountdown(snapshot: Snapshot | null, refresh: () => void) {
+  const [now, setNow] = useState(() => performance.now());
+  const deadline = snapshot?.game.deadlineUtc;
+  const observedAt = snapshot?.observedAt ?? 0;
+  const serverNow = snapshot?.game.serverNow ?? '';
+  const left = deadline
+    ? Math.max(0, Math.ceil((Date.parse(deadline) - Date.parse(serverNow) - Math.max(0, now - observedAt)) / 1_000))
+    : null;
+
+  useEffect(() => {
+    if (!deadline) return;
+    const timer = window.setInterval(() => setNow(performance.now()), 200);
+    return () => window.clearInterval(timer);
+  }, [deadline]);
+
+  useEffect(() => {
+    if (deadline && left === 0) refresh();
+  }, [deadline, left, refresh]);
+
+  return left;
+}

@@ -1,0 +1,152 @@
+using System.Security.Cryptography;
+using Azure;
+using Azure.Data.Tables;
+
+namespace FriendsQuiz;
+
+internal sealed class GameStore(TableClient table)
+{
+    private const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private const string RowKey = "game";
+    private readonly SemaphoreSlim[] _writeLocks =
+        Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1)).ToArray();
+
+    public static string NormalizeCode(string? code)
+    {
+        var normalized = code?.ToUpperInvariant();
+        if (normalized?.Length != 6 || !normalized.All(Alphabet.Contains))
+            throw new GameError(404, "Kamer niet gevonden.");
+        return normalized;
+    }
+
+    public async Task<string> Create(Game game, CancellationToken ct)
+    {
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            var code = string.Create(6, Alphabet, (span, alphabet) =>
+            {
+                for (var i = 0; i < span.Length; i++)
+                    span[i] = alphabet[RandomNumberGenerator.GetInt32(alphabet.Length)];
+            });
+            try
+            {
+                var entity = new TableEntity(code, RowKey);
+                Serialize(entity, game);
+                await table.AddEntityAsync(entity, ct);
+                return code;
+            }
+            catch (RequestFailedException error) when (error.Status == 409)
+            {
+                // Retry a code collision without replacing the existing room.
+            }
+        }
+        throw new GameError(503, "Er kon geen kamercode worden gemaakt. Probeer het opnieuw.");
+    }
+
+    public async Task<Game> Read(string code, CancellationToken ct) => TablePayload.Read<Game>(await Load(code, ct));
+
+    public async Task Change(string code, Action<Game> change, CancellationToken ct)
+    {
+        // Avoid competing writes inside one process; the ETag also guards against other writers.
+        var gate = _writeLocks[(uint)StringComparer.Ordinal.GetHashCode(code) % _writeLocks.Length];
+        await gate.WaitAsync(ct);
+        try
+        {
+            for (var attempt = 0; ; attempt++)
+            {
+                var entity = await Load(code, ct);
+                var game = TablePayload.Read<Game>(entity);
+                change(game);
+                Serialize(entity, game);
+                try
+                {
+                    await table.UpdateEntityAsync(entity, entity.ETag, TableUpdateMode.Replace, ct);
+                    return;
+                }
+                catch (RequestFailedException error) when (error.Status == 412)
+                {
+                    if (attempt == 4) throw new GameError(503, "De kamer is druk. Probeer het opnieuw.");
+                    await Task.Delay(TimeSpan.FromMilliseconds(20 * (attempt + 1)), ct);
+                }
+            }
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public async Task<SessionSummary[]> List(string owner, CancellationToken ct)
+    {
+        var sessions = new List<SessionSummary>();
+        await foreach (var entity in table.QueryAsync<TableEntity>(
+            TableClient.CreateQueryFilter($"RowKey eq {RowKey} and OwnerKey eq {owner}"),
+            select: ["PartitionKey", "Title", "Phase", "CreatedUtc", "FinishedUtc", "PlayerCount"], cancellationToken: ct))
+        {
+            sessions.Add(new(entity.PartitionKey, entity.GetString("Title") ?? entity.PartitionKey,
+                entity.GetString("Phase") ?? "Lobby", entity.GetDateTimeOffset("CreatedUtc") ?? DateTimeOffset.MinValue,
+                entity.GetDateTimeOffset("FinishedUtc"), entity.GetInt32("PlayerCount") ?? 0));
+        }
+        return sessions.OrderByDescending(item => item.CreatedUtc).ToArray();
+    }
+
+    public async Task Delete(string code, string owner, CancellationToken ct)
+    {
+        var entity = await Load(code, ct);
+        if (entity.GetString("OwnerKey") != owner) throw new GameError(404, "Kamer niet gevonden.");
+        try { await table.DeleteEntityAsync(entity, entity.ETag, ct); }
+        catch (RequestFailedException error) when (error.Status == 412)
+        {
+            throw new GameError(409, "De kamer is gewijzigd. Probeer het opnieuw.");
+        }
+    }
+
+    public async Task PurgeExpired(DateTimeOffset now, CancellationToken ct)
+    {
+        var filter = TableClient.CreateQueryFilter($"RowKey eq {RowKey} and ExpiresUtc le {now}");
+        await foreach (var entity in table.QueryAsync<TableEntity>(filter, select: ["PartitionKey", "RowKey"], cancellationToken: ct))
+        {
+            try { await table.DeleteEntityAsync(entity, entity.ETag, ct); }
+            catch (RequestFailedException error) when (error.Status is 404 or 412)
+            {
+                // The room was removed, or a more recent change extended its retention.
+            }
+        }
+    }
+
+    private async Task<TableEntity> Load(string code, CancellationToken ct)
+    {
+        var entity = await table.GetEntityIfExistsAsync<TableEntity>(code, RowKey, cancellationToken: ct);
+        return entity.HasValue && entity.Value is { } value
+            ? value
+            : throw new GameError(404, "Kamer niet gevonden.");
+    }
+
+    private static void Serialize(TableEntity entity, Game game)
+    {
+        TablePayload.Write(entity, game);
+        entity["OwnerKey"] = game.Owner;
+        entity["Title"] = game.Title;
+        entity["Phase"] = game.Stage.ToString();
+        entity["CreatedUtc"] = game.CreatedUtc;
+        if (game.FinishedUtc is { } finished) entity["FinishedUtc"] = finished;
+        entity["PlayerCount"] = game.Players.Count(player => !player.Removed);
+        entity["ExpiresUtc"] = game.FinishedUtc?.AddDays(90) ?? DateTimeOffset.UtcNow.AddDays(7);
+    }
+}
+
+internal sealed record SessionSummary(string Code, string Title, string Phase, DateTimeOffset CreatedUtc,
+    DateTimeOffset? FinishedUtc, int PlayerCount);
+
+internal sealed class GameRetention(GameStore store, ILogger<GameRetention> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromHours(6));
+        do
+        {
+            try { await store.PurgeExpired(DateTimeOffset.UtcNow, stoppingToken); }
+            catch (RequestFailedException error) { logger.LogError(error, "Unable to purge expired Friends Quiz rooms."); }
+        } while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+}

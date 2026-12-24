@@ -1,0 +1,48 @@
+name: Deploy Friends Quiz
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: friendsquiz-production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: npm ci && npm run build
+      - run: dotnet publish server -c Release -o .artifacts/publish
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          package: .artifacts/publish
+      - name: Smoke test
+        env:
+          AZURE_WEBAPP_URL: ${{ vars.AZURE_WEBAPP_URL }}
+        run: |
+          [[ "$AZURE_WEBAPP_URL" == https://* ]] || { echo "Set AZURE_WEBAPP_URL to the Bicep appUrl output"; exit 1; }
+          curl --retry 8 --retry-all-errors --fail --silent --show-error "${AZURE_WEBAPP_URL%/}/health"
+          curl --fail --silent --show-error "${AZURE_WEBAPP_URL%/}/" | grep -q '<title>Friends Quiz</title>'
