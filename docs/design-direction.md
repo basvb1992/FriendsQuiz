@@ -34,7 +34,8 @@ videos were updated to match the current build, without the new visual identity.
 18. [Decisions that need the owner](#18-decisions-that-need-the-owner)
 19. [Disagreements and how they were settled](#19-disagreements-and-how-they-were-settled)
 20. [Success metrics](#20-success-metrics)
-21. [How this was produced](#how-this-was-produced)
+21. [UX review of the built product](#21-ux-review-of-the-built-product)
+22. [How this was produced](#how-this-was-produced)
 
 ## 1. Verdict: why Roundmates looks generic today
 
@@ -453,7 +454,8 @@ Wave tags are explained in [Waves](#17-waves).
 - **Editor [W2]:** sticky publish bar. Stepper later.
 - **Sign-in [W3]:** lead with account, invitation and request. "Quizmastersleutel" becomes
   "Je toegangscode" under a "Beheerder" disclosure. A friendly waiting and status state
-  replaces the error string after a request.
+  replaces the error string after a request. *Built: the account form leads (button
+  "Aanmelden"); invitation code, request form and "Ik ben de beheerder" are collapsed below it.*
 
 **Admin console [W1]:** tokens and focus only.
 
@@ -594,6 +596,9 @@ after they are validated.
 | **W3 Finale and promo** | Finale podium and rank movement, promo rebuild, request-access flow and sign-in rework, share card, Klassiek re-expression. |
 | **W4 Later** | Matekaart (pairwise agreement), "Gok de groep" (guess how many pick yours), sound logo. |
 
+**Status:** W1, W2 and W3 are built, except the share card and the full Klassiek
+re-expression. Section 21 records the UX review that followed.
+
 Any change to scoring (for example "Gok de groep") or a share-card generator is a
 separate milestone, not part of W1.
 
@@ -606,9 +611,10 @@ separate milestone, not part of W1.
 2. **Wave 1:** approved and built. Built: tokens, self-hosted fonts (Bricolage Grotesque and
    Atkinson Hyperlegible), the mark and icon set, the manifest, the slim phone header and the
    utility sheet, the kept pick with a check mark, the chrome-free TV stage with the corner
-   QR and the host cockpit with the "⋯" sheet. **Not built in wave 1:** the "Straks: …"
-   preview of the next question (the server's game view has no next-question preview), the
-   reveal faces and Buitenbeentje (W2), rank movement (W3) and the promo restyle (W3).
+   QR and the host cockpit with the "⋯" sheet. Waves 2 and 3 were built afterwards (section
+   21): the reveal faces and Buitenbeentje, rank movement, a basic "Straks: …" line that
+   shows only the round name (the game view still has no next-question preview), the
+   finale, the mini-game screens and the promo rebuild.
    The TV "light stage" is a local key or `?stage=light`, not a saved room setting.
 3. **Google Cast registration (US$5):** approved, but it needs the owner's Google account. The
    receiver and sender are built and tested only against a simulated framework; see
@@ -652,6 +658,64 @@ per day for 14 days, per-quizmaster sessions and last-active, and request counts
 | Promo to request click-through and link-preview shares | No. It needs cookieless counters. |
 
 Set no targets until a pilot baseline exists.
+
+## 21. UX review of the built product
+
+After waves 1 to 3 the product was reviewed end to end with a scripted harness: eight
+simulated players, a five-question prepared quiz with open voting, the Feest, Nacht,
+Klassiek and Contrast themes, phone (390×844) and TV (1600×900) viewports, plus the join
+page, TV setup, sign-in, library, editor, administrator console and `/ontdek/`. The
+harness reads computed styles for touch targets (at least 44 px), text size (phone at
+least 12 px, TV at least 2vh), contrast, horizontal overflow and accessible names, and
+the screenshots were checked by eye. This is simulation, not a test with real users on
+real devices.
+
+### Build order (importance)
+
+1. Reveal faces, the named lone pick and "Jij vs groep" (the signature moment).
+2. Leaderboard ties, rank movement, your own row, "Straks".
+3. Finale: "Jouw avond" and the podium with shared steps.
+4. Mini-game screens, evening overview and answer history.
+5. Editor publish bar and the administrator console.
+6. Sign-in rework and the request flow.
+7. Promo rebuild at `/ontdek/` (with a server fallback route so deep links work).
+8. Polish: emoji replaced by the icon set, wording.
+
+### Fixed after the review
+
+| Finding | Fix |
+| --- | --- |
+| Crowns on every tied leader made the leaderboard noisy. | A crown only appears for rank 1 with points and at most three people sharing it; the podium crowns are not repeated in the list below it. |
+| Phone scoring chips overflowed the width. | The chips wrap. |
+| The TV recap sat top-left and was small. | Centred, larger counts and headline. |
+| Summaries, brand link and QR link were under 44 px high. | Minimum 44 px (2.75rem), with a zero-specificity default for `details > summary`. |
+| Text of 11 to 12 px on phone and under 2vh on TV (`Jij` tag, podium note, admin bar labels). | Raised to 12 px and 2.2vh. |
+| Four people tied for first stacked into a tall column on the phone podium. | Two-column grid from three people. |
+| "pogingen afgerond" in the mini-game and history views was unclear. | "X van Y spelers hebben het spel uitgespeeld". |
+| The empty library said "Nog geen avonden gespeeld" above the template chooser. | "Nog geen quizzen." |
+| The administrator chart showed 14 empty bars with no explanation. | A short empty-state line and compact bars. |
+
+### Deferred (known limits)
+
+- No "sensitive question" flag, so the named lone pick relies on the host's judgment and
+  the cap of two per player per evening. Anonymous rooms never show it.
+- Anonymous quizzes clear the votes, so the "Jij vs groep" card has no group detail there.
+- "Straks" shows only the round name, because the game view has no next-question preview.
+- The answer review and the history have no "your pick vs the group" and no avatars: the
+  recap does not carry a per-player vote.
+- The editor: Enter in any text field triggers **Publiceren**, and **Concept opslaan** on a
+  published quiz turns it into a draft that cannot be played until it is published again.
+  The answer-style and reveal-style pickers are still native selects.
+- The TV setup form (`?tv=1`) is sized for a desktop, not for reading from a sofa.
+- Some summaries (`.mini-help`, `.eve-more`, the scoring "?") show no disclosure triangle.
+- Klassiek is only partly re-expressed; the share card is not built.
+- Chromecast has only been tested against a simulated Cast framework, not on real hardware.
+- Not checked: screen readers, real phones and TVs, slow networks, a live pilot.
+
+Harness readings that were not defects: accessible names on closed `<details>` (the
+content is not rendered), contrast readings taken mid-transition, the sticky "Meedoen"
+button covering the privacy summary until the page scrolls, and 0 of 0 players in a mini-game
+the harness never plays.
 
 ## How this was produced
 

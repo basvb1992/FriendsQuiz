@@ -6,8 +6,10 @@ implemented features from checks and work still to do.
 For the original brief, game/marketing assessment, and prioritized milestones,
 see [BEOORDELING.md](BEOORDELING.md). The agreed visual identity, themes, TV layout
 and phased redesign (waves W1–W4) are in
-[docs/design-direction.md](docs/design-direction.md). **Wave 1 is built** (tokens, fonts,
-mark, phone screens, the 16:9 TV stage and the host cockpit); waves 2 to 4 are not.
+[docs/design-direction.md](docs/design-direction.md). **Waves 1 to 3 are built** (tokens,
+fonts, mark, phone screens, the 16:9 TV stage, the host cockpit, the reveal and finale
+moments, the mini-game screens, the editor and administrator surfaces, the sign-in and the
+promo rebuild) and were followed by a UX review; wave 4 is not.
 
 ## Available now
 
@@ -206,7 +208,7 @@ Goal: more reasons to replay, while keeping the simple majority rule central.
 | Team play improvements (team names, per-team recaps, tie-break rounds) | M | Verified by the ten-profile rehearsal. |
 | Photo and audio rounds with host-supplied, permission-checked media | M | Playback verified on iOS, Android and TV; no timer coupling. |
 | Optional AI-assisted question drafting for hosts | L, **Owner** | Only if privacy, cost and quality review pass; hosts always review output. |
-| Visual identity redesign, waves W1–W4 ([design direction](docs/design-direction.md)) | L, **Owner** | **W1 is built** (TV stage, tokens, fonts, mark, phone screens and host cockpit). W2 (reveal faces, Buitenbeentje, minigame screens), W3 (finale, promo rebuild, Klassiek) and W4 are open; each wave passes the doc's accessibility and Playwright criteria. |
+| Visual identity redesign, waves W1–W4 ([design direction](docs/design-direction.md)) | L, **Owner** | **W1 to W3 are built and reviewed** (see section 21 of the doc for the UX review, what it fixed and what is deferred). W4 (Matekaart, "Gok de groep", sound logo) and the full Klassiek re-expression, a share card and the deferred review items are open; each wave passes the doc's accessibility and Playwright criteria. |
 | Custom domain `roundmates.nl` (about EUR 10.93/year, approved) | S, **Owner** | Needs the owner's contact details for registration; then DNS, hostname binding, managed certificate, Entra redirect URI. Steps in the README. |
 
 ## Suggested first releases
