@@ -1,4 +1,4 @@
-# Friends Quiz: product- en spelbeoordeling
+# Roundmates: product- en spelbeoordeling
 
 Datum: 26 december 2026. Beoordeeld tegen de oorspronkelijke opdracht
 `friends-quiz.prompt.md`, de huidige broncode, documentatie en bestaande tests.
@@ -7,7 +7,7 @@ apparaten, gebruikssituaties of beveiligingsrisico's zijn getest.
 
 ## Conclusie
 
-Friends Quiz is geschikt voor een begeleide, besloten pilot: de kern is een
+Roundmates is geschikt voor een begeleide, besloten pilot: de kern is een
 persoonlijke quiz waarin vrienden op hun telefoon stemmen en de quizmaster de
 show regisseert. De feestelijke stijl en de nieuwjaarsvoorbeelden blijven
 bruikbaar, maar de propositie kan ook verjaardagen en andere vriendenavonden

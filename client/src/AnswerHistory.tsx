@@ -9,8 +9,10 @@ export function AnswerHistory({ questions, finished = false }: { questions: Answ
       'Only revealed results. Anonymous votes stay anonymous.')}</p>
     {questions.map(question => <details className="mt-4" key={question.number}>
       <summary>{question.number}. {question.question}</summary>
-      <p>{tr('Ontvangen antwoorden', 'Answers received')}: {question.total}</p>
-      <p>{question.mode === 'trivia' ? tr('Juist antwoord', 'Correct answer') : tr('Winnaar', 'Winner')}: {question.winners.join(' & ') || tr('Geen winnaar', 'No winner')}</p>
+      {question.miniGame ? <p>{question.miniGame.completed}/{question.miniGame.participants} {
+        tr('pogingen afgerond', 'attempts finished')} · {question.miniGame.points} {tr('punten verdiend', 'points earned')}</p>
+        : <><p>{tr('Ontvangen antwoorden', 'Answers received')}: {question.total}</p>
+          <p>{question.mode === 'trivia' ? tr('Juist antwoord', 'Correct answer') : tr('Winnaar', 'Winner')}: {question.winners.join(' & ') || tr('Geen winnaar', 'No winner')}</p></>}
       {question.correctOrder && <ol className="list-decimal pl-6">{question.correctOrder.map((answer, index) =>
         <li key={index}>{answer}</li>)}</ol>}
       {question.correctCount !== null && <p>{tr('Juiste volgordes', 'Correct orders')}: {question.correctCount}</p>}

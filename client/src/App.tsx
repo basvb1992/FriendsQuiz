@@ -1,6 +1,6 @@
 import { QRCodeSVG } from 'qrcode.react';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, chooseTeam, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, joinRoom, readRoom, suggestInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
+import { ApiError, chooseTeam, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, joinRoom, playMiniGame, readRoom, suggestInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
 import { useCountdown, useGame } from './useGame';
 import { HostDashboard } from './HostDashboard';
 import { avatars, english, switchLanguage, tr } from './language';
@@ -9,6 +9,7 @@ import { EveningOverview, TeamScores, highlightLabel } from './EveningOverview';
 import { AnswerHistory } from './AnswerHistory';
 import { ProfilePhoto } from './ProfilePhoto';
 import { Promotion } from './promotion';
+import { MiniGameRound } from './MiniGameRound';
 
 const paths = (code: string) => new URL(`/?room=${encodeURIComponent(code)}`, location.origin).href;
 const tokenKey = (role: Role, code: string) => `friendsquiz:${role}:${code}`;
@@ -49,7 +50,7 @@ export function App() {
 function Shell({ children, screen = false, theme = 'party' }: { children: ReactNode; screen?: boolean; theme?: Game['theme'] }) {
   return <main className={screen ? 'shell screen' : 'shell'} data-theme={theme}>
     <header className="brand">
-      <a href="/" aria-label={tr('Friends Quiz startpagina', 'Friends Quiz home')}>FRIENDS<span>QUIZ</span></a>
+      <a href="/" aria-label={tr('Roundmates startpagina', 'Roundmates home')}>ROUND<span>MATES</span></a>
       {!screen && <a className="brand-guide" href="/#deelnemers">{tr('Uitleg voor deelnemers', 'Player guide')}</a>}
       <button className="locale-toggle" type="button" onClick={switchLanguage}
         aria-label={tr('Switch to English', 'Naar Nederlands')}>{english ? 'NL' : 'EN'}</button>
@@ -277,6 +278,9 @@ function Room({ role, code }: { role: Role; code: string }) {
               onClearError={() => setActionError('')} />
           : game.phase === 'Highlights' ? <Recap game={game} observedAt={snapshot?.observedAt ?? 0} />
             : game.phase === 'GameFinished' || game.phase === 'Leaderboard' ? <FinalStandings game={game} />
+              : game.questionMode === 'minigame' ? <MiniGameRound key={game.questionNumber} game={game}
+                observedAt={snapshot?.observedAt ?? 0} remaining={remaining} busy={busy || Boolean(error)}
+                onRefresh={reload} onPlay={action => act(() => playMiniGame(code, token, action))} />
               : <Round key={game.questionNumber} game={game} role={role} remaining={remaining} busy={busy || Boolean(error)}
           onVote={(id, joker) => void act(() => voteInRoom(code, token, id, joker))} />}
       {game.answerHistory && <AnswerHistory questions={game.answerHistory} finished={gameEnded} />}
@@ -296,7 +300,9 @@ function Room({ role, code }: { role: Role; code: string }) {
                   'Not everyone has submitted an answer. Close submissions now?'))) return;
               void act(() => controlRoom(code, token, action));
             }}>
-            {action === 'start' && game.prepared ? tr('Start quiz', 'Start quiz')
+            {action === 'close' && game.questionMode === 'minigame' ? tr('Spel sluiten', 'Close game')
+              : action === 'open' && game.questionMode === 'minigame' ? tr('Open minigame', 'Open mini-game')
+              : action === 'start' && game.prepared ? tr('Start quiz', 'Start quiz')
               : label}
           </button>)}
         {screenToken && <a className="button" href={`/?screen=${code}#${screenToken}`} target="_blank" rel="noreferrer">

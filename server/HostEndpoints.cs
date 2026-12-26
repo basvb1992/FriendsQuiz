@@ -21,6 +21,11 @@ internal static class HostEndpoints
             administrator = access.GetAdministrator(http) is not null,
             invitationEmail = email.Enabled && access.GetAdministrator(http) is not null,
         }));
+        host.MapGet("/minigames", (HttpContext http, HostAccess access) =>
+        {
+            access.RequireOwner(http);
+            return Results.Ok(MiniGames.Library);
+        });
         host.MapPut("/appearance", async (Appearance settings, HttpContext http, HostAccess access,
             AppearanceStore store, CancellationToken ct) =>
         {
@@ -117,7 +122,7 @@ internal static class HostEndpoints
         {
             var owner = access.RequireOwner(http);
             if (template.Version != 1 || template.Quiz is not { } quiz)
-                throw new GameError(400, "Kies een geldig Friends Quiz-sjabloon.");
+                throw new GameError(400, "Kies een geldig Roundmates-sjabloon.");
             return Results.Ok(await store.Create(owner, quiz with { Draft = true }, ct));
         });
         host.MapPut("/quizzes/{id:guid}", async (Guid id, Quiz quiz, HttpContext http, HostAccess access, QuizStore store, CancellationToken ct) =>
@@ -214,7 +219,7 @@ internal static class HostEndpoints
             var output = new StringBuilder("rank,player,score\r\n");
             foreach (var row in game.Leaderboard()) output.Append(row.Rank).Append(',').Append(Csv(row.Name)).Append(',').Append(row.Score).Append("\r\n");
             return Results.File(Encoding.UTF8.GetBytes(output.ToString()), "text/csv; charset=utf-8",
-                $"friends-quiz-{GameStore.NormalizeCode(code)}.csv");
+                $"roundmates-{GameStore.NormalizeCode(code)}.csv");
         });
     }
 

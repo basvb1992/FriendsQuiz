@@ -9,7 +9,7 @@ internal sealed record QuizRound(string Name, string Description, int Multiplier
 
 internal sealed record QuizQuestion(string Text, int Seconds, bool DoublePoints, bool UnanimityBonus,
     string[] Answers, string[] ExcludedNames, string Mode = "majority", string? CorrectAnswer = null,
-    bool SpeedBonus = false, QuestionMedia? Media = null);
+    bool SpeedBonus = false, QuestionMedia? Media = null, string? MiniGame = null);
 
 internal sealed record QuestionMedia(string Kind, string Url, string Description);
 
@@ -93,8 +93,17 @@ internal static class QuizRules
             throw new GameError(400, "Voeg 2 tot 12 antwoorden toe, of gebruik spelersnamen.");
         if (question.ExcludedNames is not { Length: <= 50 })
             throw new GameError(400, "Je kunt maximaal 50 spelersnamen uitsluiten.");
-        if (question.Mode is not ("majority" or "poll" or "trivia" or "open" or "ranking"))
+        if (question.Mode is not ("majority" or "poll" or "trivia" or "open" or "ranking" or "minigame"))
             throw new GameError(400, "Kies een geldig vraagtype.");
+        if (question.Mode == "minigame")
+        {
+            if (question.Seconds < MiniGames.Definition(question.MiniGame).MinimumSeconds)
+                throw new GameError(400, "Geef deze minigame minstens vijftien seconden.");
+            if (question.Answers.Length != 0 || question.ExcludedNames.Length != 0 || question.CorrectAnswer is not null ||
+                question.Media is not null || question.UnanimityBonus || question.SpeedBonus)
+                throw new GameError(400, "Gebruik de minigame zonder vraagantwoorden, media of vraagbonussen.");
+        }
+        else if (question.MiniGame is not null) throw new GameError(400, "Een minigame hoort bij het minigame-type.");
         var answers = question.Answers.Where(answer => !string.IsNullOrWhiteSpace(answer))
             .Select(answer => Text(answer, 50, "Gebruik maximaal 50 tekens per antwoord.")).ToArray();
         if (!draft && answers.Length == 1) throw new GameError(400, "Voeg 2 tot 12 antwoorden toe, of gebruik spelersnamen.");
@@ -117,7 +126,7 @@ internal static class QuizRules
             Answers = answers,
             CorrectAnswer = question.Mode == "trivia" ? correct : null,
             SpeedBonus = question.Mode == "trivia" && question.SpeedBonus,
-            UnanimityBonus = question.Mode != "ranking" && question.UnanimityBonus,
+            UnanimityBonus = question.Mode is not ("ranking" or "minigame") && question.UnanimityBonus,
             Media = ValidateMedia(question.Media, draft),
             ExcludedNames = question.ExcludedNames.Where(name => !string.IsNullOrWhiteSpace(name))
                 .Select(PlayerName)

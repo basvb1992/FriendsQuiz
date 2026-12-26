@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Friends Quiz",
-  "short_name": "Friends Quiz",
+  "name": "Roundmates",
+  "short_name": "Roundmates",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

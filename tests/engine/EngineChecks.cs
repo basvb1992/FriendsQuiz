@@ -1,0 +1,112 @@
+using System.Text.Json;
+using FriendsQuiz;
+
+var now = DateTimeOffset.Parse("2026-01-01T12:00:00Z");
+var host = new Viewer(Audience.Host);
+
+(Game Game, Viewer Player) Room(string id, bool joker = false)
+{
+    var game = new Game("test", 120, false, false, "host", "screen")
+    {
+        Quiz = QuizRules.Validate(new("Engine rehearsal", "party", false, true, false, false,
+            [new("Round", "", 2, [new("Mini", 120, true, false, [], [], "minigame", MiniGame: id)])], Jokers: joker)),
+    };
+    var player = Guid.NewGuid();
+    game.Join(new(player, "Anna", Tokens.Hash("anna")));
+    game.Join(new(Guid.NewGuid(), "Bram", Tokens.Hash("bram")));
+    game.Control(host, "start", now);
+    game.Control(host, "open", now);
+    game.PlayMiniGame(new(Audience.Player, player), new(1, 0, "start", Joker: joker), now);
+    return (game, new(Audience.Player, player));
+}
+
+void Check(bool condition, string message)
+{
+    if (!condition) throw new InvalidOperationException(message);
+}
+
+void Reject(int status, Action action)
+{
+    try { action(); }
+    catch (GameError error) when (error.Status == status) { return; }
+    throw new InvalidOperationException($"Expected rejection {status}.");
+}
+
+var clock = Room("clock", true);
+clock.Game.Control(host, "pause", now.AddSeconds(3));
+var restored = JsonSerializer.Deserialize<Game>(JsonSerializer.Serialize(clock.Game))!;
+Reject(409, () => restored.PlayMiniGame(clock.Player, new(1, 1, "tap"), now.AddSeconds(5)));
+restored.Control(host, "resume", now.AddSeconds(13));
+restored.PlayMiniGame(clock.Player, new(1, 1, "tap"), now.AddSeconds(17));
+Reject(409, () => restored.PlayMiniGame(clock.Player, new(1, 1, "tap"), now.AddSeconds(17)));
+restored.Control(host, "close", now.AddSeconds(18));
+restored.Control(host, "reveal", now.AddSeconds(18));
+Check(restored.Scores[clock.Player.PlayerId!.Value] == 24, "Stopwatch pause should preserve seven active seconds and award 3×2×2×2.");
+Reject(409, () => restored.Control(host, "reveal", now.AddSeconds(19)));
+Check(restored.Scores[clock.Player.PlayerId.Value] == 24, "Reveal must not award twice.");
+Check(restored.History.Single().Answers!.MiniGame!.Points == 24, "Mini-game recap must retain actual awards.");
+Check(restored.EveningOverview().Votes == 0, "Mini-game attempts must not fabricate votes.");
+
+var capped = Room("clock");
+capped.Game.Control(host, "pause", now.AddSeconds(1));
+var pausedCopy = JsonSerializer.Deserialize<Game>(JsonSerializer.Serialize(capped.Game))!;
+Check(pausedCopy.View("ABCDEF", capped.Player, now.AddSeconds(299)).Phase == "Paused", "Pause before hard deadline.");
+Check(pausedCopy.View("ABCDEF", capped.Player, now.AddSeconds(300)).Phase == "VotingClosed", "Pause must close at exactly five minutes.");
+Reject(409, () => pausedCopy.Control(host, "resume", now.AddSeconds(300)));
+Reject(409, () => pausedCopy.PlayMiniGame(capped.Player, new(1, 1, "tap"), now.AddSeconds(300)));
+pausedCopy.Control(host, "reveal", now.AddSeconds(300));
+Check(pausedCopy.Scores.Count == 0, "Unfinished stopwatch must not score.");
+
+var resumed = Room("banana");
+resumed.Game.Control(host, "pause", now.AddSeconds(1));
+resumed.Game.Control(host, "resume", now.AddSeconds(290));
+Check(resumed.Game.DeadlineUtc == now.AddSeconds(300), "Resume must clamp the active deadline to the wall-clock cap.");
+Check(resumed.Game.View("ABCDEF", resumed.Player, now.AddSeconds(300)).Phase == "VotingClosed", "Resumed round must also close at the hard cap.");
+
+var memory = Room("parade");
+var identity = memory.Player.PlayerId!.Value;
+var attempt = memory.Game.MiniAttempts[identity];
+Check(MiniGames.View("parade", attempt, now.AddSeconds(4), true).Sequence is { Length: 6 }, "Memory sequence must be visible during study.");
+Check(MiniGames.View("parade", attempt, now.AddSeconds(5), true).Sequence is null, "Memory sequence must disappear at five seconds.");
+Reject(409, () => memory.Game.PlayMiniGame(memory.Player, new(1, 1, "choose", attempt.Solutions[0]), now.AddSeconds(4)));
+for (var i = 0; i < 2; i++)
+    memory.Game.PlayMiniGame(memory.Player, new(1, i + 1, "choose", attempt.Solutions[i]), now.AddSeconds(6 + i));
+memory.Game.Control(host, "close", now.AddSeconds(8));
+memory.Game.Control(host, "reveal", now.AddSeconds(8));
+Check(memory.Game.Scores[identity] == 4, "Two of six correct should award one base point with question and round multipliers.");
+
+var boundaries = Room("sandwich");
+var late = Guid.NewGuid();
+boundaries.Game.Join(new(late, "Late", Tokens.Hash("late")));
+Reject(409, () => boundaries.Game.PlayMiniGame(new(Audience.Player, late), new(1, 0, "start"), now.AddSeconds(1)));
+Reject(403, () => boundaries.Game.PlayMiniGame(new(Audience.Screen), new(1, 0, "start"), now));
+Reject(409, () => boundaries.Game.PlayMiniGame(boundaries.Player, new(2, 1, "choose", 0), now));
+Reject(409, () => boundaries.Game.Vote(boundaries.Player, Guid.NewGuid(), null, now, false));
+var spectator = boundaries.Game.View("ABCDEF", new(Audience.Screen), now).MiniGame!;
+Check(spectator.Stage == "watch" && spectator.Sequence is null && spectator.Tiles is null && spectator.Correct == 0, "Spectators must not see private attempts.");
+boundaries.Game.Control(host, "finish", now.AddSeconds(1));
+Check(boundaries.Game.Scores.Count == 0 && boundaries.Game.History.Count == 0, "Finishing the quiz must discard an unrevealed attempt.");
+
+foreach (var id in new[] { "color", "odd", "mole", "sandwich" })
+{
+    var definition = MiniGames.Definition(id);
+    var perfect = MiniGames.Start(id, now);
+    for (var i = 0; i < definition.Goal; i++)
+        MiniGames.Play(id, perfect, new(1, perfect.Step, "choose", perfect.Solutions[i]), now.AddSeconds(i));
+    Check(perfect.Done && perfect.Points == 3, $"Perfect {id} should score three base points.");
+    var wrong = MiniGames.Start(id, now);
+    for (var i = 0; i < definition.Goal; i++)
+        MiniGames.Play(id, wrong, new(1, wrong.Step, "choose", (wrong.Solutions[i] + 1) % (id == "color" ? 4 : id == "sandwich" ? 10 : 9)), now.AddSeconds(i));
+    Check(wrong.Done && wrong.Points == 0, $"Wrong {id} should score zero.");
+}
+
+var socks = MiniGames.Start("socks", now);
+var first = 0;
+var different = Array.FindIndex(socks.Board, value => value != socks.Board[first]);
+MiniGames.Play("socks", socks, new(1, socks.Step, "choose", first), now);
+MiniGames.Play("socks", socks, new(1, socks.Step, "choose", different), now);
+Check(MiniGames.View("socks", socks, now.AddMilliseconds(1199), true).Stage == "cover", "Mismatch must stay visible briefly.");
+Reject(409, () => MiniGames.Play("socks", socks, new(1, socks.Step, "choose", 1), now.AddMilliseconds(1199)));
+Check(MiniGames.View("socks", socks, now.AddMilliseconds(1200), true).Tiles!.All(value => value == -1), "Unmatched cards must hide after cooldown.");
+
+Console.WriteLine("Engine checks passed: pause/restart, five-minute cap, exact scoring, replay, privacy, partial awards and pair cooldown.");

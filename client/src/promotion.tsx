@@ -15,7 +15,7 @@ export function Promotion() {
     const url = new URL('/', location.origin).href;
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'Friends Quiz', text: tr('Dit wordt onze volgende quizavond!', 'Our next quiz night starts here!'), url });
+        await navigator.share({ title: 'Roundmates', text: tr('Dit wordt onze volgende quizavond!', 'Our next quiz night starts here!'), url });
         setShareStatus(tr('De deelactie is afgerond.', 'Sharing is complete.'));
       } else {
         await navigator.clipboard.writeText(url);
@@ -74,7 +74,7 @@ export function Promotion() {
   return <div className="promo">
     <a className="promo-skip" href="#inhoud">{tr('Naar de inhoud', 'Skip to content')}</a>
     <header className="promo-header">
-      <a className="promo-logo" href="/ontdek/" aria-label="Friends Quiz"><span aria-hidden="true">FQ</span>FRIENDS QUIZ</a>
+      <a className="promo-logo" href="/ontdek/" aria-label="Roundmates"><span aria-hidden="true">RM</span>ROUNDMATES</a>
       <nav aria-label={tr('Hoofdnavigatie', 'Main navigation')}>
         <a className="promo-nav-detail" href="#zo-werkt-het">{tr('Zo werkt het', 'How it works')}</a>
         <a className="promo-nav-detail" href="#demo">{tr('Bekijk de demo', 'Watch the demo')}</a>
@@ -85,10 +85,10 @@ export function Promotion() {
     <main id="inhoud">
       <section className="promo-hero promo-wrap">
         <div className="promo-hero-copy">
-          <p className="promo-kicker">{tr('Een quiz over jullie.', 'A quiz about you.')}</p>
+          <p className="promo-kicker">{tr('Roundmates. De partyquiz over jullie.', 'Roundmates. The party quiz about your people.')}</p>
           <h1>{tr('Wie kent jullie', 'Who knows you')} <em>{tr('écht?', 'best?')}</em></h1>
-          <p className="promo-lead">{tr('Een quiz die niet alleen vraagt wat je weet, maar wie jullie zijn. Stem op je telefoon, ontdek wat de groep kiest en vier samen de finale.',
-            'A quiz that asks not just what you know, but who you are together. Vote on your phone, discover what the group thinks and celebrate the finale.')}</p>
+          <p className="promo-lead">{tr('Een quiz die niet alleen vraagt wat je weet, maar wie jullie zijn. Stem op je telefoon, lach om korte minigames en vier samen de finale.',
+            'A quiz that asks not just what you know, but who you are together. Vote on your phone, laugh over quick mini-games and celebrate the finale.')}</p>
           <div className="promo-actions">
             <a className="promo-button promo-primary" href={join}>{tr('Ik doe mee', 'Join a game')} <span aria-hidden="true">→</span></a>
             <a className="promo-button" href="#demo">{tr('Eerst even kijken', 'See it in action')}</a>
@@ -97,7 +97,7 @@ export function Promotion() {
           <p className="promo-small">{tr('Voor 2 tot 50 deelnemers. Een quizmaster houdt de regie.', 'For 2 to 50 players. A quizmaster runs the show.')}</p>
         </div>
         <div className="promo-showcase">
-          <figure className="promo-product"><img src="/promo/quiz-night.png" alt={tr('Echte Friends Quiz-uitslag met fictieve deelnemers Sam, Noor en Alex', 'Real Friends Quiz results with fictional players Sam, Noor and Alex')} width={1280} height={900} fetchPriority="high" />
+          <figure className="promo-product"><img src="/promo/quiz-night.png" alt={tr('Echte Roundmates-uitslag met fictieve deelnemers Sam, Noor en Alex', 'Real Roundmates results with fictional players Sam, Noor and Alex')} width={1280} height={900} fetchPriority="high" />
             <figcaption>{tr('De onthulling: soms kent de hele groep het antwoord al.', 'The reveal: sometimes the whole group already knows.')}</figcaption></figure>
         </div>
       </section>
@@ -144,8 +144,8 @@ export function Promotion() {
       <section className="promo-types" aria-labelledby="types">
         <div className="promo-wrap promo-section"><p className="promo-kicker">{tr('Geen avond is hetzelfde', 'No two nights are the same')}</p><h2 id="types">{tr('Vier manieren om elkaar te verrassen.', 'Four ways to surprise each other.')}</h2>
           <div className="promo-type-grid">{questions.map(([label, title, text]) => <article key={label}><span className="promo-pill">{label}</span><h3>{title}</h3><p>{text}</p></article>)}</div>
-          <p className="promo-small">{tr('Maak het persoonlijk met herinneringsfoto’s, eigen media, teams, een joker of een bonusronde. De quizmaster bepaalt wat bij jullie groep past.',
-            'Make it personal with memory photos, your own media, teams, a joker or a bonus round. The quizmaster chooses what suits your group.')}</p>
+          <p className="promo-small">{tr('Maak het persoonlijk met herinneringsfoto’s, eigen media, teams, een joker of een bonusronde. Wissel vragen af met tien minigames: van banaanreflex tot sokkenchaos en een feestdoolhof. De quizmaster kiest waar ze komen; de punten tellen mee. Spellen duren standaard 30 tot 90 seconden, nooit langer dan vijf minuten inclusief pauzes.',
+            'Make it personal with memory photos, your own media, teams, a joker or a bonus round. Mix questions with ten mini-games: from banana reflex to lost socks and a party maze. The quizmaster chooses their placement; points count toward the quiz. Games default to 30–90 seconds, never more than five minutes including pauses.')}</p>
         </div>
       </section>
       <section className="promo-section promo-wrap promo-guide" id="deelnemers" aria-labelledby="guide-title">
@@ -161,6 +161,6 @@ export function Promotion() {
         <div className="promo-wrap"><p className="promo-kicker">{tr('Al een code gekregen?', 'Already have a code?')}</p><h2>{tr('Schuif aan.', 'Pull up a chair.')}</h2><div className="promo-actions"><a className="promo-button promo-primary" href={join}>{tr('Meedoen met een quiz', 'Join a quiz')} →</a><a className="promo-button" href={login}>{tr('Inloggen als quizmaster', 'Sign in as quizmaster')}</a></div><p className="promo-small">{tr('Quizmastertoegang op uitnodiging. Geen account nodig voor deelnemers.', 'Quizmaster access by invitation. No account needed for players.')}</p></div>
       </section>
     </main>
-    <footer className="promo-footer promo-wrap"><a className="promo-logo" href="/">FRIENDS QUIZ</a><p>{tr('Een goede reden om weer af te spreken.', 'A good reason to get together again.')}</p><a href="#deelnemers">{tr('Uitleg & privacy', 'Guide & privacy')}</a><a href={`${login}&invite=1`}>{tr('Quizmaster uitnodigen', 'Invite a quizmaster')}</a><a href={join}>{tr('Meedoen', 'Join')} ↗</a></footer>
+    <footer className="promo-footer promo-wrap"><a className="promo-logo" href="/">ROUNDMATES</a><p>{tr('Een goede reden om weer af te spreken.', 'A good reason to get together again.')}</p><a href="#deelnemers">{tr('Uitleg & privacy', 'Guide & privacy')}</a><a href={`${login}&invite=1`}>{tr('Quizmaster uitnodigen', 'Invite a quizmaster')}</a><a href={join}>{tr('Meedoen', 'Join')} ↗</a></footer>
   </div>;
 }

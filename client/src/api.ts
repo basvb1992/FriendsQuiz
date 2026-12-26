@@ -12,13 +12,29 @@ export type Standing = { playerId: string; name: string; score: number; rank: nu
 export type TeamStanding = Omit<Standing, 'playerId'>;
 export type EveningStats = { players: number; questions: number; votes: number; points: number; jokers: number };
 export type Highlight = { key: string; value: string; count: number };
-export type QuestionMode = 'majority' | 'poll' | 'trivia' | 'open' | 'ranking';
+export type QuestionMode = 'majority' | 'poll' | 'trivia' | 'open' | 'ranking' | 'minigame';
+export type MiniGameDefinition = {
+  id: string; name: string; englishName: string; description: string; englishDescription: string;
+  seconds: number; difficulty: 'easy' | 'medium' | 'hard'; goal: number; minimumSeconds: number;
+};
+export type MiniGameResult = { participants: number; completed: number; points: number };
+export type MiniGameAction = {
+  questionNumber: number; step: number; action: 'start' | 'choose' | 'tap' | 'order' | 'finish';
+  choice?: number; order?: number[]; joker?: boolean;
+};
+export type MiniGameView = {
+  definition: MiniGameDefinition; stage: 'watch' | 'ready' | 'playing' | 'memorize' | 'cover' | 'done';
+  step: number; progress: number; correct: number; tiles: number[] | null; sequence: number[] | null;
+  cue: number | null; ink: number | null; signalUtc: string | null; matched: number[] | null;
+  position: number; moves: number;
+};
 export type QuestionMedia = { kind: 'image' | 'audio' | 'video' | 'youtube' | 'memory'; url: string; description: string };
 export type AnswerRecap = {
   number: number; question: string; total: number; winners: string[]; mode: string;
   distribution: NonNullable<Game['result']>['distribution'] | null;
   individualVotes: { player: string; answer: string }[] | null;
   correctOrder: string[] | null; correctCount: number | null;
+  miniGame?: MiniGameResult | null;
 };
 export type Game = {
   code: string;
@@ -41,6 +57,7 @@ export type Game = {
     correctOrder: string[] | null;
     correctCount: number | null;
     speedBonusCount: number;
+    miniGame?: MiniGameResult | null;
   } | null;
   title: string;
   theme: Theme;
@@ -77,12 +94,13 @@ export type Game = {
   myJokerPlayed: boolean;
   evening: EveningStats | null;
   answerHistory: AnswerRecap[] | null;
+  miniGame?: MiniGameView | null;
 };
 
 export type Theme = 'party' | 'neon' | 'classic' | 'contrast';
 export type QuizQuestion = { text: string; seconds: number; doublePoints: boolean; unanimityBonus: boolean;
   answers: string[]; excludedNames: string[]; mode?: QuestionMode; correctAnswer?: string | null;
-  speedBonus?: boolean; media?: QuestionMedia | null };
+  speedBonus?: boolean; media?: QuestionMedia | null; miniGame?: string | null };
 export type QuizRound = { name: string; description: string; multiplier: number; questions: QuizQuestion[] };
 export type Quiz = { title: string; theme: Theme; draft: boolean; anonymous: boolean; hostVotes: boolean;
   doubleFinale: boolean; rounds: QuizRound[]; teams?: string[]; jokers?: boolean };
@@ -151,6 +169,10 @@ export async function voteInRoom(code: string, token: string, choice: string | s
     typeof choice === 'string' ? { answerId: choice, joker } : { order: choice, joker });
 }
 
+export async function playMiniGame(code: string, token: string, action: MiniGameAction) {
+  await request(`/rooms/${encodeURIComponent(code)}/minigame`, 'POST', token, action);
+}
+
 export async function chooseTeam(code: string, token: string, name: string) {
   await request(`/rooms/${encodeURIComponent(code)}/team`, 'POST', token, { name });
 }
@@ -209,6 +231,7 @@ export const hostApi = {
   revokeAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}`, 'DELETE'); },
   deleteAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}/data`, 'DELETE'); },
   quizzes: () => hostJson<SavedQuiz[]>('/quizzes'),
+  miniGames: () => hostJson<MiniGameDefinition[]>('/minigames'),
   save: (quiz: Quiz, id?: string, version?: string) =>
     hostJson<SavedQuiz>(id ? `/quizzes/${id}` : '/quizzes', id ? 'PUT' : 'POST', quiz, version),
   duplicate: (id: string) => hostJson<SavedQuiz>(`/quizzes/${id}/duplicate`, 'POST'),

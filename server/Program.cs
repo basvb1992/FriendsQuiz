@@ -62,6 +62,13 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("feedback", context => Limit(context, 6, development));
     options.AddPolicy("screenpair", context => Limit(context, 12, development));
     options.AddPolicy("vote", context => Limit(context, 240, development));
+    options.AddPolicy("minigame", context =>
+    {
+        var token = context.Request.Headers["X-FriendsQuiz-Room"].ToString();
+        var key = token is { Length: > 0 and <= 256 } ? Tokens.Hash(token) : context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return development ? RateLimitPartition.GetNoLimiter(key) : RateLimitPartition.GetFixedWindowLimiter(key,
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+    });
     options.AddPolicy("readiness", context => Limit(context, 12, development));
 });
 
@@ -174,6 +181,23 @@ app.MapPost("/api/rooms/{code}/team", async (string code, TeamRequest request, H
     await Notify(hub, code);
     return Results.NoContent();
 }).RequireRateLimiting("vote");
+
+app.MapPost("/api/rooms/{code}/minigame", async (string code, MiniGameRequest request, HttpContext context,
+    GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
+{
+    code = GameStore.NormalizeCode(code);
+    var token = RoomToken(context, access);
+    var completed = false;
+    await store.Change(code, game =>
+    {
+        var viewer = game.Authorize(token);
+        if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
+        completed = game.PlayMiniGame(viewer, request, DateTimeOffset.UtcNow);
+    }, ct);
+    // Private moves only refresh their sender; a completion changes public turnout.
+    if (completed) await Notify(hub, code);
+    return Results.NoContent();
+}).RequireRateLimiting("minigame");
 
 app.MapPost("/api/rooms/{code}/suggestion", async (string code, SuggestionRequest request, HttpContext context,
     GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>

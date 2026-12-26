@@ -1,5 +1,29 @@
 @import "tailwindcss";
 
+.mini-round { overflow-wrap: anywhere; }
+.mini-time, .mini-progress, .mini-turnout { margin-block: 1rem; font-variant-numeric: tabular-nums; }
+.mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-top: 1rem; }
+.mini-grid.pairs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mini-tile { min-height: 80px; border: 1px solid var(--border); border-radius: var(--app-radius); background: var(--panel); color: var(--cp-text); font-size: 2rem; padding: .5rem; cursor: pointer; }
+.mini-tile small, .mini-sequence small { display: block; font-size: .7rem; }
+.mini-tile:disabled { cursor: default; opacity: .65; }
+.mini-tile:focus-visible, .mini-reaction:focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; }
+.mini-reaction { display: block; width: 100%; min-height: 140px; padding: 1rem; border: 2px solid var(--border); border-radius: var(--app-radius); background: var(--panel); color: var(--cp-text); font-size: 1.8rem; font-weight: 800; }
+.mini-reaction.go { background: var(--mint); color: var(--cp-accent-fg); border-color: var(--mint); }
+.mini-sequence { display: flex; flex-wrap: wrap; gap: 1rem; padding: 1rem; font-size: 2rem; }
+.mini-recipe { display: flex; flex-wrap: wrap; gap: .5rem; padding: .5rem; list-style: none; }
+.mini-recipe li { border: 1px solid var(--border); border-radius: var(--app-radius); padding: .4rem; }
+.mini-recipe li[aria-current] { border: 3px solid var(--mint); font-weight: 800; }
+.mini-color { margin-top: 1rem; padding: 1rem; background: #ffffff; border: 1px solid #4b5563; text-align: center; font-size: 2.5rem; font-weight: 900; }
+.ink-0 { color: #b91c1c; } .ink-1 { color: #1d4ed8; } .ink-2 { color: #166534; } .ink-3 { color: #7e22ce; }
+.mini-maze { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: min(100%, 350px); margin: 1rem auto; }
+.mini-maze span { display: grid; place-items: center; aspect-ratio: 1; border-style: solid; border-color: var(--cp-text); font-size: 1.5rem; }
+.mini-directions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.mini-luggage, .mini-scores { list-style: none; padding: 0; margin-top: 1rem; }
+.mini-luggage li, .mini-scores li { display: flex; align-items: center; gap: .5rem; padding: .5rem; border-bottom: 1px solid var(--border); }
+.mini-luggage li span, .mini-scores li span { flex: 1; }
+.mini-award { font-size: 2rem; font-weight: 900; margin-block: 1rem; }
+
 :root {
   color-scheme: light;
   font-family: var(--app-font, "Segoe UI", Aptos, Calibri, sans-serif);

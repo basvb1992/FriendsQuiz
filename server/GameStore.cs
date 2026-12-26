@@ -159,7 +159,7 @@ internal sealed class GameRetention(GameStore store, ILogger<GameRetention> logg
         do
         {
             try { await store.PurgeExpired(DateTimeOffset.UtcNow, stoppingToken); }
-            catch (RequestFailedException error) { logger.LogError(error, "Unable to purge expired Friends Quiz rooms."); }
+            catch (RequestFailedException error) { logger.LogError(error, "Unable to purge expired Roundmates rooms."); }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 }

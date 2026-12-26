@@ -1,4 +1,4 @@
-name: Verify Friends Quiz
+name: Verify Roundmates
 
 on:
   pull_request:

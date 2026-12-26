@@ -1,6 +1,6 @@
-# Friends Quiz roadmap
+# Roundmates roadmap
 
-Friends Quiz is a Dutch-first, browser-based party quiz. This roadmap separates
+Roundmates is a Dutch-first, browser-based party quiz. This roadmap separates
 implemented features from checks and work still to do.
 
 For the original brief, game/marketing assessment, and prioritized milestones,
@@ -16,7 +16,7 @@ see [BEOORDELING.md](BEOORDELING.md).
   it score, even if a different answer is more popular. An optional speed bonus
   rewards correct answers submitted in the first half of the voting time.
 - Ranking questions shuffle three to six options and score only the exact order.
-  Any question can have a linked HTTPS image, audio clip, video file, or embedded YouTube video.
+  Standard questions can have a linked HTTPS image, audio clip, video file, or embedded YouTube video.
 - Open-answer questions collect short suggestions from players for private host
   moderation before a majority vote. Suggestions are not labeled with authors.
 - In majority questions, the scoring rule is **pick the most popular option**. Players who chose a
@@ -38,15 +38,21 @@ see [BEOORDELING.md](BEOORDELING.md).
 - Hosts can share versioned JSON quiz templates, choose a high-contrast theme,
   and preview question types and media descriptions before publishing. Voting and
   reveal sound cues are optional on each device.
-- The public landing page presents the Glitter & Glamour — New Year's Eve experience
-  with a responsive product walkthrough. Supported browsers can install Friends Quiz
+- The public landing page introduces year-round friends' gatherings with a
+  responsive product walkthrough and real demo videos. Supported browsers can install Roundmates
   as a standalone app; live gameplay still requires a connection. Quiz owners can
   invite active quizmasters to co-edit quizzes with stale-edit protection. Hosts
   can submit feedback and the administrator can triage the persisted backlog.
 
 ## Suggested roadmap
 
-### Locally implemented, pending rollout
+### Latest implemented additions
+
+- The approved Roundmates name replaces public app branding, invitations,
+  metadata, installed-app name and export filenames without migrating identities.
+- Ten short, playable mini-games can be inserted anywhere in a quiz round.
+  Server-controlled attempts, private boards, replay protection and bounded timers
+  feed the existing individual/team scoreboard and truthful mini-game recaps.
 
 - Hosts can review previously revealed answers during play; the final podium, TV
   and session history include a complete answer recap, preserving vote anonymity.

@@ -1,8 +1,10 @@
-# Friends Quiz
+# Roundmates
+
+**The party quiz about your people.** Formerly Friends Quiz; existing room links, browser identities, exported template versions, accounts and Azure resource names remain compatible. The product name changes, not the underlying storage keys or API authentication headers.
 
 A mobile-first party game where friends decide the winning answer. The public home introduces the game for friends' gatherings throughout the year; prepare quizzes in the host library, invite players by QR code, and optionally open the synchronized TV screen. A quizmaster account requires an administrator's invitation; players do not need an account.
 
-On the hosted HTTPS site, use your browser's **Install app** or **Add to Home Screen** menu where supported. The shortcut opens the Friends Quiz home page, not a private room. Installation is optional and a connection is still required to play.
+On the hosted HTTPS site, use your browser's **Install app** or **Add to Home Screen** menu where supported. The shortcut opens the Roundmates home page, not a private room. Installation is optional and a connection is still required to play.
 
 ## Share the promotional website
 
@@ -18,7 +20,7 @@ Only administrators can write `/api/host/appearance`; same-origin checks and the
 
 The design research used the public documentation of [Impeccable](https://github.com/pbakaus/impeccable), [Taste](https://github.com/Leonxlnx/taste-skill), [React Bits](https://github.com/DavidHDev/react-bits), [Magic UI](https://github.com/magicuidesign/magicui) and [Awesome Design MD](https://github.com/VoltAgent/awesome-design-md) for layout, typography and restraint. No third-party components or additional runtime dependencies were copied into this release.
 
-No additional Azure website or custom domain is required. The domain availability check found `friendsquiz.nl`, `playfriendsquiz.com` and `speelfriendsquiz.nl` available, but availability can change. Azure's public domain price was EUR 10.9293/year before DNS and tax, exceeding the approved under-EUR-10 budget; no domain was purchased or bound.
+No additional Azure website or custom domain is required. The earlier, pre-rebrand domain availability check found `friendsquiz.nl`, `playfriendsquiz.com` and `speelfriendsquiz.nl` available, but availability can change. These are not Roundmates domain or trademark clearance. Azure's public domain price was EUR 10.9293/year before DNS and tax, exceeding the approved under-EUR-10 budget; no domain was purchased or bound.
 
 ## Play locally
 
@@ -51,15 +53,42 @@ To try separate phones on a trusted local network, run `npm run dev -- --host 0.
 - **Storage and realtime:** the server stores versioned game snapshots, saved quizzes, quiz-share relationships, and feedback in separate Azure Tables. ETags protect score updates and quiz co-editing from stale writes. Segmented compressed payloads stay within Azure Table property limits. The clock comes from the stored server deadline; no in-memory timer is required to close voting after a restart. SignalR `GameChanged` notifications contain no votes or credentials; clients refresh their authorized snapshot, and TV highlight slides follow server timestamps.
 - **API:** `/api/host` manages owned and shared quizzes, collaboration, feedback, and game history. `/api/rooms/{code}` reads role-specific state; `/join`, `/suggestion`, `/vote` and `/control` are actions under that path. Room API authorization uses `X-FriendsQuiz-Room`. `/live` authorizes its `Subscribe(code, token)` method before joining a room group. Host mutations also require same-origin request headers and, for prepared quizzes, a signed-in owner; feedback triage and account management are administrator-only.
 
+## Mini-game library
+
+In each editor round, open **Minigame toevoegen**, choose a game and insert it before the first question, after any question, or at the end. Use the existing up/down buttons or drag handle to reorder it. A slot's **Vraagtype → Minigame** also converts an existing question. Mini-games survive saving, duplication and version-1 JSON template exports/imports; the 60-slot quiz limit includes them. Authorizing a quizmaster does not require giving them administrator-only account or appearance privileges.
+
+| Game | Interaction | Default duration |
+| --- | --- | --- |
+| Banaanreflex / Banana reflex | One tap after a randomized signal; false starts score zero | 30s |
+| Zeven seconden zen / Seven seconds of zen | Stop a hidden stopwatch near seven seconds | 30s |
+| De gekke optocht / The silly parade | Memorize six objects for five seconds, then repeat their order | 60s |
+| Kleurkolder / Color chaos | Choose ink color rather than the misleading word, eight times | 60s |
+| De vreemde eend / The odd duck | Find the different object in eight randomized grids | 60s |
+| Eend meppen / Duck-a-tap | Hit the moving duck rather than empty holes, ten times | 45s |
+| Sokkenchaos / Lost socks | Find six memory pairs with at most 24 flips | 90s |
+| Verdwaalde feestganger / Lost party guest | Navigate a generated maze with at most 80 moves | 90s |
+| Kofferkomedie / Luggage shuffle | Arrange eight suitcase weights with accessible move buttons | 60s |
+| Broodje bizar / Absurd sandwich | Assemble eight imaginary ingredients following a silly recipe | 60s |
+
+Each eligible player reads the instructions and selects **Start mijn spel**. There is one persisted attempt per player per slot, not unlimited retries. Reloading the same browser restores it. TV viewers and nonparticipating hosts see only the instructions and completion count, never other players' boards or pre-reveal points. Color chaos requires color recognition; hosts can omit it for groups where that is unsuitable. All games use touch/keyboard buttons rather than requiring dragging, sound or physical challenges.
+
+The configured active time is 5–180 seconds (at least 15 for the hidden stopwatch and parade). It starts when the host opens the slot and includes reading time. Pause/resume freezes attempt timing, but a hard five-minute wall-clock deadline from opening includes all pauses and survives persistence/restarts. Expired/closed slots reject further actions; reveal awards points exactly once. Ending the entire quiz early never awards an unrevealed slot.
+
+Scores are 0–3 **base points**. In the parade, color, odd-object, duck, pair, suitcase and sandwich games: all required answers/pairs correct gives 3; at least 70% gives 2; at least 30% gives 1; otherwise 0. Correct progress also counts if time expires or a player finishes early. Banana reflex gives 3/2/1 for a reaction within 1.5/2.5/4 seconds of the signal, and zero for an early or slower tap. The stopwatch gives 3/2/1 when the absolute error from seven seconds is at most 0.7/1.4/2.5 seconds. Maze completion gives 3 within four moves of the shortest route, 2 within twelve, otherwise 1; an unfinished maze gives zero.
+
+Round multipliers, question/finale doubling (not stacked) and an optional joker committed at **Start mijn spel** apply to earned base points. No unanimity or trivia speed bonus applies. Individual and team totals share the normal scoreboard. Revealed mini-game recaps report attempts, completions and total awarded points, not fabricated votes or majority winners. Attempts do not inflate the evening's vote count.
+
+`GET /api/host/minigames` returns the authenticated host catalog. Room-scoped `POST /api/rooms/{code}/minigame` accepts only a slot number, expected step and legal start/tap/choice/permutation/finish action, never a client score or client timestamp. Stale or duplicate actions fail with 409. A per-room-credential limit allows 120 actions per minute without penalizing everyone behind the same Wi-Fi IP. Private moves refresh their sender; only completion changes trigger room-wide notifications. These are friendly party games, not bot-proof competitive contests: a determined participant can inspect information delivered to their own browser.
+
 ## Invite a quizmaster
 
-The configured Microsoft administrator can follow **Inloggen** on the home page to **Quizmasters beheren** in the quiz library, then create an account name and a one-time invitation code. If Azure Email is configured, **Verstuur uitnodiging** sends the code and instructions to one recipient; creating or resetting an account never sends email automatically. Azure's send confirmation does not guarantee inbox delivery. Friends Quiz does not store the recipient address. **Open uitnodigingsmail** opens a draft in your email app, and **Kopieer uitnodiging** copies the instructions. Both remain available without Azure Email.
+The configured Microsoft administrator can follow **Inloggen** on the home page to **Quizmasters beheren** in the quiz library, then create an account name and a one-time invitation code. If Azure Email is configured, **Verstuur uitnodiging** sends the code and instructions to one recipient; creating or resetting an account never sends email automatically. Azure's send confirmation does not guarantee inbox delivery. Roundmates does not store the recipient address. **Open uitnodigingsmail** opens a draft in your email app, and **Kopieer uitnodiging** copies the instructions. Both remain available without Azure Email.
 
 Share the code and account name privately. It expires after seven days; **Nieuwe code** replaces an unused code. The recipient opens the quiz library, selects **Uitnodigingscode gebruiken**, and chooses a password of at least 12 characters. They then sign in using **Aanmelden met quizmasteraccount** and their account name and password. These accounts use a separate app password, not Microsoft sign-in.
 
-To enable direct sending, link a verified sender domain (Azure-managed or custom) from Email Communication Services to an Azure Communication Services resource. Grant the App Service's system-assigned managed identity access at the Communication Services resource scope, using the [SDK managed identity sample's custom role permissions](https://learn.microsoft.com/en-us/samples/azure-samples/communication-services-dotnet-quickstarts/email-sample-send-email-with-managed-identity/). Set `FRIENDSQUIZ_EMAIL_ENDPOINT` to the Communication Services HTTPS endpoint, `FRIENDSQUIZ_EMAIL_SENDER` to the linked sender address, and `FRIENDSQUIZ_PUBLIC_ORIGIN` to the public Friends Quiz HTTPS origin with no path or query. Leave all three settings unset to disable direct email. No connection string is required.
+To enable direct sending, link a verified sender domain (Azure-managed or custom) from Email Communication Services to an Azure Communication Services resource. Grant the App Service's system-assigned managed identity access at the Communication Services resource scope, using the [SDK managed identity sample's custom role permissions](https://learn.microsoft.com/en-us/samples/azure-samples/communication-services-dotnet-quickstarts/email-sample-send-email-with-managed-identity/). Set `FRIENDSQUIZ_EMAIL_ENDPOINT` to the Communication Services HTTPS endpoint, `FRIENDSQUIZ_EMAIL_SENDER` to the linked sender address, and `FRIENDSQUIZ_PUBLIC_ORIGIN` to the public Roundmates HTTPS origin with no path or query. Leave all three settings unset to disable direct email. No connection string is required.
 
-For an existing Friends Quiz installation, `infra/invitation-email.bicep` provisions the email resources, Azure-managed domain, and scoped role assignment separately from the main app template. Use its `endpoint`, `sender`, and `publicOrigin` outputs for the three App Service settings. The template does not update the App Service settings or deploy application code.
+For an existing Roundmates installation, `infra/invitation-email.bicep` provisions the email resources, Azure-managed domain, and scoped role assignment separately from the main app template. Use its `endpoint`, `sender`, and `publicOrigin` outputs for the three App Service settings. The template does not update the App Service settings or deploy application code.
 
 Use a quizmaster name such as `quiz-host_1`, not an email address. Names must be 3–32 characters and may contain only A–Z letters, digits, hyphens, and underscores.
 
@@ -113,7 +142,7 @@ The template provisions a Linux App Service **Basic B1** plan and a Standard LRS
 
 ### One-time Azure bootstrap
 
-1. In the subscription's Microsoft Entra tenant, register a **single-tenant web app** for quizmaster sign-in and create a client secret for App Service Authentication. Where necessary, invite the intended host into the tenant as a guest and use that tenant's **user object ID**, not the email address. No Microsoft Graph permissions are needed by Friends Quiz.
+1. In the subscription's Microsoft Entra tenant, register a **single-tenant web app** for quizmaster sign-in and create a client secret for App Service Authentication. Where necessary, invite the intended host into the tenant as a guest and use that tenant's **user object ID**, not the email address. No Microsoft Graph permissions are needed by Roundmates.
 2. Sign in to Azure CLI and target the intended subscription explicitly. Use an account that can provision the resource group and grant Azure RBAC roles.
 
    ```powershell
@@ -134,9 +163,9 @@ The template provisions a Linux App Service **Basic B1** plan and a Standard LRS
 
 ### GitHub deployment
 
-1. Create a **separate** Microsoft Entra deployment identity with a [GitHub OIDC federated credential](https://learn.microsoft.com/azure/developer/github/connect-from-azure-openid-connect). Run `gh api repos/<owner>/<repository>/actions/oidc/customization/sub --jq .sub_claim_prefix` and append `:environment:production` to the returned prefix. Repositories with immutable subjects include the owner and repository IDs; legacy repositories use `repo:<owner>/<repository>`. Set the audience to `api://AzureADTokenExchange`. Grant **Website Contributor** on the Friends Quiz App Service only. Infrastructure RBAC remains part of the one-time bootstrap.
+1. Create a **separate** Microsoft Entra deployment identity with a [GitHub OIDC federated credential](https://learn.microsoft.com/azure/developer/github/connect-from-azure-openid-connect). Run `gh api repos/<owner>/<repository>/actions/oidc/customization/sub --jq .sub_claim_prefix` and append `:environment:production` to the returned prefix. Repositories with immutable subjects include the owner and repository IDs; legacy repositories use `repo:<owner>/<repository>`. Set the audience to `api://AzureADTokenExchange`. Grant **Website Contributor** on the Roundmates App Service only. Infrastructure RBAC remains part of the one-time bootstrap.
 2. In GitHub, create a `production` environment, restrict deployments to `main`, and configure an approval if available. Add environment secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID` for the deployment identity. Set environment variables `AZURE_WEBAPP_NAME` to the provisioned web app name and `AZURE_WEBAPP_URL` to the Bicep `appUrl` output.
-3. On `main`, run **Actions → Deploy Friends Quiz → Run workflow**. The workflow verifies the app, deploys over OIDC without a publish profile, and checks room storage readiness and the installable app assets. Open `/?host=dashboard` to sign in and use the quiz library. The regular join page remains anonymous.
+3. On `main`, run **Actions → Deploy Roundmates → Run workflow**. The workflow verifies the app, deploys over OIDC without a publish profile, and checks room storage readiness and the installable app assets. Open `/?host=dashboard` to sign in and use the quiz library. The regular join page remains anonymous.
 
 ### Operational checks
 

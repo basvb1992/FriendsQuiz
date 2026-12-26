@@ -39,17 +39,17 @@ internal sealed class InvitationEmail
         var expires = invite.ExpiresUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
         var subject = (invite.Reset, english) switch
         {
-            (true, true) => "Reset your Friends Quiz quizmaster password",
-            (true, false) => "Herstel het wachtwoord van je Friends Quiz-quizmasteraccount",
-            (false, true) => "Set up your Friends Quiz quizmaster account",
-            _ => "Stel je Friends Quiz-quizmasteraccount in"
+            (true, true) => "Reset your Roundmates quizmaster password",
+            (true, false) => "Herstel het wachtwoord van je Roundmates-quizmasteraccount",
+            (false, true) => "Set up your Roundmates quizmaster account",
+            _ => "Stel je Roundmates-quizmasteraccount in"
         };
         var content = new EmailContent(subject)
         {
             PlainText = (invite.Reset, english) switch
             {
                 (true, true) => $"""
-                    Your Friends Quiz quizmaster access has been reset.
+                    Your Roundmates quizmaster access has been reset.
                     Quizmaster name: {invite.Name}
                     One-time reset code: {invite.Code}
                     Expires: {expires}
@@ -59,7 +59,7 @@ internal sealed class InvitationEmail
                     Do not share the code.
                     """,
                 (true, false) => $"""
-                    Je Friends Quiz-quizmastertoegang is hersteld.
+                    Je Roundmates-quizmastertoegang is hersteld.
                     Quizmasternaam: {invite.Name}
                     Eenmalige herstelcode: {invite.Code}
                     Geldig tot: {expires}

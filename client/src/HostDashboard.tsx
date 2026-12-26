@@ -1,7 +1,7 @@
 import { type DragEvent, type FormEvent, useEffect, useState } from 'react';
 import { ApiError, enterHostRoom, errorMessage, hostApi, type Quiz, type QuizQuestion, type QuizRound, type SavedQuiz,
   type Session, type SessionDetail, type Theme, type HostAccount, type HostAudit, type HostInvite, type QuestionMode,
-  type FeedbackItem, type QuizCollaborator } from './api';
+  type FeedbackItem, type QuizCollaborator, type MiniGameDefinition } from './api';
 import { english, tr } from './language';
 import { quizTemplates } from './quizTemplates';
 import { AnswerHistory } from './AnswerHistory';
@@ -23,6 +23,7 @@ const questionModes = {
   trivia: tr('Kennisvraag: juist antwoord', 'Trivia: correct answer'),
   open: tr('Open antwoorden en stemmen', 'Open answers and voting'),
   ranking: tr('Zet op volgorde', 'Put in order'),
+  minigame: tr('Minigame', 'Mini-game'),
 } satisfies Record<QuestionMode, string>;
 const editorMode = (question: QuizQuestion): QuestionMode =>
   (!question.mode || question.mode === 'majority') && question.answers.length > 0 ? 'poll' : question.mode ?? 'majority';
@@ -51,6 +52,7 @@ export function HostDashboard() {
   const [audit, setAudit] = useState<HostAudit[]>([]);
   const [invite, setInvite] = useState<{ details: HostInvite; reset: boolean } | null>(null);
   const [quizzes, setQuizzes] = useState<SavedQuiz[]>([]);
+  const [miniGames, setMiniGames] = useState<MiniGameDefinition[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -88,10 +90,13 @@ export function HostDashboard() {
     const identity = await hostApi.auth();
     setAuth(identity);
     if (identity.authenticated) {
-      const [saved, played, submissions] = await Promise.all([hostApi.quizzes(), hostApi.sessions(), hostApi.feedback()]);
+      const [saved, played, submissions, games] = await Promise.all([
+        hostApi.quizzes(), hostApi.sessions(), hostApi.feedback(), hostApi.miniGames(),
+      ]);
       setQuizzes(saved);
       setSessions(played);
       setFeedback(submissions);
+      setMiniGames(games);
       if (identity.administrator) await loadAccounts();
     }
   }
@@ -196,13 +201,13 @@ export function HostDashboard() {
       { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'friends-quiz-template.json';
+    link.download = 'roundmates-template.json';
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function importTemplate(file: File) {
-    const invalid = tr('Kies een geldig Friends Quiz-sjabloon.', 'Choose a valid Friends Quiz template.');
+    const invalid = tr('Kies een geldig Roundmates-sjabloon.', 'Choose a valid Roundmates template.');
     if (file.size > 1_048_576) throw new Error(tr('Het quizsjabloon mag maximaal 1 MB zijn.', 'The quiz template may be at most 1 MB.'));
     const json = await file.text();
     let template: unknown;
@@ -292,7 +297,7 @@ export function HostDashboard() {
           })}</ul>
         </details>
         <details className="mt-4"><summary>{tr('Quizsjabloon importeren', 'Import quiz template')}</summary>
-          <label className="mt-3">{tr('Friends Quiz JSON-bestand', 'Friends Quiz JSON file')}
+          <label className="mt-3">{tr('Roundmates JSON-bestand', 'Roundmates JSON file')}
             <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
               const file = event.target.files?.[0];
               event.target.value = '';
@@ -328,7 +333,7 @@ export function HostDashboard() {
           {!sharedWithMe && <SharingControls id={id} busy={busy} act={act} />}
         </li>)}</ul>
       </section>
-      {editing && <QuizEditor key={editing.id ?? 'new'} editing={editing}
+      {editing && <QuizEditor key={editing.id ?? 'new'} editing={editing} miniGames={miniGames}
         setQuiz={quiz => setEditing(current => current ? { ...current, quiz } : null)} save={save}
         close={() => { if (mayLeave()) openEditor(null); }} busy={busy}
         conflict={editConflict ? { reload: reloadQuiz, copy: saveDraftCopy } : undefined} />}
@@ -470,13 +475,13 @@ function InvitationDetails({ invite, reset, emailEnabled, close }: {
   const [sendError, setSendError] = useState('');
   const url = new URL('/?host=dashboard&activate=1', location.origin).href;
   const expires = new Date(invite.expiresUtc).toLocaleString(undefined, { timeZoneName: 'short' });
-  const subject = reset ? tr('Herstel je Friends Quiz-quizmasteraccount', 'Reset your Friends Quiz quizmaster account')
-    : tr('Uitnodiging voor Friends Quiz-quizmaster', 'Your Friends Quiz quizmaster invitation');
+  const subject = reset ? tr('Herstel je Roundmates-quizmasteraccount', 'Reset your Roundmates quizmaster account')
+    : tr('Uitnodiging voor Roundmates-quizmaster', 'Your Roundmates quizmaster invitation');
   const message = [
-    reset ? tr('Je kunt het wachtwoord van je Friends Quiz-quizmasteraccount herstellen.',
-      'You can reset the password for your Friends Quiz quizmaster account.')
-      : tr('Je bent uitgenodigd om quizmaster te worden bij Friends Quiz.',
-        'You have been invited to become a Friends Quiz quizmaster.'),
+    reset ? tr('Je kunt het wachtwoord van je Roundmates-quizmasteraccount herstellen.',
+      'You can reset the password for your Roundmates quizmaster account.')
+      : tr('Je bent uitgenodigd om quizmaster te worden bij Roundmates.',
+        'You have been invited to become a Roundmates quizmaster.'),
     '',
     `${tr('Quizmasternaam', 'Quizmaster name')}: ${invite.name}`,
     `${tr('Eenmalige code', 'One-time code')}: ${invite.code}`,
@@ -591,8 +596,9 @@ function SharingControls({ id, busy, act }: { id: string; busy: boolean; act: (a
   </details>;
 }
 
-function QuizEditor({ editing, setQuiz, save, close, busy, conflict }: {
+function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames }: {
   editing: Editing; setQuiz: (quiz: Quiz) => void; save: (draft: boolean) => void; close: () => void; busy: boolean;
+  miniGames: MiniGameDefinition[];
   conflict?: { reload: () => void; copy: () => void };
 }) {
   const { quiz } = editing;
@@ -677,6 +683,7 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict }: {
           onChange={event => changeRound(ri, { ...round, description: event.target.value })} /></label>
         {round.questions.map((question, qi) => {
           const currentMode = editorMode(question);
+          const mini = miniGames.find(game => game.id === question.miniGame);
           return <div className="editor-question" key={qi}
           onDragOver={event => { if (moving?.round === ri && moving.question !== undefined) event.preventDefault(); }}
           onDrop={event => drop({ round: ri, question: qi }, event)}>
@@ -692,24 +699,45 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict }: {
           <div className="editor-grid mt-3">
             <label>{tr('Vraag', 'Question')} {qi + 1}<input value={question.text} maxLength={160}
               onChange={event => changeQuestion(ri, qi, { ...question, text: event.target.value })} /></label>
-            <label>{tr('Tijd in seconden', 'Time in seconds')}<input type="number" min={5} max={180} value={question.seconds}
+            <label>{tr('Tijd in seconden', 'Time in seconds')}<input type="number" min={mini?.minimumSeconds ?? 5} max={180} value={question.seconds}
               onChange={event => changeQuestion(ri, qi, { ...question, seconds: event.target.valueAsNumber || 5 })} /></label>
           </div>
           <label className="mt-3">{tr('Vraagtype', 'Question type')}
             <select value={currentMode} onChange={event => {
               const mode = event.target.value as QuestionMode;
-              const removeAnswers = mode === 'open' || mode === 'majority';
-              if (((removeAnswers && question.answers.length > 0) || (mode !== 'majority' && question.excludedNames.length > 0)) &&
-                !window.confirm(tr('De bestaande antwoorden en uitgesloten namen worden verwijderd. Doorgaan?',
-                  'Existing answers and excluded names will be removed. Continue?'))) return;
+              const removeAnswers = mode === 'open' || mode === 'majority' || mode === 'minigame';
+              if (((removeAnswers && question.answers.length > 0) || (mode !== 'majority' && question.excludedNames.length > 0) ||
+                (mode === 'minigame' && question.media)) &&
+                !window.confirm(mode === 'minigame'
+                  ? tr('De bestaande antwoorden, uitgesloten namen en media worden verwijderd. Doorgaan?',
+                    'Existing answers, excluded names and media will be removed. Continue?')
+                  : tr('De bestaande antwoorden en uitgesloten namen worden verwijderd. Doorgaan?',
+                    'Existing answers and excluded names will be removed. Continue?'))) return;
               changeQuestion(ri, qi, { ...question, mode, correctAnswer: null, speedBonus: false,
+                miniGame: mode === 'minigame' ? miniGames[0]?.id ?? null : null,
+                seconds: mode === 'minigame' ? miniGames[0]?.seconds ?? 30 : question.seconds,
+                media: mode === 'minigame' ? null : question.media,
                 answers: removeAnswers ? [] : question.answers,
                 excludedNames: mode === 'majority' ? question.excludedNames : [],
-                unanimityBonus: mode === 'ranking' ? false : question.unanimityBonus });
+                unanimityBonus: mode === 'ranking' || mode === 'minigame' ? false : question.unanimityBonus });
             }}>
               {Object.entries(questionModes).map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
             </select>
           </label>
+          {currentMode === 'minigame' && <div className="notice mt-3">
+            <label>{tr('Minigame kiezen', 'Choose mini-game')}
+              <select value={question.miniGame ?? ''} onChange={event => {
+                const selected = miniGames.find(game => game.id === event.target.value);
+                if (selected) changeQuestion(ri, qi, { ...question, miniGame: selected.id,
+                  text: english ? selected.englishName : selected.name, seconds: selected.seconds });
+              }}>
+                {miniGames.map(game => <option key={game.id} value={game.id}>{english ? game.englishName : game.name}</option>)}
+              </select>
+            </label>
+            <p className="mt-2">{mini && (english ? mini.englishDescription : mini.description)}</p>
+            <p className="muted mt-2">{tr('0 tot 3 basispunten, plus de gekozen vermenigvuldigers. Elke speler start zelf na het lezen. Maximaal 180 seconden speeltijd; pauzes kunnen de ronde nooit langer dan vijf minuten maken.',
+              '0 to 3 base points, plus your selected multipliers. Each player starts after reading. At most 180 seconds of play; pauses can never extend the round beyond five minutes.')}</p>
+          </div>}
           {(currentMode === 'majority' || currentMode === 'poll') && <p className="muted mt-2">{tr(
             'Wie met de grootste groep meestemt, scoort.', 'Voting with the largest group scores.')}</p>}
           {question.mode === 'open' && <p className="muted mt-2">{tr(
@@ -718,13 +746,13 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict }: {
           <div className="flex flex-wrap gap-4 mt-3">
             <label className="check"><input type="checkbox" checked={question.doublePoints}
               onChange={event => changeQuestion(ri, qi, { ...question, doublePoints: event.target.checked })} />{tr('Dubbele punten', 'Double points')}</label>
-            {question.mode !== 'ranking' && <label className="check"><input type="checkbox" checked={question.unanimityBonus}
+            {question.mode !== 'ranking' && currentMode !== 'minigame' && <label className="check"><input type="checkbox" checked={question.unanimityBonus}
               onChange={event => changeQuestion(ri, qi, { ...question, unanimityBonus: event.target.checked })} />{tr('Bonus bij unanimiteit', 'Unanimity bonus')}</label>}
             {question.mode === 'trivia' && <label className="check"><input type="checkbox" checked={question.speedBonus ?? false}
               onChange={event => changeQuestion(ri, qi, { ...question, speedBonus: event.target.checked })} />
               {tr('Snelheidsbonus voor een juist antwoord in de eerste helft', 'Speed bonus for a correct answer in the first half')}</label>}
           </div>
-          {currentMode !== 'open' && <details className="mt-3" open={currentMode !== 'majority' ? true : undefined}><summary>{tr('Antwoorden aanpassen', 'Customize answers')}</summary>
+          {currentMode !== 'open' && currentMode !== 'minigame' && <details className="mt-3" open={currentMode !== 'majority' ? true : undefined}><summary>{tr('Antwoorden aanpassen', 'Customize answers')}</summary>
             {currentMode !== 'majority' && <label className="mt-3">{currentMode === 'ranking'
               ? tr('Juiste volgorde (3 tot 6 antwoorden, één per regel)', 'Correct order (3 to 6 answers, one per line)')
               : question.mode === 'trivia' ? tr('Trivia-antwoorden (één per regel)', 'Trivia answers (one per line)')
@@ -742,7 +770,7 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict }: {
               <textarea rows={2} maxLength={1300} value={question.excludedNames.join('\n')}
                 onChange={event => changeQuestion(ri, qi, { ...question, excludedNames: event.target.value === '' ? [] : event.target.value.split('\n') })} /></label>}
           </details>}
-          <label className="mt-3">{tr('Vraagmedia', 'Question media')}
+          {currentMode !== 'minigame' && <label className="mt-3">{tr('Vraagmedia', 'Question media')}
             <select value={question.media?.kind ?? ''} onChange={event => {
               const kind = event.target.value;
               changeQuestion(ri, qi, { ...question, media: kind === 'image' || kind === 'audio' || kind === 'video' || kind === 'youtube' || kind === 'memory'
@@ -756,7 +784,7 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict }: {
               <option value="video">Video</option>
               <option value="youtube">YouTube</option>
             </select>
-          </label>
+          </label>}
           {question.media && <div className="editor-grid mt-3">
             {question.media.kind === 'memory' ? <MemoryPhoto media={question.media} update={url => {
               if (question.media?.kind === 'memory') changeQuestion(ri, qi, { ...question, media: { ...question.media, url } });
@@ -781,6 +809,13 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict }: {
         <button type="button" className="button mt-3" disabled={total >= 60} onClick={() => changeRound(ri, { ...round, questions: [...round.questions, blankQuestion()] })}>
           {tr('Vraag toevoegen', 'Add question')}
         </button>
+        <MiniGamePicker library={miniGames} questions={round.questions} disabled={busy || total >= 60}
+          insert={(definition, position) => {
+            const questions = [...round.questions];
+            questions.splice(position, 0, { ...blankQuestion(), mode: 'minigame', miniGame: definition.id,
+              text: english ? definition.englishName : definition.name, seconds: definition.seconds });
+            changeRound(ri, { ...round, questions });
+          }} />
       </fieldset>)}
       {conflict && <div className="notice">
         <p role="alert">{tr('Deze quiz is intussen gewijzigd. Je wijzigingen staan nog in de editor.',
@@ -813,4 +848,41 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict }: {
       </div>)}
     </section>}
   </section>;
+}
+
+function MiniGamePicker({ library, questions, disabled, insert }: {
+  library: MiniGameDefinition[]; questions: QuizQuestion[]; disabled: boolean;
+  insert: (definition: MiniGameDefinition, position: number) => void;
+}) {
+  const [selected, setSelected] = useState('banana');
+  const [position, setPosition] = useState('end');
+  const definition = library.find(game => game.id === selected);
+  return <details className="notice mt-3">
+    <summary>{tr('Minigame toevoegen', 'Add mini-game')} · {library.length}</summary>
+    <div className="editor-grid mt-3">
+      <label>{tr('Spel uit de bibliotheek', 'Game from the library')}
+        <select value={selected} onChange={event => setSelected(event.target.value)}>
+          {library.map(game => <option key={game.id} value={game.id}>
+            {english ? game.englishName : game.name} · {game.seconds}s
+          </option>)}
+        </select>
+      </label>
+      <label>{tr('Invoegen op positie', 'Insert at position')}
+        <select value={position} onChange={event => setPosition(event.target.value)}>
+          <option value="end">{tr('Aan het einde van de ronde', 'At the end of the round')}</option>
+          <option value="0">{tr('Voor de eerste vraag', 'Before the first question')}</option>
+          {questions.map((question, index) => <option key={index} value={index + 1}>
+            {tr('Na', 'After')} {index + 1}. {question.text}
+          </option>)}
+        </select>
+      </label>
+    </div>
+    {definition && <><p className="mt-3">{english ? definition.englishDescription : definition.description}</p>
+      <p className="muted mt-2">{tr('Moeilijkheid', 'Difficulty')}: {
+        { easy: tr('Makkelijk', 'Easy'), medium: tr('Gemiddeld', 'Medium'), hard: tr('Uitdagend', 'Challenging') }[definition.difficulty]
+      }. {tr('De bestaande verplaatsknoppen werken ook voor minigames.', 'The existing move buttons work for mini-games too.')}</p></>}
+    <button type="button" className="button mt-3" disabled={disabled || !definition} onClick={() => {
+      if (definition) insert(definition, position === 'end' ? questions.length : Math.min(Number(position), questions.length));
+    }}>{tr('Voeg dit spel toe', 'Insert this game')}</button>
+  </details>;
 }

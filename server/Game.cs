@@ -13,14 +13,21 @@ internal sealed record Tally(Guid PlayerId, string Name, int Votes, bool Winner)
 internal sealed record Standing(Guid PlayerId, string Name, int Score, int Rank);
 internal sealed record NamedVote(string Player, string Answer);
 internal sealed record AnswerRecap(int Number, string Question, int Total, string[] Winners, string Mode,
-    Tally[]? Distribution, NamedVote[]? IndividualVotes, string[]? CorrectOrder, int? CorrectCount);
+    Tally[]? Distribution, NamedVote[]? IndividualVotes, string[]? CorrectOrder, int? CorrectCount)
+{
+    public MiniGameResult? MiniGame { get; init; }
+}
 internal sealed record RoundResult(Tally[] Distribution, Standing[] Leaderboard, bool Unanimous, NamedVote[]? IndividualVotes = null,
-    string[]? CorrectOrder = null, int? CorrectCount = null, int SpeedBonusCount = 0);
+    string[]? CorrectOrder = null, int? CorrectCount = null, int SpeedBonusCount = 0)
+{
+    public MiniGameResult? MiniGame { get; init; }
+}
 internal sealed record PlayerOption(Guid Id, string Name, string Avatar = "star", string? Team = null);
 internal sealed record PlayedQuestion(int Number, string Question, int Total, int Highest, int Margin, string[] Winners,
     Dictionary<Guid, int> Points, Dictionary<Guid, int> Nominations, Dictionary<Guid, Guid>? Votes, bool Ranked = false)
 {
     public AnswerRecap? Answers { get; init; }
+    public bool IsMiniGame { get; init; }
 }
 internal sealed record Highlight(string Key, string Value, int Count);
 internal sealed record TeamStanding(string Name, int Score, int Rank);
@@ -48,6 +55,7 @@ internal sealed record GameView(
     public bool MyJokerPlayed { get; init; }
     public EveningStats? Evening { get; init; }
     public AnswerRecap[]? AnswerHistory { get; init; }
+    public MiniGameView? MiniGame { get; init; }
 }
 
 internal sealed class Game(string question, int seconds, bool doublePoints, bool unanimityBonus,
@@ -88,6 +96,9 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public Dictionary<Guid, int> WorstRanks { get; set; } = [];
     public List<PlayerOption> Suggestions { get; set; } = [];
     public HashSet<Guid> SubmittedAnswers { get; set; } = [];
+    public Dictionary<Guid, MiniGameAttempt> MiniAttempts { get; set; } = [];
+    public DateTimeOffset? MiniStartedUtc { get; set; }
+    public DateTimeOffset? MiniPausedUtc { get; set; }
 
     [JsonIgnore] public string Title => Quiz?.Title ?? Question;
     [JsonIgnore] public int TotalQuestions => Quiz?.Rounds.Sum(round => round.Questions.Length) ?? 1;
@@ -133,6 +144,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     }
 
     private Phase CurrentPhase(DateTimeOffset now) =>
+        CurrentQuestion.Mode == "minigame" && Stage is (Phase.QuestionActive or Phase.Paused) &&
+            MiniStartedUtc is { } started && now >= started.AddMinutes(5) ? Phase.VotingClosed :
         Stage == Phase.QuestionActive && DeadlineUtc <= now ? Phase.VotingClosed :
         Stage == Phase.CollectingAnswers && DeadlineUtc <= now ? Phase.ReviewingAnswers : Stage;
 
@@ -145,8 +158,10 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         var final = phase is Phase.GameFinished or Phase.Highlights;
         return new(code, phase.ToString(), questionVisible && (Quiz is null || phase != Phase.Lobby || viewer.Audience == Audience.Host) ? CurrentQuestion.Text : null,
             ActivePlayers.Select(Option).ToArray(), phase == Phase.ResultsRevealed
-                ? History.LastOrDefault()?.Total ?? Votes.Count : Votes.Count + Rankings.Count,
-            EffectiveDouble, CurrentQuestion.UnanimityBonus, now, phase is Phase.QuestionActive or Phase.CollectingAnswers ? DeadlineUtc : null,
+                ? History.LastOrDefault()?.Total ?? Votes.Count : CurrentQuestion.Mode == "minigame"
+                    ? MiniAttempts.Values.Count(attempt => attempt.Done) : Votes.Count + Rankings.Count,
+            EffectiveDouble, CurrentQuestion.UnanimityBonus, now, phase is Phase.QuestionActive or Phase.CollectingAnswers ? DeadlineUtc :
+                phase == Phase.Paused && CurrentQuestion.Mode == "minigame" ? MiniStartedUtc?.AddMinutes(5) : null,
             PausedMilliseconds, viewer.PlayerId, viewer.PlayerId is { } id && Votes.TryGetValue(id, out var vote) ? vote : null,
             phase == Phase.ResultsRevealed ? Result : null, Title, Quiz?.Theme ?? "party", CurrentRound?.Name, CurrentRound?.Description,
             RoundIndex + 1, Quiz?.Rounds.Length ?? 1, Number + 1, TotalQuestions, CurrentRound?.Multiplier ?? 1,
@@ -175,6 +190,10 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             MyJokerPlayed = viewer.PlayerId is { } ownId && JokersUsed.GetValueOrDefault(ownId, -1) == Number,
             Evening = final ? EveningOverview() : null,
             AnswerHistory = viewer.Audience == Audience.Host || final ? AnswerHistory() : null,
+            MiniGame = CurrentQuestion.Mode == "minigame" && questionVisible ? MiniGames.View(CurrentQuestion.MiniGame!,
+                viewer.PlayerId is { } miniPlayer ? MiniAttempts.GetValueOrDefault(miniPlayer) : null,
+                MiniPausedUtc ?? now, viewer.PlayerId is { } participant && mayVote &&
+                    ActivePlayers.Any(player => player.Id == participant)) : null,
         };
     }
 
@@ -220,6 +239,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
 
     public void Vote(Viewer viewer, Guid? answerId, Guid[]? order, DateTimeOffset now, bool joker)
     {
+        if (CurrentQuestion.Mode == "minigame") throw new GameError(409, "Speel deze minigame met de spelknoppen.");
         if (viewer.PlayerId is not { } playerId) throw new GameError(403, "Alleen spelers kunnen stemmen.");
         if (CurrentPhase(now) != Phase.QuestionActive) throw new GameError(409, "Stemmen is niet meer mogelijk.");
         if (!CanVote(playerId)) throw new GameError(409, "Je kunt vanaf de volgende vraag stemmen.");
@@ -242,6 +262,30 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         if (joker) JokersUsed.Add(playerId, Number);
         if (CurrentQuestion.SpeedBonus && DeadlineUtc - now >= TimeSpan.FromSeconds(CurrentQuestion.Seconds / 2.0))
             FastVotes.Add(playerId);
+    }
+
+    public bool PlayMiniGame(Viewer viewer, MiniGameRequest request, DateTimeOffset now)
+    {
+        if (viewer.PlayerId is not { } id) throw new GameError(403, "Alleen spelers kunnen deze minigame spelen.");
+        if (CurrentQuestion.Mode != "minigame" || request.QuestionNumber != Number + 1 ||
+            CurrentPhase(now) != Phase.QuestionActive)
+            throw new GameError(409, "Deze minigame is niet actief.");
+        if (!CanVote(id) || !ActivePlayers.Any(player => player.Id == id))
+            throw new GameError(409, "Je kunt vanaf de volgende vraag meedoen.");
+        if (request.Action == "start")
+        {
+            if (request.Step != 0 || request.Choice is not null || request.Order is not null)
+                throw new GameError(400, "Gebruik een geldige startactie.");
+            if (MiniAttempts.ContainsKey(id)) throw new GameError(409, "Deze minigame is al gestart. Vernieuw de kamer.");
+            if (request.Joker && (Quiz?.Jokers != true || JokersUsed.ContainsKey(id)))
+                throw new GameError(409, "Je joker is niet beschikbaar.");
+            MiniAttempts.Add(id, MiniGames.Start(CurrentQuestion.MiniGame!, now));
+            if (request.Joker) JokersUsed.Add(id, Number);
+            return false;
+        }
+        if (!MiniAttempts.TryGetValue(id, out var attempt)) throw new GameError(409, "Start eerst de minigame.");
+        MiniGames.Play(CurrentQuestion.MiniGame!, attempt, request, now);
+        return attempt.Done;
     }
 
     public void Suggest(Viewer viewer, string? text, DateTimeOffset now)
@@ -325,12 +369,24 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 else Players[index] = Players[index] with { Removed = true };
                 break;
             case "pause" when phase == Phase.QuestionActive:
+                if (CurrentQuestion.Mode == "minigame") MiniPausedUtc = now;
                 PausedMilliseconds = (long)Math.Ceiling((DeadlineUtc!.Value - now).TotalMilliseconds);
                 DeadlineUtc = null;
                 Stage = Phase.Paused;
                 break;
             case "resume" when phase == Phase.Paused:
                 DeadlineUtc = now.AddMilliseconds(PausedMilliseconds!.Value);
+                if (MiniPausedUtc is { } paused)
+                {
+                    foreach (var attempt in MiniAttempts.Values)
+                    {
+                        attempt.StartedUtc += now - paused;
+                        if (attempt.CoverUtc is { } cover) attempt.CoverUtc = cover + (now - paused);
+                    }
+                    if (MiniStartedUtc is { } miniStart && DeadlineUtc > miniStart.AddMinutes(5))
+                        DeadlineUtc = miniStart.AddMinutes(5);
+                    MiniPausedUtc = null;
+                }
                 PausedMilliseconds = null;
                 Stage = Phase.QuestionActive;
                 break;
@@ -341,6 +397,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 break;
             case "reveal" when phase == Phase.VotingClosed:
                 Result = Score();
+                MiniAttempts.Clear();
+                MiniPausedUtc = null;
                 if (Quiz?.Anonymous != false) Votes.Clear();
                 Rankings.Clear();
                 FastVotes.Clear();
@@ -359,6 +417,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 ClearQuestion();
                 break;
             case "finish" when Quiz is not null && phase is not (Phase.GameFinished or Phase.Highlights):
+                MiniAttempts.Clear();
+                MiniPausedUtc = null;
                 FinishedUtc = now;
                 DeadlineUtc = null;
                 PausedMilliseconds = null;
@@ -386,6 +446,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
 
     private RoundResult Score()
     {
+        if (CurrentQuestion.Mode == "minigame") return ScoreMiniGame();
         var ranked = CurrentQuestion.Mode == "ranking";
         var answers = CurrentQuestion.Answers;
         var counts = Votes.Values.CountBy(id => id).ToDictionary();
@@ -442,6 +503,34 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             ranked ? awarded.Count : null, speedBonusCount);
     }
 
+    private RoundResult ScoreMiniGame()
+    {
+        var awarded = new Dictionary<Guid, int>();
+        var multiplier = (EffectiveDouble ? 2 : 1) * (CurrentRound?.Multiplier ?? 1);
+        foreach (var player in Players)
+        {
+            var points = MiniAttempts.GetValueOrDefault(player.Id)?.Points ?? 0;
+            var streak = points > 0 ? Streaks.GetValueOrDefault(player.Id) + 1 : 0;
+            Streaks[player.Id] = streak;
+            BestStreaks[player.Id] = Math.Max(streak, BestStreaks.GetValueOrDefault(player.Id));
+            if (points == 0) continue;
+            points *= multiplier;
+            if (JokersUsed.GetValueOrDefault(player.Id, -1) == Number) points *= 2;
+            awarded[player.Id] = points;
+            Scores[player.Id] = Scores.GetValueOrDefault(player.Id) + points;
+        }
+        var leaderboard = Leaderboard();
+        foreach (var entry in leaderboard) WorstRanks[entry.PlayerId] = Math.Max(WorstRanks.GetValueOrDefault(entry.PlayerId), entry.Rank);
+        var summary = new MiniGameResult(MiniAttempts.Count, MiniAttempts.Values.Count(attempt => attempt.Done), awarded.Values.Sum());
+        History.Add(new(Number, CurrentQuestion.Text, summary.Participants, 0, 0, [], awarded, [], null)
+        {
+            IsMiniGame = true,
+            Answers = new(Number + 1, CurrentQuestion.Text, summary.Participants, [], "minigame", [], null, null, null)
+                { MiniGame = summary },
+        });
+        return new([], leaderboard, false) { MiniGame = summary };
+    }
+
     public Standing[] Leaderboard()
     {
         if (Quiz is null && History.Count == 0 && Result is not null) return Result.Leaderboard;
@@ -463,7 +552,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public Highlight[] Recap()
     {
         var result = new List<Highlight>();
-        var voted = History.Where(question => question.Total > 0 && !question.Ranked).ToArray();
+        var voted = History.Where(question => question.Total > 0 && !question.Ranked && !question.IsMiniGame).ToArray();
         if (voted.Length > 0)
         {
             var most = voted.MaxBy(question => (double)question.Highest / question.Total)!;
@@ -505,7 +594,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         }).ToArray();
     }
 
-    public EveningStats EveningOverview() => new(Players.Count, History.Count, History.Sum(question => question.Total),
+    public EveningStats EveningOverview() => new(Players.Count, History.Count, History.Where(question => !question.IsMiniGame).Sum(question => question.Total),
         Scores.Values.Sum(), JokersUsed.Values.Count(number => History.Any(question => question.Number == number)));
 
     private void OpenQuestion(DateTimeOffset now)
@@ -514,6 +603,15 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         var question = CurrentQuestion;
         var available = ActivePlayers.ToArray();
         Eligible = available.Where(player => player.EligibleFrom <= Number).Select(player => player.Id).ToList();
+        if (question.Mode == "minigame")
+        {
+            Options = [];
+            MiniAttempts.Clear();
+            MiniStartedUtc = now;
+            Stage = Phase.QuestionActive;
+            DeadlineUtc = now.AddSeconds(question.Seconds);
+            return;
+        }
         if (question.Mode == "open")
         {
             Stage = Phase.CollectingAnswers;
@@ -546,6 +644,9 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         Suggestions.Clear();
         SubmittedAnswers.Clear();
         Result = null;
+        MiniAttempts.Clear();
+        MiniStartedUtc = null;
+        MiniPausedUtc = null;
     }
 
     private bool CanVote(Guid id) => Quiz is null ? ActivePlayers.Any(player => player.Id == id) : Eligible.Contains(id);

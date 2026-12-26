@@ -994,7 +994,7 @@ test('templates import as independent drafts and unsaved edits can be kept', asy
   const row = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Te delen quiz' }) });
   const [download] = await Promise.all([page.waitForEvent('download'), row.getByRole('button', { name: 'Download sjabloon' }).click()]);
   await page.getByText('Quizsjabloon importeren').click();
-  await page.getByLabel('Friends Quiz JSON-bestand').setInputFiles(await download.path());
+  await page.getByLabel('Roundmates JSON-bestand').setInputFiles(await download.path());
   await expect(page.getByText('Sjabloon geïmporteerd als concept.')).toBeVisible();
   await expect(row).toHaveCount(2);
   await expect(page.getByLabel('Quiztitel')).toHaveValue('Te delen quiz');

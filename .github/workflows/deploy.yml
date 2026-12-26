@@ -1,4 +1,4 @@
-name: Deploy Friends Quiz
+name: Deploy Roundmates
 
 on:
   workflow_dispatch:

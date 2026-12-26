@@ -133,7 +133,7 @@ export function AppearanceEditor() {
         </div>
       </fieldset>
       <div className="appearance-preview" style={appearanceStyle(settings)} aria-label={tr('Huisstijlvoorbeeld', 'Appearance preview')}>
-        <p className="eyebrow">FRIENDS QUIZ</p><h3>{tr('Wie kent jullie het best?', 'Who knows you best?')}</h3>
+        <p className="eyebrow">ROUNDMATES</p><h3>{tr('Wie kent jullie het best?', 'Who knows you best?')}</h3>
         <p className="muted">{tr('Zo zien tekst, panelen en knoppen eruit.', 'This is how text, panels and buttons look.')}</p>
         <div className="actions"><button type="button" className="button primary">{tr('Voorbeeldknop', 'Example button')}</button><span className="button">{tr('Tweede keuze', 'Second choice')}</span></div>
       </div>
