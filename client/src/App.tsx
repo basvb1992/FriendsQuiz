@@ -1,10 +1,12 @@
 import { QRCodeSVG } from 'qrcode.react';
-import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, chooseTeam, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, joinRoom, playMiniGame, readRoom, suggestInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
 import { useCountdown, useGame } from './useGame';
 import { HostDashboard } from './HostDashboard';
 import { AdminConsole } from './AdminConsole';
 import { avatars, english, switchLanguage, tr } from './language';
+import { AnswerChoices, AnswerDisplay, AvatarIcon } from './AnswerChoices';
+import { RevealStage, prefersReducedMotion } from './RevealStage';
 import { TvApproval, TvCheck, TvSetup } from './TvSetup';
 import { EveningOverview, TeamScores, highlightLabel } from './EveningOverview';
 import { AnswerHistory } from './AnswerHistory';
@@ -59,12 +61,6 @@ function Shell({ children, screen = false, theme = 'party' }: { children: ReactN
     </header>
     {children}
   </main>;
-}
-
-function AvatarIcon({ avatar }: { avatar: string }) {
-  return <span aria-hidden="true">{avatar.startsWith('data:image/jpeg;base64,')
-    ? <img src={avatar} alt="" width={32} height={32} style={{ display: 'inline-block', borderRadius: '50%', marginRight: 8 }} />
-    : avatars[avatar]}</span>;
 }
 
 function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
@@ -730,11 +726,11 @@ function Round({ game, role, remaining, busy, onVote }: {
     {game.questionMode === 'ranking' && !game.result && (player && game.mayVote && !game.hasRanked
       ? <Ranking answers={game.answers} busy={busy || !answersOpen} onSubmit={submitVote} />
       : role === 'screen' && <ul className="chips">{game.answers.map(answer => <li key={answer.id}>{answer.name}</li>)}</ul>)}
-    {game.questionMode !== 'ranking' && player && game.mayVote && !chosen && answersOpen && <div className="answer-grid">
-      {game.answers.map(answer => <button key={answer.id} className="answer"
-        disabled={busy} onClick={() => submitVote(answer.id)}><AvatarIcon avatar={answer.avatar} />{answer.name}</button>)}
-    </div>}
-    {game.result && <Results game={game} result={game.result} />}
+    {game.questionMode !== 'ranking' && player && game.mayVote && !chosen && answersOpen &&
+      <AnswerChoices style={game.answerStyle} answers={game.answers} busy={busy} onPick={submitVote} />}
+    {game.questionMode !== 'ranking' && !player && game.answerStyle !== 'classic' && !game.result && game.answers.length > 0 &&
+      <AnswerDisplay style={game.answerStyle} answers={game.answers} />}
+    {game.result && <Results key={`${game.roundNumber}-${game.questionNumber}`} game={game} result={game.result} />}
   </section>;
 }
 
@@ -796,28 +792,40 @@ function Ranking({ answers, busy, onSubmit }: { answers: Game['answers']; busy: 
 function Results({ game, result }: { game: Game; result: NonNullable<Game['result']> }) {
   const winners = result.distribution.filter(entry => entry.winner);
   const mine = result.leaderboard.find(entry => entry.playerId === game.myPlayerId);
-  return <div className="results">
+  const style = game.revealStyle;
+  const [staged] = useState(() => style !== 'bars' && winners.length > 0 && !result.correctOrder && !prefersReducedMotion());
+  const [phase, setPhase] = useState<'playing' | 'finished' | 'skipped'>(staged ? 'playing' : 'skipped');
+  const playing = phase === 'playing';
+  const finish = useCallback(() => setPhase(current => current === 'playing' ? 'finished' : current), []);
+  return <div className="results" data-playing={playing || undefined}>
     <div>
       <h2>{tr('De uitslag', 'Results')}</h2>
-      {result.correctOrder ? <>
+      {staged && style !== 'bars' && phase !== 'skipped' && <RevealStage style={style} entries={result.distribution}
+        trivia={game.questionMode === 'trivia'} onDone={finish} />}
+      {playing && <>
+        <p className="sr-only" role="status">{tr('De uitslag wordt onthuld…', 'The result is being revealed…')}</p>
+        <button type="button" className="button mt-3" onClick={() => setPhase('skipped')}>{tr('Animatie overslaan', 'Skip animation')}</button>
+      </>}
+      {!playing && (result.correctOrder ? <>
         <h3 className="mt-3 font-bold">{tr('Juiste volgorde', 'Correct order')}</h3>
-        <ol className="list-decimal pl-6">{result.correctOrder.map(answer => <li key={answer}>{answer}</li>)}</ol>
+        <ol className={`list-decimal pl-6 ${style === 'bars' ? '' : 'reveal-cascade'}`}>{result.correctOrder.map((answer, index) =>
+          <li key={answer} style={{ '--i': index } as CSSProperties}>{answer}</li>)}</ol>
         <p className="notice">{tr(`${result.correctCount} van ${game.voteCount} juist`, `${result.correctCount} of ${game.voteCount} correct`)}</p>
       </> : <>
         <p className="notice">{winners.length > 0 ? `${game.questionMode === 'trivia' ? tr('Juist antwoord', 'Correct answer') : tr('Winnaar', 'Winner')}: ${winners.map(entry => entry.name).join(' & ')}` : tr('Geen stemmen, geen winnaar.', 'No votes, no winner.')}</p>
         {result.unanimous && <p className="mt-2">{tr('Iedereen koos hetzelfde. Bonus!', 'Everyone picked the same answer. Bonus!')}</p>}
         {result.speedBonusCount > 0 && <p className="mt-2">{tr(`Snelheidsbonus toegekend: ${result.speedBonusCount}`, `Speed bonuses awarded: ${result.speedBonusCount}`)}</p>}
         <ul className="chart" aria-label={tr('Stemverdeling', 'Vote distribution')}>
-          {result.distribution.map(entry => <li key={entry.playerId}>
+          {result.distribution.map((entry, index) => <li key={entry.playerId}>
             <div className="flex justify-between gap-3"><span>{entry.name}</span><strong>{entry.votes}</strong></div>
             <div className="bar" aria-hidden="true">
-              <div className={entry.winner ? 'winning' : ''} style={{ width: `${game.voteCount ? entry.votes / game.voteCount * 100 : 0}%` }} />
+              <div className={entry.winner ? 'winning' : ''} style={{ width: `${game.voteCount ? entry.votes / game.voteCount * 100 : 0}%`, '--i': index } as CSSProperties} />
             </div>
           </li>)}
         </ul>
-      </>}
+      </>)}
     </div>
-    <div>
+    <div hidden={playing}>
       <h2>{tr('Scorebord', 'Leaderboard')}</h2>
       {mine && <p className="notice">{tr('Jouw score', 'Your score')}: {mine.score}{game.prepared && <> (+{game.myPoints})</>}</p>}
       <Scoreboard rows={result.leaderboard} />

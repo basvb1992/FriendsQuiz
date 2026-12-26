@@ -56,6 +56,8 @@ internal sealed record GameView(
     public EveningStats? Evening { get; init; }
     public AnswerRecap[]? AnswerHistory { get; init; }
     public MiniGameView? MiniGame { get; init; }
+    public string AnswerStyle { get; init; } = "classic";
+    public string RevealStyle { get; init; } = "bars";
 }
 
 internal sealed class Game(string question, int seconds, bool doublePoints, bool unanimityBonus,
@@ -177,6 +179,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             phase == Phase.Highlights ? HighlightsStartedUtc : null)
         {
             QuestionMode = CurrentQuestion.Mode,
+            AnswerStyle = QuizRules.EffectiveStyle(CurrentQuestion.AnswerStyle, Quiz?.AnswerStyle, QuizRules.AnswerStyles, Number),
+            RevealStyle = QuizRules.EffectiveStyle(CurrentQuestion.RevealStyle, Quiz?.RevealStyle, QuizRules.RevealStyles, Number),
             Suggestions = viewer.Audience == Audience.Host && phase == Phase.ReviewingAnswers ? [.. Suggestions] : null,
             SuggestionCount = SubmittedAnswers.Count,
             HasSubmitted = viewer.PlayerId is { } submittingPlayer && SubmittedAnswers.Contains(submittingPlayer),

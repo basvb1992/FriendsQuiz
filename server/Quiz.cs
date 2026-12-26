@@ -3,18 +3,37 @@ using Microsoft.AspNetCore.WebUtilities;
 namespace FriendsQuiz;
 
 internal sealed record Quiz(string Title, string Theme, bool Draft, bool Anonymous, bool HostVotes,
-    bool DoubleFinale, QuizRound[] Rounds, string[]? Teams = null, bool Jokers = false);
+    bool DoubleFinale, QuizRound[] Rounds, string[]? Teams = null, bool Jokers = false,
+    string? AnswerStyle = null, string? RevealStyle = null);
 
 internal sealed record QuizRound(string Name, string Description, int Multiplier, QuizQuestion[] Questions);
 
 internal sealed record QuizQuestion(string Text, int Seconds, bool DoublePoints, bool UnanimityBonus,
     string[] Answers, string[] ExcludedNames, string Mode = "majority", string? CorrectAnswer = null,
-    bool SpeedBonus = false, QuestionMedia? Media = null, string? MiniGame = null);
+    bool SpeedBonus = false, QuestionMedia? Media = null, string? MiniGame = null,
+    string? AnswerStyle = null, string? RevealStyle = null);
 
 internal sealed record QuestionMedia(string Kind, string Url, string Description);
 
 internal static class QuizRules
 {
+    // The first entry is the default. "surprise" rotates through the others, chosen by question number so every screen agrees.
+    public static readonly string[] AnswerStyles = ["classic", "gameshow", "bubbles", "wanted", "arcade"];
+    public static readonly string[] RevealStyles = ["bars", "drumroll", "race", "podium", "flip", "slots"];
+
+    private static string? Style(string? value, string[] styles, string message, bool inherit)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return inherit ? null : styles[0];
+        if (value == "surprise" || styles.Contains(value)) return value;
+        throw new GameError(400, message);
+    }
+
+    public static string EffectiveStyle(string? question, string? quiz, string[] styles, int number)
+    {
+        var requested = question ?? quiz;
+        return requested is null ? styles[0] : requested == "surprise" ? styles[1 + number % (styles.Length - 1)] : requested;
+    }
+
     public static string PlayerName(string? value) => Text(value, 24, "Gebruik een naam van 1 tot 24 tekens.");
 
     public static string Avatar(string? value)
@@ -71,6 +90,8 @@ internal static class QuizRules
             Title = Text(quiz.Title, 70, "Geef de quiz een titel van maximaal 70 tekens."),
             Rounds = quiz.Rounds.Select(round => ValidateRound(round, quiz.Draft)).ToArray(),
             Teams = teams,
+            AnswerStyle = Style(quiz.AnswerStyle, AnswerStyles, "Kies een geldige antwoordweergave.", inherit: false),
+            RevealStyle = Style(quiz.RevealStyle, RevealStyles, "Kies een geldige onthulanimatie.", inherit: false),
         };
     }
 
@@ -128,6 +149,10 @@ internal static class QuizRules
             SpeedBonus = question.Mode == "trivia" && question.SpeedBonus,
             UnanimityBonus = question.Mode is not ("ranking" or "minigame") && question.UnanimityBonus,
             Media = ValidateMedia(question.Media, draft),
+            AnswerStyle = question.Mode == "minigame" ? null
+                : Style(question.AnswerStyle, AnswerStyles, "Kies een geldige antwoordweergave.", inherit: true),
+            RevealStyle = question.Mode == "minigame" ? null
+                : Style(question.RevealStyle, RevealStyles, "Kies een geldige onthulanimatie.", inherit: true),
             ExcludedNames = question.ExcludedNames.Where(name => !string.IsNullOrWhiteSpace(name))
                 .Select(PlayerName)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),

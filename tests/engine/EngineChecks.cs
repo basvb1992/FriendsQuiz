@@ -109,4 +109,27 @@ Check(MiniGames.View("socks", socks, now.AddMilliseconds(1199), true).Stage == "
 Reject(409, () => MiniGames.Play("socks", socks, new(1, socks.Step, "choose", 1), now.AddMilliseconds(1199)));
 Check(MiniGames.View("socks", socks, now.AddMilliseconds(1200), true).Tiles!.All(value => value == -1), "Unmatched cards must hide after cooldown.");
 
-Console.WriteLine("Engine checks passed: pause/restart, five-minute cap, exact scoring, replay, privacy, partial awards and pair cooldown.");
+QuizQuestion Styled(string? answer, string? reveal) => new("Q", 30, false, false, ["A", "B"], [], AnswerStyle: answer, RevealStyle: reveal);
+Quiz Styles(string? answer, string? reveal, QuizQuestion question) =>
+    new("Styles", "party", false, true, false, false, [new("Round", "", 1, [question])], AnswerStyle: answer, RevealStyle: reveal);
+var legacy = QuizRules.Validate(Styles(null, null, Styled(null, null)));
+Check(legacy.AnswerStyle == "classic" && legacy.RevealStyle == "bars" && legacy.Rounds[0].Questions[0].AnswerStyle is null,
+    "Quizzes without styles must keep the classic look and inherit it per question.");
+var styled = QuizRules.Validate(Styles("gameshow", "surprise", Styled("wanted", "podium"))).Rounds[0].Questions[0];
+Check(styled.AnswerStyle == "wanted" && styled.RevealStyle == "podium", "Question styles must be kept.");
+Reject(400, () => QuizRules.Validate(Styles("fireworks", null, Styled(null, null))));
+Reject(400, () => QuizRules.Validate(Styles(null, "<script>", Styled(null, null))));
+Reject(400, () => QuizRules.Validate(Styles(null, null, Styled("neon", null))));
+Check(QuizRules.EffectiveStyle(null, null, QuizRules.AnswerStyles, 3) == "classic", "Missing style must resolve to the default.");
+Check(QuizRules.EffectiveStyle("wanted", "bubbles", QuizRules.AnswerStyles, 3) == "wanted", "A question style must override the quiz style.");
+for (var number = 0; number < 12; number++)
+{
+    var surprise = QuizRules.EffectiveStyle(null, "surprise", QuizRules.RevealStyles, number);
+    Check(surprise != "bars" && surprise != "surprise" && QuizRules.RevealStyles.Contains(surprise), "Surprise must pick a concrete non-default style.");
+    Check(surprise == QuizRules.EffectiveStyle(null, "surprise", QuizRules.RevealStyles, number), "Surprise must be stable for a question.");
+}
+var mini = QuizRules.Validate(Styles(null, null, new("Mini", 60, false, false, [], [], "minigame", MiniGame: "clock", AnswerStyle: "arcade")))
+    .Rounds[0].Questions[0];
+Check(mini.AnswerStyle is null, "Mini-games must not carry answer styles.");
+
+Console.WriteLine("Engine checks passed: pause/restart, five-minute cap, exact scoring, replay, privacy, partial awards, pair cooldown and presentation styles.");

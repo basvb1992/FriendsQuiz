@@ -6,6 +6,7 @@ import { english, tr } from './language';
 import { quizTemplates } from './quizTemplates';
 import { AnswerHistory } from './AnswerHistory';
 import { MemoryPhoto } from './MemoryPhoto';
+import { QuestionPresentation, QuizPresentation } from './PresentationEditor';
 import { EveningOverview, TeamScores } from './EveningOverview';
 import { sampleQuiz } from './sample';
 import { hostNameHint, hostNamePattern } from './hostNames';
@@ -530,6 +531,7 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames }
         <label className="check"><input type="checkbox" checked={quiz.jokers ?? false} onChange={event => setQuiz({ ...quiz, jokers: event.target.checked })} />
           {tr('Eén joker per speler voor dubbele vraagpunten', 'One joker per player for double question points')}</label>
       </div>
+      <QuizPresentation quiz={quiz} setQuiz={setQuiz} />
       <label>{tr('Teams (optioneel, één naam per regel)', 'Teams (optional, one name per line)')}
         <textarea rows={3} maxLength={160} defaultValue={quiz.teams?.join('\n') ?? ''}
           onChange={event => setQuiz({ ...quiz, teams: event.target.value.split('\n').map(team => team.trim()).filter(Boolean) })} />
@@ -593,6 +595,8 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames }
                 miniGame: mode === 'minigame' ? miniGames[0]?.id ?? null : null,
                 seconds: mode === 'minigame' ? miniGames[0]?.seconds ?? 30 : question.seconds,
                 media: mode === 'minigame' ? null : question.media,
+                answerStyle: mode === 'minigame' || mode === 'ranking' ? null : question.answerStyle,
+                revealStyle: mode === 'minigame' || mode === 'ranking' ? null : question.revealStyle,
                 answers: removeAnswers ? [] : question.answers,
                 excludedNames: mode === 'majority' ? question.excludedNames : [],
                 unanimityBonus: mode === 'ranking' || mode === 'minigame' ? false : question.unanimityBonus });
@@ -646,6 +650,7 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames }
               <textarea rows={2} maxLength={1300} value={question.excludedNames.join('\n')}
                 onChange={event => changeQuestion(ri, qi, { ...question, excludedNames: event.target.value === '' ? [] : event.target.value.split('\n') })} /></label>}
           </details>}
+          {currentMode !== 'minigame' && currentMode !== 'ranking' && <QuestionPresentation question={question} change={next => changeQuestion(ri, qi, next)} />}
           {currentMode !== 'minigame' && <label className="mt-3">{tr('Vraagmedia', 'Question media')}
             <select value={question.media?.kind ?? ''} onChange={event => {
               const kind = event.target.value;

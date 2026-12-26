@@ -26,6 +26,8 @@ const errors: Record<string, string> = {
   'Je kunt vanaf de volgende vraag stemmen.': 'You can vote starting with the next question.',
   'Je hebt al gestemd.': 'You have already voted.',
   'Kies een geldig antwoord.': 'Choose a valid answer.',
+  'Kies een geldige antwoordweergave.': 'Choose a valid answer display.',
+  'Kies een geldige onthulanimatie.': 'Choose a valid reveal animation.',
   'De tv-code is onjuist, verlopen of al gebruikt.': 'The TV code is incorrect, expired, or already used.',
   'Het tv-verzoek is ongeldig of verlopen. Maak een nieuwe QR-code op de tv.': 'The TV request is invalid or expired. Generate a fresh QR code on the TV.',
   'Alleen spelers kunnen een team kiezen.': 'Only players can choose a team.',

@@ -49,6 +49,13 @@ see [BEOORDELING.md](BEOORDELING.md).
 
 ### Latest implemented additions
 
+- Quizmasters can choose how answers look while voting (game show, bubbles,
+  wanted poster, arcade, surprise) and how results are revealed (drumroll,
+  race, podium, card flip, slot machine, surprise), per quiz with a per-question
+  override and an in-editor preview. The animation is client-side decoration
+  with a skip button; scoring, privacy and the written result are unchanged,
+  and reduced-motion devices skip it.
+
 - A dedicated administrator console (`/?host=admin`) approves or declines
   quizmaster requests, switches requests on or off, and shows aggregate usage
   dashboards without exposing quiz content. Visitors can request quizmaster
