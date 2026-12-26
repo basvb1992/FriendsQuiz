@@ -49,15 +49,16 @@ test('all ten mini-games are playable on mobile and combine with questions, team
   })));
   try {
     const players=await Promise.all(contexts.map(context => context.newPage()));
-    const tokens=await Promise.all(players.map(async (player,index) => {
+    const tokens: string[] = [];
+    for(const [index,player] of players.entries()) {
       const response=await player.request.post(`/api/rooms/${room.code}/join`,{ data: { name: index? 'Bram':'Anna' } });
       const { token }=await response.json();
       await player.goto('/?join=1');
       await player.evaluate(({ code,token }) => localStorage.setItem(`friendsquiz:player:${code}`,token),{ code: room.code,token });
       await player.goto(`/?room=${room.code}`);
       await expect(player.getByRole('heading',{ name: 'De lobby',exact: true })).toBeVisible();
-      return token as string;
-    }));
+      tokens.push(token as string);
+    }
     const url=`/api/rooms/${room.code}`;
     const read=async (token: string): Promise<Game> => (await page.request.get(url,{ headers: headers(token) })).json();
     const command=async (action: string) => expect((await page.request.post(`${url}/control`,{
