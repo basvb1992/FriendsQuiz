@@ -48,6 +48,10 @@ see [BEOORDELING.md](BEOORDELING.md).
 
 ### Latest implemented additions
 
+- A dedicated administrator console (`/?host=admin`) approves or declines
+  quizmaster requests, switches requests on or off, and shows aggregate usage
+  dashboards without exposing quiz content. Visitors can request quizmaster
+  access from the library; nothing is granted until the administrator approves.
 - The approved Roundmates name replaces public app branding, invitations,
   metadata, installed-app name and export filenames without migrating identities.
 - Ten short, playable mini-games can be inserted anywhere in a quiz round.

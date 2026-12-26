@@ -3,6 +3,7 @@ import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useStat
 import { ApiError, chooseTeam, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, joinRoom, playMiniGame, readRoom, suggestInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
 import { useCountdown, useGame } from './useGame';
 import { HostDashboard } from './HostDashboard';
+import { AdminConsole } from './AdminConsole';
 import { avatars, english, switchLanguage, tr } from './language';
 import { TvApproval, TvCheck, TvSetup } from './TvSetup';
 import { EveningOverview, TeamScores, highlightLabel } from './EveningOverview';
@@ -39,6 +40,7 @@ export function App() {
   if (route.get('tv') === 'check') return <Shell screen><TvCheck /></Shell>;
   if (route.get('tv') === 'approve' && room) return <Shell><TvApproval room={room} /></Shell>;
   if (host === 'dashboard') return <Shell><HostDashboard /></Shell>;
+  if (host === 'admin') return <Shell><AdminConsole /></Shell>;
   if (host === 'new') return <StartForm mode="host" />;
   if (host) return <Room role="host" code={host.toUpperCase()} />;
   if (room && localStorage.getItem(tokenKey('player', room))) return <Room role="player" code={room} />;

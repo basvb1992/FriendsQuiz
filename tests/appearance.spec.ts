@@ -46,8 +46,8 @@ test('global appearance is admin-only, contrast-checked, versioned and persisted
 });
 
 test('administrator can preview, save and restore appearance without publishing drafts', async ({ page }) => {
-  await page.goto('/?host=dashboard');
-  await page.getByLabel('Quizmastersleutel').fill(process.env.FRIENDSQUIZ_E2E_HOST_KEY!);
+  await page.goto('/?host=admin&tab=appearance');
+  await page.getByLabel('Beheerderssleutel').fill(process.env.FRIENDSQUIZ_E2E_HOST_KEY!);
   await page.getByRole('button', { name: 'Aanmelden', exact: true }).click();
   await page.getByText('Huisstijl aanpassen', { exact: true }).click();
   await expect(page.getByRole('button', { name: 'Huisstijl vernieuwen' })).toBeEnabled();

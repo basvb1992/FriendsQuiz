@@ -26,6 +26,7 @@ builder.Services.AddSingleton(new QuizStore(quizzesTable, quizSharesTable));
 builder.Services.AddSingleton(new FeedbackStore(feedbackTable));
 builder.Services.AddSingleton(new HostAccountStore(hostsTable));
 builder.Services.AddSingleton(new AppearanceStore(settingsTable));
+builder.Services.AddSingleton(new AccessSettings(settingsTable));
 builder.Services.AddSingleton(new InvitationEmail(builder.Configuration));
 builder.Services.AddSingleton<RoomPresence>();
 builder.Services.AddHostedService<GameRetention>();
@@ -58,6 +59,7 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("hostauth", context => Limit(context, 12, development));
     options.AddPolicy("hostredeem", context => Limit(context, 12, development));
     options.AddPolicy("hostmanage", context => Limit(context, 12, development));
+    options.AddPolicy("hostrequest", context => Limit(context, 4, development));
     options.AddPolicy("inviteemail", context => Limit(context, 6, development));
     options.AddPolicy("feedback", context => Limit(context, 6, development));
     options.AddPolicy("screenpair", context => Limit(context, 12, development));

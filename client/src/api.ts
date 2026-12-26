@@ -113,9 +113,19 @@ export type Session = { code: string; title: string; phase: Phase; createdUtc: s
 export type SessionDetail = { title: string; finishedUtc: string | null; leaderboard: Standing[]; highlights: Highlight[];
   teamLeaderboard: TeamStanding[]; evening: EveningStats | null;
   questions: AnswerRecap[] };
-export type HostAccount = { name: string; state: 'pending' | 'active' | 'revoked'; createdUtc: string };
+export type HostAccount = { name: string; state: 'pending' | 'active' | 'revoked' | 'requested' | 'declined'; createdUtc: string;
+  message?: string | null; contact?: string | null; decidedUtc?: string | null };
 export type HostInvite = { name: string; code: string; expiresUtc: string };
-export type HostAudit = { occurredUtc: string; name: string; action: 'created' | 'reissued' | 'reset' | 'revoked' | 'deleted'; actor: string };
+export type HostAudit = { occurredUtc: string; name: string; action: 'created' | 'reissued' | 'reset' | 'revoked' | 'deleted'
+  | 'requested' | 'approved' | 'declined'; actor: string };
+export type HostAuth = { authenticated: boolean; development: boolean; administrator: boolean; invitationEmail: boolean;
+  requestsOpen?: boolean; pendingRequests?: number | null };
+export type AdminHost = { kind: 'administrator' | 'quizmaster' | 'unknown'; name: string | null; state: HostAccount['state'] | null;
+  quizzes: number; sessions: number; players: number; lastActiveUtc: string | null };
+export type AdminOverview = { generatedUtc: string; requestsOpen: boolean; activeHosts: number;
+  quizmasters: { active: number; invited: number; requested: number; declined: number; revoked: number };
+  totals: { quizzes: number; sessions: number; liveSessions: number; finishedSessions: number; players: number; newFeedback: number };
+  days: { date: string; sessions: number; players: number }[]; hosts: AdminHost[] };
 
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string) { super(message); }
@@ -215,11 +225,18 @@ export const hostApi = {
     (await request('/appearance', 'GET', undefined, undefined, signal)).json(),
   saveAppearance: (settings: Appearance, version: string) =>
     hostJson<SavedAppearance>('/appearance', 'PUT', settings, version),
-  auth: () => hostJson<{ authenticated: boolean; development: boolean; administrator: boolean; invitationEmail: boolean }>('/auth'),
+  auth: () => hostJson<HostAuth>('/auth'),
   login: async (key: string) => { await request('/host/login', 'POST', undefined, { key }); },
   logout: async () => { await request('/host/logout', 'POST'); },
   accountLogin: async (name: string, password: string) => { await request('/host/account/login', 'POST', undefined, { name, password }); },
   redeem: async (code: string, password: string) => { await request('/host/account/redeem', 'POST', undefined, { code, password }); },
+  requestAccess: async (data: { name: string; password: string; message: string; contact: string; leaveEmpty: string }) => {
+    await request('/host/account/request', 'POST', undefined, data);
+  },
+  approveAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}/approve`, 'POST'); },
+  declineAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}/decline`, 'POST'); },
+  setRequestsOpen: async (requestsOpen: boolean) => { await request('/host/access', 'PUT', undefined, { requestsOpen }); },
+  adminOverview: () => hostJson<AdminOverview>('/admin/overview'),
   accounts: () => hostJson<HostAccount[]>('/accounts'),
   accountAudit: () => hostJson<HostAudit[]>('/accounts/audit'),
   createAccount: (name: string) => hostJson<HostInvite>('/accounts', 'POST', { name }),

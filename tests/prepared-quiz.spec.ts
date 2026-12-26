@@ -395,7 +395,7 @@ test('direct invitation email requires an explicit send and reports send outcome
       await route.fulfill({ status: 204 });
     }
   });
-  await page.goto('/?host=dashboard&invite=1');
+  await page.goto('/?host=admin&tab=quizmasters');
   await page.getByLabel('Nieuwe quizmasternaam').fill(invite.name);
   await page.getByRole('button', { name: 'Uitnodiging maken' }).click();
   const send = page.getByRole('button', { name: 'Verstuur uitnodiging' });
@@ -418,7 +418,7 @@ test('a quizmaster can invite another host through the dashboard', async ({ page
   }));
   await page.goto('/');
   await page.getByRole('link', { name: 'Quizmaster uitnodigen' }).click();
-  await expect(page).toHaveURL(/host=dashboard&invite=1/);
+  await expect(page).toHaveURL(/host=admin&tab=quizmasters/);
   await expect(page.getByRole('heading', { name: 'Quizmasters beheren' })).toBeVisible();
   const nameInput = page.getByLabel('Nieuwe quizmasternaam');
   await nameInput.fill('host@example.test');
@@ -461,8 +461,12 @@ test('a quizmaster can invite another host through the dashboard', async ({ page
     await guest.getByRole('button', { name: 'Account aanmelden' }).click();
     await expect(guest.getByRole('button', { name: 'Nieuwe quiz' })).toBeVisible();
     await expect(guest.getByRole('heading', { name: 'Quizmasters beheren' })).toHaveCount(0);
+    await guest.goto('/?host=admin&tab=quizmasters');
+    await expect(guest.getByText('Alleen de beheerder heeft toegang tot het beheerpaneel.', { exact: true })).toBeVisible();
+    await expect(guest.getByLabel('Nieuwe quizmasternaam')).toHaveCount(0);
     await guest.goto('/?host=dashboard&invite=1');
     await expect(guest.getByText('Alleen de beheerder kan quizmasters uitnodigen.', { exact: true })).toBeVisible();
+    await page.goto('/?host=dashboard');
     await page.getByRole('button', { name: 'Nieuwe quiz' }).click();
     await page.getByLabel('Quiztitel').fill('Samen quizzen');
     await page.getByLabel('Rondenaam').fill('Samen');
@@ -560,9 +564,9 @@ test('a quizmaster can invite another host through the dashboard', async ({ page
     const history = await guest.request.get(`/api/host/sessions/${roomCode}`);
     expect(history.status()).toBe(200);
     expect(await history.json()).toMatchObject({ title: 'Mijn eigen quiz', questions: [{ total: 2 }] });
-    await page.getByRole('button', { name: 'Ververs quizmasters' }).click();
+    await page.goto('/?host=admin&tab=quizmasters');
     page.once('dialog', dialog => dialog.accept());
-    await page.getByRole('button', { name: 'Wachtwoord herstellen' }).click();
+    await page.getByRole('listitem').filter({ hasText: 'browser-host_1' }).getByRole('button', { name: 'Wachtwoord herstellen' }).click();
     await expect(page.locator('code')).not.toHaveText(code);
     const resetCode = await page.locator('code').innerText();
     expect(resetCode).not.toBe(code);

@@ -1,6 +1,6 @@
 import { type DragEvent, type FormEvent, useEffect, useState } from 'react';
 import { ApiError, enterHostRoom, errorMessage, hostApi, type Quiz, type QuizQuestion, type QuizRound, type SavedQuiz,
-  type Session, type SessionDetail, type Theme, type HostAccount, type HostAudit, type HostInvite, type QuestionMode,
+  type Session, type SessionDetail, type Theme, type QuestionMode,
   type FeedbackItem, type QuizCollaborator, type MiniGameDefinition } from './api';
 import { english, tr } from './language';
 import { quizTemplates } from './quizTemplates';
@@ -8,11 +8,7 @@ import { AnswerHistory } from './AnswerHistory';
 import { MemoryPhoto } from './MemoryPhoto';
 import { EveningOverview, TeamScores } from './EveningOverview';
 import { sampleQuiz } from './sample';
-import { AppearanceEditor } from './Appearance';
-
-const hostNamePattern = '[A-Za-z0-9_\\-]{3,32}';
-const hostNameHint = tr('Gebruik 3 tot 32 letters (A-Z), cijfers, streepjes of underscores. Geen e-mailadres.',
-  'Use 3 to 32 letters (A–Z), numbers, hyphens or underscores. Do not use an email address.');
+import { hostNameHint, hostNamePattern } from './hostNames';
 
 const blankQuestion = (): QuizQuestion => ({ text: '', seconds: 30, doublePoints: false, unanimityBonus: false, answers: [], excludedNames: [] });
 const blankRound = (): QuizRound => ({ name: '', description: '', multiplier: 1, questions: [blankQuestion()] });
@@ -27,14 +23,6 @@ const questionModes = {
 } satisfies Record<QuestionMode, string>;
 const editorMode = (question: QuizQuestion): QuestionMode =>
   (!question.mode || question.mode === 'majority') && question.answers.length > 0 ? 'poll' : question.mode ?? 'majority';
-const auditActions: Record<HostAudit['action'], string> = {
-  created: tr('Uitgenodigd', 'Invited'),
-  reissued: tr('Code vernieuwd', 'Code renewed'),
-  reset: tr('Wachtwoordherstel gestart', 'Password reset started'),
-  revoked: tr('Toegang ingetrokken', 'Access revoked'),
-  deleted: tr('Account verwijderd', 'Account deleted'),
-};
-
 type Editing = { id?: string; version?: string; quiz: Quiz };
 type Move = { round: number; question?: number };
 
@@ -48,9 +36,6 @@ function moved<T>(items: T[], from: number, to: number) {
 
 export function HostDashboard() {
   const [auth, setAuth] = useState<Awaited<ReturnType<typeof hostApi.auth>> | null>(null);
-  const [accounts, setAccounts] = useState<HostAccount[]>([]);
-  const [audit, setAudit] = useState<HostAudit[]>([]);
-  const [invite, setInvite] = useState<{ details: HostInvite; reset: boolean } | null>(null);
   const [quizzes, setQuizzes] = useState<SavedQuiz[]>([]);
   const [miniGames, setMiniGames] = useState<MiniGameDefinition[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -65,6 +50,7 @@ export function HostDashboard() {
   const dirty = editing !== null && editing.quiz !== initialQuiz;
   const inviting = new URLSearchParams(location.search).get('invite') === '1';
   const activating = new URLSearchParams(location.search).get('activate') === '1';
+  const requesting = new URLSearchParams(location.search).get('request') === '1';
 
   function mayLeave() {
     return !dirty || window.confirm(tr('Niet-opgeslagen wijzigingen weggooien?', 'Discard unsaved changes?'));
@@ -88,6 +74,11 @@ export function HostDashboard() {
 
   async function load() {
     const identity = await hostApi.auth();
+    // Quizmaster invitations now live in the admin console.
+    if (identity.authenticated && identity.administrator && inviting) {
+      location.replace('/?host=admin&tab=quizmasters');
+      return;
+    }
     setAuth(identity);
     if (identity.authenticated) {
       const [saved, played, submissions, games] = await Promise.all([
@@ -97,22 +88,10 @@ export function HostDashboard() {
       setSessions(played);
       setFeedback(submissions);
       setMiniGames(games);
-      if (identity.administrator) await loadAccounts();
     }
   }
 
-  async function loadAccounts() {
-    const [list, history] = await Promise.all([hostApi.accounts(), hostApi.accountAudit()]);
-    setAccounts(list);
-    setAudit(history);
-  }
-
   useEffect(() => { void load().catch(reason => setError(errorMessage(reason))); }, []);
-
-  useEffect(() => {
-    if (inviting && auth?.authenticated && auth.administrator)
-      document.getElementById('quizmasters')?.scrollIntoView();
-  }, [inviting, auth]);
 
   async function act(action: () => Promise<void>) {
     setBusy(true);
@@ -154,6 +133,24 @@ export function HostDashboard() {
       form.reset();
       setMessage(tr('Account geactiveerd. Meld je nu aan met je quizmasternaam en wachtwoord.',
         'Account activated. Sign in with your quizmaster name and password.'));
+    });
+  }
+
+  async function requestAccess(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const password = String(data.get('password'));
+    if (password !== String(data.get('confirm'))) {
+      setError(tr('De wachtwoorden komen niet overeen.', 'The passwords do not match.'));
+      return;
+    }
+    await act(async () => {
+      await hostApi.requestAccess({ name: String(data.get('name')).trim(), password, message: String(data.get('message')),
+        contact: String(data.get('contact')), leaveEmpty: String(data.get('leave_empty')) });
+      form.reset();
+      setMessage(tr('Je aanvraag is verstuurd. Zodra de beheerder hem goedkeurt, kun je aanmelden met je quizmasternaam en wachtwoord.',
+        'Your request was sent. Once the administrator approves it, you can sign in with your quizmaster name and password.'));
     });
   }
 
@@ -256,6 +253,27 @@ export function HostDashboard() {
           <button className="button" disabled={busy}>{tr('Account activeren', 'Activate account')}</button>
         </form>
       </details>
+      {auth.requestsOpen !== false && <details className="mt-4" open={requesting || undefined}>
+        <summary>{tr('Quizmaster worden? Vraag toegang aan', 'Want to host quizzes? Request access')}</summary>
+        <p className="muted mt-3">{tr('Kies een naam en wachtwoord en vertel kort waarom je quizzen wilt organiseren. De beheerder beslist; je krijgt geen e-mail, probeer later gewoon aan te melden.',
+          'Choose a name and password and briefly say why you want to host quizzes. The administrator decides; you will not get an email, just try signing in later.')}</p>
+        <form className="grid gap-4 mt-4" onSubmit={requestAccess}>
+          <label>{tr('Gewenste quizmasternaam', 'Preferred quizmaster name')}
+            <input name="name" required maxLength={32} pattern={hostNamePattern} autoComplete="username" aria-describedby="request-name-hint" />
+          </label>
+          <small className="muted font-normal" id="request-name-hint">{hostNameHint}</small>
+          <label>{tr('Kies een wachtwoord', 'Choose a password')}<input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256} /></label>
+          <label>{tr('Herhaal je wachtwoord', 'Repeat your password')}<input name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={256} /></label>
+          <label>{tr('Waarom wil je quizzen organiseren?', 'Why do you want to host quizzes?')}
+            <textarea name="message" required minLength={10} maxLength={300} rows={3} />
+          </label>
+          <label>{tr('Contact (optioneel, alleen zichtbaar voor de beheerder)', 'Contact (optional, only visible to the administrator)')}
+            <input name="contact" maxLength={120} autoComplete="off" />
+          </label>
+          <div className="hp-field" aria-hidden="true"><label>Leave this empty<input name="leave_empty" tabIndex={-1} autoComplete="off" /></label></div>
+          <button className="button primary" disabled={busy}>{tr('Aanvraag versturen', 'Send request')}</button>
+        </form>
+      </details>}
     </section>}
     {auth?.authenticated && <>
       <section className="panel mb-5">
@@ -264,6 +282,11 @@ export function HostDashboard() {
         {inviting && !auth.administrator && <p className="notice">{tr('Alleen de beheerder kan quizmasters uitnodigen.',
           'Only the administrator can invite quizmasters.')}</p>}
         <div className="actions">
+          {auth.administrator && <a className="button" href="/?host=admin">
+            {tr('Beheerpaneel', 'Admin console')}
+            {(auth.pendingRequests ?? 0) > 0 && <span className="admin-count" aria-label={tr(`${auth.pendingRequests} openstaande aanvragen`,
+              `${auth.pendingRequests} open requests`)}>{auth.pendingRequests}</span>}
+          </a>}
           <button className="button primary" disabled={busy} onClick={() => { if (mayLeave()) openEditor({ quiz: blankQuiz() }); }}>
             {tr('Nieuwe quiz', 'New quiz')}
           </button>
@@ -337,61 +360,6 @@ export function HostDashboard() {
         setQuiz={quiz => setEditing(current => current ? { ...current, quiz } : null)} save={save}
         close={() => { if (mayLeave()) openEditor(null); }} busy={busy}
         conflict={editConflict ? { reload: reloadQuiz, copy: saveDraftCopy } : undefined} />}
-      {auth.administrator && <AppearanceEditor />}
-      {auth.administrator && <section className="panel mt-5" id="quizmasters">
-        <h2>{tr('Quizmasters beheren', 'Manage quizmasters')}</h2>
-        <button className="button mt-3" disabled={busy} onClick={() => void act(loadAccounts)}>
-          {tr('Ververs quizmasters', 'Refresh quizmasters')}
-        </button>
-        <p className="muted mt-2">{tr('Maak een account en deel de eenmalige code veilig. De ontvanger kiest zelf een wachtwoord; de code verloopt na zeven dagen.',
-          'Create an account and share the single-use code securely. The recipient chooses their own password; the code expires after seven days.')}</p>
-        <form className="actions" onSubmit={event => {
-          event.preventDefault();
-          const form = event.currentTarget;
-          const name = String(new FormData(form).get('name'));
-          setInvite(null);
-          void act(async () => { const created = await hostApi.createAccount(name); setInvite({ details: created, reset: false }); form.reset(); await loadAccounts(); });
-        }}>
-          <div>
-            <label>{tr('Nieuwe quizmasternaam', 'New quizmaster name')}
-              <input name="name" maxLength={32} pattern={hostNamePattern} aria-describedby="invite-name-hint" required />
-            </label>
-            <small className="muted font-normal" id="invite-name-hint">{hostNameHint}</small>
-          </div>
-          <button className="button" disabled={busy}>{tr('Uitnodiging maken', 'Create invitation')}</button>
-        </form>
-        {invite && <InvitationDetails key={invite.details.code} invite={invite.details} reset={invite.reset}
-          emailEnabled={auth?.invitationEmail === true} close={() => setInvite(null)} />}
-        <ul className="library-list">{accounts.map(account => <li key={account.name}>
-          <div><strong>{account.name}</strong> · {account.state === 'active' ? tr('Actief', 'Active') : account.state === 'pending' ? tr('Uitgenodigd', 'Invited') : tr('Ingetrokken', 'Revoked')}</div>
-          {account.state === 'pending' && <button className="button" disabled={busy} onClick={() => {
-            if (!window.confirm(tr('De vorige code wordt ongeldig. Nieuwe code maken?', 'The previous code will stop working. Create a new code?'))) return;
-            setInvite(null);
-            void act(async () => { setInvite({ details: await hostApi.reissueInvite(account.name), reset: false }); await loadAccounts(); });
-          }}>{tr('Nieuwe code', 'New code')}</button>}
-          {account.state === 'active' && <button className="button" disabled={busy} onClick={() => {
-            if (!window.confirm(tr(`Wachtwoord van ${account.name} herstellen? De huidige toegang stopt direct.`,
-              `Reset ${account.name}'s password? Current access stops immediately.`))) return;
-            setInvite(null);
-            void act(async () => { const created = await hostApi.resetAccount(account.name); setInvite({ details: created, reset: true }); await loadAccounts(); });
-          }}>{tr('Wachtwoord herstellen', 'Reset password')}</button>}
-          {account.state !== 'revoked' && <button className="button" disabled={busy} onClick={() => {
-            if (!window.confirm(tr(`Toegang van ${account.name} intrekken?`, `Revoke access for ${account.name}?`))) return;
-            void act(async () => { await hostApi.revokeAccount(account.name); setInvite(null); await loadAccounts(); });
-          }}>{tr('Toegang intrekken', 'Revoke access')}</button>}
-          {account.state === 'revoked' && <button className="button" disabled={busy} onClick={() => {
-            if (!window.confirm(tr(`Verwijder ${account.name} definitief, inclusief quizzen, sessies en spelersgegevens?`,
-              `Permanently delete ${account.name}, including their quizzes, sessions and player data?`))) return;
-            void act(async () => { await hostApi.deleteAccount(account.name); setInvite(null); await loadAccounts(); });
-          }}>{tr('Account en gegevens verwijderen', 'Delete account and data')}</button>}
-        </li>)}</ul>
-        <details className="mt-4"><summary>{tr('Recente beheeracties', 'Recent admin activity')}</summary>
-          {audit.length === 0 && <p className="muted mt-2">{tr('Nog geen beheeracties.', 'No admin activity yet.')}</p>}
-          <ul className="library-list">{audit.map((entry, index) => <li key={index}>
-            <strong>{entry.name}</strong> · {auditActions[entry.action]} · <time dateTime={entry.occurredUtc}>{new Date(entry.occurredUtc).toLocaleString()}</time>
-          </li>)}</ul>
-        </details>
-      </section>}
       <section className="panel mt-5" id="feedback">
         <h2>{tr('Feedback & ideeën', 'Feedback & ideas')}</h2>
         <p className="muted">{tr('Deel een idee, probleem of wens. Je feedback blijft bewaard en kan worden opgevolgd in de backlog.',
@@ -463,98 +431,6 @@ export function HostDashboard() {
       </section>
     </>}
   </>;
-}
-
-function InvitationDetails({ invite, reset, emailEnabled, close }: {
-  invite: HostInvite; reset: boolean; emailEnabled: boolean; close: () => void;
-}) {
-  const [copyStatus, setCopyStatus] = useState('');
-  const [copyError, setCopyError] = useState('');
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [sendError, setSendError] = useState('');
-  const url = new URL('/?host=dashboard&activate=1', location.origin).href;
-  const expires = new Date(invite.expiresUtc).toLocaleString(undefined, { timeZoneName: 'short' });
-  const subject = reset ? tr('Herstel je Roundmates-quizmasteraccount', 'Reset your Roundmates quizmaster account')
-    : tr('Uitnodiging voor Roundmates-quizmaster', 'Your Roundmates quizmaster invitation');
-  const message = [
-    reset ? tr('Je kunt het wachtwoord van je Roundmates-quizmasteraccount herstellen.',
-      'You can reset the password for your Roundmates quizmaster account.')
-      : tr('Je bent uitgenodigd om quizmaster te worden bij Roundmates.',
-        'You have been invited to become a Roundmates quizmaster.'),
-    '',
-    `${tr('Quizmasternaam', 'Quizmaster name')}: ${invite.name}`,
-    `${tr('Eenmalige code', 'One-time code')}: ${invite.code}`,
-    `${tr('Geldig tot', 'Expires')}: ${expires}`,
-    '',
-    tr('Zo werkt het:', 'How to get started:'),
-    `1. ${tr('Open', 'Open')} ${url}`,
-    `2. ${tr('Vul de uitnodigingscode in en kies een wachtwoord van minimaal 12 tekens.',
-      'Enter the invitation code and choose a password of at least 12 characters.')}`,
-    `3. ${tr('Meld je daarna aan via "Aanmelden met quizmasteraccount" met je quizmasternaam en nieuwe wachtwoord.',
-      'Then choose "Sign in with a quizmaster account" and sign in with your quizmaster name and new password.')}`,
-    '',
-    tr('Deze code werkt één keer. Deel hem niet met anderen. Je hebt hiervoor geen Microsoft-aanmelding nodig.',
-      'This code works once. Do not share it with others. Microsoft sign-in is not required.'),
-  ].join('\n');
-  const mailto = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
-  return <section className="notice mt-4" aria-label={tr('Uitnodiging delen', 'Share invitation')}>
-    <p>{tr('Deel deze code veilig met', 'Share this code securely with')} <strong>{invite.name}</strong>. {tr('De code wordt maar één keer getoond.', 'The code is shown only once.')}</p>
-    <p><code>{invite.code}</code></p>
-    <p>{tr('Geldig tot', 'Expires')}: {expires}</p>
-    {emailEnabled && <form className="mt-2" onSubmit={async event => {
-      event.preventDefault();
-      if (sending || sent) return;
-      const recipient = String(new FormData(event.currentTarget).get('recipient'));
-      setSending(true);
-      setSendError('');
-      try {
-        await hostApi.sendInvite(invite.code, recipient, english);
-        setSent(true);
-      } catch (reason) {
-        setSendError(errorMessage(reason));
-      } finally {
-        setSending(false);
-      }
-    }}>
-      <label>{tr('E-mailadres van de ontvanger', 'Recipient email address')}
-        <input name="recipient" type="email" autoComplete="off" maxLength={254} required disabled={sending || sent} />
-      </label>
-      <div className="actions">
-        <button className="button primary" disabled={sending || sent}>{sending
-          ? tr('Bezig met verzenden…', 'Sending…')
-          : tr('Verstuur uitnodiging', 'Send invitation')}</button>
-      </div>
-      {sent && <p role="status">{tr('Azure heeft de mail voor verzending geaccepteerd. Bezorging is nog niet bevestigd.',
-        'Azure accepted the email for sending. Delivery is not yet confirmed.')}</p>}
-      {sendError && <p className="error" role="alert">{sendError}</p>}
-    </form>}
-    {!emailEnabled && <p className="mt-2">{tr(
-      'De e-mail bevat de eenmalige code en instructies. Je mailprogramma opent een concept; kies daar de ontvanger en verstuur het zelf.',
-      'The email contains the one-time code and instructions. Your email app opens a draft; choose the recipient and send it yourself.')}</p>}
-    {emailEnabled && <p className="mt-2">{tr(
-      'Je kunt de uitnodiging ook kopiëren of als concept openen als terugvaloptie.',
-      'You can also copy the invitation or open it as a draft as a fallback.')}</p>}
-    <div className="actions">
-      <a className={emailEnabled ? 'button' : 'button primary'} href={mailto}>{tr('Open uitnodigingsmail', 'Open invitation email')}</a>
-      <button className="button" type="button" onClick={() => {
-        setCopyStatus('');
-        setCopyError('');
-        if (!navigator.clipboard) {
-          setCopyError(tr('Kopiëren is niet beschikbaar in deze browser.', 'Copying is not available in this browser.'));
-          return;
-        }
-        void navigator.clipboard.writeText(`${subject}\n\n${message}`).then(() => setCopyStatus(tr(
-          'Uitnodiging gekopieerd. Deel deze alleen met de bedoelde ontvanger.',
-          'Invitation copied. Share it only with the intended recipient.')))
-          .catch(() => setCopyError(tr('Kopiëren is mislukt. Gebruik de mailknop of deel de code handmatig.',
-            'Copying failed. Use the email button or share the code manually.')));
-      }}>{tr('Kopieer uitnodiging', 'Copy invitation')}</button>
-      <button className="button" type="button" onClick={close} disabled={sending}>{tr('Code verbergen', 'Hide code')}</button>
-    </div>
-    {copyStatus && <p role="status">{copyStatus}</p>}
-    {copyError && <p className="error" role="alert">{copyError}</p>}
-  </section>;
 }
 
 function SharingControls({ id, busy, act }: { id: string; busy: boolean; act: (action: () => Promise<void>) => Promise<void> }) {

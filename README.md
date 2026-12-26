@@ -2,7 +2,7 @@
 
 **The party quiz about your people.** Formerly Friends Quiz; existing room links, browser identities, exported template versions, accounts and Azure resource names remain compatible. The product name changes, not the underlying storage keys or API authentication headers.
 
-A mobile-first party game where friends decide the winning answer. The public home introduces the game for friends' gatherings throughout the year; prepare quizzes in the host library, invite players by QR code, and optionally open the synchronized TV screen. A quizmaster account requires an administrator's invitation; players do not need an account.
+A mobile-first party game where friends decide the winning answer. The public home introduces the game for friends' gatherings throughout the year; prepare quizzes in the host library, invite players by QR code, and optionally open the synchronized TV screen. A quizmaster account requires an administrator's invitation or approval; players do not need an account.
 
 On the hosted HTTPS site, use your browser's **Install app** or **Add to Home Screen** menu where supported. The shortcut opens the Roundmates home page, not a private room. Installation is optional and a connection is still required to play.
 
@@ -80,9 +80,21 @@ Round multipliers, question/finale doubling (not stacked) and an optional joker 
 
 `GET /api/host/minigames` returns the authenticated host catalog. Room-scoped `POST /api/rooms/{code}/minigame` accepts only a slot number, expected step and legal start/tap/choice/permutation/finish action, never a client score or client timestamp. Stale or duplicate actions fail with 409. A per-room-credential limit allows 120 actions per minute without penalizing everyone behind the same Wi-Fi IP. Private moves refresh their sender; only completion changes trigger room-wide notifications. These are friendly party games, not bot-proof competitive contests: a determined participant can inspect information delivered to their own browser.
 
+## Administrator console
+
+The configured administrator controls who may host quizzes from `/?host=admin` (the **Beheerpaneel** link in the quiz library). The console has five tabs, kept in the URL as `?tab=`:
+
+- **Overzicht:** aggregate counts only: quizmasters, open requests, quizzes, sessions, players, live sessions, new feedback and per-quizmaster activity. It never shows quiz titles, questions, player names, room codes or tokens.
+- **Aanvragen:** approve or decline quizmaster requests. Approving activates the account immediately; the applicant signs in with the password they chose. **Aanvragen sluiten/openen** switches the public request form off and on.
+- **Quizmasters:** invite, reset, revoke and delete accounts (see below).
+- **Weergave:** the global appearance editor.
+- **Activiteit:** the latest 50 account-management actions.
+
+Visitors request access from the sign-in screen of the quiz library by opening **Quizmaster worden? Vraag toegang aan**, giving a name, a password of at least 12 characters, a short message (10–300 characters) and an optional contact detail. Requests are **open by default**. The app keeps at most 50 open requests (further requests get HTTP 429), the form has a hidden spam trap and a per-IP rate limit, the password is stored only as a hash, and the contact detail is removed when the administrator decides. A pending or declined applicant who signs in with the right password sees a clear "not approved" message; a wrong password or unknown name gets one generic error. Only the administrator can approve or decline.
+
 ## Invite a quizmaster
 
-The configured Microsoft administrator can follow **Inloggen** on the home page to **Quizmasters beheren** in the quiz library, then create an account name and a one-time invitation code. If Azure Email is configured, **Verstuur uitnodiging** sends the code and instructions to one recipient; creating or resetting an account never sends email automatically. Azure's send confirmation does not guarantee inbox delivery. Roundmates does not store the recipient address. **Open uitnodigingsmail** opens a draft in your email app, and **Kopieer uitnodiging** copies the instructions. Both remain available without Azure Email.
+The configured Microsoft administrator can open **Quizmasters** in the administrator console (or follow **Inloggen** on the home page to the **Beheerpaneel** link), then create an account name and a one-time invitation code. If Azure Email is configured, **Verstuur uitnodiging** sends the code and instructions to one recipient; creating or resetting an account never sends email automatically. Azure's send confirmation does not guarantee inbox delivery. Roundmates does not store the recipient address. **Open uitnodigingsmail** opens a draft in your email app, and **Kopieer uitnodiging** copies the instructions. Both remain available without Azure Email.
 
 Share the code and account name privately. It expires after seven days; **Nieuwe code** replaces an unused code. The recipient opens the quiz library, selects **Uitnodigingscode gebruiken**, and chooses a password of at least 12 characters. They then sign in using **Aanmelden met quizmasteraccount** and their account name and password. These accounts use a separate app password, not Microsoft sign-in.
 

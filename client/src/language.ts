@@ -102,6 +102,22 @@ const errors: Record<string, string> = {
   'Deze quiz is gewijzigd. Open de quiz opnieuw.': 'This quiz has changed. Reopen it.',
   'Vernieuw de quiz voordat je wijzigingen opslaat.': 'Refresh the quiz before saving changes.',
   'Deze actie is nu niet mogelijk.': 'This action is not available now.',
+  'Onjuiste quizmasternaam of wachtwoord.': 'Incorrect quizmaster name or password.',
+  'Je aanvraag wacht nog op goedkeuring van de beheerder.': 'Your request is still waiting for the administrator’s approval.',
+  'Je aanvraag is niet goedgekeurd.': 'Your request was not approved.',
+  'Aanvragen zijn momenteel gesloten.': 'Access requests are currently closed.',
+  'Deze quizmasternaam is al in gebruik.': 'That quizmaster name is already in use.',
+  'Kies een wachtwoord van 12 tot 256 tekens.': 'Choose a password of 12 to 256 characters.',
+  'Vertel in 10 tot 300 tekens waarom je quizmaster wilt worden.': 'Tell us in 10 to 300 characters why you want to become a quizmaster.',
+  'Gebruik 3 tot 120 tekens voor je contactgegevens, of laat het veld leeg.': 'Use 3 to 120 characters for your contact details, or leave the field empty.',
+  'Er staan al veel aanvragen open. Probeer het later opnieuw.': 'There are already many open requests. Try again later.',
+  'Gebruik 3 tot 32 letters, cijfers, streepjes of underscores voor de quizmasternaam.': 'Use 3 to 32 letters, numbers, hyphens or underscores for the quizmaster name.',
+  'Alleen de beheerder kan quizmasters beheren.': 'Only the administrator can manage quizmasters.',
+  'Quizmaster niet gevonden.': 'Quizmaster not found.',
+  'Alleen een openstaande aanvraag kan worden beoordeeld.': 'Only an open request can be reviewed.',
+  'De aanvraag is gewijzigd. Vernieuw de lijst en probeer het opnieuw.': 'The request has changed. Refresh the list and try again.',
+  'Keur een aanvraag goed of wijs hem af in plaats van de toegang in te trekken.': 'Approve or decline a request instead of revoking access.',
+  'Keur de aanvraag goed of wijs hem af voordat je hem verwijdert.': 'Approve or decline the request before deleting it.',
 };
 
 export function localizeError(message: string) {

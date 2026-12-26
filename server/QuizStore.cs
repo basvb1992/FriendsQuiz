@@ -5,6 +5,7 @@ namespace FriendsQuiz;
 
 internal sealed record SavedQuiz(Guid Id, Quiz Quiz, DateTimeOffset UpdatedUtc, string Version, bool SharedWithMe = false);
 internal sealed record QuizCollaborator(string Name, DateTimeOffset SharedUtc);
+internal sealed record QuizCount(string Owner, int Count, DateTimeOffset LastUpdatedUtc);
 
 internal sealed class QuizStore(TableClient table, TableClient shares)
 {
@@ -124,6 +125,19 @@ internal sealed class QuizStore(TableClient table, TableClient shares)
             break;
         }
         if (!found) throw new GameError(404, "Quizmedewerker niet gevonden.");
+    }
+
+    public async Task<QuizCount[]> Census(CancellationToken ct)
+    {
+        var owners = new Dictionary<string, QuizCount>();
+        await foreach (var entity in table.QueryAsync<TableEntity>(select: ["PartitionKey", "UpdatedUtc"], cancellationToken: ct))
+        {
+            var updated = entity.GetDateTimeOffset("UpdatedUtc") ?? DateTimeOffset.MinValue;
+            owners[entity.PartitionKey] = owners.TryGetValue(entity.PartitionKey, out var known)
+                ? known with { Count = known.Count + 1, LastUpdatedUtc = updated > known.LastUpdatedUtc ? updated : known.LastUpdatedUtc }
+                : new(entity.PartitionKey, 1, updated);
+        }
+        return [.. owners.Values];
     }
 
     public async Task DeleteOwned(string owner, CancellationToken ct)

@@ -92,6 +92,23 @@ internal sealed class GameStore(TableClient table)
         return sessions.OrderByDescending(item => item.CreatedUtc).ToArray();
     }
 
+    public async Task<RoomActivity[]> Activity(CancellationToken ct)
+    {
+        var rooms = new List<RoomActivity>();
+        await foreach (var entity in table.QueryAsync<TableEntity>(
+            TableClient.CreateQueryFilter($"RowKey eq {RowKey}"),
+            select: ["OwnerKey", "CreatedUtc", "FinishedUtc", "PlayerCount", "ExpiresUtc"], cancellationToken: ct))
+        {
+            var finished = entity.GetDateTimeOffset("FinishedUtc");
+            var created = entity.GetDateTimeOffset("CreatedUtc") ?? DateTimeOffset.MinValue;
+            // Every write renews the seven-day expiry of an unfinished room, so it dates the last activity.
+            var lastActive = finished ?? entity.GetDateTimeOffset("ExpiresUtc")?.AddDays(-7) ?? created;
+            rooms.Add(new(entity.GetString("OwnerKey") ?? "", created, finished, entity.GetInt32("PlayerCount") ?? 0,
+                lastActive < created ? created : lastActive));
+        }
+        return [.. rooms];
+    }
+
     public async Task Delete(string code, string owner, CancellationToken ct)
     {
         var entity = await Load(code, ct);
@@ -150,6 +167,8 @@ internal sealed class GameStore(TableClient table)
 
 internal sealed record SessionSummary(string Code, string Title, string Phase, DateTimeOffset CreatedUtc,
     DateTimeOffset? FinishedUtc, int PlayerCount);
+internal sealed record RoomActivity(string Owner, DateTimeOffset CreatedUtc, DateTimeOffset? FinishedUtc, int PlayerCount,
+    DateTimeOffset LastActiveUtc);
 
 internal sealed class GameRetention(GameStore store, ILogger<GameRetention> logger) : BackgroundService
 {

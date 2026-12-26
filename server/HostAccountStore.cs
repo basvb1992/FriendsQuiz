@@ -47,6 +47,88 @@ internal sealed class HostAccountStore(TableClient table)
         return new(name, code, now.AddDays(7));
     }
 
+    public const int MaxOpenRequests = 50;
+
+    public async Task Request(string? username, string? password, string? message, string? contact, CancellationToken ct)
+    {
+        var name = Normalize(username);
+        if (password is null || password.Length is < 12 or > 256)
+            throw new GameError(400, "Kies een wachtwoord van 12 tot 256 tekens.");
+        var reason = Note(message, 10, 300, "Vertel in 10 tot 300 tekens waarom je quizmaster wilt worden.");
+        var reach = string.IsNullOrWhiteSpace(contact) ? null
+            : Note(contact, 3, 120, "Gebruik 3 tot 120 tekens voor je contactgegevens, of laat het veld leeg.");
+        if (await CountRequests(ct) >= MaxOpenRequests)
+            throw new GameError(429, "Er staan al veel aanvragen open. Probeer het later opnieuw.");
+        var now = DateTimeOffset.UtcNow;
+        var account = new TableEntity(Partition, "u_" + name)
+        {
+            ["Name"] = name,
+            ["Owner"] = "host:" + Guid.NewGuid().ToString("N"),
+            ["State"] = "requested",
+            ["CreatedUtc"] = now,
+            ["PasswordHash"] = _passwords.HashPassword("u_" + name, password),
+            ["Message"] = reason
+        };
+        if (reach is not null) account["Contact"] = reach;
+        try
+        {
+            await table.SubmitTransactionAsync([
+                new(TableTransactionActionType.Add, account),
+                Audit(name, "requested", "applicant", now)
+            ], ct);
+        }
+        catch (RequestFailedException error) when (error.Status == 409)
+        {
+            throw new GameError(409, "Deze quizmasternaam is al in gebruik.");
+        }
+    }
+
+    public Task Approve(string? username, string actor, CancellationToken ct) => Decide(username, actor, true, ct);
+
+    public Task Decline(string? username, string actor, CancellationToken ct) => Decide(username, actor, false, ct);
+
+    private async Task Decide(string? username, string actor, bool approve, CancellationToken ct)
+    {
+        var name = Normalize(username);
+        var account = await Find(name, ct) ?? throw new GameError(404, "Quizmaster niet gevonden.");
+        if (account.GetString("State") != "requested")
+            throw new GameError(409, "Alleen een openstaande aanvraag kan worden beoordeeld.");
+        var now = DateTimeOffset.UtcNow;
+        account["State"] = approve ? "active" : "declined";
+        account["DecidedUtc"] = now;
+        account.Remove("Contact");
+        if (approve) account["SecurityStamp"] = Guid.NewGuid().ToString("N");
+        try
+        {
+            await table.SubmitTransactionAsync([
+                new(TableTransactionActionType.UpdateReplace, account, account.ETag),
+                Audit(name, approve ? "approved" : "declined", actor, now)
+            ], ct);
+        }
+        catch (RequestFailedException error) when (error.Status is 404 or 412)
+        {
+            throw new GameError(409, "De aanvraag is gewijzigd. Vernieuw de lijst en probeer het opnieuw.");
+        }
+    }
+
+    public async Task<int> CountRequests(CancellationToken ct)
+    {
+        var count = 0;
+        await foreach (var _ in table.QueryAsync<TableEntity>(
+            TableClient.CreateQueryFilter($"PartitionKey eq {Partition} and RowKey ge {"u_"} and RowKey lt {"u`"} and State eq {"requested"}"),
+            select: ["RowKey"], cancellationToken: ct))
+            count++;
+        return count;
+    }
+
+    private static string Note(string? value, int minimum, int maximum, string error)
+    {
+        var text = value is null ? "" : string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (text.Length < minimum || text.Length > maximum || text.Any(char.IsControl))
+            throw new GameError(400, error);
+        return text;
+    }
+
     public async Task Redeem(string? code, string? password, CancellationToken ct)
     {
         if (code is null || code.Length != 43 || password is null || password.Length is < 12 or > 256)
@@ -101,10 +183,19 @@ internal sealed class HostAccountStore(TableClient table)
         var hash = account?.GetString("PasswordHash") ?? _dummyHash;
         var valid = _passwords.VerifyHashedPassword("u_" + (name ?? ""), hash,
             password is { Length: <= 256 } ? password : "");
-        if (password is null || password.Length > 256 || account?.GetString("State") != "active" ||
-            valid == PasswordVerificationResult.Failed)
+        if (password is null || password.Length > 256 || valid == PasswordVerificationResult.Failed)
             throw new GameError(401, "Onjuiste quizmasternaam of wachtwoord.");
-        var owner = account.GetString("Owner") ?? throw new InvalidOperationException("Account owner is missing.");
+        // A correct password reveals the application status only to the applicant themselves.
+        switch (account?.GetString("State"))
+        {
+            case "requested":
+                throw new GameError(403, "Je aanvraag wacht nog op goedkeuring van de beheerder.");
+            case "declined":
+                throw new GameError(403, "Je aanvraag is niet goedgekeurd.");
+            case not "active":
+                throw new GameError(401, "Onjuiste quizmasternaam of wachtwoord.");
+        }
+        var owner = account!.GetString("Owner") ?? throw new InvalidOperationException("Account owner is missing.");
         var stamp = account.GetString("SecurityStamp") ?? throw new InvalidOperationException("Account security stamp is missing.");
         return new ClaimsPrincipal(new ClaimsIdentity([
             new(ClaimTypes.NameIdentifier, owner),
@@ -133,13 +224,19 @@ internal sealed class HostAccountStore(TableClient table)
             account.GetString("SecurityStamp") == stamp ? owner : null;
     }
 
-    public async Task<HostAccount[]> List(CancellationToken ct)
+    public async Task<HostAccount[]> List(CancellationToken ct) =>
+        [.. (await Directory(ct)).Select(row => new HostAccount(row.Name, row.State, row.CreatedUtc,
+            row.Message, row.Contact, row.DecidedUtc))];
+
+    public async Task<HostAccountRow[]> Directory(CancellationToken ct)
     {
-        var accounts = new List<HostAccount>();
+        var accounts = new List<HostAccountRow>();
         await foreach (var account in table.QueryAsync<TableEntity>(
             TableClient.CreateQueryFilter($"PartitionKey eq {Partition} and RowKey ge {"u_"} and RowKey lt {"u`"}"),
             cancellationToken: ct))
-            accounts.Add(new(account.GetString("Name")!, account.GetString("State")!, account.GetDateTimeOffset("CreatedUtc")!.Value));
+            accounts.Add(new(account.GetString("Name")!, account.GetString("Owner")!, account.GetString("State")!,
+                account.GetDateTimeOffset("CreatedUtc")!.Value, account.GetString("Message"), account.GetString("Contact"),
+                account.GetDateTimeOffset("DecidedUtc")));
         return [.. accounts.OrderBy(account => account.Name)];
     }
 
@@ -207,6 +304,8 @@ internal sealed class HostAccountStore(TableClient table)
         var name = Normalize(username);
         var account = await Find(name, ct) ?? throw new GameError(404, "Quizmaster niet gevonden.");
         if (account.GetString("State") == "revoked") return;
+        if (account.GetString("State") is "requested" or "declined")
+            throw new GameError(409, "Keur een aanvraag goed of wijs hem af in plaats van de toegang in te trekken.");
         account["State"] = "revoked";
         account.Remove("PasswordHash");
         account.Remove("SecurityStamp");
@@ -229,7 +328,9 @@ internal sealed class HostAccountStore(TableClient table)
     {
         var name = Normalize(username);
         var account = await Find(name, ct) ?? throw new GameError(404, "Quizmaster niet gevonden.");
-        if (account.GetString("State") != "revoked")
+        if (account.GetString("State") == "requested")
+            throw new GameError(409, "Keur de aanvraag goed of wijs hem af voordat je hem verwijdert.");
+        if (account.GetString("State") is not ("revoked" or "declined"))
             throw new GameError(409, "Trek de toegang in voordat je dit account verwijdert.");
         var owner = account.GetString("Owner") ?? throw new InvalidOperationException("Account owner is missing.");
 
@@ -281,5 +382,8 @@ internal sealed class HostAccountStore(TableClient table)
 }
 
 internal sealed record HostInvite(string Name, string Code, DateTimeOffset ExpiresUtc, bool Reset = false);
-internal sealed record HostAccount(string Name, string State, DateTimeOffset CreatedUtc);
+internal sealed record HostAccount(string Name, string State, DateTimeOffset CreatedUtc,
+    string? Message = null, string? Contact = null, DateTimeOffset? DecidedUtc = null);
+internal sealed record HostAccountRow(string Name, string Owner, string State, DateTimeOffset CreatedUtc,
+    string? Message, string? Contact, DateTimeOffset? DecidedUtc);
 internal sealed record HostAudit(DateTimeOffset OccurredUtc, string Name, string Action, string Actor);

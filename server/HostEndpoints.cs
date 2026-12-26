@@ -14,13 +14,20 @@ internal static class HostEndpoints
             return await next(invocation);
         });
 
-        host.MapGet("/auth", (HttpContext http, HostAccess access, InvitationEmail email) => Results.Ok(new
+        host.MapGet("/auth", async (HttpContext http, HostAccess access, InvitationEmail email, HostAccountStore accounts,
+            AccessSettings settings, CancellationToken ct) =>
         {
-            authenticated = access.GetOwner(http) is not null,
-            development = access.Development,
-            administrator = access.GetAdministrator(http) is not null,
-            invitationEmail = email.Enabled && access.GetAdministrator(http) is not null,
-        }));
+            var administrator = access.GetAdministrator(http) is not null;
+            return Results.Ok(new
+            {
+                authenticated = access.GetOwner(http) is not null,
+                development = access.Development,
+                administrator,
+                invitationEmail = email.Enabled && administrator,
+                requestsOpen = await settings.RequestsOpen(ct),
+                pendingRequests = administrator ? await accounts.CountRequests(ct) : (int?)null,
+            });
+        });
         host.MapGet("/minigames", (HttpContext http, HostAccess access) =>
         {
             access.RequireOwner(http);
@@ -53,6 +60,40 @@ internal static class HostEndpoints
             await accounts.Redeem(request.Code, request.Password, ct);
             return Results.NoContent();
         }).RequireRateLimiting("hostredeem");
+        host.MapPost("/account/request", async (AccountRequest request, HostAccountStore accounts, AccessSettings settings,
+            CancellationToken ct) =>
+        {
+            if (!await settings.RequestsOpen(ct)) throw new GameError(403, "Aanvragen zijn momenteel gesloten.");
+            // A filled-in honeypot field means a bot: pretend it worked without storing anything.
+            if (!string.IsNullOrWhiteSpace(request.LeaveEmpty)) return Results.NoContent();
+            await accounts.Request(request.Name, request.Password, request.Message, request.Contact, ct);
+            return Results.NoContent();
+        }).RequireRateLimiting("hostrequest");
+        host.MapPut("/access", async (AccessUpdate update, HttpContext http, HostAccess access, AccessSettings settings,
+            CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            await settings.SetRequestsOpen(update.RequestsOpen, ct);
+            return Results.Ok(new { requestsOpen = update.RequestsOpen });
+        }).RequireRateLimiting("hostmanage");
+        host.MapGet("/admin/overview", async (HttpContext http, HostAccess access, HostAccountStore accounts, GameStore games,
+            QuizStore quizzes, FeedbackStore feedback, AccessSettings settings, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            return Results.Ok(await AdminOverview.Build(access, accounts, games, quizzes, feedback, settings, ct));
+        }).RequireRateLimiting("hostmanage");
+        host.MapPost("/accounts/{name}/approve", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts,
+            CancellationToken ct) =>
+        {
+            await accounts.Approve(name, access.RequireAdministrator(http), ct);
+            return Results.NoContent();
+        }).RequireRateLimiting("hostmanage");
+        host.MapPost("/accounts/{name}/decline", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts,
+            CancellationToken ct) =>
+        {
+            await accounts.Decline(name, access.RequireAdministrator(http), ct);
+            return Results.NoContent();
+        }).RequireRateLimiting("hostmanage");
         host.MapGet("/accounts", async (HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
         {
             access.RequireAdministrator(http);
@@ -248,6 +289,8 @@ internal static class HostEndpoints
     private sealed record LoginRequest(string? Key);
     private sealed record AccountLogin(string? Name, string? Password);
     private sealed record AccountRedeem(string? Code, string? Password);
+    private sealed record AccountRequest(string? Name, string? Password, string? Message, string? Contact, string? LeaveEmpty);
+    private sealed record AccessUpdate(bool RequestsOpen);
     private sealed record InviteEmailRequest(string? Code, string? Recipient, bool English);
     private sealed record AccountCreate(string? Name);
     private sealed record ShareQuizRequest(string? Name);

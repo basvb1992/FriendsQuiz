@@ -62,6 +62,10 @@ internal sealed class HostAccess
         catch (JsonException) { return null; }
     }
 
+    public bool IsAdministratorOwner(string owner) => Development
+        ? owner == LocalOwner
+        : Guid.TryParseExact(owner, "N", out var oid) && _hosts.Contains(oid);
+
     public string RequireOwner(HttpContext context) => GetOwner(context) ?? throw new GameError(401, "Meld je aan als quizmaster.");
     public string RequireAdministrator(HttpContext context) => GetAdministrator(context) ?? throw new GameError(403, "Alleen de beheerder kan quizmasters beheren.");
 
