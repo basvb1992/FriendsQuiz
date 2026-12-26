@@ -98,7 +98,8 @@ test('quizzes without presentation styles keep the classic look and plain result
     await room.command('open');
     const options = (await room.state()).answers;
     expect(await room.state()).toMatchObject({ answerStyle: 'classic', revealStyle: 'bars' });
-    await expect(page.locator('.answer-static')).toHaveCount(0);
+    await expect(page.locator('.answer-static.answer-classic')).toBeVisible();
+    await expect(page.locator('.answer-static:not(.answer-classic)')).toHaveCount(0);
     for (const token of room.tokens) await room.vote(token, options[0].id);
     await room.command('close');
     await room.command('reveal');
