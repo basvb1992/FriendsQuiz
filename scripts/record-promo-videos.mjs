@@ -141,7 +141,7 @@ async function loginContext(context) {
 }
 
 const phone = { width: 390, height: 844 };
-const tv = { width: 1440, height: 1100 };
+const tv = { width: 1600, height: 900 };
 const desktop = { width: 1440, height: 900 };
 
 const scenarios = {
@@ -152,17 +152,17 @@ const scenarios = {
     ] }], ['Sam', 'Alex']);
     await withRecording(browser, 'join-and-vote', phone, async page => {
       await caption(page, '1 · Open de link of scan de QR met de kamercode', 3000, 'top');
-      await expect(page.getByRole('heading', { name: 'Wie van jullie?', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Schuif aan.', exact: true })).toBeVisible();
       await snap(page, 'join-form');
       await hold(page, 2600);
-      await caption(page, '2 · Kies een naam en avatar. Een account is niet nodig', 3000, 'top');
+      await caption(page, '2 · Kies een naam en een gezicht. Een account is niet nodig', 3000, 'top');
       await page.getByLabel('Je naam', { exact: true }).pressSequentially('Noor', { delay: record ? 150 : 0 });
-      await page.getByRole('combobox').selectOption('heart');
+      await page.locator('label.mate-choice').nth(4).click();
       await hold(page, 900);
       await page.getByRole('button', { name: 'Meedoen', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'De lobby', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Je zit aan tafel.', exact: true })).toBeVisible();
       await snap(page, 'lobby');
-      await caption(page, '3 · In de lobby wacht je tot de quizmaster begint', 3000, 'top');
+      await caption(page, '3 · Aan tafel wacht je tot de quizmaster begint', 3000, 'top');
       await hold(page, 3200);
       await game.control('start'); await game.control('open');
       await game.vote(game.players[0], 'Noor'); await game.vote(game.players[1], 'Noor');
@@ -171,7 +171,7 @@ const scenarios = {
       await caption(page, '4 · Tik op je antwoord. Per vraag kun je één keer stemmen', 3000, 'top');
       await hold(page, 3000);
       await page.getByRole('button', { name: 'Noor', exact: true }).click();
-      await expect(page.getByRole('status').filter({ hasText: 'Je stem op Noor is verzonden.' })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'Je koos Noor' })).toBeVisible();
       await snap(page, 'voted');
       await hold(page, 2600);
     }, async (context, page) => { await page.goto(game.join); });
@@ -236,7 +236,7 @@ const scenarios = {
       await page.goto(`${frontend}/?join=1`);
       await page.evaluate(({ code, token }) => localStorage.setItem(`friendsquiz:player:${code}`, token), { code: game.room.code, token: noor.token });
       await page.goto(game.join);
-      await expect(page.getByRole('heading', { name: 'De lobby', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Je zit aan tafel.', exact: true })).toBeVisible();
     });
   },
 
@@ -249,9 +249,9 @@ const scenarios = {
     ] }], names);
     const [sam, alex, mila, robin] = game.players;
     await withRecording(browser, 'reveal-and-recap', tv, async page => {
-      await expect(page.getByRole('heading', { name: 'De lobby', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Wie zit er al aan tafel?', exact: true })).toBeVisible();
       await snap(page, 'lobby');
-      await caption(page, 'De lobby: iedereen die meedoet verschijnt vanzelf', 3000);
+      await caption(page, 'Aan tafel: iedereen die meedoet schuift vanzelf aan', 3000);
       await hold(page, 2600);
       await game.control('start'); await game.control('open');
       await caption(page, 'Vraag 1: iedereen stemt op de eigen telefoon', 3200);
@@ -275,18 +275,15 @@ const scenarios = {
       await game.control('close'); await game.control('reveal');
       await hold(page, 3400);
       await game.control('leaderboard'); await game.control('finish');
-      await expect(page.getByRole('heading', { name: 'Het erepodium', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Jullie podium', exact: true })).toBeVisible();
       await snap(page, 'podium');
-      await caption(page, 'Het podium en de avond in cijfers', 2800);
-      await hold(page, 3400);
-      await page.getByText('Alle antwoorden terugkijken', { exact: true }).click();
-      await page.getByText('1. Wie maakt van een gewone dinsdag een feestje?', { exact: true }).click();
-      const answers = page.getByText('1. Wie maakt van een gewone dinsdag een feestje?', { exact: true }).locator('..');
-      await expect(answers.getByLabel('Stemverdeling')).toContainText('Mila');
-      await answers.scrollIntoViewIfNeeded();
+      await caption(page, 'Het podium. Op de telefoon staat de hele avond in cijfers', 3200);
+      await hold(page, 3600);
+      await game.control('highlights');
+      await expect(page.getByText('Wat jullie onthouden')).toBeVisible();
       await snap(page, 'recap');
-      await caption(page, 'Na afloop: alle antwoorden terugkijken. Anoniem blijft anoniem', 3600);
-      await hold(page, 4000);
+      await caption(page, 'Daarna de hoogtepunten van de avond. Anoniem blijft anoniem', 3600);
+      await hold(page, 4400);
     }, async (context, page) => { await page.goto(game.tv); });
   },
 

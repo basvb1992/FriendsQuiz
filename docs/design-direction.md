@@ -1,9 +1,9 @@
 # Roundmates design direction: "De Ronde Tafel"
 
-Status: agreed direction, **not implemented yet**. Nothing in the visual identity
-(palette, typography, mark) has been built. Reviewed 26 December 2026 by three
+Status: **wave 1 is built** (this commit series); waves 2 to 4 are still a plan. Reviewed 26 December 2026 by three
 specialist roles (web designer, UX expert, marketing expert) in three rounds. See
-[How this was produced](#how-this-was-produced) for what was and was not verified.
+[How this was produced](#how-this-was-produced) for what was and was not verified, and
+[§18](#18-decisions-that-need-the-owner) for the owner's decisions and what wave 1 deliberately left out.
 
 **Update, later the same day:** the owner asked for less promotional language on
 the public page. The promo copy was therefore rewritten around concrete mechanics
@@ -599,14 +599,22 @@ separate milestone, not part of W1.
 
 ## 18. Decisions that need the owner
 
-1. **Open voting as the default for friend templates** (the reviewers recommend yes, with a
-   join-screen line "Stemmen zijn zichtbaar voor de groep" and a host toggle; team,
-   offsite and student templates stay anonymous). Today `blankQuiz` and the templates
-   default to `anonymous: true`. This is a privacy call.
-2. **Approve implementing wave 1** (and in what order after that).
-3. **Google Cast registration** (one-time US$5) is still open from
-   [tv-casting-research.md](tv-casting-research.md).
-4. **Domain:** no domain was bought and none is authorised by this document.
+**Answered by the owner** ("10.93 is akkoord, rest is ook akkoord"), read as follows:
+
+1. **Open voting as the default for friend templates:** approved. The join screen says that
+   votes are visible to the group and the host can switch it off per quiz.
+2. **Wave 1:** approved and built. Built: tokens, self-hosted fonts (Bricolage Grotesque and
+   Atkinson Hyperlegible), the mark and icon set, the manifest, the slim phone header and the
+   utility sheet, the kept pick with a check mark, the chrome-free TV stage with the corner
+   QR and the host cockpit with the "⋯" sheet. **Not built in wave 1:** the "Straks: …"
+   preview of the next question (the server's game view has no next-question preview), the
+   reveal faces and Buitenbeentje (W2), rank movement (W3) and the promo restyle (W3).
+   The TV "light stage" is a local key or `?stage=light`, not a saved room setting.
+3. **Google Cast registration (US$5):** approved, but it needs the owner's Google account. The
+   receiver and sender are built and tested only against a simulated framework; see
+   [chromecast.md](chromecast.md).
+4. **Domain:** approved up to about EUR 10.93/year (`roundmates.nl`, US$11.99). Not bought:
+   registration needs the owner's real contact details. Steps are in the README.
 5. **Mascot:** rejected for now. Reopen only if you want a character beyond the 12 mates.
 
 ## 19. Disagreements and how they were settled

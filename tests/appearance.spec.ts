@@ -71,8 +71,8 @@ test('administrator can preview, save and restore appearance without publishing 
 test('quiz themes retain readable outer screens with a light global appearance', async ({ page, request }) => {
   expect((await request.post('/api/host/login', { headers: csrf, data: { key: process.env.FRIENDSQUIZ_E2E_HOST_KEY } })).status()).toBe(204);
   for (const [theme, background, text] of [
-    ['neon', 'rgb(20, 26, 50)', 'rgb(247, 243, 255)'],
-    ['classic', 'rgb(32, 26, 33)', 'rgb(247, 243, 255)'],
+    ['neon', 'rgb(29, 12, 36)', 'rgb(251, 243, 228)'],
+    ['classic', 'rgb(74, 13, 38)', 'rgb(255, 241, 220)'],
     ['contrast', 'rgb(0, 0, 0)', 'rgb(255, 255, 255)'],
   ]) {
     const created = await request.post('/api/host/quizzes', { headers: csrf, data: {
@@ -91,13 +91,13 @@ test('quiz themes retain readable outer screens with a light global appearance',
       await expect(page.locator('main')).toHaveAttribute('data-theme', theme);
       await expect(page.locator('body')).toHaveCSS('background-color', background);
       await expect(page.locator('main')).toHaveCSS('color', text);
-      await expect(page.getByRole('heading', { name: 'De lobby', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Wie zit er al aan tafel?', exact: true })).toBeVisible();
     } finally {
       expect((await request.delete(`/api/host/quizzes/${id}`, { headers: csrf })).status()).toBe(204);
     }
   }
   await page.goto('/');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 244, 239)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(251, 243, 228)');
 });
 
 test('mobile onepager links to real login, shares no room credentials and plays its demonstrations', async ({ page, context }) => {
@@ -115,7 +115,7 @@ test('mobile onepager links to real login, shares no room credentials and plays 
   await page.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async () => { throw new Error('Denied'); } }));
   await page.getByRole('button', { name: 'Deel de deelnemersgids' }).click();
   await expect(page.getByRole('alert')).toContainText('Delen is niet gelukt.');
-  for (const label of ['Demo: meedoen en stemmen', 'Demo: minigames', 'Demo: onthulling en recap', 'Demo: antwoordstijlen en onthullingen', 'Demo: een quiz samenstellen', 'Demo: beheerderspagina']) {
+  for (const label of ['Demo: meedoen en stemmen', 'Demo: minigames', 'Demo: onthulling en hoogtepunten', 'Demo: antwoordstijlen en onthullingen', 'Demo: een quiz samenstellen', 'Demo: beheerderspagina']) {
     const video = page.getByLabel(label, { exact: true });
     await video.scrollIntoViewIfNeeded();
     const poster = await video.getAttribute('poster');

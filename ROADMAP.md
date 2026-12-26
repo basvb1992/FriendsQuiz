@@ -6,7 +6,8 @@ implemented features from checks and work still to do.
 For the original brief, game/marketing assessment, and prioritized milestones,
 see [BEOORDELING.md](BEOORDELING.md). The agreed visual identity, themes, TV layout
 and phased redesign (waves W1–W4) are in
-[docs/design-direction.md](docs/design-direction.md); none of it is built yet.
+[docs/design-direction.md](docs/design-direction.md). **Wave 1 is built** (tokens, fonts,
+mark, phone screens, the 16:9 TV stage and the host cockpit); waves 2 to 4 are not.
 
 ## Available now
 
@@ -31,8 +32,10 @@ and phased redesign (waves W1–W4) are in
   shows the live game, with a fullscreen option.
 - The TV view is a web page, not a video stream. Pair a TV browser with a short,
   single-use code, open its private display link, or mirror a browser tab.
-  There is no built-in Chromecast/AirPlay integration; see the
-  [casting research](docs/tv-casting-research.md) for the options and the plan.
+  A Google Cast receiver and a **Cast naar tv** button exist but stay off until the
+  owner registers a Cast app (see [docs/chromecast.md](docs/chromecast.md)); they
+  have only been tested against a simulated Cast framework. AirPlay is only possible
+  as OS screen mirroring; see the [casting research](docs/tv-casting-research.md).
 - The configured administrator can create revocable quizmaster accounts using
   expiring one-time codes. Each invited host chooses an app password and has a
   separate library. A room code grants only player access. Administrators can
@@ -95,21 +98,22 @@ and phased redesign (waves W1–W4) are in
 - The TV compatibility check includes a fullscreen corner pattern and a sample
   question at presentation size. Verify both on the actual TV browser, from the
   farthest seat.
-- The app does not stream video and does not implement Chromecast or AirPlay yet.
-  The [casting research](docs/tv-casting-research.md) concludes that a Google Cast
+- The Chromecast path is implemented (B3 to B5 below) but **not tested on a real
+  Chromecast** and not registered. AirPlay is not implemented: the
+  [casting research](docs/tv-casting-research.md) concludes that a Google Cast
   Custom Web Receiver is feasible for Chromium senders (one-time US$5 Google
   registration, a registered test Chromecast), while AirPlay only supports OS
-  screen mirroring. Phase B below sequences the work.
-- The TV page is laid out for a tall viewport: on a 1280×720 screen the results
-  and scoreboard can be cut off. Fit the layout to 16:9 and check it on the
-  actual TV. (Seen while recording the demos; not fixed yet.)
+  screen mirroring.
+- The TV is now a chrome-free `100dvh` 16:9 stage that clips instead of scrolling;
+  automated tests check 1280×720 and 1920×1080. Still verify it on the actual TV
+  browser, from the farthest seat.
 
 ### 2. Party polish and collaboration
 
 - Co-edit conflicts let editors keep their own draft copy or explicitly load the
   newest version. Validate this and feedback triage with real quizmasters.
-- The join form's photo and selfie pickers still use the browser's default file
-  inputs and look out of place next to the styled controls. Style them.
+- The join form's photo and selfie pickers are styled (a Dutch "Foto toevoegen"
+  button instead of the browser's default file input).
 
 ### 3. Operational maturity
 
@@ -149,10 +153,10 @@ Google TV. Detailed analysis: [casting research](docs/tv-casting-research.md).
 | --- | --- | --- |
 | B1. Presentation API experiment with a real Chromecast (no registration) | S, **Owner** (needs the device) | Documented yes/no: does an HTTPS page render on the Chromecast? |
 | B2. Decision gate: at least two quizmasters want one-click casting and own a Chromecast/Google TV | — , **Owner** | Owner approves the one-time US$5 Cast developer registration and a team email. |
-| B3. Cast Custom Web Receiver at `/cast-receiver`, receiving only a single-use pairing code over a custom namespace, pairing in memory, rendering the existing read-only TV view | M | Receiver works on a registered test device; no names in logs; burn-in protection. |
-| B4. Cast sender button on the host room, feature-flagged and lazy-loaded, hidden on unsupported browsers | S | Never auto-casts; game works unchanged when the Cast scripts are blocked. |
-| B5. Tests and hardening: fake-Cast Playwright tests, server privacy tests for the pairing path, 90-minute real-device soak, CSP/header review | M | Playwright and server tests green; soak passes on an older Chromecast. |
-| B6. Publish the receiver in the Cast console and release through the protected workflow | S, **Owner** | Version-specific probe passes; casting works on a non-registered device. |
+| B3. Cast Custom Web Receiver at `/cast-receiver`, receiving only a single-use pairing code over a custom namespace, pairing in memory, rendering the existing read-only TV view | M | **Built**, not yet verified on a registered test device; no names in logs; burn-in protection. |
+| B4. Cast sender button on the host room, feature-flagged and lazy-loaded, hidden on unsupported browsers | S | **Built** (host menu, "Cast naar tv"). Never auto-casts; game works unchanged when the Cast scripts are blocked. |
+| B5. Tests and hardening: fake-Cast Playwright tests, server privacy tests for the pairing path, 90-minute real-device soak, CSP/header review | M | Fake-Cast Playwright tests are done (`tests/cast.spec.ts`). The real-device soak and header review are still open. |
+| B6. Publish the receiver in the Cast console and release through the protected workflow | S, **Owner** | Approved by the owner; the US$5 registration, the receiver URL and `Cast__ApplicationId` need the owner's Google account. See [docs/chromecast.md](docs/chromecast.md). |
 
 Out of scope unless there is a business case: an AirPlay integration (the web
 platform only allows AirPlay for audio/video elements), a native iOS/tvOS app,
@@ -202,7 +206,8 @@ Goal: more reasons to replay, while keeping the simple majority rule central.
 | Team play improvements (team names, per-team recaps, tie-break rounds) | M | Verified by the ten-profile rehearsal. |
 | Photo and audio rounds with host-supplied, permission-checked media | M | Playback verified on iOS, Android and TV; no timer coupling. |
 | Optional AI-assisted question drafting for hosts | L, **Owner** | Only if privacy, cost and quality review pass; hosts always review output. |
-| Visual identity redesign, waves W1–W4 ([design direction](docs/design-direction.md)) | L, **Owner** | W1 ships TV stage, tokens, fonts, mark and host cockpit; each wave passes the doc's accessibility and Playwright criteria. |
+| Visual identity redesign, waves W1–W4 ([design direction](docs/design-direction.md)) | L, **Owner** | **W1 is built** (TV stage, tokens, fonts, mark, phone screens and host cockpit). W2 (reveal faces, Buitenbeentje, minigame screens), W3 (finale, promo rebuild, Klassiek) and W4 are open; each wave passes the doc's accessibility and Playwright criteria. |
+| Custom domain `roundmates.nl` (about EUR 10.93/year, approved) | S, **Owner** | Needs the owner's contact details for registration; then DNS, hostname binding, managed certificate, Entra redirect URI. Steps in the README. |
 
 ## Suggested first releases
 
