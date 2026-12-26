@@ -211,8 +211,9 @@ test('non-anonymous history preserves named votes and excludes unfinished questi
 
 test('a quizmaster can save a draft, prepare and reorder questions, and publish', async ({ page }) => {
   await page.goto('/?host=dashboard');
-  await page.getByLabel('Quizmastersleutel').fill(key);
-  await page.getByRole('button', { name: 'Aanmelden' }).click();
+  await page.getByText('Ik ben de beheerder').click();
+  await page.getByLabel('Beheerderssleutel').fill(key);
+  await page.getByRole('button', { name: 'Aanmelden als beheerder' }).click();
   await page.getByRole('button', { name: 'Nieuwe quiz' }).click();
   await page.getByLabel('Quiztitel').fill('Vriendenavond');
   await page.getByRole('button', { name: 'Concept opslaan' }).click();
@@ -234,7 +235,7 @@ test('a quizmaster can save a draft, prepare and reorder questions, and publish'
   await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
   await expect(page.getByText('Quiz gepubliceerd.')).toBeVisible();
   await page.reload();
-  await expect(page.getByText('1 rondes · 2 vragen · Gepubliceerd')).toBeVisible();
+  await expect(page.getByText('1 ronde · 2 vragen · Gepubliceerd')).toBeVisible();
   await page.getByRole('button', { name: 'Spelen', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Wie zit er al aan tafel?' })).toBeVisible();
   await expect(page.getByText('Vriendenavond')).toBeVisible();
@@ -455,10 +456,9 @@ test('a quizmaster can invite another host through the dashboard', async ({ page
     await guest.getByLabel('Herhaal wachtwoord').fill('a secure guest test password');
     await guest.getByRole('button', { name: 'Account activeren' }).click();
     await expect(guest.getByText(/Account geactiveerd/)).toBeVisible();
-    await guest.getByText('Aanmelden met quizmasteraccount').click();
     await guest.getByLabel('Quizmasternaam', { exact: true }).fill('browser-host_1');
     await guest.getByLabel('Wachtwoord', { exact: true }).fill('a secure guest test password');
-    await guest.getByRole('button', { name: 'Account aanmelden' }).click();
+    await guest.getByRole('button', { name: 'Aanmelden', exact: true }).click();
     await expect(guest.getByRole('button', { name: 'Nieuwe quiz' })).toBeVisible();
     await expect(guest.getByRole('heading', { name: 'Quizmasters beheren' })).toHaveCount(0);
     await guest.goto('/?host=admin&tab=quizmasters');
@@ -1014,16 +1014,18 @@ test('templates import as independent drafts and unsaved edits can be kept', asy
 test('the public home introduces the game and links to joining and quizmaster tools', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Een quiz over jullie eigen groep' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Zo verloopt een quizavond.' })).toBeVisible();
-  await expect(page.getByText('Deelnemers installeren niets en hebben geen account nodig.', { exact: false })).toBeVisible();
-  await page.getByText('Hoe kan ik zelf een quiz organiseren?').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Wie kent jullie écht?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Zo ziet jullie avond eruit.' })).toBeVisible();
+  await expect(page.locator('#hero').getByText('Geen app, geen account voor spelers')).toBeVisible();
+  await page.getByText('Hoe word ik quizmaster?').click();
   await expect(page.getByText('Er zijn twee wegen', { exact: false })).toBeVisible();
   await page.getByText('Is een tv verplicht?').click();
   await expect(page.getByText('Nee. Het helpt wel', { exact: false })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-  await page.getByRole('link', { name: 'Ik doe mee' }).click();
+  await page.locator('#hero').getByLabel('Heb je al een kamercode?').fill('abc234');
+  await page.locator('#hero').getByRole('button', { name: 'Ik doe mee' }).click();
   await expect(page.getByRole('heading', { name: 'Schuif aan.' })).toBeVisible();
+  await expect(page.getByLabel('Kamercode')).toHaveValue('ABC234');
   await page.getByText('Wat gebeurt er met mijn gegevens?').click();
   await expect(page.getByText('Je naam en score zijn zichtbaar in de kamer.', { exact: false })).toBeVisible();
   await expect(page.getByText('De quizmaster kan de sessie verwijderen.', { exact: false })).toBeVisible();
@@ -1039,8 +1041,8 @@ test('the public home introduces the game and links to joining and quizmaster to
   expect(new URL(login!, page.url()).searchParams.get('post_login_redirect_uri')).toBe('/?host=dashboard&invite=1');
   await page.goto('/');
   await page.getByRole('button', { name: 'Switch to English' }).click();
-  await expect(page.getByRole('heading', { name: 'A quiz about your own group' })).toBeVisible();
-  await page.getByText('How can I host a quiz?').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'How well do you really know each other?' })).toBeVisible();
+  await page.getByText('How do I become a quizmaster?').click();
   await expect(page.getByText('There are two routes', { exact: false })).toBeVisible();
 });
 

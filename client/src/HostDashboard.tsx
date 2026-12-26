@@ -11,9 +11,13 @@ import { EveningOverview, TeamScores } from './EveningOverview';
 import { sampleQuiz } from './sample';
 import { hostNameHint, hostNamePattern } from './hostNames';
 import './library.css';
+import './editor.css';
 
 const formatWhen = (iso: string) => new Date(iso).toLocaleString(english ? 'en-GB' : 'nl-NL',
   { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const roundsLabel = (count: number) => english ? `${count} ${count === 1 ? 'round' : 'rounds'}` : `${count} ${count === 1 ? 'ronde' : 'rondes'}`;
+const questionsLabel = (count: number) => english ? `${count} ${count === 1 ? 'question' : 'questions'}` : `${count} ${count === 1 ? 'vraag' : 'vragen'}`;
+const countQuestions = (quiz: Quiz) => quiz.rounds.reduce((sum, round) => sum + round.questions.length, 0);
 const blankQuestion = (): QuizQuestion => ({ text: '', seconds: 30, doublePoints: false, unanimityBonus: false, answers: [], excludedNames: [] });
 const blankRound = (): QuizRound => ({ name: '', description: '', multiplier: 1, questions: [blankQuestion()] });
 const blankQuiz = (): Quiz => ({ title: '', theme: 'party', draft: true, anonymous: false, hostVotes: false, doubleFinale: false, rounds: [blankRound()] });
@@ -25,10 +29,88 @@ const questionModes = {
   ranking: tr('Zet op volgorde', 'Put in order'),
   minigame: tr('Minigame', 'Mini-game'),
 } satisfies Record<QuestionMode, string>;
+const modeChips = {
+  majority: tr('Wie van jullie?', 'Who among you?'),
+  poll: tr('Peiling', 'Poll'),
+  trivia: tr('Kennisvraag', 'Trivia'),
+  open: tr('Open vraag', 'Open question'),
+  ranking: tr('Volgorde', 'Ranking'),
+  minigame: tr('Minigame', 'Mini-game'),
+} satisfies Record<QuestionMode, string>;
 const editorMode = (question: QuizQuestion): QuestionMode =>
   (!question.mode || question.mode === 'majority') && question.answers.length > 0 ? 'poll' : question.mode ?? 'majority';
 type Editing = { id?: string; version?: string; quiz: Quiz };
 type Move = { round: number; question?: number };
+type Issue = { field: string; text: string };
+
+const filled = (items: string[]) => items.map(item => item.trim()).filter(Boolean);
+const validUrl = (value: string) => {
+  try { return Boolean(new URL(value)); } catch { return false; }
+};
+
+// Mirrors the server's publish rules so the host hears what is missing before pressing Publiceren.
+function publishIssues(quiz: Quiz, miniGames: MiniGameDefinition[]): Issue[] {
+  const issues: Issue[] = [];
+  const add = (field: string, nl: string, en: string) => issues.push({ field, text: tr(nl, en) });
+  if (!quiz.title.trim()) add('title', 'Geef de quiz een titel.', 'Give the quiz a title.');
+  const teams = (quiz.teams ?? []).map(team => team.trim().toLowerCase());
+  if (teams.length === 1) add('teams', 'Gebruik minstens twee teams, of laat de teams leeg.', 'Use at least two teams, or leave the teams empty.');
+  else if (teams.length > 6) add('teams', 'Gebruik maximaal zes teams.', 'Use at most six teams.');
+  else if (new Set(teams).size !== teams.length) add('teams', 'Geef elk team een eigen naam.', 'Give every team its own name.');
+  quiz.rounds.forEach((round, ri) => {
+    if (!round.name.trim()) add(`round-${ri}-name`, `Geef ronde ${ri + 1} een naam.`, `Name round ${ri + 1}.`);
+    if (!Number.isInteger(round.multiplier) || round.multiplier < 1 || round.multiplier > 5)
+      add(`round-${ri}-multiplier`, `Kies bij ronde ${ri + 1} een vermenigvuldiger van 1 tot 5.`, `Choose a multiplier from 1 to 5 for round ${ri + 1}.`);
+    round.questions.forEach((question, qi) => {
+      const id = `q-${ri}-${qi}`;
+      const nl = quiz.rounds.length > 1 ? `ronde ${ri + 1}, vraag ${qi + 1}` : `vraag ${qi + 1}`;
+      const en = quiz.rounds.length > 1 ? `round ${ri + 1}, question ${qi + 1}` : `question ${qi + 1}`;
+      const mode = editorMode(question);
+      const minimum = miniGames.find(game => game.id === question.miniGame)?.minimumSeconds ?? 5;
+      if (!question.text.trim()) add(`${id}-text`, `Schrijf de tekst van ${nl}.`, `Write the text of ${en}.`);
+      if (!(question.seconds >= minimum && question.seconds <= 180))
+        add(`${id}-seconds`, `Kies bij ${nl} een tijd van ${minimum} tot 180 seconden.`, `Choose a time of ${minimum} to 180 seconds for ${en}.`);
+      const answers = filled(question.answers);
+      const lower = answers.map(answer => answer.toLowerCase());
+      if ((mode === 'poll' || mode === 'trivia') && answers.length < 2)
+        add(`${id}-answers`, `Geef ${nl} minstens twee antwoorden.`, `Give ${en} at least two answers.`);
+      else if (mode === 'ranking' && (answers.length < 3 || answers.length > 6))
+        add(`${id}-answers`, `Zet bij ${nl} 3 tot 6 antwoorden op volgorde.`, `Put 3 to 6 answers in order for ${en}.`);
+      else if (answers.length > 12) add(`${id}-answers`, `Gebruik bij ${nl} maximaal 12 antwoorden.`, `Use at most 12 answers for ${en}.`);
+      else if (new Set(lower).size !== lower.length) add(`${id}-answers`, `Gebruik bij ${nl} elk antwoord maar één keer.`, `Use every answer only once for ${en}.`);
+      else if (answers.some(answer => answer.length > 50)) add(`${id}-answers`, `Houd de antwoorden bij ${nl} onder de 50 tekens.`, `Keep the answers for ${en} under 50 characters.`);
+      else if (mode === 'trivia' && !lower.includes((question.correctAnswer ?? '').trim().toLowerCase()))
+        add(`${id}-correct`, `Kies het juiste antwoord bij ${nl}.`, `Choose the correct answer for ${en}.`);
+      const media = mode === 'minigame' ? null : question.media;
+      if (media?.kind === 'memory' && !media.url) add(`${id}-media-url`, `Kies een foto bij ${nl}.`, `Choose a photo for ${en}.`);
+      else if (media && media.kind !== 'memory') {
+        if (!media.url.trim()) add(`${id}-media-url`, `Plak een link bij de media van ${nl}.`, `Paste a link for the media of ${en}.`);
+        else if (!validUrl(media.url.trim())) add(`${id}-media-url`, `Begin de link bij ${nl} met https://.`, `Start the link for ${en} with https://.`);
+      }
+      if (media && !media.description.trim())
+        add(`${id}-media-description`, `Omschrijf de media bij ${nl}, zodat iedereen weet wat er te zien of horen is.`, `Describe the media for ${en} so everyone knows what it shows.`);
+    });
+  });
+  return issues;
+}
+
+function focusField(form: HTMLFormElement | null, field: string) {
+  const target = form?.querySelector<HTMLElement>(`[data-field="${field}"]`);
+  if (!target) return;
+  for (let parent = target.closest('details'); parent; parent = parent.parentElement?.closest('details') ?? null) parent.open = true;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'center' });
+}
+
+function CheckRow({ id, label, hint, checked, onChange }: {
+  id: string; label: string; hint?: string; checked: boolean; onChange: (checked: boolean) => void;
+}) {
+  return <div className="check-field">
+    <label className="check-row"><input type="checkbox" checked={checked} aria-describedby={hint ? `${id}-hint` : undefined}
+      onChange={event => onChange(event.target.checked)} /><span>{label}</span></label>
+    {hint && <small className="check-hint" id={`${id}-hint`}>{hint}</small>}
+  </div>;
+}
 
 function moved<T>(items: T[], from: number, to: number) {
   if (from === to || from < 0 || from >= items.length || to < 0 || to >= items.length) return items;
@@ -46,6 +128,8 @@ export function HostDashboard() {
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [initialQuiz, setInitialQuiz] = useState<Quiz | null>(null);
+  const [editorKey, setEditorKey] = useState(0);
+  const [reveal, setReveal] = useState(0);
   const [editConflict, setEditConflict] = useState(false);
   const [detail, setDetail] = useState<SessionDetail | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,10 +146,30 @@ export function HostDashboard() {
     return !dirty || window.confirm(tr('Niet-opgeslagen wijzigingen weggooien?', 'Discard unsaved changes?'));
   }
 
-  function openEditor(next: Editing | null) {
+  // A fresh editor remounts so uncontrolled fields restart; a save keeps the form (and the host's place in it).
+  function openEditor(next: Editing | null, fresh = true) {
     setEditing(next);
     setInitialQuiz(next?.quiz ?? null);
     setEditConflict(false);
+    if (fresh) setEditorKey(key => key + 1);
+  }
+
+  function startEditing(next: Editing) {
+    openEditor(next);
+    setReveal(count => count + 1);
+  }
+
+  useEffect(() => {
+    if (!reveal) return;
+    const section = document.getElementById('quiz-editor');
+    section?.scrollIntoView({ block: 'start' });
+    document.getElementById('editor-title')?.focus({ preventScroll: true });
+  }, [reveal]);
+
+  // Success messages fade after a while; errors stay until the next action.
+  function flash(text: string) {
+    setMessage(text);
+    window.setTimeout(() => setMessage(current => current === text ? '' : current), 8000);
   }
 
   useEffect(() => {
@@ -113,7 +217,7 @@ export function HostDashboard() {
     setError('');
     setMessage('');
     try { await action(); }
-    catch (reason) { setError(errorMessage(reason)); location.hash = 'host-feedback'; }
+    catch (reason) { setError(errorMessage(reason)); }
     finally { setBusy(false); }
   }
 
@@ -128,7 +232,12 @@ export function HostDashboard() {
     const form = event.currentTarget;
     const data = new FormData(form);
     await act(async () => {
-      await hostApi.accountLogin(String(data.get('name')), String(data.get('password')));
+      try { await hostApi.accountLogin(String(data.get('name')), String(data.get('password'))); }
+      catch (reason) {
+        // A pending request is not an error: say where it stands.
+        if (reason instanceof ApiError && reason.status === 403) { form.reset(); setMessage(reason.message); return; }
+        throw reason;
+      }
       form.reset();
       await load();
     });
@@ -178,8 +287,8 @@ export function HostDashboard() {
         return null;
       });
       if (!saved) return;
-      openEditor(saved);
-      setMessage(draft ? tr('Concept opgeslagen.', 'Draft saved.') : tr('Quiz gepubliceerd.', 'Quiz published.'));
+      openEditor(saved, false);
+      flash(draft ? tr('Concept opgeslagen.', 'Draft saved.') : tr('Quiz gepubliceerd.', 'Quiz published.'));
       await load();
     });
   }
@@ -193,7 +302,7 @@ export function HostDashboard() {
       const latest = saved.find(item => item.id === id);
       if (!latest) throw new Error(tr('Deze quiz is niet meer beschikbaar.', 'This quiz is no longer available.'));
       openEditor(latest);
-      setMessage(tr('Nieuwste versie geladen.', 'Latest version loaded.'));
+      flash(tr('Nieuwste versie geladen.', 'Latest version loaded.'));
     });
   }
 
@@ -202,7 +311,7 @@ export function HostDashboard() {
     void act(async () => {
       const saved = await hostApi.save({ ...editing.quiz, draft: true });
       openEditor(saved);
-      setMessage(tr('Je wijzigingen staan in een eigen concept. De oorspronkelijke quiz is niet gewijzigd.',
+      flash(tr('Je wijzigingen staan in een eigen concept. De oorspronkelijke quiz is niet gewijzigd.',
         'Your changes are saved in your own draft. The original quiz was not changed.'));
       await load();
     });
@@ -230,8 +339,8 @@ export function HostDashboard() {
     }
     if (template === null || typeof template !== 'object' || Array.isArray(template) ||
       !('version' in template) || template.version !== 1 || !('quiz' in template)) throw new Error(invalid);
-    openEditor(await hostApi.importTemplate(template));
-    setMessage(tr('Sjabloon geïmporteerd als concept.', 'Template imported as a draft.'));
+    startEditing(await hostApi.importTemplate(template));
+    flash(tr('Sjabloon geïmporteerd als concept.', 'Template imported as a draft.'));
     await load();
   }
 
@@ -242,24 +351,16 @@ export function HostDashboard() {
     {auth && !auth.authenticated && <section className="panel intro">
       <p className="eyebrow">{tr('Quizmaster', 'Quizmaster')}</p>
       <h1>{tr('Quizbibliotheek', 'Quiz library')}</h1>
-      {inviting && <p className="notice">{tr('Alleen de beheerder kan quizmasters uitnodigen. Meld je eerst aan als beheerder.',
-        'Only the administrator can invite quizmasters. Sign in as administrator first.')}</p>}
-      {auth.development
-        ? <form className="grid gap-4 mt-4" onSubmit={login}>
-          <label>{tr('Quizmastersleutel', 'Quizmaster key')}<input name="key" type="password" autoComplete="off" maxLength={256} required /></label>
-          <button className="button primary" disabled={busy}>{tr('Aanmelden', 'Sign in')}</button>
-        </form>
-        : <a className="button primary mt-4" href={`/.auth/login/aad?post_login_redirect_uri=${encodeURIComponent(inviting ? '/?host=dashboard&invite=1' : '/?host=dashboard')}`}>
-          {tr('Aanmelden met Microsoft', 'Sign in with Microsoft')}
-        </a>}
+      <p className="lead">{tr('Meld je aan met je quizmasteraccount om quizzen voor te bereiden en avonden te starten.',
+        'Sign in with your quizmaster account to prepare quizzes and start evenings.')}</p>
+      {inviting && <p className="notice">{tr('Alleen de beheerder kan quizmasters uitnodigen. Open hieronder “Ik ben de beheerder” en meld je eerst aan.',
+        'Only the administrator can invite quizmasters. Open “I am the administrator” below and sign in first.')}</p>}
+      <form className="grid gap-4 mt-4" onSubmit={accountLogin}>
+        <label>{tr('Quizmasternaam', 'Quizmaster name')}<input name="name" autoComplete="username" required maxLength={32} /></label>
+        <label>{tr('Wachtwoord', 'Password')}<input name="password" type="password" autoComplete="current-password" required maxLength={256} /></label>
+        <button className="button primary" disabled={busy}>{tr('Aanmelden', 'Sign in')}</button>
+      </form>
       {auth.development && <a className="text-link" href="/?host=new">{tr('Snel één vraag spelen', 'Play one quick question')}</a>}
-      <details className="mt-4"><summary>{tr('Aanmelden met quizmasteraccount', 'Sign in with a quizmaster account')}</summary>
-        <form className="grid gap-4 mt-4" onSubmit={accountLogin}>
-          <label>{tr('Quizmasternaam', 'Quizmaster name')}<input name="name" autoComplete="username" required maxLength={32} /></label>
-          <label>{tr('Wachtwoord', 'Password')}<input name="password" type="password" autoComplete="current-password" required maxLength={256} /></label>
-          <button className="button" disabled={busy}>{tr('Account aanmelden', 'Sign in to account')}</button>
-        </form>
-      </details>
       <details className="mt-4" open={activating || undefined}><summary>{tr('Uitnodigingscode gebruiken', 'Redeem an invitation code')}</summary>
         <form className="grid gap-4 mt-4" onSubmit={redeem}>
           <label>{tr('Uitnodigingscode', 'Invitation code')}<input name="code" autoComplete="off" required maxLength={43} /></label>
@@ -289,6 +390,17 @@ export function HostDashboard() {
           <button className="button primary" disabled={busy}>{tr('Aanvraag versturen', 'Send request')}</button>
         </form>
       </details>}
+      <details className="mt-4" open={inviting || undefined}>
+        <summary>{tr('Ik ben de beheerder', 'I am the administrator')}</summary>
+        {auth.development
+          ? <form className="grid gap-4 mt-4" onSubmit={login}>
+            <label>{tr('Beheerderssleutel', 'Administrator key')}<input name="key" type="password" autoComplete="off" maxLength={256} required /></label>
+            <button className="button" disabled={busy}>{tr('Aanmelden als beheerder', 'Sign in as administrator')}</button>
+          </form>
+          : <a className="button mt-4" href={`/.auth/login/aad?post_login_redirect_uri=${encodeURIComponent(inviting ? '/?host=dashboard&invite=1' : '/?host=dashboard')}`}>
+            {tr('Aanmelden met Microsoft', 'Sign in with Microsoft')}
+          </a>}
+      </details>
     </section>}
     {auth?.authenticated && <>
       <section className="panel mb-5">
@@ -302,10 +414,10 @@ export function HostDashboard() {
             {(auth.pendingRequests ?? 0) > 0 && <span className="admin-count" aria-label={tr(`${auth.pendingRequests} openstaande aanvragen`,
               `${auth.pendingRequests} open requests`)}>{auth.pendingRequests}</span>}
           </a>}
-          <button className="button primary" disabled={busy} onClick={() => { if (mayLeave()) openEditor({ quiz: blankQuiz() }); }}>
+          <button className="button primary" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz: blankQuiz() }); }}>
             {tr('Nieuwe quiz', 'New quiz')}
           </button>
-          <button className="button" disabled={busy} onClick={() => { if (mayLeave()) openEditor({ quiz: sampleQuiz() }); }}>
+          <button className="button" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz: sampleQuiz() }); }}>
             {tr('Voorbeeld met 50 vragen', 'Example with 50 questions')}
           </button>
           {auth.development || !auth.administrator
@@ -317,7 +429,7 @@ export function HostDashboard() {
             : <a className="button" href="/.auth/logout?post_logout_redirect_uri=%2F">{tr('Afmelden', 'Sign out')}</a>}
         </div>
         {loaded && quizzes.length === 0 && <div className="empty-state">
-          <h2>{tr('Nog geen avonden gespeeld.', 'No evenings played yet.')}</h2>
+          <h2>{tr('Nog geen quizzen.', 'No quizzes yet.')}</h2>
           <p className="muted">{tr('Je eerste staat in één klik klaar.', 'Your first one is ready in one click.')}</p>
           <button className="button primary" disabled={busy} onClick={showTemplates}>{tr('Kies een sjabloon', 'Choose a template')}</button>
         </div>}
@@ -326,14 +438,13 @@ export function HostDashboard() {
             'Dutch-language quizzes you can customize before saving.')}</p>
           <ul className="library-list">{quizTemplates.map(({ create, description, descriptionEn }) => {
             const quiz = create();
-            const count = quiz.rounds.reduce((sum, round) => sum + round.questions.length, 0);
             return <li key={quiz.title}>
               <div className="min-w-0">
                 <h3>{quiz.title}</h3>
                 <p>{tr(description, descriptionEn)}</p>
-                <p className="muted">{quiz.rounds.length} {tr('rondes', 'rounds')} · {count} {tr('vragen', 'questions')}</p>
+                <p className="muted">{roundsLabel(quiz.rounds.length)} · {questionsLabel(countQuestions(quiz))}</p>
               </div>
-              <button className="button" disabled={busy} onClick={() => { if (mayLeave()) openEditor({ quiz }); }}>
+              <button className="button" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz }); }}>
                 {tr(`Gebruik ${quiz.title}`, `Use ${quiz.title}`)}
               </button>
             </li>;
@@ -351,23 +462,23 @@ export function HostDashboard() {
         <ul className="library-list">{quizzes.map(({ id, quiz, sharedWithMe }) => <li key={id}>
           <div className="min-w-0">
             <h2>{quiz.title}</h2>
-              <p className="muted">{quiz.rounds.length} {tr('rondes', 'rounds')} · {quiz.rounds.reduce((sum, round) => sum + round.questions.length, 0)} {tr('vragen', 'questions')} · {quiz.draft ? tr('Concept', 'Draft') : tr('Gepubliceerd', 'Published')}
+              <p className="muted">{roundsLabel(quiz.rounds.length)} · {questionsLabel(countQuestions(quiz))} · {quiz.draft ? tr('Concept', 'Draft') : tr('Gepubliceerd', 'Published')}
                 {sharedWithMe && <> · <strong>{tr('Met mij gedeeld', 'Shared with me')}</strong></>}</p>
           </div>
           <div className="actions">
-            <button className="button" disabled={busy} onClick={() => {
-              if (mayLeave()) openEditor({ id, version: quizzes.find(saved => saved.id === id)?.version, quiz });
-            }}>{tr('Bewerken', 'Edit')}</button>
-            <button className="button" disabled={busy} onClick={() => {
-              if (mayLeave()) void act(async () => { openEditor(await hostApi.duplicate(id)); await load(); });
-            }}>{tr('Dupliceren', 'Duplicate')}</button>
-            {!sharedWithMe && <button className="button" disabled={busy} onClick={() => downloadTemplate(quiz)}>{tr('Download sjabloon', 'Download template')}</button>}
             <button className="button primary" disabled={busy || quiz.draft} onClick={() => {
               if (mayLeave()) void act(async () => { const room = await hostApi.play(id); openEditor(null); enterHostRoom(room); });
             }}>
               {tr('Spelen', 'Play')}
             </button>
-            {!sharedWithMe && <button className="button" disabled={busy} onClick={() => {
+            <button className="button" disabled={busy} onClick={() => {
+              if (mayLeave()) startEditing({ id, version: quizzes.find(saved => saved.id === id)?.version, quiz });
+            }}>{tr('Bewerken', 'Edit')}</button>
+            <button className="button" disabled={busy} onClick={() => {
+              if (mayLeave()) void act(async () => { startEditing(await hostApi.duplicate(id)); await load(); });
+            }}>{tr('Dupliceren', 'Duplicate')}</button>
+            {!sharedWithMe && <button className="button" disabled={busy} onClick={() => downloadTemplate(quiz)}>{tr('Download sjabloon', 'Download template')}</button>}
+            {!sharedWithMe && <button className="button danger" disabled={busy} onClick={() => {
               if (!window.confirm(tr('Deze quiz verwijderen?', 'Delete this quiz?'))) return;
               void act(async () => { await hostApi.deleteQuiz(id); if (editing?.id === id) openEditor(null); await load(); });
             }}>{tr('Verwijderen', 'Delete')}</button>}
@@ -375,7 +486,7 @@ export function HostDashboard() {
           {!sharedWithMe && <SharingControls id={id} busy={busy} act={act} />}
         </li>)}</ul>
       </section>
-      {editing && <QuizEditor key={editing.id ?? 'new'} editing={editing} miniGames={miniGames}
+      {editing && <QuizEditor key={editorKey} editing={editing} miniGames={miniGames} dirty={dirty}
         setQuiz={quiz => setEditing(current => current ? { ...current, quiz } : null)} save={save}
         close={() => { if (mayLeave()) openEditor(null); }} busy={busy}
         conflict={editConflict ? { reload: reloadQuiz, copy: saveDraftCopy } : undefined} />}
@@ -513,16 +624,29 @@ function SharingControls({ id, busy, act }: { id: string; busy: boolean; act: (a
   </details>;
 }
 
-function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames }: {
+function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, dirty }: {
   editing: Editing; setQuiz: (quiz: Quiz) => void; save: (draft: boolean) => void; close: () => void; busy: boolean;
-  miniGames: MiniGameDefinition[];
+  miniGames: MiniGameDefinition[]; dirty: boolean;
   conflict?: { reload: () => void; copy: () => void };
 }) {
   const { quiz } = editing;
+  const form = useRef<HTMLFormElement>(null);
   const [preview, setPreview] = useState(false);
   const [moving, setMoving] = useState<Move | null>(null);
-  const total = quiz.rounds.reduce((sum, round) => sum + round.questions.length, 0);
+  const [attempted, setAttempted] = useState(false);
+  const total = countQuestions(quiz);
   const photos = quiz.rounds.reduce((sum, round) => sum + round.questions.filter(question => question.media?.kind === 'memory').length, 0);
+  const issues = publishIssues(quiz, miniGames);
+  const invalid = (field: string) => attempted && issues.some(issue => issue.field === field) ? true : undefined;
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (issues.length > 0) {
+      setAttempted(true);
+      focusField(form.current, issues[0].field);
+      return;
+    }
+    save(false);
+  }
   function changeRound(index: number, round: QuizRound) {
     setQuiz({ ...quiz, rounds: quiz.rounds.map((existing, i) => i === index ? round : existing) });
   }
@@ -549,84 +673,103 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames }
     setMoving(null);
   }
 
-  return <section className="panel">
-    <h2>{tr('Quiz voorbereiden', 'Prepare a quiz')}</h2>
-    <form className="grid gap-4 mt-4" onSubmit={event => { event.preventDefault(); save(false); }}>
-      <div className="editor-grid">
-        <label>{tr('Quiztitel', 'Quiz title')}<input value={quiz.title} maxLength={70} onChange={event => setQuiz({ ...quiz, title: event.target.value })} /></label>
-        <label>{tr('Thema', 'Theme')}
-          <select value={quiz.theme} onChange={event => setQuiz({ ...quiz, theme: event.target.value as Theme })}>
-            <option value="party">{tr('Feest', 'Party')}</option><option value="neon">{tr('Nacht', 'Night')}</option><option value="classic">{tr('Klassiek', 'Classic')}</option>
-            <option value="contrast">{tr('Hoog contrast', 'High contrast')}</option>
-          </select>
+  return <section className="panel editor" id="quiz-editor" aria-labelledby="editor-title">
+    <div className="editor-head">
+      <p className="eyebrow">{tr('Quiz voorbereiden', 'Prepare a quiz')}</p>
+      <h2 id="editor-title" tabIndex={-1}>{editing.id ? tr('Quiz bewerken', 'Edit quiz') : tr('Nieuwe quiz', 'New quiz')}</h2>
+      <p className="muted editor-count">{roundsLabel(quiz.rounds.length)} · {questionsLabel(total)}</p>
+    </div>
+    <form className="editor-form" ref={form} noValidate onSubmit={submit}>
+      <div className="editor-body">
+        <div className="editor-basics">
+          <label className="title-field">{tr('Quiztitel', 'Quiz title')}<input value={quiz.title} maxLength={70} data-field="title" aria-invalid={invalid('title')}
+            placeholder={tr('Bijvoorbeeld: Vrijdagavondquiz', 'For example: Friday night quiz')}
+            onChange={event => setQuiz({ ...quiz, title: event.target.value })} /></label>
+          <label>{tr('Thema', 'Theme')}
+            <select value={quiz.theme} onChange={event => setQuiz({ ...quiz, theme: event.target.value as Theme })}>
+              <option value="party">{tr('Feest', 'Party')}</option><option value="neon">{tr('Nacht', 'Night')}</option><option value="classic">{tr('Klassiek', 'Classic')}</option>
+              <option value="contrast">{tr('Hoog contrast', 'High contrast')}</option>
+            </select>
+          </label>
+        </div>
+        <div className="editor-settings">
+          <fieldset className="editor-block">
+            <legend>{tr('Spelregels', 'House rules')}</legend>
+            <div className="check-grid">
+              <CheckRow id="vote-visibility" label={tr('Anoniem stemmen', 'Anonymous voting')} checked={quiz.anonymous}
+                hint={quiz.anonymous
+                  ? tr('Stemmen blijven anoniem.', 'Votes stay anonymous.')
+                  : tr('Stemmen zijn zichtbaar voor de groep na de uitslag.', 'Votes are visible to the group after the results.')}
+                onChange={anonymous => setQuiz({ ...quiz, anonymous })} />
+              <CheckRow id="host-votes" label={tr('Quizmaster mag stemmen', 'Quizmaster may vote')} checked={quiz.hostVotes}
+                hint={tr('Jij doet mee als speler en stemt mee.', 'You join in as a player and vote too.')}
+                onChange={hostVotes => setQuiz({ ...quiz, hostVotes })} />
+              <CheckRow id="double-finale" label={tr('Dubbele punten voor de finale', 'Double points for the finale')} checked={quiz.doubleFinale}
+                hint={tr('De allerlaatste vraag telt dubbel.', 'The very last question counts double.')}
+                onChange={doubleFinale => setQuiz({ ...quiz, doubleFinale })} />
+              <CheckRow id="jokers" label={tr('Eén joker per speler voor dubbele vraagpunten', 'One joker per player for double question points')} checked={quiz.jokers ?? false}
+                hint={tr('Elke speler mag één keer de punten van een vraag verdubbelen.', 'Every player may double the points of one question, once.')}
+                onChange={jokers => setQuiz({ ...quiz, jokers })} />
+            </div>
+          </fieldset>
+          <QuizPresentation quiz={quiz} setQuiz={setQuiz} />
+        </div>
+        <label>{tr('Teams (optioneel, één naam per regel)', 'Teams (optional, one name per line)')}
+          <textarea rows={3} maxLength={160} defaultValue={quiz.teams?.join('\n') ?? ''} data-field="teams" aria-invalid={invalid('teams')}
+            onChange={event => setQuiz({ ...quiz, teams: event.target.value.split('\n').map(team => team.trim()).filter(Boolean) })} />
+          <small className="muted">{tr('Laat leeg als iedereen voor zichzelf speelt. Kies twee tot zes teams van ongeveer gelijke grootte.',
+            'Leave blank if everyone plays for themselves. Use two to six teams of roughly the same size.')}</small>
         </label>
-      </div>
-      <div className="flex flex-wrap gap-4">
-        <div className="vote-visibility">
-          <label className="check"><input type="checkbox" checked={quiz.anonymous} aria-describedby="vote-visibility-hint"
-            onChange={event => setQuiz({ ...quiz, anonymous: event.target.checked })} />
-            {tr('Anoniem stemmen', 'Anonymous voting')}</label>
-          <small className="muted" id="vote-visibility-hint">{quiz.anonymous
-            ? tr('Stemmen blijven anoniem.', 'Votes stay anonymous.')
-            : tr('Stemmen zijn zichtbaar voor de groep na de uitslag.', 'Votes are visible to the group after the results.')}</small>
-        </div>
-        <label className="check"><input type="checkbox" checked={quiz.hostVotes} onChange={event => setQuiz({ ...quiz, hostVotes: event.target.checked })} />
-          {tr('Quizmaster mag stemmen', 'Quizmaster may vote')}</label>
-        <label className="check"><input type="checkbox" checked={quiz.doubleFinale} onChange={event => setQuiz({ ...quiz, doubleFinale: event.target.checked })} />
-          {tr('Dubbele punten voor de finale', 'Double points for the finale')}</label>
-        <label className="check"><input type="checkbox" checked={quiz.jokers ?? false} onChange={event => setQuiz({ ...quiz, jokers: event.target.checked })} />
-          {tr('Eén joker per speler voor dubbele vraagpunten', 'One joker per player for double question points')}</label>
-      </div>
-      <QuizPresentation quiz={quiz} setQuiz={setQuiz} />
-      <label>{tr('Teams (optioneel, één naam per regel)', 'Teams (optional, one name per line)')}
-        <textarea rows={3} maxLength={160} defaultValue={quiz.teams?.join('\n') ?? ''}
-          onChange={event => setQuiz({ ...quiz, teams: event.target.value.split('\n').map(team => team.trim()).filter(Boolean) })} />
-        <small className="muted">{tr('Laat leeg voor individueel spelen. Gebruik twee tot zes teams en houd ze ongeveer even groot.',
-          'Leave blank for individual play. Use two to six teams and keep them roughly the same size.')}</small>
-      </label>
-      {quiz.rounds.map((round, ri) => <fieldset className="editor-round" key={ri}
-        onDragOver={event => { if (moving?.question === undefined) event.preventDefault(); }}
-        onDrop={event => drop({ round: ri }, event)}>
-        <legend>{tr('Ronde', 'Round')} {ri + 1}</legend>
-        <div className="actions mt-0">
-          <span className="drag-handle" aria-hidden="true" draggable onDragStart={event => drag({ round: ri }, event)} onDragEnd={() => setMoving(null)}>⠿</span>
-          <button type="button" className="button" aria-label={`${tr('Ronde omhoog', 'Move round up')} ${ri + 1}`} disabled={ri === 0} onClick={() => setQuiz({ ...quiz, rounds: moved(quiz.rounds, ri, ri - 1) })}>↑</button>
-          <button type="button" className="button" aria-label={`${tr('Ronde omlaag', 'Move round down')} ${ri + 1}`} disabled={ri === quiz.rounds.length - 1} onClick={() => setQuiz({ ...quiz, rounds: moved(quiz.rounds, ri, ri + 1) })}>↓</button>
-          <button type="button" className="button" disabled={quiz.rounds.length < 2}
-            onClick={() => setQuiz({ ...quiz, rounds: quiz.rounds.filter((_, index) => index !== ri) })}>{tr('Verwijder ronde', 'Delete round')}</button>
-        </div>
-        <div className="editor-grid mt-3">
-          <label>{tr('Rondenaam', 'Round name')}<input value={round.name} maxLength={60}
-            onChange={event => changeRound(ri, { ...round, name: event.target.value })} /></label>
-          <label>{tr('Ronde multiplier', 'Round multiplier')}<input value={round.multiplier} type="number" min={1} max={5}
-            onChange={event => changeRound(ri, { ...round, multiplier: event.target.valueAsNumber || 1 })} /></label>
-        </div>
-        <p className="muted mt-2">{tr('Kies 2× of hoger voor een bonusronde. De vermenigvuldiger geldt voor alle vragen in deze ronde.',
-          'Choose 2× or higher for a bonus round. The multiplier applies to all questions in the round.')}</p>
-        <label className="mt-3">{tr('Introductie', 'Introduction')}<input value={round.description} maxLength={180}
-          onChange={event => changeRound(ri, { ...round, description: event.target.value })} /></label>
+        {quiz.rounds.map((round, ri) => <fieldset className="editor-round" key={ri}
+          onDragOver={event => { if (moving?.question === undefined) event.preventDefault(); }}
+          onDrop={event => drop({ round: ri }, event)}>
+          <legend>{tr('Ronde', 'Round')} {ri + 1}</legend>
+          <div className="editor-tools">
+            <span className="drag-handle" aria-hidden="true" draggable onDragStart={event => drag({ round: ri }, event)} onDragEnd={() => setMoving(null)}>⠿</span>
+            <button type="button" className="button" aria-label={`${tr('Ronde omhoog', 'Move round up')} ${ri + 1}`} disabled={ri === 0} onClick={() => setQuiz({ ...quiz, rounds: moved(quiz.rounds, ri, ri - 1) })}><span aria-hidden="true">↑</span></button>
+            <button type="button" className="button" aria-label={`${tr('Ronde omlaag', 'Move round down')} ${ri + 1}`} disabled={ri === quiz.rounds.length - 1} onClick={() => setQuiz({ ...quiz, rounds: moved(quiz.rounds, ri, ri + 1) })}><span aria-hidden="true">↓</span></button>
+            <button type="button" className="button danger" disabled={quiz.rounds.length < 2}
+              aria-label={`${tr('Verwijder ronde', 'Delete round')} ${ri + 1}`}
+              onClick={() => setQuiz({ ...quiz, rounds: quiz.rounds.filter((_, index) => index !== ri) })}>{tr('Verwijder ronde', 'Delete round')}</button>
+          </div>
+          <div className="round-fields">
+            <div className="editor-grid">
+              <label>{tr('Rondenaam', 'Round name')}<input value={round.name} maxLength={60} data-field={`round-${ri}-name`} aria-invalid={invalid(`round-${ri}-name`)}
+                placeholder={tr('Bijvoorbeeld: Gekke vragen', 'For example: Silly questions')}
+                onChange={event => changeRound(ri, { ...round, name: event.target.value })} /></label>
+              <label>{tr('Ronde multiplier', 'Round multiplier')}<input value={round.multiplier} type="number" min={1} max={5}
+                data-field={`round-${ri}-multiplier`} aria-invalid={invalid(`round-${ri}-multiplier`)}
+                onChange={event => changeRound(ri, { ...round, multiplier: event.target.valueAsNumber || 1 })} /></label>
+            </div>
+            <p className="muted">{tr('Kies 2× of hoger voor een bonusronde. De vermenigvuldiger geldt voor alle vragen in deze ronde.',
+              'Choose 2× or higher for a bonus round. The multiplier applies to all questions in the round.')}</p>
+            <label>{tr('Introductie', 'Introduction')}<input value={round.description} maxLength={180}
+              onChange={event => changeRound(ri, { ...round, description: event.target.value })} /></label>
+          </div>
         {round.questions.map((question, qi) => {
           const currentMode = editorMode(question);
           const mini = miniGames.find(game => game.id === question.miniGame);
+          const pointsActive = question.doublePoints || question.unanimityBonus || (question.speedBonus ?? false);
           return <div className="editor-question" key={qi}
           onDragOver={event => { if (moving?.round === ri && moving.question !== undefined) event.preventDefault(); }}
           onDrop={event => drop({ round: ri, question: qi }, event)}>
-          <div className="actions mt-0">
-            <span className="drag-handle" aria-hidden="true" draggable onDragStart={event => drag({ round: ri, question: qi }, event)} onDragEnd={() => setMoving(null)}>⠿</span>
-            <button type="button" className="button" disabled={qi === 0} aria-label={`${tr('Vraag omhoog', 'Move question up')} ${qi + 1}`}
-              onClick={() => changeRound(ri, { ...round, questions: moved(round.questions, qi, qi - 1) })}>↑</button>
-            <button type="button" className="button" disabled={qi === round.questions.length - 1} aria-label={`${tr('Vraag omlaag', 'Move question down')} ${qi + 1}`}
-              onClick={() => changeRound(ri, { ...round, questions: moved(round.questions, qi, qi + 1) })}>↓</button>
-            <button type="button" className="button" disabled={round.questions.length < 2}
-              onClick={() => changeRound(ri, { ...round, questions: round.questions.filter((_, index) => index !== qi) })}>{tr('Verwijder vraag', 'Delete question')}</button>
+          <div className="q-head">
+            <span className="q-num" aria-hidden="true">{qi + 1}</span>
+            <span className="q-mode">{modeChips[currentMode]}</span>
+            <div className="editor-tools">
+              <span className="drag-handle" aria-hidden="true" draggable onDragStart={event => drag({ round: ri, question: qi }, event)} onDragEnd={() => setMoving(null)}>⠿</span>
+              <button type="button" className="button" disabled={qi === 0} aria-label={`${tr('Vraag omhoog', 'Move question up')} ${qi + 1}`}
+                onClick={() => changeRound(ri, { ...round, questions: moved(round.questions, qi, qi - 1) })}><span aria-hidden="true">↑</span></button>
+              <button type="button" className="button" disabled={qi === round.questions.length - 1} aria-label={`${tr('Vraag omlaag', 'Move question down')} ${qi + 1}`}
+                onClick={() => changeRound(ri, { ...round, questions: moved(round.questions, qi, qi + 1) })}><span aria-hidden="true">↓</span></button>
+              <button type="button" className="button danger" disabled={round.questions.length < 2} aria-label={`${tr('Verwijder vraag', 'Delete question')} ${qi + 1}`}
+                onClick={() => changeRound(ri, { ...round, questions: round.questions.filter((_, index) => index !== qi) })}>{tr('Verwijder vraag', 'Delete question')}</button>
+            </div>
           </div>
-          <div className="editor-grid mt-3">
-            <label>{tr('Vraag', 'Question')} {qi + 1}<input value={question.text} maxLength={160}
-              onChange={event => changeQuestion(ri, qi, { ...question, text: event.target.value })} /></label>
-            <label>{tr('Tijd in seconden', 'Time in seconds')}<input type="number" min={mini?.minimumSeconds ?? 5} max={180} value={question.seconds}
-              onChange={event => changeQuestion(ri, qi, { ...question, seconds: event.target.valueAsNumber || 5 })} /></label>
-          </div>
-          <label className="mt-3">{tr('Vraagtype', 'Question type')}
+          <label>{tr('Vraag', 'Question')} {qi + 1}<input value={question.text} maxLength={160} data-field={`q-${ri}-${qi}-text`} aria-invalid={invalid(`q-${ri}-${qi}-text`)}
+            onChange={event => changeQuestion(ri, qi, { ...question, text: event.target.value })} /></label>
+          <div className="q-meta">
+          <label>{tr('Vraagtype', 'Question type')}
             <select value={currentMode} onChange={event => {
               const mode = event.target.value as QuestionMode;
               const removeAnswers = mode === 'open' || mode === 'majority' || mode === 'minigame';
@@ -650,7 +793,11 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames }
               {Object.entries(questionModes).map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
             </select>
           </label>
-          {currentMode === 'minigame' && <div className="notice mt-3">
+          <label>{tr('Tijd in seconden', 'Time in seconds')}<input type="number" min={mini?.minimumSeconds ?? 5} max={180} value={question.seconds}
+            data-field={`q-${ri}-${qi}-seconds`} aria-invalid={invalid(`q-${ri}-${qi}-seconds`)}
+            onChange={event => changeQuestion(ri, qi, { ...question, seconds: event.target.valueAsNumber || 5 })} /></label>
+          </div>
+          {currentMode === 'minigame' && <div className="notice">
             <label>{tr('Minigame kiezen', 'Choose mini-game')}
               <select value={question.miniGame ?? ''} onChange={event => {
                 const selected = miniGames.find(game => game.id === event.target.value);
@@ -661,43 +808,37 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames }
               </select>
             </label>
             <p className="mt-2">{mini && (english ? mini.englishDescription : mini.description)}</p>
-            <p className="muted mt-2">{tr('0 tot 3 basispunten, plus de gekozen vermenigvuldigers. Elke speler start zelf na het lezen. Maximaal 180 seconden speeltijd; pauzes kunnen de ronde nooit langer dan vijf minuten maken.',
+            <p className="muted mt-2">{tr('Een minigame levert 0 tot 3 basispunten op, plus de vermenigvuldigers van je ronde. Elke speler start zelf na het lezen. Maximaal 180 seconden speeltijd; pauzes maken de ronde nooit langer dan vijf minuten.',
               '0 to 3 base points, plus your selected multipliers. Each player starts after reading. At most 180 seconds of play; pauses can never extend the round beyond five minutes.')}</p>
           </div>}
-          {(currentMode === 'majority' || currentMode === 'poll') && <p className="muted mt-2">{tr(
+          {(currentMode === 'majority' || currentMode === 'poll') && <p className="muted mode-hint">{tr(
             'Wie met de grootste groep meestemt, scoort.', 'Voting with the largest group scores.')}</p>}
-          {question.mode === 'open' && <p className="muted mt-2">{tr(
+          {question.mode === 'open' && <p className="muted mode-hint">{tr(
             'Spelers sturen anoniem een antwoord in. Controleer de antwoorden voordat iedereen stemt. De tijd geldt voor beide fasen.',
             'Players submit an anonymous answer. Review the answers before everyone votes. The time limit applies to both phases.')}</p>}
-          <div className="flex flex-wrap gap-4 mt-3">
-            <label className="check"><input type="checkbox" checked={question.doublePoints}
-              onChange={event => changeQuestion(ri, qi, { ...question, doublePoints: event.target.checked })} />{tr('Dubbele punten', 'Double points')}</label>
-            {question.mode !== 'ranking' && currentMode !== 'minigame' && <label className="check"><input type="checkbox" checked={question.unanimityBonus}
-              onChange={event => changeQuestion(ri, qi, { ...question, unanimityBonus: event.target.checked })} />{tr('Bonus bij unanimiteit', 'Unanimity bonus')}</label>}
-            {question.mode === 'trivia' && <label className="check"><input type="checkbox" checked={question.speedBonus ?? false}
-              onChange={event => changeQuestion(ri, qi, { ...question, speedBonus: event.target.checked })} />
-              {tr('Snelheidsbonus voor een juist antwoord in de eerste helft', 'Speed bonus for a correct answer in the first half')}</label>}
-          </div>
-          {currentMode !== 'open' && currentMode !== 'minigame' && <details className="mt-3" open={currentMode !== 'majority' ? true : undefined}><summary>{tr('Antwoorden aanpassen', 'Customize answers')}</summary>
-            {currentMode !== 'majority' && <label className="mt-3">{currentMode === 'ranking'
+          {currentMode !== 'open' && currentMode !== 'minigame' && <details className="editor-more" open={currentMode !== 'majority' ? true : undefined}>
+            <summary>{tr('Antwoorden aanpassen', 'Customize answers')}</summary>
+            <div className="more-body">
+            {currentMode !== 'majority' && <label>{currentMode === 'ranking'
               ? tr('Juiste volgorde (3 tot 6 antwoorden, één per regel)', 'Correct order (3 to 6 answers, one per line)')
               : question.mode === 'trivia' ? tr('Trivia-antwoorden (één per regel)', 'Trivia answers (one per line)')
                 : tr('Eigen antwoorden (één per regel)', 'Custom answers (one per line)')}
-              <textarea rows={2} maxLength={650} value={question.answers.join('\n')}
+              <textarea rows={3} maxLength={650} value={question.answers.join('\n')} data-field={`q-${ri}-${qi}-answers`} aria-invalid={invalid(`q-${ri}-${qi}-answers`)}
                 onChange={event => changeQuestion(ri, qi, { ...question, mode: currentMode, answers: event.target.value === '' ? [] : event.target.value.split('\n') })} /></label>}
-            {question.mode === 'trivia' && <label className="mt-3">{tr('Juiste antwoord', 'Correct answer')}
-              <select value={question.correctAnswer ?? ''} onChange={event => changeQuestion(ri, qi, { ...question, correctAnswer: event.target.value || null })}>
+            {question.mode === 'trivia' && <label>{tr('Juiste antwoord', 'Correct answer')}
+              <select value={question.correctAnswer ?? ''} data-field={`q-${ri}-${qi}-correct`} aria-invalid={invalid(`q-${ri}-${qi}-correct`)}
+                onChange={event => changeQuestion(ri, qi, { ...question, correctAnswer: event.target.value || null })}>
                 <option value="">{tr('Kies een antwoord', 'Choose an answer')}</option>
                 {question.answers.filter(answer => answer.trim()).map((answer, index) =>
                   <option key={index} value={answer.trim()}>{answer.trim()}</option>)}
               </select>
             </label>}
-            {currentMode === 'majority' && <label className="mt-3">{tr('Uitgesloten namen (één per regel)', 'Excluded names (one per line)')}
+            {currentMode === 'majority' && <label>{tr('Uitgesloten namen (één per regel)', 'Excluded names (one per line)')}
               <textarea rows={2} maxLength={1300} value={question.excludedNames.join('\n')}
                 onChange={event => changeQuestion(ri, qi, { ...question, excludedNames: event.target.value === '' ? [] : event.target.value.split('\n') })} /></label>}
+            </div>
           </details>}
-          {currentMode !== 'minigame' && currentMode !== 'ranking' && <QuestionPresentation question={question} change={next => changeQuestion(ri, qi, next)} />}
-          {currentMode !== 'minigame' && <label className="mt-3">{tr('Vraagmedia', 'Question media')}
+          {currentMode !== 'minigame' && <label>{tr('Vraagmedia', 'Question media')}
             <select value={question.media?.kind ?? ''} onChange={event => {
               const kind = event.target.value;
               changeQuestion(ri, qi, { ...question, media: kind === 'image' || kind === 'audio' || kind === 'video' || kind === 'youtube' || kind === 'memory'
@@ -712,30 +853,51 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames }
               <option value="youtube">YouTube</option>
             </select>
           </label>}
-          {question.media && <div className="editor-grid mt-3">
-            {question.media.kind === 'memory' ? <MemoryPhoto media={question.media} update={url => {
+          {question.media && <div className="q-media-fields">
+            {question.media.kind === 'memory' ? <div tabIndex={-1} data-field={`q-${ri}-${qi}-media-url`}><MemoryPhoto media={question.media} update={url => {
               if (question.media?.kind === 'memory') changeQuestion(ri, qi, { ...question, media: { ...question.media, url } });
-            }} /> : <label>{question.media.kind === 'youtube' ? tr('HTTPS-link naar een YouTube-video', 'HTTPS link to a YouTube video')
+            }} /></div> : <label>{question.media.kind === 'youtube' ? tr('HTTPS-link naar een YouTube-video', 'HTTPS link to a YouTube video')
               : tr('Openbare HTTPS-link naar het bestand', 'Public HTTPS link to the file')}
-              <input type="url" maxLength={512} value={question.media.url}
+              <input type="url" maxLength={512} value={question.media.url} data-field={`q-${ri}-${qi}-media-url`} aria-invalid={invalid(`q-${ri}-${qi}-media-url`)}
                 onChange={event => question.media && changeQuestion(ri, qi, { ...question, media: { ...question.media, url: event.target.value } })} />
             </label>}
             <label>{tr('Toegankelijke omschrijving', 'Accessible description')}
-              <input maxLength={180} value={question.media.description}
+              <input maxLength={180} value={question.media.description} data-field={`q-${ri}-${qi}-media-description`} aria-invalid={invalid(`q-${ri}-${qi}-media-description`)}
                 onChange={event => question.media && changeQuestion(ri, qi, { ...question, media: { ...question.media, description: event.target.value } })} />
             </label>
           </div>}
-          {question.media?.kind === 'video' && <p className="muted mt-2">{tr(
+          {question.media?.kind === 'video' && <p className="muted mode-hint">{tr(
             'Gebruik een directe link naar een videobestand, bijvoorbeeld een MP4. Kies YouTube voor een YouTube-link.',
             'Use a direct link to a video file, such as an MP4. Choose YouTube for a YouTube link.')}</p>}
-          {question.media?.kind === 'youtube' && <p className="muted mt-2">{tr(
+          {question.media?.kind === 'youtube' && <p className="muted mode-hint">{tr(
             'Plak een link naar één video die YouTube op andere websites mag afspelen, geen afspeellijst.',
             'Paste a link to one video that YouTube allows on other sites, not a playlist.')}</p>}
+          {currentMode !== 'minigame' && currentMode !== 'ranking' && <QuestionPresentation question={question} change={next => changeQuestion(ri, qi, next)} />}
+          <details className="editor-more" open={pointsActive ? true : undefined}>
+            <summary>{tr('Punten voor deze vraag', 'Points for this question')}
+              <span className="more-state">{pointsActive ? tr('Extra punten aan', 'Bonus points on') : tr('Standaard', 'Standard')}</span></summary>
+            <div className="more-body">
+              <CheckRow id={`q-${ri}-${qi}-double`} label={tr('Dubbele punten', 'Double points')} checked={question.doublePoints}
+                hint={tr('Deze vraag levert twee keer zoveel punten op.', 'This question is worth twice the points.')}
+                onChange={doublePoints => changeQuestion(ri, qi, { ...question, doublePoints })} />
+              {question.mode !== 'ranking' && currentMode !== 'minigame' && <CheckRow id={`q-${ri}-${qi}-unanimity`}
+                label={tr('Bonus bij unanimiteit', 'Unanimity bonus')} checked={question.unanimityBonus}
+                hint={tr('Extra punten als iedereen hetzelfde antwoord kiest.', 'Extra points when everyone picks the same answer.')}
+                onChange={unanimityBonus => changeQuestion(ri, qi, { ...question, unanimityBonus })} />}
+              {question.mode === 'trivia' && <CheckRow id={`q-${ri}-${qi}-speed`}
+                label={tr('Snelheidsbonus voor een juist antwoord in de eerste helft', 'Speed bonus for a correct answer in the first half')}
+                checked={question.speedBonus ?? false}
+                hint={tr('Wie snel en goed antwoordt, krijgt extra punten.', 'Quick, correct answers earn extra points.')}
+                onChange={speedBonus => changeQuestion(ri, qi, { ...question, speedBonus })} />}
+            </div>
+          </details>
           </div>;
         })}
-        <button type="button" className="button mt-3" disabled={total >= 60} onClick={() => changeRound(ri, { ...round, questions: [...round.questions, blankQuestion()] })}>
+        <div className="editor-round-add">
+        <button type="button" className="button" disabled={total >= 60} onClick={() => changeRound(ri, { ...round, questions: [...round.questions, blankQuestion()] })}>
           {tr('Vraag toevoegen', 'Add question')}
         </button>
+        </div>
         <MiniGamePicker library={miniGames} questions={round.questions} disabled={busy || total >= 60}
           insert={(definition, position) => {
             const questions = [...round.questions];
@@ -756,24 +918,38 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames }
           </button>
         </div>
       </div>}
-      <div className="actions">
+      <div className="editor-add">
         <button type="button" className="button" disabled={quiz.rounds.length >= 12 || total >= 60}
           onClick={() => setQuiz({ ...quiz, rounds: [...quiz.rounds, blankRound()] })}>{tr('Ronde toevoegen', 'Add round')}</button>
-        <button type="button" className="button" onClick={() => setPreview(!preview)}>{tr('Voorbeeld', 'Preview')}</button>
-        <button type="button" className="button" disabled={busy || !!conflict} onClick={() => save(true)}>{tr('Concept opslaan', 'Save draft')}</button>
-        <button className="button primary" disabled={busy || !!conflict}>{tr('Publiceren', 'Publish')}</button>
-        <button type="button" className="button" onClick={close}>{tr('Sluiten', 'Close')}</button>
+        <button type="button" className="button" aria-expanded={preview} onClick={() => setPreview(!preview)}>{tr('Voorbeeld', 'Preview')}</button>
+      </div>
+      {preview && <section aria-label={tr('Quizvoorbeeld', 'Quiz preview')} className="notice preview-region">
+        <h3 className="text-xl font-bold">{quiz.title}</h3>
+        {quiz.rounds.map((round, index) => <div className="mt-3" key={index}>
+          <h4 className="font-bold">{round.name}</h4>
+          <ol className="list-decimal pl-5">{round.questions.map((question, qi) => <li key={qi}>{question.text}
+            <small className="muted block">{questionModes[editorMode(question)]}{question.media && ` · ${question.media.description || question.media.kind}`}</small>
+          </li>)}</ol>
+        </div>)}
+      </section>}
+      </div>
+      <div className="publish-bar" role="group" aria-label={tr('Opslaan en publiceren', 'Save and publish')}>
+        <p className="pb-state" data-dirty={dirty}>
+          <span className="pb-dot" aria-hidden="true" />
+          <span>{dirty ? tr('Niet opgeslagen', 'Unsaved changes')
+            : !editing.id ? tr('Nieuwe quiz', 'New quiz')
+              : quiz.draft ? tr('Concept bewaard', 'Draft saved') : tr('Gepubliceerd', 'Published')}</span>
+        </p>
+        <button type="button" className="button pb-close" onClick={close}>{tr('Sluiten', 'Close')}</button>
+        <p className="pb-reason" id="publish-reason" data-state={issues.length === 0 ? 'ready' : 'blocked'} data-attempted={attempted && issues.length > 0 ? true : undefined}>
+          <span className="glyph" aria-hidden="true">{issues.length === 0 ? '✓' : '!'}</span>
+          <span>{issues.length === 0 ? tr('Klaar om te publiceren.', 'Ready to publish.')
+            : <><span className="sr-only">{tr('Nog te doen', 'Still to do')}: </span>{issues[0].text}{issues.length > 1 ? ` (+${issues.length - 1})` : ''}</>}</span>
+        </p>
+        <button type="button" className="button pb-save" disabled={busy || !!conflict} onClick={() => save(true)}>{tr('Concept opslaan', 'Save draft')}</button>
+        <button className="button primary pb-publish" disabled={busy || !!conflict} aria-describedby="publish-reason">{tr('Publiceren', 'Publish')}</button>
       </div>
     </form>
-    {preview && <section aria-label={tr('Quizvoorbeeld', 'Quiz preview')} className="notice mt-4">
-      <h3 className="text-xl font-bold">{quiz.title}</h3>
-      {quiz.rounds.map((round, index) => <div className="mt-3" key={index}>
-        <h4 className="font-bold">{round.name}</h4>
-        <ol className="list-decimal pl-5">{round.questions.map((question, qi) => <li key={qi}>{question.text}
-          <small className="muted block">{questionModes[editorMode(question)]}{question.media && ` · ${question.media.description || question.media.kind}`}</small>
-        </li>)}</ol>
-      </div>)}
-    </section>}
   </section>;
 }
 
@@ -784,9 +960,10 @@ function MiniGamePicker({ library, questions, disabled, insert }: {
   const [selected, setSelected] = useState('banana');
   const [position, setPosition] = useState('end');
   const definition = library.find(game => game.id === selected);
-  return <details className="notice mt-3">
+  return <details className="editor-more picker">
     <summary>{tr('Minigame toevoegen', 'Add mini-game')} · {library.length}</summary>
-    <div className="editor-grid mt-3">
+    <div className="more-body">
+    <div className="editor-grid">
       <label>{tr('Spel uit de bibliotheek', 'Game from the library')}
         <select value={selected} onChange={event => setSelected(event.target.value)}>
           {library.map(game => <option key={game.id} value={game.id}>
@@ -804,12 +981,13 @@ function MiniGamePicker({ library, questions, disabled, insert }: {
         </select>
       </label>
     </div>
-    {definition && <><p className="mt-3">{english ? definition.englishDescription : definition.description}</p>
+    {definition && <div><p>{english ? definition.englishDescription : definition.description}</p>
       <p className="muted mt-2">{tr('Moeilijkheid', 'Difficulty')}: {
         { easy: tr('Makkelijk', 'Easy'), medium: tr('Gemiddeld', 'Medium'), hard: tr('Uitdagend', 'Challenging') }[definition.difficulty]
-      }. {tr('De bestaande verplaatsknoppen werken ook voor minigames.', 'The existing move buttons work for mini-games too.')}</p></>}
-    <button type="button" className="button mt-3" disabled={disabled || !definition} onClick={() => {
+      }. {tr('De bestaande verplaatsknoppen werken ook voor minigames.', 'The existing move buttons work for mini-games too.')}</p></div>}
+    <div><button type="button" className="button" disabled={disabled || !definition} onClick={() => {
       if (definition) insert(definition, position === 'end' ? questions.length : Math.min(Number(position), questions.length));
-    }}>{tr('Voeg dit spel toe', 'Insert this game')}</button>
+    }}>{tr('Voeg dit spel toe', 'Insert this game')}</button></div>
+    </div>
   </details>;
 }

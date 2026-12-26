@@ -4,7 +4,8 @@ import { type AdminHost, type AdminOverview, errorMessage, type HostAccount, typ
 import { AppearanceEditor } from './Appearance';
 import { hostNameHint, hostNamePattern } from './hostNames';
 import { InvitationDetails } from './InvitationDetails';
-import { tr } from './language';
+import { english, tr } from './language';
+import './admin.css';
 
 const tabs = ['overview', 'requests', 'quizmasters', 'appearance', 'activity'] as const;
 type Tab = typeof tabs[number];
@@ -38,7 +39,17 @@ function initialTab(): Tab {
   return tabs.find(tab => tab === requested) ?? 'overview';
 }
 
-const when = (value: string) => new Date(value).toLocaleString();
+const stateGlyphs: Record<HostAccount['state'], string> = { active: '✓', pending: '✉', revoked: '–', requested: '…', declined: '✕' };
+const locale = english ? 'en-GB' : 'nl-NL';
+const when = (value: string) => new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+
+function Badge({ state }: { state: HostAccount['state'] }) {
+  return <span className="admin-badge" data-state={state}><span aria-hidden="true">{stateGlyphs[state]}</span>{stateLabels[state]}</span>;
+}
+
+function Empty({ title, children }: { title: string; children?: string }) {
+  return <div className="admin-empty"><p><strong>{title}</strong></p>{children && <p className="muted">{children}</p>}</div>;
+}
 
 export function AdminConsole() {
   const [auth, setAuth] = useState<HostAuth | null>(null);
@@ -89,15 +100,15 @@ export function AdminConsole() {
     await act(async () => { await hostApi.login(key); await load(); });
   }
 
-  return <>
-    <div>{error && <p className="error mb-4" role="alert">{error}</p>}
-      {message && <p className="notice mb-4" role="status">{message}</p>}</div>
-    {!auth && !error && <p role="status">{tr('Beheerpaneel laden…', 'Loading admin console…')}</p>}
+  return <div className="admin">
+    <div className="admin-feedback">{error && <p className="error" role="alert">{error}</p>}
+      {message && <p className="notice" role="status">{message}</p>}</div>
+    {!auth && !error && <p role="status" className="muted">{tr('Beheerpaneel laden…', 'Loading admin console…')}</p>}
     {auth && !auth.authenticated && <section className="panel intro">
       <p className="eyebrow">{tr('Beheerder', 'Administrator')}</p>
       <h1>{tr('Beheerpaneel', 'Admin console')}</h1>
-      <p className="muted mt-2">{tr('Beheer wie quizzen mag organiseren en bekijk hoe Roundmates wordt gebruikt.',
-        'Control who may host quizzes and see how Roundmates is used.')}</p>
+      <p className="muted mt-2">{tr('Hier bepaal je wie quizzen mag organiseren en zie je hoe Roundmates wordt gebruikt.',
+        'Decide who may host quizzes and see how Roundmates is used.')}</p>
       {auth.development
         ? <form className="grid gap-4 mt-4" onSubmit={login}>
           <label>{tr('Beheerderssleutel', 'Administrator key')}<input name="key" type="password" autoComplete="off" maxLength={256} required /></label>
@@ -116,28 +127,35 @@ export function AdminConsole() {
       <p className="mt-4"><a className="button primary" href="/?host=dashboard">{tr('Naar de quizbibliotheek', 'Go to the quiz library')}</a></p>
     </section>}
     {auth?.administrator && <>
-      <section className="panel mb-5">
-        <p className="eyebrow">{tr('Beheerder', 'Administrator')}</p>
-        <h1>{tr('Beheerpaneel', 'Admin console')}</h1>
-        <p className="muted mt-2">{tr('Keur quizmasters goed en volg het gebruik zonder in quizinhoud te kijken.',
-          'Approve quizmasters and follow usage without looking into quiz content.')}</p>
-        <div className="actions">
-          <a className="button" href="/?host=dashboard">{tr('Quizbibliotheek', 'Quiz library')}</a>
-          <button className="button" disabled={busy} onClick={() => void act(load)}>{tr('Ververs', 'Refresh')}</button>
-          {auth.development
-            ? <button className="button" disabled={busy} onClick={() => void act(async () => { await hostApi.logout(); await load(); })}>
-              {tr('Afmelden', 'Sign out')}
-            </button>
-            : <a className="button" href="/.auth/logout?post_logout_redirect_uri=%2F">{tr('Afmelden', 'Sign out')}</a>}
+      <section className="panel admin-head">
+        <div className="admin-head-top">
+          <div>
+            <p className="eyebrow">{tr('Beheerder', 'Administrator')}</p>
+            <h1>{tr('Beheerpaneel', 'Admin console')}</h1>
+            <p className="muted">{tr('Keur quizmasters goed en zie hoe er gespeeld wordt. Quizinhoud blijft privé.',
+              'Approve quizmasters and see how Roundmates is played. Quiz content stays private.')}</p>
+          </div>
+          <div className="admin-head-actions">
+            <a className="button" href="/?host=dashboard">{tr('Quizbibliotheek', 'Quiz library')}</a>
+            <button className="button" disabled={busy} onClick={() => void act(load)}>{tr('Ververs', 'Refresh')}</button>
+            {auth.development
+              ? <button className="button" disabled={busy} onClick={() => void act(async () => { await hostApi.logout(); await load(); })}>
+                {tr('Afmelden', 'Sign out')}
+              </button>
+              : <a className="button" href="/.auth/logout?post_logout_redirect_uri=%2F">{tr('Afmelden', 'Sign out')}</a>}
+          </div>
         </div>
         <div className="admin-tabs" role="tablist" aria-label={tr('Beheeronderdelen', 'Admin sections')}>
           {tabs.map(id => <button key={id} role="tab" id={`admin-tab-${id}`} aria-selected={tab === id}
             aria-controls={`admin-panel-${id}`} className="admin-tab" onClick={() => choose(id)}>
-            {tabLabels[id]}{id === 'requests' && requests.length > 0 && <span className="admin-count">{requests.length}</span>}
+            {tabLabels[id]}{id === 'requests' && requests.length > 0 && <>
+              <span className="admin-count" aria-hidden="true">{requests.length}</span>
+              <span className="sr-only">{tr(` (${requests.length} openstaand)`, ` (${requests.length} waiting)`)}</span>
+            </>}
           </button>)}
         </div>
       </section>
-      <div role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`}>
+      <div role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`} className="admin-body">
         {tab === 'overview' && (overview
           ? <Overview overview={overview} pending={requests.length} openRequests={() => choose('requests')} />
           : <p role="status">{tr('Overzicht laden…', 'Loading overview…')}</p>)}
@@ -151,71 +169,79 @@ export function AdminConsole() {
             next ? tr('Aanvragen zijn geopend.', 'Requests are open.') : tr('Aanvragen zijn gesloten.', 'Requests are closed.'))} />}
         {tab === 'quizmasters' && <section className="panel" id="quizmasters">
           <h2>{tr('Quizmasters beheren', 'Manage quizmasters')}</h2>
-          <p className="muted mt-2">{tr('Maak een account en deel de eenmalige code veilig. De ontvanger kiest zelf een wachtwoord; de code verloopt na zeven dagen.',
-            'Create an account and share the single-use code securely. The recipient chooses their own password; the code expires after seven days.')}</p>
-          <form className="actions" onSubmit={event => {
+          <p className="muted mt-2">{tr('Maak een account en deel de eenmalige code veilig. De ontvanger kiest zelf een wachtwoord. De code verloopt na zeven dagen.',
+            'Create an account and share the single-use code securely. The recipient chooses their own password. The code expires after seven days.')}</p>
+          <form className="admin-invite" onSubmit={event => {
             event.preventDefault();
             const form = event.currentTarget;
             const name = String(new FormData(form).get('name'));
             setInvite(null);
             void act(async () => { const created = await hostApi.createAccount(name); setInvite({ details: created, reset: false }); form.reset(); await load(); });
           }}>
-            <div>
-              <label>{tr('Nieuwe quizmasternaam', 'New quizmaster name')}
-                <input name="name" maxLength={32} pattern={hostNamePattern} aria-describedby="invite-name-hint" required />
-              </label>
-              <small className="muted font-normal" id="invite-name-hint">{hostNameHint}</small>
-            </div>
-            <button className="button" disabled={busy}>{tr('Uitnodiging maken', 'Create invitation')}</button>
+            <label>{tr('Nieuwe quizmasternaam', 'New quizmaster name')}
+              <input name="name" maxLength={32} pattern={hostNamePattern} aria-describedby="invite-name-hint" required />
+            </label>
+            <button className="button primary" disabled={busy}>{tr('Uitnodiging maken', 'Create invitation')}</button>
+            <small className="muted font-normal" id="invite-name-hint">{hostNameHint}</small>
           </form>
           {invite && <InvitationDetails key={invite.details.code} invite={invite.details} reset={invite.reset}
             emailEnabled={auth.invitationEmail === true} close={() => setInvite(null)} />}
-          {accounts.length === 0 && <p className="muted mt-4">{tr('Er zijn nog geen quizmasters.', 'There are no quizmasters yet.')}</p>}
-          <ul className="library-list">{accounts.map(account => <li key={account.name}>
-            <div><strong>{account.name}</strong> · {stateLabels[account.state]}</div>
-            {account.state === 'requested' && <button className="button" onClick={() => choose('requests')}>
-              {tr('Bekijk aanvraag', 'View request')}
-            </button>}
-            {account.state === 'pending' && <button className="button" disabled={busy} onClick={() => {
-              if (!window.confirm(tr('De vorige code wordt ongeldig. Nieuwe code maken?', 'The previous code will stop working. Create a new code?'))) return;
-              setInvite(null);
-              void act(async () => { setInvite({ details: await hostApi.reissueInvite(account.name), reset: false }); await load(); });
-            }}>{tr('Nieuwe code', 'New code')}</button>}
-            {account.state === 'active' && <button className="button" disabled={busy} onClick={() => {
-              if (!window.confirm(tr(`Wachtwoord van ${account.name} herstellen? De huidige toegang stopt direct.`,
-                `Reset ${account.name}'s password? Current access stops immediately.`))) return;
-              setInvite(null);
-              void act(async () => { const created = await hostApi.resetAccount(account.name); setInvite({ details: created, reset: true }); await load(); });
-            }}>{tr('Wachtwoord herstellen', 'Reset password')}</button>}
-            {(account.state === 'active' || account.state === 'pending') && <button className="button" disabled={busy} onClick={() => {
-              if (!window.confirm(tr(`Toegang van ${account.name} intrekken?`, `Revoke access for ${account.name}?`))) return;
-              void act(async () => { await hostApi.revokeAccount(account.name); setInvite(null); await load(); });
-            }}>{tr('Toegang intrekken', 'Revoke access')}</button>}
-            {(account.state === 'revoked' || account.state === 'declined') && <button className="button" disabled={busy} onClick={() => {
-              if (!window.confirm(tr(`Verwijder ${account.name} definitief, inclusief quizzen, sessies en spelersgegevens?`,
-                `Permanently delete ${account.name}, including their quizzes, sessions and player data?`))) return;
-              void act(async () => { await hostApi.deleteAccount(account.name); setInvite(null); await load(); });
-            }}>{tr('Account en gegevens verwijderen', 'Delete account and data')}</button>}
+          {accounts.length === 0 && <Empty title={tr('Er zijn nog geen quizmasters.', 'There are no quizmasters yet.')}>
+            {tr('Maak hierboven een uitnodiging, of keur een aanvraag goed.', 'Create an invitation above, or approve a request.')}
+          </Empty>}
+          <ul className="admin-list">{accounts.map(account => <li key={account.name} className="admin-row">
+            <div className="admin-who"><strong>{account.name}</strong><Badge state={account.state} /></div>
+            <div className="admin-row-actions">
+              {account.state === 'requested' && <button className="button" onClick={() => choose('requests')}>
+                {tr('Bekijk aanvraag', 'View request')}
+              </button>}
+              {account.state === 'pending' && <button className="button" disabled={busy} onClick={() => {
+                if (!window.confirm(tr('De vorige code wordt ongeldig. Nieuwe code maken?', 'The previous code will stop working. Create a new code?'))) return;
+                setInvite(null);
+                void act(async () => { setInvite({ details: await hostApi.reissueInvite(account.name), reset: false }); await load(); });
+              }}>{tr('Nieuwe code', 'New code')}</button>}
+              {account.state === 'active' && <button className="button" disabled={busy} onClick={() => {
+                if (!window.confirm(tr(`Wachtwoord van ${account.name} herstellen? De huidige toegang stopt direct.`,
+                  `Reset ${account.name}'s password? Current access stops immediately.`))) return;
+                setInvite(null);
+                void act(async () => { const created = await hostApi.resetAccount(account.name); setInvite({ details: created, reset: true }); await load(); });
+              }}>{tr('Wachtwoord herstellen', 'Reset password')}</button>}
+              {(account.state === 'active' || account.state === 'pending') && <button className="button danger" disabled={busy} onClick={() => {
+                if (!window.confirm(tr(`Toegang van ${account.name} intrekken?`, `Revoke access for ${account.name}?`))) return;
+                void act(async () => { await hostApi.revokeAccount(account.name); setInvite(null); await load(); });
+              }}>{tr('Toegang intrekken', 'Revoke access')}</button>}
+              {(account.state === 'revoked' || account.state === 'declined') && <button className="button danger" disabled={busy} onClick={() => {
+                if (!window.confirm(tr(`${account.name} definitief verwijderen, met alle quizzen, avonden en spelersgegevens?`,
+                  `Permanently delete ${account.name}, including their quizzes, sessions and player data?`))) return;
+                void act(async () => { await hostApi.deleteAccount(account.name); setInvite(null); await load(); });
+              }}>{tr('Account en gegevens verwijderen', 'Delete account and data')}</button>}
+            </div>
           </li>)}</ul>
         </section>}
         {tab === 'appearance' && <AppearanceEditor />}
         {tab === 'activity' && <section className="panel">
           <h2>{tr('Recente beheeracties', 'Recent admin activity')}</h2>
-          {audit.length === 0 && <p className="muted mt-2">{tr('Nog geen beheeracties.', 'No admin activity yet.')}</p>}
-          <ul className="library-list">{audit.map((entry, index) => <li key={index}>
-            <strong>{entry.name}</strong> · {auditActions[entry.action]} · <time dateTime={entry.occurredUtc}>{when(entry.occurredUtc)}</time>
+          <p className="muted mt-2">{tr('Wie wat deed, nieuwste bovenaan.', 'Who did what, newest first.')}</p>
+          {audit.length === 0 && <Empty title={tr('Nog geen beheeracties.', 'No admin activity yet.')}>
+            {tr('Goedkeuren, uitnodigen en afwijzen verschijnt hier.', 'Approvals, invitations and declines show up here.')}
+          </Empty>}
+          <ul className="admin-list admin-log">{audit.map((entry, index) => <li key={index} className="admin-row">
+            <strong className="admin-who">{entry.name}</strong>
+            <span className="admin-action">{auditActions[entry.action]}</span>
+            <time dateTime={entry.occurredUtc}>{when(entry.occurredUtc)}</time>
           </li>)}</ul>
         </section>}
       </div>
     </>}
-  </>;
+  </div>;
 }
 
-function Kpi({ label, value, hint }: { label: string; value: number; hint?: string }) {
-  return <div className="admin-kpi">
+function Kpi({ label, value, hint, tag }: { label: string; value: number; hint?: string; tag?: string }) {
+  return <div className="admin-kpi" data-attention={tag ? '' : undefined}>
     <dt>{label}</dt>
     <dd>{value}</dd>
     {hint && <small className="muted">{hint}</small>}
+    {tag && <small className="admin-tag">{tag}</small>}
   </div>;
 }
 
@@ -224,11 +250,13 @@ function Overview({ overview, pending, openRequests }: { overview: AdminOverview
   const peak = Math.max(1, ...days.map(day => day.sessions));
   const label = (host: AdminHost) => host.kind === 'administrator' ? tr('Beheerder', 'Administrator')
     : host.kind === 'unknown' ? tr('Onbekend (verwijderd of oud account)', 'Unknown (deleted or old account)') : host.name ?? '';
+  const nights = (count: number) => english ? `${count} ${count === 1 ? 'session' : 'sessions'}` : `${count} ${count === 1 ? 'avond' : 'avonden'}`;
+  const players = (count: number) => english ? `${count} ${count === 1 ? 'player' : 'players'}` : `${count} ${count === 1 ? 'speler' : 'spelers'}`;
   return <>
-    {pending > 0 && <section className="notice mb-4" role="status">
+    {pending > 0 && <section className="admin-callout" role="status">
       <strong>{pending === 1 ? tr('1 aanvraag wacht op je beslissing.', '1 request is waiting for your decision.')
-        : tr(`${pending} aanvragen wachten op je beslissing.`, `${pending} requests are waiting for your decision.`)}</strong>{' '}
-      <button className="button" onClick={openRequests}>{tr('Aanvragen bekijken', 'Review requests')}</button>
+        : tr(`${pending} aanvragen wachten op je beslissing.`, `${pending} requests are waiting for your decision.`)}</strong>
+      <button className="button primary" onClick={openRequests}>{tr('Aanvragen bekijken', 'Review requests')}</button>
     </section>}
     <section className="panel">
       <h2>{tr('Gebruik in één oogopslag', 'Usage at a glance')}</h2>
@@ -237,47 +265,51 @@ function Overview({ overview, pending, openRequests }: { overview: AdminOverview
           hint={tr(`${quizmasters.invited} uitgenodigd · ${quizmasters.revoked} ingetrokken`,
             `${quizmasters.invited} invited · ${quizmasters.revoked} revoked`)} />
         <Kpi label={tr('Open aanvragen', 'Open requests')} value={quizmasters.requested}
-          hint={overview.requestsOpen ? tr('Aanvragen staan open', 'Requests are open') : tr('Aanvragen zijn gesloten', 'Requests are closed')} />
+          hint={overview.requestsOpen ? tr('Aanvragen staan open', 'Requests are open') : tr('Aanvragen zijn gesloten', 'Requests are closed')}
+          tag={quizmasters.requested > 0 ? tr('Wacht op jou', 'Needs you') : undefined} />
         <Kpi label={tr('Quizzen', 'Quizzes')} value={totals.quizzes} />
-        <Kpi label={tr('Sessies', 'Sessions')} value={totals.sessions}
+        <Kpi label={tr('Avonden', 'Sessions')} value={totals.sessions}
           hint={tr(`${totals.liveSessions} live · ${totals.finishedSessions} afgerond`, `${totals.liveSessions} live · ${totals.finishedSessions} finished`)} />
         <Kpi label={tr('Spelers', 'Players')} value={totals.players} />
         <Kpi label={tr('Nieuwe feedback', 'New feedback')} value={totals.newFeedback} />
       </dl>
-      <p className="muted mt-3">{tr('Sessies en spelers tellen bewaarde kamers (maximaal 90 dagen). Quizinhoud en spelersnamen zijn hier niet zichtbaar.',
+      <p className="muted mt-3">{tr('Avonden en spelers komen uit bewaarde kamers (maximaal 90 dagen). Quizinhoud en spelersnamen zie je hier nooit.',
         'Sessions and players count retained rooms (up to 90 days). Quiz content and player names are not shown here.')}</p>
     </section>
-    <section className="panel mt-5">
-      <h2>{tr('Sessies per dag (14 dagen)', 'Sessions per day (14 days)')}</h2>
-      <ol className="admin-bars">{days.map(day => {
-        const date = new Date(`${day.date}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-        return <li key={day.date} title={tr(`${date}: ${day.sessions} sessies, ${day.players} spelers`,
-          `${date}: ${day.sessions} sessions, ${day.players} players`)}>
+    <section className="panel">
+      <h2>{tr('Avonden per dag (laatste 14 dagen)', 'Sessions per day (14 days)')}</h2>
+      {days.every(day => day.sessions === 0) && <p className="muted mt-2">{tr('Nog geen avonden in deze periode.', 'No sessions in this period yet.')}</p>}
+      <ol className="admin-bars" data-empty={days.every(day => day.sessions === 0) || undefined}>{days.map(day => {
+        const date = new Date(`${day.date}T00:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+        return <li key={day.date} title={`${date}: ${nights(day.sessions)}, ${players(day.players)}`}>
           <span className="admin-bar-value">{day.sessions}</span>
           <span className="admin-bar" style={{ height: `${Math.max(day.sessions > 0 ? 6 : 2, day.sessions / peak * 100)}%` }} />
           <span className="admin-bar-label">{date}</span>
-          <span className="sr-only">{tr(`${day.sessions} sessies en ${day.players} spelers`, `${day.sessions} sessions and ${day.players} players`)}</span>
+          <span className="sr-only">{tr(`${date}: ${nights(day.sessions)} en ${players(day.players)}`, `${date}: ${nights(day.sessions)} and ${players(day.players)}`)}</span>
         </li>;
       })}</ol>
     </section>
-    <section className="panel mt-5">
+    <section className="panel">
       <h2>{tr('Activiteit per quizmaster', 'Activity per quizmaster')}</h2>
-      <p className="muted mt-2">{tr(`${overview.activeHosts} quizmaster(s) actief in de afgelopen 7 dagen.`,
+      <p className="muted mt-2">{tr(
+        overview.activeHosts === 1 ? '1 quizmaster was de afgelopen 7 dagen actief.' : `${overview.activeHosts} quizmasters waren de afgelopen 7 dagen actief.`,
         `${overview.activeHosts} quizmaster(s) active in the last 7 days.`)}</p>
-      <div className="admin-table-wrap"><table className="admin-table">
-        <caption className="sr-only">{tr('Activiteit per quizmaster', 'Activity per quizmaster')}</caption>
-        <thead><tr>
-          <th scope="col">{tr('Quizmaster', 'Quizmaster')}</th><th scope="col">{tr('Status', 'Status')}</th>
-          <th scope="col">{tr('Quizzen', 'Quizzes')}</th><th scope="col">{tr('Sessies', 'Sessions')}</th>
-          <th scope="col">{tr('Spelers', 'Players')}</th><th scope="col">{tr('Laatst actief', 'Last active')}</th>
-        </tr></thead>
-        <tbody>{hosts.map(host => <tr key={`${host.kind}-${host.name ?? ''}`}>
-          <th scope="row">{label(host)}</th>
-          <td>{host.state ? stateLabels[host.state] : '—'}</td>
-          <td>{host.quizzes}</td><td>{host.sessions}</td><td>{host.players}</td>
-          <td>{host.lastActiveUtc ? when(host.lastActiveUtc) : tr('Nog niet', 'Not yet')}</td>
-        </tr>)}</tbody>
-      </table></div>
+      <div className="admin-table-wrap" role="region" tabIndex={0} aria-label={tr('Activiteit per quizmaster, scrolbaar', 'Activity per quizmaster, scrollable')}>
+        <table className="admin-table">
+          <caption className="sr-only">{tr('Activiteit per quizmaster', 'Activity per quizmaster')}</caption>
+          <thead><tr>
+            <th scope="col">{tr('Quizmaster', 'Quizmaster')}</th><th scope="col">{tr('Status', 'Status')}</th>
+            <th scope="col">{tr('Quizzen', 'Quizzes')}</th><th scope="col">{tr('Avonden', 'Sessions')}</th>
+            <th scope="col">{tr('Spelers', 'Players')}</th><th scope="col">{tr('Laatst actief', 'Last active')}</th>
+          </tr></thead>
+          <tbody>{hosts.map(host => <tr key={`${host.kind}-${host.name ?? ''}`}>
+            <th scope="row">{label(host)}</th>
+            <td>{host.state ? <Badge state={host.state} /> : '—'}</td>
+            <td>{host.quizzes}</td><td>{host.sessions}</td><td>{host.players}</td>
+            <td>{host.lastActiveUtc ? when(host.lastActiveUtc) : tr('Nog niet', 'Not yet')}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
     </section>
   </>;
 }
@@ -287,28 +319,35 @@ function Requests({ accounts, open, busy, decide, toggle }: {
   toggle: (open: boolean) => void;
 }) {
   return <section className="panel" id="requests">
-    <h2>{tr('Aanvragen voor quizmasterrechten', 'Quizmaster access requests')}</h2>
-    <p className="muted mt-2">{tr('Mensen kunnen via de quizbibliotheek toegang vragen. Pas als jij goedkeurt kunnen ze quizzen maken en organiseren.',
+    <h2>{tr('Aanvragen om quizmaster te worden', 'Quizmaster access requests')}</h2>
+    <p className="muted mt-2">{tr('Mensen vragen toegang aan via de quizbibliotheek. Pas na jouw goedkeuring kunnen ze quizzen maken en organiseren.',
       'People can ask for access from the quiz library. They can only create and host quizzes after you approve.')}</p>
-    <div className="actions">
-      <p role="status"><strong>{open ? tr('Aanvragen staan open.', 'Requests are open.') : tr('Aanvragen zijn gesloten.', 'Requests are closed.')}</strong></p>
+    <div className="admin-switch" data-open={open}>
+      <div>
+        <p role="status"><strong>{open ? tr('Aanvragen staan open.', 'Requests are open.') : tr('Aanvragen zijn gesloten.', 'Requests are closed.')}</strong></p>
+        <small className="muted">{open ? tr('Iedereen kan toegang aanvragen.', 'Anyone can ask for access.')
+          : tr('Niemand kan nu toegang aanvragen.', 'Nobody can ask for access right now.')}</small>
+      </div>
       <button className="button" disabled={busy} onClick={() => toggle(!open)}>
         {open ? tr('Aanvragen sluiten', 'Close requests') : tr('Aanvragen openen', 'Open requests')}
       </button>
     </div>
-    {accounts.length === 0 && <p className="muted mt-4">{tr('Geen openstaande aanvragen.', 'No open requests.')}</p>}
-    <ul className="library-list">{accounts.map(account => <li key={account.name}>
-      <div className="min-w-0">
-        <h3 className="font-bold">{account.name}</h3>
-        <p className="muted"><time dateTime={account.createdUtc}>{when(account.createdUtc)}</time>
-          {account.contact && <> · {tr('Contact', 'Contact')}: {account.contact}</>}</p>
-        {account.message && <blockquote className="admin-message">{account.message}</blockquote>}
+    {accounts.length === 0 && <Empty title={tr('Geen openstaande aanvragen.', 'No open requests.')}>
+      {tr('Zodra iemand toegang vraagt, staat de aanvraag hier.', 'When someone asks for access, the request shows up here.')}
+    </Empty>}
+    <ul className="admin-queue">{accounts.map(account => <li key={account.name} className="admin-request">
+      <div className="admin-request-head">
+        <h3>{account.name}</h3>
+        <Badge state="requested" />
       </div>
-      <div className="actions">
+      <p className="muted"><time dateTime={account.createdUtc}>{when(account.createdUtc)}</time>
+        {account.contact && <> · {tr('Contact', 'Contact')}: {account.contact}</>}</p>
+      {account.message && <blockquote className="admin-message">{account.message}</blockquote>}
+      <div className="admin-decision">
         <button className="button primary" disabled={busy} aria-label={tr(`Keur ${account.name} goed`, `Approve ${account.name}`)} onClick={() => {
           if (window.confirm(tr(`${account.name} goedkeuren als quizmaster?`, `Approve ${account.name} as a quizmaster?`))) decide(account.name, true);
         }}>{tr('Goedkeuren', 'Approve')}</button>
-        <button className="button" disabled={busy} aria-label={tr(`Wijs ${account.name} af`, `Decline ${account.name}`)} onClick={() => {
+        <button className="button danger" disabled={busy} aria-label={tr(`Wijs ${account.name} af`, `Decline ${account.name}`)} onClick={() => {
           if (window.confirm(tr(`Aanvraag van ${account.name} afwijzen?`, `Decline the request from ${account.name}?`))) decide(account.name, false);
         }}>{tr('Afwijzen', 'Decline')}</button>
       </div>

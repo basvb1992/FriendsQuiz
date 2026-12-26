@@ -55,7 +55,7 @@ internal sealed class InvitationEmail
                     Expires: {expires}
 
                     Open {_activation}, enter the reset code and choose a new password of at least 12 characters.
-                    Then select "Sign in with a quizmaster account". You do not need a Microsoft account.
+                    Then sign in with your quizmaster name and new password. You do not need a Microsoft account.
                     Do not share the code.
                     """,
                 (true, false) => $"""
@@ -65,7 +65,7 @@ internal sealed class InvitationEmail
                     Geldig tot: {expires}
 
                     Open {_activation}, vul de herstelcode in en kies een nieuw wachtwoord van minimaal 12 tekens.
-                    Kies daarna "Aanmelden met quizmasteraccount". Je hebt geen Microsoft-account nodig.
+                    Meld je daarna aan met je quizmasternaam en nieuwe wachtwoord. Je hebt geen Microsoft-account nodig.
                     Deel de code niet met anderen.
                     """,
                 (false, true) => $"""
@@ -74,7 +74,7 @@ internal sealed class InvitationEmail
                 Expires: {expires}
 
                 Open {_activation}, enter the code and choose a password of at least 12 characters.
-                Then select "Sign in with a quizmaster account". You do not need a Microsoft account.
+                Then sign in with your quizmaster name and new password. You do not need a Microsoft account.
                 Do not share the code.
                 """,
                 _ => $"""
@@ -83,7 +83,7 @@ internal sealed class InvitationEmail
                 Geldig tot: {expires}
 
                 Open {_activation}, vul de code in en kies een wachtwoord van minimaal 12 tekens.
-                Kies daarna "Aanmelden met quizmasteraccount". Je hebt geen Microsoft-account nodig.
+                Meld je daarna aan met je quizmasternaam en nieuwe wachtwoord. Je hebt geen Microsoft-account nodig.
                 Deel de code niet met anderen.
                 """
             },

@@ -259,8 +259,9 @@ test('quizmasters pick, preview and save presentation styles per quiz and per qu
   await login(request);
   const title = `Stijlstudio ${Date.now()}`;
   await page.goto('/?host=dashboard');
-  await page.getByLabel('Quizmastersleutel').fill(key);
-  await page.getByRole('button', { name: 'Aanmelden' }).click();
+  await page.getByText('Ik ben de beheerder').click();
+  await page.getByLabel('Beheerderssleutel').fill(key);
+  await page.getByRole('button', { name: 'Aanmelden als beheerder' }).click();
   await page.getByRole('button', { name: 'Nieuwe quiz' }).click();
   await page.getByLabel('Quiztitel').fill(title);
   await pickStyles(page, 'gameshow', 'podium');

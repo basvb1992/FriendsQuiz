@@ -30,7 +30,7 @@ export function QuizPresentation({ quiz, setQuiz }: { quiz: Quiz; setQuiz: (quiz
   const revealStyle = quiz.revealStyle ?? 'bars';
   const answerHint = answerStyleOptions.find(option => option.id === answerStyle)?.hint;
   const revealHint = revealStyleOptions.find(option => option.id === revealStyle)?.hint;
-  return <fieldset className="editor-round">
+  return <fieldset className="editor-block">
     <legend>{tr('Weergave en onthulling', 'Display and reveal')}</legend>
     <div className="editor-grid">
       <label>{tr('Antwoordweergave', 'Answer display')}
@@ -47,15 +47,15 @@ export function QuizPresentation({ quiz, setQuiz }: { quiz: Quiz; setQuiz: (quiz
       </label>
     </div>
     <Preview answerStyle={answerStyle} revealStyle={revealStyle} />
-    <p className="muted mt-2">{tr('Je kunt dit per vraag overschrijven. Minigames hebben hun eigen weergave.',
-      'You can override this per question. Mini-games have their own look.')}</p>
+    <p className="muted block-hint">{tr('Je kunt dit per vraag aanpassen. Minigames hebben hun eigen weergave.',
+      'You can change this per question. Mini-games have their own look.')}</p>
   </fieldset>;
 }
 
 export function QuestionPresentation({ question, change }: { question: QuizQuestion; change: (question: QuizQuestion) => void }) {
-  return <details className="mt-3" open={Boolean(question.answerStyle || question.revealStyle) || undefined}>
+  return <details className="editor-more" open={Boolean(question.answerStyle || question.revealStyle) || undefined}>
     <summary>{tr('Weergave en onthulling van deze vraag', 'Display and reveal for this question')}</summary>
-    <div className="editor-grid mt-3">
+    <div className="editor-grid more-body">
       <label>{tr('Antwoordweergave', 'Answer display')}
         <select value={question.answerStyle ?? ''} onChange={event => change({ ...question, answerStyle: (event.target.value || null) as AnswerStyle | null })}>
           <option value="">{tr('Quizstandaard', 'Quiz default')}</option>

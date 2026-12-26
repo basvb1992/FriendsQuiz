@@ -305,11 +305,11 @@ test('visitors can request quizmaster access in English and the honeypot stays h
     await expect(page.getByRole('status').filter({ hasText: /request/i })).toBeVisible();
     expect((await accountsOf(admin)).find(account => account.name === name)).toMatchObject({ state: 'requested', message });
 
-    await page.getByText('Sign in with a quizmaster account').click();
     await page.getByLabel('Quizmaster name', { exact: true }).fill(name);
     await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Sign in to account' }).click();
-    await expect(page.getByRole('alert')).toContainText('Your request is still waiting');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('Your request is still waiting');
+    await expect(page.getByRole('alert')).toHaveCount(0);
   } finally {
     await remove(admin, name).catch(() => undefined);
     await admin.dispose();

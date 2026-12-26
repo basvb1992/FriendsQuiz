@@ -50,7 +50,7 @@ test.describe('a brand-new quizmaster', () => {
     await page.context().addCookies((await host.storageState()).cookies);
     await page.goto('/?host=dashboard');
 
-    await expect(page.getByRole('heading', { name: 'Nog geen avonden gespeeld.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nog geen quizzen.' })).toBeVisible();
     await expect(page.getByText('Je eerste staat in één klik klaar.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Spelgeschiedenis' })).toHaveCount(0);
     const useFriends = page.getByRole('button', { name: 'Gebruik Vriendenavond', exact: true });
@@ -79,7 +79,7 @@ test.describe('a brand-new quizmaster', () => {
     await anonymous.uncheck();
     await expect(page.getByLabel('Thema').locator('option')).toHaveText(['Feest', 'Nacht', 'Klassiek', 'Hoog contrast']);
     await saveDraft();
-    await expect(page.getByRole('heading', { name: 'Nog geen avonden gespeeld.' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Nog geen quizzen.' })).toHaveCount(0);
     expect((await savedQuizzes()).find(saved => saved.quiz.title === 'Vriendenavond')?.quiz.anonymous).toBe(false);
 
     await page.getByRole('button', { name: 'Gebruik Wereldreis', exact: true }).click();
