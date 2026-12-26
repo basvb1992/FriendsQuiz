@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import type { ConcreteRevealStyle, Game } from './api';
 import { tr } from './language';
+import { Crown } from './Icons';
 
 type Entry = NonNullable<Game['result']>['distribution'][number];
 export type StagedStyle = Exclude<ConcreteRevealStyle, 'bars'>;
@@ -46,7 +47,7 @@ function Drumroll({ label, winners, onDone }: { label: string; winners: string; 
   useTimeout(beat > 0 ? 700 : null, () => setBeat(current => current - 1), beat);
   useTimeout(beat === 0 ? 1400 : null, onDone);
   return beat > 0
-    ? <div className="drum"><span key={beat} className="drum-count">{beat}</span><span className="drum-kit">🥁</span></div>
+    ? <div className="drum"><span key={beat} className="drum-count">{beat}</span><span className="drum-kit" /></div>
     : <div className="spotlight"><p>{label}</p><strong>{winners}</strong><Confetti /></div>;
 }
 
@@ -72,7 +73,7 @@ function Race({ entries, onDone }: { entries: Entry[]; onDone: () => void }) {
   return <ol className="race-track">{entries.map(entry => <li key={entry.playerId} className={entry.winner ? 'is-winner' : ''}
     style={vars({ '--p': entry.votes / most })}>
     <span className="race-name">{entry.name}</span>
-    <span className="race-lane"><span className="race-runner">🏃</span>{entry.winner && <span className="race-trophy">🏆</span>}</span>
+    <span className="race-lane"><span className="race-runner" />{entry.winner && <span className="race-trophy"><Crown /></span>}</span>
     <strong>{entry.votes}</strong>
   </li>)}</ol>;
 }

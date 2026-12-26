@@ -1,0 +1,80 @@
+/* Evening overview, team scores and answer review on the Ronde Tafel tokens. Component CSS loads before styles.css, so rules hang off .eve / .history / .team-scores. */
+
+/* Team scores */
+section.team-scores { margin-top: 1rem; }
+.team-scores h2 { margin: 0 0 .5rem; }
+.team-scores .leaderboard { margin: 0; padding: 0; list-style: none; }
+.team-scores .team-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .15rem .45rem; min-width: 0; font-weight: 700; }
+.team-scores .crown { flex: none; width: .9em; height: .9em; }
+
+/* Evening overview: a tidy stats grid, then the highlights */
+.eve { margin-top: 1.5rem; text-align: left; }
+.eve h2 { margin: 0 0 .75rem; }
+.eve-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin: 0; }
+.eve-stat { display: flex; flex-direction: column; justify-content: space-between; gap: .35rem; min-width: 0; padding: .8rem .9rem;
+  border: 2px solid var(--cp-border); border-radius: var(--r-card); background: var(--cp-surface-soft); }
+.eve-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.eve-stat dd { order: -1; margin: 0; font: 800 clamp(2rem, 9vw, 2.75rem)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.eve-stat dt { color: var(--cp-text-muted); font-size: .875rem; font-weight: 700; line-height: 1.2; }
+.eve-more { margin-top: 1rem; }
+.eve-more > summary { display: flex; align-items: center; min-height: 2.75rem; font-size: 1.125rem; font-weight: 800; cursor: pointer; }
+.eve-highlights { display: grid; gap: .6rem; margin: .4rem 0 0; padding: 0; list-style: none; }
+.eve-highlights li { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); align-items: center; gap: .85rem; padding: .7rem .85rem;
+  border: 2px solid var(--cp-border); border-radius: var(--r-card); background: var(--cp-surface-soft); overflow-wrap: anywhere; }
+.eve-highlights .eve-count { display: grid; place-items: center; min-height: 3.25rem; padding-inline: .4rem; border-radius: var(--app-radius);
+  background: var(--cp-lamp); color: var(--cp-lamp-fg); font: 800 1.5rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.eve-highlights strong { display: block; font-size: 1.0625rem; line-height: 1.25; }
+.eve-highlights p { margin: .15rem 0 0; color: var(--cp-text-muted); }
+
+@media (min-width: 40rem) {
+  .eve-stats { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+  .eve-stat:last-child:nth-child(odd) { grid-column: auto; }
+  .eve-highlights { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+}
+
+/* Answer review: scan question, then winner; details stay folded */
+.history { overflow-wrap: anywhere; }
+.history summary { list-style: none; cursor: pointer; }
+.history summary::-webkit-details-marker { display: none; }
+.history > summary { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; font-size: 1.125rem; font-weight: 800; }
+.history > summary::after { content: attr(data-count); order: 2; margin-left: auto; min-width: 1.75rem; padding: .1rem .55rem; border-radius: var(--r-pill);
+  background: var(--cp-accent-soft); color: var(--cp-text); font: 800 .875rem/1.4 var(--font-mono); text-align: center; }
+.history > summary::before { content: ''; order: 3; flex: none; width: .55rem; height: .55rem; margin: 0 .3rem .25rem .15rem; border: solid currentColor; border-width: 0 3px 3px 0; transform: rotate(45deg);
+  transition: transform var(--t-tick) var(--ease-out); }
+.history[open] > summary::before { margin-bottom: 0; margin-top: .3rem; transform: rotate(225deg); }
+.history-note { margin: .25rem 0 0; color: var(--cp-text-muted); }
+.history-list { display: grid; gap: .6rem; margin: .9rem 0 0; padding: 0; list-style: none; }
+.history-q { border: 2px solid var(--cp-border); border-radius: var(--r-card); background: var(--cp-surface-soft); }
+.history-q[open] { border-color: var(--cp-border-strong); }
+.history-q > summary { position: relative; display: block; min-height: 3.5rem; padding: .7rem 2.75rem .7rem .9rem; font-weight: 800; line-height: 1.3; }
+.history-q > summary::after { content: attr(data-meta); display: block; margin-top: .15rem; color: var(--cp-text-muted); font-size: .9375rem; font-weight: 600; }
+.history-q > summary::before { content: ''; position: absolute; top: 1.25rem; right: 1.1rem; width: .55rem; height: .55rem; border: solid currentColor; border-width: 0 3px 3px 0;
+  transform: rotate(45deg); transition: transform var(--t-tick) var(--ease-out); }
+.history-q[open] > summary::before { top: 1.45rem; transform: rotate(225deg); }
+.history-body { display: grid; gap: .75rem; padding: 0 .9rem .9rem; }
+.history-body > * { margin: 0; }
+.history-facts { display: grid; gap: .25rem; }
+.history-facts p { margin: 0; }
+.history-facts strong { font-weight: 800; }
+.history-body .muted { color: var(--cp-text-muted); }
+.history .history-chart { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.history-chart li { display: grid; gap: .25rem; }
+.history-chart .history-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.history-chart .history-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .15rem .45rem; min-width: 0; font-weight: 600; }
+.history-chart li[data-winner] .history-name { font-weight: 800; }
+.history-chart .history-name .crown, .history-chart .history-name .icon { flex: none; width: 1.1em; height: 1.1em; color: var(--cp-accent); }
+.history-chart li[data-winner] .history-name .icon { color: var(--cp-ok); }
+.history-chart strong { font: 800 1.125rem var(--font-display); font-variant-numeric: tabular-nums; }
+.history .bar { margin-top: 0; }
+.history .bar > div { animation: none; }
+.history-votes { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.history-votes li { padding: .25rem .7rem; border: 2px solid var(--cp-border-strong); border-radius: var(--r-pill); background: var(--cp-surface); font-size: .9375rem; }
+.history-votes b { font-weight: 800; }
+.history-order { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; counter-reset: order; }
+.history-order li { display: flex; align-items: center; gap: .6rem; min-height: 2.5rem; padding: .3rem .7rem; counter-increment: order; border-radius: var(--app-radius); background: var(--cp-surface); font-weight: 600; }
+.history-order li::before { content: counter(order); display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%;
+  background: var(--cp-text); color: var(--cp-bg); font: 800 .875rem var(--font-mono); }
+
+@media (prefers-reduced-motion: reduce) {
+  .history *, .history *::before, .history *::after { transition: none !important; animation: none !important; }
+}

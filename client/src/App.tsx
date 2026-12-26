@@ -18,6 +18,7 @@ import { Wordmark } from './Mark';
 import { Mate, MateSprite, mateNames, playerFills } from './Mates';
 import { MenuSheet } from './MenuSheet';
 import { CastButton } from './cast/CastButton';
+import { Faces, LonePickCallout, MyNight, Podium, Scoreboard, VersusGroup, podiumShown, voterFaces } from './Moments';
 
 const paths = (code: string) => new URL(`/?room=${encodeURIComponent(code)}`, location.origin).href;
 const tokenKey = (role: Role, code: string) => `friendsquiz:${role}:${code}`;
@@ -929,6 +930,7 @@ function Results({ game, result, tv }: { game: Game; result: NonNullable<Game['r
   const distribution = tv ? result.distribution.slice(0, 5) : result.distribution;
   const standings = tv ? result.leaderboard.slice(0, 6) : result.leaderboard;
   const unseen = result.leaderboard.length - standings.length;
+  const faces = voterFaces(result, game.players);
   return <div className="results" data-playing={playing || undefined}>
     <div>
       <h2>{tr('De uitslag', 'Results')}</h2>
@@ -947,9 +949,11 @@ function Results({ game, result, tv }: { game: Game; result: NonNullable<Game['r
         <p className="notice winner-line">{winners.length > 0 ? `${game.questionMode === 'trivia' ? tr('Juist antwoord', 'Correct answer') : tr('Winnaar', 'Winner')}: ${winners.map(entry => entry.name).join(' & ')}` : tr('Geen stemmen, geen winnaar.', 'No votes, no winner.')}</p>
         {result.unanimous && <p className="mt-2">{tr('Iedereen koos hetzelfde. Bonus!', 'Everyone picked the same answer. Bonus!')}</p>}
         {result.speedBonusCount > 0 && <p className="mt-2">{tr(`Snelheidsbonus toegekend: ${result.speedBonusCount}`, `Speed bonuses awarded: ${result.speedBonusCount}`)}</p>}
+        <LonePickCallout game={game} result={result} tv={tv} />
+        {!tv && <VersusGroup game={game} result={result} />}
         <ul className="chart" aria-label={tr('Stemverdeling', 'Vote distribution')}>
           {distribution.map((entry, index) => <li key={entry.playerId}>
-            <div className="flex justify-between gap-3"><span>{entry.name}</span><strong>{entry.votes}</strong></div>
+            <div className="flex justify-between gap-3"><span className="chart-name">{entry.name}<Faces people={faces.get(entry.name) ?? []} limit={tv ? 6 : 8} /></span><strong>{entry.votes}</strong></div>
             <div className="bar" aria-hidden="true">
               <div className={entry.winner ? 'winning' : ''} style={{ width: `${game.voteCount ? entry.votes / game.voteCount * 100 : 0}%`, '--i': index } as CSSProperties} />
             </div>
@@ -960,7 +964,7 @@ function Results({ game, result, tv }: { game: Game; result: NonNullable<Game['r
     <div hidden={playing}>
       <h2>{tr('Scorebord', 'Leaderboard')}</h2>
       {mine && <p className="notice">{tr('Jouw score', 'Your score')}: {mine.score}{game.prepared && <> (+{game.myPoints})</>}</p>}
-      <Scoreboard rows={standings} />
+      <Scoreboard rows={standings} all={result.leaderboard} you={game.myPlayerId} />
       {tv && unseen > 0 && <p className="muted">{tr(`en nog ${unseen} anderen`, `and ${unseen} more`)}</p>}
       {!tv && <TeamScores rows={game.teamLeaderboard} />}
       {!tv && result.individualVotes && result.individualVotes.length > 0 && <details className="mt-4">
@@ -982,26 +986,23 @@ function Intro({ game, host }: { game: Game; host: boolean }) {
   </section>;
 }
 
-function Scoreboard({ rows }: { rows: Standing[] }) {
-  return <ol className="leaderboard">{rows.map(entry => <li key={entry.playerId} data-rank={entry.rank}>
-    <span className="rank">{entry.rank}</span><span>{entry.name}</span><strong>{entry.score} pt</strong>
-  </li>)}</ol>;
-}
-
 function FinalStandings({ game, tv }: { game: Game; tv: boolean }) {
   const final = game.phase === 'GameFinished';
   const rows = game.leaderboard ?? [];
-  const tvRows = rows.slice(final ? 3 : 0, 7);
+  const limit = tv ? 3 : 4;
+  const beyond = final ? rows.filter(entry => entry.rank > 3) : rows;
+  const tvRows = tv ? beyond.slice(0, final ? 4 : 7) : beyond;
+  const unseen = tv ? rows.length - tvRows.length - (final ? podiumShown(rows, limit) : 0) : 0;
   return <section className={`panel ${final ? 'stage final-stage' : ''}`}>
     <p className="eyebrow">{game.title}</p>
     <h1>{final ? tr('Jullie podium', 'Your podium') : tr('Zo staat het ervoor', 'How it stands')}</h1>
-    {final && rows.length > 0 && <div className="podium">{rows.slice(0, 3).map(entry => <div key={entry.playerId} data-rank={entry.rank}>
-      <strong>{entry.rank}</strong><span>{entry.name}</span><span>{entry.score} pt</span>
-    </div>)}</div>}
+    {!final && game.nextRoundName && <p className="next-up"><span>{tr('Straks', 'Up next')}</span>{game.nextRoundName}</p>}
+    {final && !tv && game.myNight && <MyNight night={game.myNight} players={rows.length} />}
+    {final && rows.length > 0 && <Podium rows={rows} players={game.players} limit={limit} />}
     {final && rows.length > 0 && <div className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, index) =>
       <i key={index} style={{ left: `${7 * index}%`, animationDelay: `${(index % 5) * 90}ms` }} />)}</div>}
-    <Scoreboard rows={tv ? tvRows : rows} />
-    {tv && rows.length > tvRows.length + (final ? 3 : 0) && <p className="muted">{tr(`en nog ${rows.length - tvRows.length - (final ? 3 : 0)} anderen`, `and ${rows.length - tvRows.length - (final ? 3 : 0)} more`)}</p>}
+    <Scoreboard rows={tv ? tvRows : rows} all={rows} you={game.myPlayerId} crowns={!final} />
+    {tv && unseen > 0 && <p className="muted">{tr(`en nog ${unseen} anderen`, `and ${unseen} more`)}</p>}
     <TeamScores rows={game.teamLeaderboard} />
     {final && !tv && game.evening && <EveningOverview stats={game.evening} highlights={game.highlights ?? []} />}
   </section>;

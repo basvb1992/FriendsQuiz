@@ -6,6 +6,7 @@ import './fonts';
 import './styles.css';
 import './presentation.css';
 import './room.css';
+import './moments.css';
 import './cast-receiver.css';
 
 const LiveScreen = lazy(() => import('./cast/LiveScreen'));

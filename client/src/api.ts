@@ -8,9 +8,11 @@ export type Control = 'start' | 'pause' | 'resume' | 'close' | 'reveal' | 'open'
 export type Role = 'host' | 'player' | 'screen';
 
 export type Player = { id: string; name: string; avatar: string; team?: string | null };
-export type Standing = { playerId: string; name: string; score: number; rank: number };
-export type TeamStanding = Omit<Standing, 'playerId'>;
+export type Standing = { playerId: string; name: string; score: number; rank: number; previousRank?: number | null };
+export type TeamStanding = Omit<Standing, 'playerId' | 'previousRank'>;
 export type EveningStats = { players: number; questions: number; votes: number; points: number; jokers: number };
+export type PlayerNight = { rank: number; score: number; voted: number; withGroup: number };
+export type LonePick = { answerId: string; answer: string; player: string | null; mine: boolean };
 export type Highlight = { key: string; value: string; count: number };
 export type QuestionMode = 'majority' | 'poll' | 'trivia' | 'open' | 'ranking' | 'minigame';
 export type MiniGameDefinition = {
@@ -58,6 +60,7 @@ export type Game = {
     correctCount: number | null;
     speedBonusCount: number;
     miniGame?: MiniGameResult | null;
+    lonePick?: LonePick | null;
   } | null;
   title: string;
   theme: Theme;
@@ -93,6 +96,8 @@ export type Game = {
   canUseJoker: boolean;
   myJokerPlayed: boolean;
   evening: EveningStats | null;
+  myNight?: PlayerNight | null;
+  nextRoundName?: string | null;
   answerHistory: AnswerRecap[] | null;
   miniGame?: MiniGameView | null;
   answerStyle: ConcreteAnswerStyle;

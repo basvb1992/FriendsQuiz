@@ -1,0 +1,96 @@
+/* Moments: rank movement, call-outs, faces on the bars, the podium and the personal finale card. Imported after room.css. */
+
+@keyframes moment-in { from { opacity: 0; translate: 0 .5rem; } }
+@keyframes step-rise { from { transform: scaleY(.15); opacity: 0; } }
+
+/* Leaderboard rows */
+.leaderboard li { align-items: center; }
+.leaderboard .who { display: grid; min-width: 0; line-height: 1.15; }
+.leaderboard .who-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .15rem .45rem; font-weight: 700; overflow-wrap: anywhere; }
+.leaderboard .points { display: inline-flex; align-items: center; gap: .6rem; white-space: nowrap; }
+.leaderboard li[data-you] { outline: 3px solid var(--cp-you); outline-offset: 2px; }
+.crown { flex: none; width: .9em; height: .9em; }
+.you-tag { padding: .05rem .5rem; border: 2px solid currentColor; border-radius: var(--r-pill); font-size: .75rem; font-style: normal; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.tie-note { font-size: .75rem; font-weight: 600; }
+.rank-move { display: inline-flex; align-items: center; gap: .2rem; font-size: .8125rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rank-move[data-direction=down] svg { rotate: 180deg; }
+.leaderboard li:not([data-leader]) .rank-move[data-direction=up] { color: var(--cp-ok); }
+.leaderboard li:not([data-leader]) .rank-move[data-direction=down] { color: var(--cp-bad); }
+
+/* The room against one voter, and my pick against the room */
+.callout { display: flex; align-items: flex-start; gap: .65rem; margin: .9rem 0 0; padding: .8rem 1rem; border: 2px solid var(--cp-text); border-radius: var(--app-radius);
+  background: var(--cp-surface-soft); font-weight: 700; animation: moment-in .4s var(--ease-out) both; }
+.callout-icon { flex: none; margin-top: .1em; }
+.results details > summary { display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; }
+.versus { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; margin: .75rem 0 0; animation: moment-in .4s var(--ease-out) .1s both; }
+.versus-badge { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .75rem; border: 2px solid var(--cp-text); border-radius: var(--r-pill);
+  background: var(--cp-surface-soft); font-size: .875rem; font-weight: 800; }
+.versus[data-good] .versus-badge { background: var(--cp-text); color: var(--cp-bg); }
+
+/* Faces on the answer bars (open rooms only) */
+.chart-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; min-width: 0; }
+.faces { display: inline-flex; align-items: center; }
+.faces .avatar { width: 1.5rem; height: 1.5rem; margin-left: -.35rem; border: 2px solid var(--cp-bg); background: var(--cp-bg); }
+.faces .avatar:first-child { margin-left: 0; }
+.faces .avatar > svg, .faces .avatar > img { width: 100%; height: 100%; }
+.faces-more { margin-left: .35rem; font-size: .75rem; font-weight: 800; }
+
+/* Podium: shared places stand on one step */
+.podium-stage { display: flex; align-items: flex-end; justify-content: center; gap: .6rem; margin: 1.25rem 0; padding: 0; list-style: none; }
+.podium-stage > li { --d: 0ms; display: grid; flex: 1 1 0; align-content: end; justify-items: center; gap: .5rem; min-width: 0; max-width: 11rem; text-align: center; }
+.podium-stage > li[data-rank="2"] { --d: 250ms; }
+.podium-stage > li[data-rank="1"] { --d: 550ms; }
+.podium-people { display: grid; justify-items: center; gap: .6rem; animation: moment-in .45s var(--ease-out) calc(var(--d) + .5s) both; }
+.podium-people:has(> :nth-child(3)) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.podium-person { display: grid; justify-items: center; gap: .25rem; min-width: 0; }
+.podium-person .avatar { width: 3.5rem; height: 3.5rem; }
+.podium-person .avatar > svg, .podium-person .avatar > img { width: 100%; height: 100%; }
+.podium-person .crown { width: 1.5rem; height: 1.5rem; }
+.podium-name { font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+.podium-more { font-size: .875rem; font-weight: 700; }
+.podium-step { display: grid; align-content: start; justify-items: center; gap: .1rem; width: 100%; min-height: calc(3.5rem + var(--step) * 5.5rem); padding: .75rem .4rem;
+  border-radius: var(--app-radius) var(--app-radius) 0 0; background: var(--cp-surface-soft); font-weight: 700; transform-origin: bottom; animation: step-rise .7s var(--ease-out) var(--d) both; }
+.podium-step strong { font: 800 2rem/1 var(--font-display); }
+.podium-step small { font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; }
+.podium-stage > li[data-rank="1"] .podium-step { background: var(--cp-text); color: var(--cp-bg); }
+[data-theme=contrast] .podium-stage > li[data-rank="1"] .podium-step { background: #ffef64; color: #000; }
+[data-theme=classic] .podium-stage > li[data-rank="1"] .podium-step { background: var(--cp-lamp); color: var(--cp-lamp-fg); }
+
+/* The personal card on the phone finale */
+.my-night { margin-top: 1rem; padding: 1rem; border: 2px solid var(--cp-text); border-radius: var(--app-radius); background: var(--cp-surface-soft); animation: moment-in .5s var(--ease-out) both; }
+.my-night h2 { margin: 0 0 .7rem; font-size: 1.125rem; }
+.my-night dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; margin: 0; }
+.my-night dt { font-size: .8125rem; font-weight: 700; color: var(--muted); }
+.my-night dd { margin: 0; font: 800 2rem/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+.my-night dd small { margin-left: .1rem; font-size: 1rem; font-weight: 700; }
+
+/* Between rounds */
+.next-up { display: flex; align-items: baseline; gap: .6rem; margin: .5rem 0 0; font-size: 1.125rem; font-weight: 800; }
+.next-up span { padding: .15rem .6rem; border-radius: var(--r-pill); background: var(--cp-accent); color: var(--cp-accent-fg); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
+
+/* TV: sized by height, nothing scrolls */
+.tv-stage .callout { gap: 1.4vh; margin-top: 1.4vh; padding: 1.2vh 2vh; font-size: 3.6vh; }
+.tv-stage .faces .avatar { width: 4.4vh; height: 4.4vh; margin-left: -.8vh; }
+.tv-stage .faces .avatar:first-child { margin-left: 0; }
+.tv-stage .faces-more { font-size: 2.4vh; }
+.tv-stage .leaderboard .points { gap: 1.4vh; }
+.tv-stage .rank-move { font-size: 2.6vh; }
+.tv-stage .you-tag { font-size: 2.2vh; }
+.tv-stage .tie-note { font-size: 2.2vh; }
+.tv-stage .podium-stage { gap: 2vh; margin: 1.5vh 0; }
+.tv-stage .podium-stage > li { max-width: none; gap: 1vh; }
+.tv-stage .podium-people { grid-auto-flow: column; grid-template-columns: none; gap: 1.4vh 2vh; }
+.tv-stage .podium-person { gap: .4vh; }
+.tv-stage .podium-person .avatar { width: 9vh; height: 9vh; }
+.tv-stage .podium-person .crown { width: 4vh; height: 4vh; }
+.tv-stage .podium-name { font-size: 3.4vh; }
+.tv-stage .podium-more { font-size: 2.6vh; }
+.tv-stage .podium-step { min-height: calc(4vh + var(--step) * 13vh); padding: 1vh; font-size: 3.2vh; }
+.tv-stage .podium-step strong { font-size: 6vh; }
+.tv-stage .podium-step small { font-size: 2.2vh; }
+.tv-stage .next-up { margin-top: 1vh; font-size: 4vh; }
+.tv-stage .next-up span { font-size: 2.2vh; }
+
+@media (prefers-reduced-motion: reduce) {
+  .callout, .versus, .podium-people, .podium-step, .my-night { animation: none; }
+}

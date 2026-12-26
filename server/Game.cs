@@ -10,17 +10,20 @@ internal enum Audience { Host, Screen, Player }
 internal sealed record Member(Guid Id, string Name, string TokenHash, string Avatar = "star", int EligibleFrom = 0, bool Removed = false, bool IsHost = false, string? Team = null);
 internal sealed record Viewer(Audience Audience, Guid? PlayerId = null);
 internal sealed record Tally(Guid PlayerId, string Name, int Votes, bool Winner);
-internal sealed record Standing(Guid PlayerId, string Name, int Score, int Rank);
+internal sealed record Standing(Guid PlayerId, string Name, int Score, int Rank, int? PreviousRank = null);
 internal sealed record NamedVote(string Player, string Answer);
 internal sealed record AnswerRecap(int Number, string Question, int Total, string[] Winners, string Mode,
     Tally[]? Distribution, NamedVote[]? IndividualVotes, string[]? CorrectOrder, int? CorrectCount)
 {
     public MiniGameResult? MiniGame { get; init; }
 }
+// VoterId is persisted with the game but never sent to a client; View() turns it into the viewer's own Mine flag.
+internal sealed record LonePick(Guid AnswerId, string Answer, string? Player, Guid? VoterId = null, bool Mine = false);
 internal sealed record RoundResult(Tally[] Distribution, Standing[] Leaderboard, bool Unanimous, NamedVote[]? IndividualVotes = null,
     string[]? CorrectOrder = null, int? CorrectCount = null, int SpeedBonusCount = 0)
 {
     public MiniGameResult? MiniGame { get; init; }
+    public LonePick? LonePick { get; init; }
 }
 internal sealed record PlayerOption(Guid Id, string Name, string Avatar = "star", string? Team = null);
 internal sealed record PlayedQuestion(int Number, string Question, int Total, int Highest, int Margin, string[] Winners,
@@ -32,6 +35,7 @@ internal sealed record PlayedQuestion(int Number, string Question, int Total, in
 internal sealed record Highlight(string Key, string Value, int Count);
 internal sealed record TeamStanding(string Name, int Score, int Rank);
 internal sealed record EveningStats(int Players, int Questions, int Votes, int Points, int Jokers);
+internal sealed record PlayerNight(int Rank, int Score, int Voted, int WithGroup);
 internal sealed record GameView(
     string Code, string Phase, string? Question, PlayerOption[] Players, int VoteCount,
     bool DoublePoints, bool UnanimityBonus, DateTimeOffset ServerNow, DateTimeOffset? DeadlineUtc,
@@ -54,6 +58,8 @@ internal sealed record GameView(
     public bool CanUseJoker { get; init; }
     public bool MyJokerPlayed { get; init; }
     public EveningStats? Evening { get; init; }
+    public PlayerNight? MyNight { get; init; }
+    public string? NextRoundName { get; init; }
     public AnswerRecap[]? AnswerHistory { get; init; }
     public MiniGameView? MiniGame { get; init; }
     public string AnswerStyle { get; init; } = "classic";
@@ -97,6 +103,10 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public Dictionary<Guid, int> Streaks { get; set; } = [];
     public Dictionary<Guid, int> BestStreaks { get; set; } = [];
     public Dictionary<Guid, int> WorstRanks { get; set; } = [];
+    public Dictionary<Guid, int> PreviousRanks { get; set; } = [];
+    public Dictionary<Guid, int> GroupVotes { get; set; } = [];
+    public Dictionary<Guid, int> WithGroupVotes { get; set; } = [];
+    public Dictionary<Guid, int> LoneCalls { get; set; } = [];
     public List<PlayerOption> Suggestions { get; set; } = [];
     public HashSet<Guid> SubmittedAnswers { get; set; } = [];
     public Dictionary<Guid, MiniGameAttempt> MiniAttempts { get; set; } = [];
@@ -166,7 +176,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             EffectiveDouble, CurrentQuestion.UnanimityBonus, now, phase is Phase.QuestionActive or Phase.CollectingAnswers ? DeadlineUtc :
                 phase == Phase.Paused && CurrentQuestion.Mode == "minigame" ? MiniStartedUtc?.AddMinutes(5) : null,
             PausedMilliseconds, viewer.PlayerId, viewer.PlayerId is { } id && Votes.TryGetValue(id, out var vote) ? vote : null,
-            phase == Phase.ResultsRevealed ? Result : null, Title, Quiz?.Theme ?? "party", CurrentRound?.Name, CurrentRound?.Description,
+            phase == Phase.ResultsRevealed ? ForViewer(Result, viewer.PlayerId) : null, Title, Quiz?.Theme ?? "party", CurrentRound?.Name, CurrentRound?.Description,
             RoundIndex + 1, Quiz?.Rounds.Length ?? 1, Number + 1, TotalQuestions, CurrentRound?.Multiplier ?? 1,
             phase is Phase.QuestionActive or Phase.Paused or Phase.VotingClosed or Phase.ResultsRevealed
                 ? (Quiz is null && Options.Length == 0 ? ActivePlayers.Select(Option).ToArray() : Options) : [],
@@ -195,6 +205,9 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             CanUseJoker = Quiz?.Jokers == true && mayVote && viewer.PlayerId is { } jokerId && !JokersUsed.ContainsKey(jokerId),
             MyJokerPlayed = viewer.PlayerId is { } ownId && JokersUsed.GetValueOrDefault(ownId, -1) == Number,
             Evening = final ? EveningOverview() : null,
+            MyNight = final && viewer.PlayerId is { } nightPlayer ? Night(nightPlayer) : null,
+            NextRoundName = Quiz is not null && phase == Phase.Leaderboard && CurrentRound is { } thisRound &&
+                QuestionIndex == thisRound.Questions.Length - 1 && RoundIndex + 1 < Quiz.Rounds.Length ? Quiz.Rounds[RoundIndex + 1].Name : null,
             AnswerHistory = viewer.Audience == Audience.Host || final ? AnswerHistory() : null,
             MiniGame = CurrentQuestion.Mode == "minigame" && questionVisible ? MiniGames.View(CurrentQuestion.MiniGame!,
                 viewer.PlayerId is { } miniPlayer ? MiniAttempts.GetValueOrDefault(miniPlayer) : null,
@@ -452,6 +465,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
 
     private RoundResult Score()
     {
+        // The standings before this question, so the leaderboard can show who moved. Nothing to compare against after the first question.
+        PreviousRanks = History.Count > 0 ? Leaderboard().ToDictionary(entry => entry.PlayerId, entry => entry.Rank) : [];
         if (CurrentQuestion.Mode == "minigame") return ScoreMiniGame();
         var ranked = CurrentQuestion.Mode == "ranking";
         var answers = CurrentQuestion.Answers;
@@ -468,6 +483,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             return new Tally(player.Id, player.Name, count, winner);
         }).OrderByDescending(entry => entry.Votes).ToArray();
         var winners = distribution.Where(entry => entry.Winner).Select(entry => entry.PlayerId).ToHashSet();
+        var lonePick = FindLonePick(distribution, highest);
         var unanimous = !ranked && CurrentQuestion.UnanimityBonus && highest > 0 &&
             highest == (Quiz is null ? Players.Count : Eligible.Count) && winners.Any(id => counts.GetValueOrDefault(id) == highest);
         var multiplier = (EffectiveDouble ? 2 : 1) * (CurrentRound?.Multiplier ?? 1);
@@ -481,6 +497,11 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             var streak = correct ? Streaks.GetValueOrDefault(player.Id) + 1 : 0;
             Streaks[player.Id] = streak;
             BestStreaks[player.Id] = Math.Max(streak, BestStreaks.GetValueOrDefault(player.Id));
+            if (CurrentQuestion.Mode is "majority" or "poll" && Votes.ContainsKey(player.Id))
+            {
+                GroupVotes[player.Id] = GroupVotes.GetValueOrDefault(player.Id) + 1;
+                if (correct) WithGroupVotes[player.Id] = WithGroupVotes.GetValueOrDefault(player.Id) + 1;
+            }
             if (!correct) continue;
             var fast = FastVotes.Contains(player.Id);
             if (fast) speedBonusCount++;
@@ -506,7 +527,24 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 CurrentQuestion.Mode, distribution, namedVotes, ranked ? answers : null, ranked ? awarded.Count : null),
         });
         return new(distribution, leaderboard, unanimous, namedVotes, ranked ? answers : null,
-            ranked ? awarded.Count : null, speedBonusCount);
+            ranked ? awarded.Count : null, speedBonusCount) { LonePick = lonePick };
+    }
+
+    private static RoundResult? ForViewer(RoundResult? result, Guid? viewer) =>
+        result?.LonePick is { } lone
+            ? result with { LonePick = lone with { VoterId = null, Mine = viewer is { } id && lone.VoterId == id } }
+            : result;
+
+    // One voter against a clear majority. Players are named at most twice per evening, and never in an anonymous room.
+    private LonePick? FindLonePick(Tally[] distribution, int highest)
+    {
+        if (CurrentQuestion.Mode is not ("majority" or "poll") || Votes.Count < 3 || highest < 2) return null;
+        var singles = distribution.Where(entry => !entry.Winner && entry.Votes == 1).ToArray();
+        if (singles.Length != 1) return null;
+        var voter = Votes.First(vote => vote.Value == singles[0].PlayerId).Key;
+        var named = Quiz?.Anonymous == false && LoneCalls.GetValueOrDefault(voter) < 2;
+        if (named) LoneCalls[voter] = LoneCalls.GetValueOrDefault(voter) + 1;
+        return new(singles[0].PlayerId, singles[0].Name, named ? Players.First(player => player.Id == voter).Name : null, voter);
     }
 
     private RoundResult ScoreMiniGame()
@@ -546,7 +584,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         var leaderboard = ordered.Select((entry, index) =>
         {
             if (index == 0 || entry.Score != ordered[index - 1].Score) rank = index + 1;
-            return new Standing(entry.Player.Id, entry.Player.Name, entry.Score, rank);
+            return new Standing(entry.Player.Id, entry.Player.Name, entry.Score, rank,
+                PreviousRanks.TryGetValue(entry.Player.Id, out var previous) ? previous : null);
         }).ToArray();
         return leaderboard;
     }
@@ -602,6 +641,10 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
 
     public EveningStats EveningOverview() => new(Players.Count, History.Count, History.Where(question => !question.IsMiniGame).Sum(question => question.Total),
         Scores.Values.Sum(), JokersUsed.Values.Count(number => History.Any(question => question.Number == number)));
+
+    private PlayerNight? Night(Guid playerId) =>
+        Leaderboard().FirstOrDefault(entry => entry.PlayerId == playerId) is { } standing
+            ? new(standing.Rank, standing.Score, GroupVotes.GetValueOrDefault(playerId), WithGroupVotes.GetValueOrDefault(playerId)) : null;
 
     private void OpenQuestion(DateTimeOffset now)
     {

@@ -1,0 +1,158 @@
+import type { CSSProperties } from 'react';
+import type { Game, Player, Standing } from './api';
+import { tr } from './language';
+import { AvatarIcon } from './AnswerChoices';
+import { Crown } from './Icons';
+
+type Result = NonNullable<Game['result']>;
+
+
+function RankMove({ entry }: { entry: Standing }) {
+  if (entry.previousRank == null || entry.previousRank === entry.rank) return null;
+  const places = Math.abs(entry.previousRank - entry.rank);
+  const up = entry.rank < entry.previousRank;
+  return <span className="rank-move" data-direction={up ? 'up' : 'down'}>
+    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M6 2 11 9H1Z" /></svg>
+    <span aria-hidden="true">{places}</span>
+    <span className="sr-only">{up ? tr(`${places} ${places === 1 ? 'plaats' : 'plaatsen'} omhoog`, `up ${places}`)
+      : tr(`${places} ${places === 1 ? 'plaats' : 'plaatsen'} omlaag`, `down ${places}`)}</span>
+  </span>;
+}
+
+// A crown on seven tied leaders means nothing: only a small group at the top gets one.
+export const wearsCrown = (entry: Standing, all: Standing[]) =>
+  entry.rank === 1 && entry.score > 0 && all.filter(other => other.rank === 1).length <= 3;
+
+// Ties only count once someone has points: at 0 pt everybody shares first place, and nobody is leading yet.
+export function Scoreboard({ rows, all = rows, you, crowns = true }: { rows: Standing[]; all?: Standing[]; you?: string | null; crowns?: boolean }) {
+  const sharing = new Map<number, number>();
+  for (const entry of all) sharing.set(entry.rank, (sharing.get(entry.rank) ?? 0) + 1);
+  return <ol className="leaderboard">{rows.map(entry => {
+    const tied = entry.score > 0 && (sharing.get(entry.rank) ?? 0) > 1;
+    const leader = entry.rank === 1 && entry.score > 0;
+    const me = entry.playerId === you;
+    return <li key={entry.playerId} data-rank={entry.rank} data-leader={leader || undefined} data-you={me || undefined}>
+      <span className="rank">{entry.rank}</span>
+      <span className="who">
+        <span className="who-name">{entry.name}{crowns && wearsCrown(entry, all) && <Crown />}{me && <em className="you-tag">{tr('Jij', 'You')}</em>}</span>
+        {tied && <small className="tie-note">{tr(`gedeeld ${entry.rank}e`, `tied for ${entry.rank}`)}</small>}
+      </span>
+      <span className="points"><RankMove entry={entry} /><strong>{entry.score} pt</strong></span>
+    </li>;
+  })}</ol>;
+}
+
+// Faces per answer, only when the room votes openly: an anonymous quiz keeps plain bars.
+export function voterFaces(result: Result, players: Player[]) {
+  const faces = new Map<string, Player[]>();
+  for (const vote of result.individualVotes ?? []) {
+    const player = players.find(entry => entry.name === vote.player);
+    if (player) faces.set(vote.answer, [...faces.get(vote.answer) ?? [], player]);
+  }
+  return faces;
+}
+
+export function Faces({ people, limit }: { people: Player[]; limit: number }) {
+  if (people.length === 0) return null;
+  const shown = people.slice(0, limit);
+  return <span className="faces" aria-label={people.map(person => person.name).join(', ')}>
+    {shown.map(person => <AvatarIcon key={person.id} avatar={person.avatar} seed={person.id} size={24} />)}
+    {people.length > shown.length && <span className="faces-more" aria-hidden="true">+{people.length - shown.length}</span>}
+  </span>;
+}
+
+function EyeIcon() {
+  return <svg className="callout-icon" viewBox="0 0 24 24" width="1.4em" height="1.4em" aria-hidden="true">
+    <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z" />
+    <circle cx="12" cy="12" r="3" fill="currentColor" />
+  </svg>;
+}
+
+// One voter against the room. The server decides whether the name may be spoken.
+export function LonePickCallout({ game, result, tv }: { game: Game; result: Result; tv: boolean }) {
+  const lone = result.lonePick;
+  if (!lone) return null;
+  const mine = lone.mine;
+  const lead = lone.player !== null
+    ? mine && !tv
+      ? tr(`Eigenwijs! Jij koos als enige ${lone.answer}.`, `Bold! You alone chose ${lone.answer}.`)
+      : tr(`Eigenwijs! ${lone.player} koos als enige ${lone.answer}.`, `Bold! Only ${lone.player} chose ${lone.answer}.`)
+    : tr(`Eén van jullie koos ${lone.answer}.`, `One of you chose ${lone.answer}.`);
+  return <p className="callout" role="status"><EyeIcon /><span>{lead}
+    {lone.player === null && mine && !tv && <strong> {tr('Dat was jij.', 'That was you.')}</strong>}</span></p>;
+}
+
+// Phone only: how my own pick landed against the room.
+export function VersusGroup({ game, result }: { game: Game; result: Result }) {
+  const lone = result.lonePick;
+  if (!['majority', 'poll', 'trivia'].includes(game.questionMode) || game.myVote === null || lone?.mine) return null;
+  const mine = result.distribution.find(entry => entry.playerId === game.myVote);
+  if (!mine) return null;
+  const total = result.distribution.reduce((sum, entry) => sum + entry.votes, 0);
+  const trivia = game.questionMode === 'trivia';
+  const label = trivia ? (mine.winner ? tr('Goed', 'Correct') : tr('Helaas', 'Not quite'))
+    : mine.winner ? tr('Met de groep', 'With the group') : tr('Eigenwijs', 'Bold');
+  const detail = trivia
+    ? mine.winner ? tr(`${mine.name} was juist.`, `${mine.name} was right.`)
+      : tr(`Het goede antwoord was ${result.distribution.filter(entry => entry.winner).map(entry => entry.name).join(' & ')}.`,
+        `The right answer was ${result.distribution.filter(entry => entry.winner).map(entry => entry.name).join(' & ')}.`)
+    : tr(`${mine.votes} van ${total} stemmen gingen naar ${mine.name}.`, `${mine.votes} of ${total} votes went to ${mine.name}.`);
+  return <p className="versus" data-good={mine.winner || undefined}>
+    <span className="versus-badge">
+      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+        {mine.winner ? <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="m2 6.5 2.6 2.6L10 3.4" />
+          : <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" d="M2.5 9.5 9.5 2.5M5 2.5h4.5V7" />}
+      </svg>{label}
+    </span>
+    <span>{detail}</span>
+  </p>;
+}
+
+type Step = { rank: number; people: Standing[]; score: number };
+
+// Shared places stand on one step: a tie for first never pushes anyone off the podium.
+export function podiumSteps(rows: Standing[]): Step[] {
+  const steps: Step[] = [];
+  for (const entry of rows) {
+    if (entry.rank > 3) break;
+    const step = steps.find(candidate => candidate.rank === entry.rank);
+    if (step) step.people.push(entry);
+    else steps.push({ rank: entry.rank, people: [entry], score: entry.score });
+  }
+  return steps.length === 3 ? [steps[1], steps[0], steps[2]] : steps;
+}
+
+export function Podium({ rows, players, limit }: { rows: Standing[]; players: Player[]; limit: number }) {
+  const steps = podiumSteps(rows);
+  const height = (rank: number) => rank === 1 ? 1 : rank === 2 ? .72 : .52;
+  return <ol className="podium-stage" aria-label={tr('Podium', 'Podium')}>{steps.map(step => <li key={step.rank} data-rank={step.rank}
+    style={{ '--step': height(step.rank) } as CSSProperties}>
+    <span className="podium-people">{step.people.slice(0, limit).map(person => {
+      const player = players.find(entry => entry.id === person.playerId);
+      return <span key={person.playerId} className="podium-person">
+        {step.rank === 1 && step.score > 0 && <Crown />}
+        {player && <AvatarIcon avatar={player.avatar} seed={player.id} size={56} />}
+        <span className="podium-name">{person.name}</span>
+      </span>;
+    })}{step.people.length > limit && <span className="podium-more">{tr(`en nog ${step.people.length - limit}`, `and ${step.people.length - limit} more`)}</span>}</span>
+    <span className="podium-step"><strong>{step.rank}</strong><span>{step.score} pt</span>
+      {step.people.length > 1 && step.score > 0 && <small>{tr('gedeeld', 'shared')}</small>}</span>
+  </li>)}</ol>;
+}
+
+export function podiumShown(rows: Standing[], limit: number) {
+  return podiumSteps(rows).reduce((sum, step) => sum + Math.min(step.people.length, limit), 0);
+}
+
+export function MyNight({ night, players }: { night: NonNullable<Game['myNight']>; players: number }) {
+  const withGroup = night.voted >= 3 ? Math.round(100 * night.withGroup / night.voted) : null;
+  return <section className="my-night" aria-label={tr('Jouw avond', 'Your night')}>
+    <h2>{tr('Jouw avond', 'Your night')}</h2>
+    <dl>
+      <div><dt>{tr('Plek', 'Place')}</dt><dd>{night.rank}<small>/{players}</small></dd></div>
+      <div><dt>{tr('Punten', 'Points')}</dt><dd>{night.score}</dd></div>
+      {withGroup !== null && <div><dt>{tr('Met de groep', 'With the group')}</dt><dd>{withGroup}<small>%</small></dd></div>}
+      {withGroup !== null && <div><dt>{tr('Eigenwijs', 'Bold')}</dt><dd>{night.voted - night.withGroup}<small>×</small></dd></div>}
+    </dl>
+  </section>;
+}

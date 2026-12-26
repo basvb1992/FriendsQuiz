@@ -55,8 +55,7 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
 .voter-dock { display: flex; flex-wrap: wrap; gap: .3rem; max-width: 60%; }
 .voter-dock > i { width: .65rem; height: .65rem; border: 2px solid var(--cp-border-strong); border-radius: 50%; }
 .voter-dock > i.is-in { background: var(--cp-ok); border-color: var(--cp-ok); }
-.scoring-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-top: .75rem; }
-.scoring-chips > * { flex: none; white-space: nowrap; }
+.scoring-chips { margin-top: .75rem; gap: .4rem .5rem; }
 .scoring-help summary { display: flex; align-items: center; min-height: 2.75rem; }
 
 /* People: avatars and seats */
@@ -90,16 +89,11 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
 .join-actions .button { width: 100%; }
 .join-page > .text-link { margin-bottom: 1.25rem; }
 
-/* Leaderboard: the winner is ink on paper, so it stays apart from the runner-up in every theme */
+/* Leaderboard: the leader is ink on paper, so it stays apart from the runner-up in every theme. Only once someone has points. */
 .leaderboard li { grid-template-columns: 2.25rem minmax(0, 1fr) auto; }
-.leaderboard li[data-rank="1"] { background: var(--cp-text); color: var(--cp-bg); }
-.leaderboard li[data-rank="1"] > span:nth-child(2)::after { content: " ♛" / ""; }
-.podium > div[data-rank="1"] { background: var(--cp-text); color: var(--cp-bg); border-color: var(--cp-text); }
-.podium > div[data-rank="1"] strong { color: inherit; }
-.podium > div[data-rank="1"] > span:nth-of-type(1)::after { content: " ♛" / ""; }
-.leaderboard li[data-rank="1"]:first-child { background: var(--cp-text); color: var(--cp-bg); }
-[data-theme=contrast] .leaderboard li[data-rank="1"], [data-theme=contrast] .podium > div[data-rank="1"] { background: #ffef64; color: #000; border-color: #ffef64; }
-[data-theme=classic] .leaderboard li[data-rank="1"], [data-theme=classic] .podium > div[data-rank="1"] { background: var(--cp-lamp); color: var(--cp-lamp-fg); border-color: var(--cp-lamp); }
+.leaderboard li[data-leader] { background: var(--cp-text); color: var(--cp-bg); }
+[data-theme=contrast] .leaderboard li[data-leader] { background: #ffef64; color: #000; border-color: #ffef64; }
+[data-theme=classic] .leaderboard li[data-leader] { background: var(--cp-lamp); color: var(--cp-lamp-fg); border-color: var(--cp-lamp); }
 
 /* TV stage: no chrome, everything sized by screen height so it reads from the sofa */
 body:has(.tv-stage) { overflow: hidden; }
@@ -154,10 +148,10 @@ body:has(.tv-stage) { overflow: hidden; }
 .tv-stage .bar { height: 1.6vh; }
 .tv-stage .leaderboard li { gap: 2vh; padding: .6vh 2vh; font-size: 3.8vh; }
 .tv-stage .leaderboard li strong { font-size: 4.2vh; }
-.tv-stage .podium { gap: 2vh; margin-block: 2vh; }
-.tv-stage .podium > div { padding: 2vh; font-size: 4.4vh; }
-.tv-stage .podium strong { font-size: 7vh; }
 .tv-stage .recap-count { font-size: 14vh; margin-top: 2vh; }
+.tv-stage[data-phase=Highlights] .tv-main { align-self: center; }
+.tv-stage .recap-slide h1 { font-size: 9vh; }
+.tv-stage .recap-slide .lead { font-size: 4.2vh; }
 .tv-stage .review-list, .tv-stage .library-list { gap: 1vh; }
 
 .tv-corner { display: grid; justify-items: center; align-content: start; gap: 1.4vh; min-width: 0; text-align: center; }

@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
-import { type Game, type MiniGameAction, type MiniGameView } from './api';
+import { type Game, type MiniGameAction, type MiniGameView, type Player } from './api';
 import { english, tr } from './language';
 import { TeamScores } from './EveningOverview';
+import { AvatarIcon } from './AnswerChoices';
+import { Check, Chevron, Crown } from './Icons';
+import { wearsCrown } from './Moments';
+import './minigame.css';
 
 const objects = [
   ['🍌', 'Banaan', 'Banana'], ['🧦', 'Sok', 'Sock'], ['🍕', 'Pizza', 'Pizza'], ['🦆', 'Eend', 'Duck'],
@@ -10,6 +14,22 @@ const objects = [
 ] as const;
 const colors = [tr('Rood', 'Red'), tr('Blauw', 'Blue'), tr('Groen', 'Green'), tr('Paars', 'Purple')];
 const objectName = (value: number) => objects[value]?.[english ? 2 : 1] ?? tr('Leeg vakje', 'Empty hole');
+
+// One rule line (two when the first is very short) stays visible; the rest of the description folds away.
+function splitRules(text: string) {
+  const sentences = text.match(/[^]+?[.!?](?=\s+\p{Lu}|$)|[^]+$/gu)?.map(part => part.trim()).filter(Boolean) ?? [text];
+  const two = sentences.length > 1 && sentences[0].length < 40 && sentences[0].length + sentences[1].length < 110;
+  const count = two ? 2 : 1;
+  return [sentences.slice(0, count).join(' '), sentences.slice(count).join(' ')] as const;
+}
+
+function Turnout({ game }: { game: Game }) {
+  return <div className="mini-turnout">
+    <p role="status"><strong>{game.voteCount}/{game.eligibleCount}</strong> <span className="mini-turnout-label">{tr('spelers klaar', 'players finished')}</span></p>
+    <span className="voter-dock" aria-hidden="true">{Array.from({ length: Math.min(game.eligibleCount, 24) }, (_, index) =>
+      <i key={index} className={index < game.voteCount ? 'is-in' : undefined} />)}</span>
+  </div>;
+}
 
 export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRefresh }: {
   game: Game; observedAt: number; remaining: number | null; busy: boolean;
@@ -36,107 +56,165 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
   const { definition } = view;
   const active = game.phase === 'QuestionActive' && remaining !== 0;
   const disabled = busy || !active || pendingStep === view.step;
+  const results = game.phase === 'ResultsRevealed' ? game.result?.miniGame : null;
+  const stage = view.stage;
+  const playing = active && (stage === 'playing' || stage === 'memorize' || stage === 'cover');
+  const wait = stage === 'memorize' || stage === 'cover';
+  const title = game.question || (english ? definition.englishName : definition.name);
+  const [rule, more] = splitRules(english ? definition.englishDescription : definition.description);
+  const timer = game.phase === 'Paused' && game.pausedMilliseconds !== null ? Math.ceil(game.pausedMilliseconds / 1000) : remaining;
+  const hiddenClock = definition.id === 'clock' && Boolean(game.myPlayerId);
+  const showTimer = (game.phase === 'QuestionActive' || game.phase === 'Paused') && timer !== null && !hiddenClock;
+  const fill = timer !== null && game.questionSeconds > 0 ? Math.max(0, Math.min(1, timer / game.questionSeconds)) : 0;
+  const jokerOn = game.myJokerPlayed || (stage === 'ready' && joker);
+  const maxPoints = 3 * game.multiplier * (game.doublePoints ? 2 : 1) * (jokerOn ? 2 : 1);
+  const me = game.players.find(player => player.id === game.myPlayerId);
+  const switchIn = signal ? Math.max(0, Math.ceil((Date.parse(signal) - serverTime) / 1000)) : null;
   async function send(action: Omit<MiniGameAction, 'questionNumber' | 'step'>) {
     if (disabled || !view) return;
     setPendingStep(view.step);
     if (!await onPlay({ ...action, questionNumber: game.questionNumber, step: view.step })) setPendingStep(null);
   }
 
-  return <section className="panel mini-round">
-    <p className="eyebrow">{tr('Minigame', 'Mini-game')} · {game.roundName} · {game.questionNumber}/{game.questionCount}</p>
-    <h1>{game.question || (english ? definition.englishName : definition.name)}</h1>
-    <p className="mt-3">{english ? definition.englishDescription : definition.description}</p>
-    <p className="muted mt-2">{tr('0–3 basispunten', '0–3 base points')} · {game.multiplier}× {
-      game.doublePoints && tr(' · dubbele punten', ' · double points')
-    }{game.myJokerPlayed && tr(' · joker ingezet', ' · joker played')}</p>
-    {definition.id !== 'clock' || !game.myPlayerId
-      ? remaining !== null && <p className="mini-time">{tr('Resterende rondetijd', 'Round time remaining')}: {remaining}s</p>
-      : <p className="muted mt-2">{tr('De klok blijft verborgen. Iedereen start op de eigen telefoon.', 'The clock stays hidden. Everyone starts on their own phone.')}</p>}
-    {game.phase === 'ResultsRevealed' && game.result?.miniGame ? <>
-      <h2 className="mt-4">{tr('Speluitslag', 'Game results')}</h2>
-      <p>{game.result.miniGame.completed}/{game.result.miniGame.participants} {tr('pogingen afgerond', 'attempts finished')} · {
-        game.result.miniGame.points} {tr('punten verdiend', 'points earned')}</p>
-      {game.myPlayerId && <p className="mini-award" role="status">+{game.myPoints} {tr('punten voor jou', 'points for you')}</p>}
-      <ol className="mini-scores">{game.result.leaderboard.map(player =>
-        <li key={player.playerId}><span>{player.rank}. {player.name}</span><strong>{player.score}</strong></li>)}</ol>
+  return <section className="panel mini-round" data-game={definition.id} data-stage={results ? 'results' : stage}>
+    <header className="mini-head">
+      <div className="round-meta">
+        <p className="eyebrow">{[tr('Minigame', 'Mini-game'), game.roundName, `${game.questionNumber}/${game.questionCount}`].filter(Boolean).join(' · ')}</p>
+        {showTimer && <span className="countdown" aria-label={tr(`${timer} seconden over`, `${timer} seconds left`)}>{timer}s</span>}
+      </div>
+      {showTimer && <div className="timer-bar" aria-hidden="true"><i style={{ transform: `scaleX(${fill})` }} /></div>}
+      <h1 className="question" data-length={title.length > 90 ? 'long' : title.length > 50 ? 'medium' : 'short'}>{title}</h1>
+    </header>
+    {results ? <>
+      <h2>{tr('Speluitslag', 'Game results')}</h2>
+      <p className="mini-summary">{tr(`${results.completed} van ${results.participants} spelers hebben het spel uitgespeeld`,
+        `${results.completed} of ${results.participants} players finished the game`)} · {
+        results.points} {tr('punten verdiend', 'points earned')}</p>
+      {game.myPlayerId && <p className="mini-award" role="status"><strong>+{game.myPoints}</strong> {tr('punten voor jou', 'points for you')}</p>}
+      <div className="mini-standings">
+        <h3>{tr('Tussenstand', 'Standings')}</h3>
+        <ol className="leaderboard mini-scores">{game.result!.leaderboard.map(entry => {
+          const person = game.players.find(player => player.id === entry.playerId);
+          const leader = entry.rank === 1 && entry.score > 0;
+          const crown = wearsCrown(entry, game.result!.leaderboard);
+          const mine = entry.playerId === game.myPlayerId;
+          return <li key={entry.playerId} data-rank={entry.rank} data-leader={leader || undefined} data-you={mine || undefined}>
+            <span className="rank">{entry.rank}</span>
+            {person ? <AvatarIcon avatar={person.avatar} seed={person.id} size={32} /> : <span />}
+            <span className="mini-who">{entry.name}{crown && <Crown />}{mine && <em className="you-tag">{tr('Jij', 'You')}</em>}</span>
+            <strong>{entry.score} pt</strong>
+          </li>;
+        })}</ol>
+        {game.result!.leaderboard.length > 6 && <p className="mini-more muted">{tr(`en nog ${game.result!.leaderboard.length - 6} anderen`,
+          `and ${game.result!.leaderboard.length - 6} more`)}</p>}
+      </div>
       <TeamScores rows={game.teamLeaderboard} />
     </> : <>
-      <p className="mini-turnout" role="status">{game.voteCount}/{game.eligibleCount} {tr('spelers klaar', 'players finished')}</p>
+      {!playing && stage !== 'done' && <p className="mini-rule">{rule}</p>}
+      <div className="chips mini-chips" aria-label={tr('Puntentelling', 'Scoring')}>
+        <span><strong>{tr(`Tot ${maxPoints} punten`, `Up to ${maxPoints} points`)}</strong></span>
+        {game.multiplier > 1 && <span>{tr('Ronde', 'Round')} ×{game.multiplier}</span>}
+        {game.doublePoints && <span>{tr('Dubbele punten', 'Double points')}</span>}
+        {game.myJokerPlayed && <span>{tr('Joker ingezet', 'Joker played')}</span>}
+        {!game.myJokerPlayed && stage === 'ready' && joker && <span>{tr('Joker: dubbel', 'Joker: double')}</span>}
+      </div>
+      {hiddenClock && <p className="mini-note">{tr('De klok blijft verborgen. Iedereen start op de eigen telefoon.', 'The clock stays hidden. Everyone starts on their own phone.')}</p>}
+      {!playing && <Turnout game={game} />}
       {game.phase === 'Paused' ? <p className="notice">{tr('De quizmaster heeft gepauzeerd. Je poging blijft bewaard. Na vijf minuten sluit de ronde altijd.',
         'The quizmaster paused the game. Your attempt is saved. The round always closes after five minutes.')}</p>
         : !active ? <p className="notice">{tr('Het spel is gesloten. Wacht op de onthulling.', 'The game is closed. Wait for the reveal.')}</p>
-          : view.stage === 'watch' ? <p className="notice">{game.myPlayerId && !game.mayVote
+          : stage === 'watch' ? <p className="notice">{game.myPlayerId && !game.mayVote
             ? tr('Je kunt vanaf de volgende vraag meedoen.', 'You can participate starting with the next question.')
             : tr('De spelers spelen op hun eigen telefoon. Hun opdrachten en punten blijven privé tot de onthulling.',
               'Players play on their own phones. Their challenges and points stay private until the reveal.')}</p>
-            : view.stage === 'ready' ? <>
-              {game.canUseJoker && <label className="check mt-4"><input type="checkbox" checked={joker} disabled={disabled}
+            : stage === 'ready' ? <div className="mini-ready">
+              {game.canUseJoker && <label className="check mini-joker"><input type="checkbox" checked={joker} disabled={disabled}
                 onChange={event => setJoker(event.target.checked)} />{tr('Zet mijn joker in (dubbele punten)', 'Play my joker (double points)')}</label>}
-              <button className="button primary mt-4" disabled={disabled} onClick={() => void send({ action: 'start', joker })}>
+              <button className="button primary mini-start" disabled={disabled} onClick={() => void send({ action: 'start', joker })}>
                 {tr('Start mijn spel', 'Start my game')}
               </button>
-            </> : view.stage === 'done' ? <p className="notice">{tr('Klaar! Je poging is opgeslagen. Punten verschijnen bij de onthulling.',
-              'Done! Your attempt is saved. Points appear at the reveal.')}</p>
+              {more && <details className="mini-help"><summary>{tr('Meer uitleg', 'More about this game')}</summary><p>{more}</p></details>}
+            </div> : stage === 'done' ? <div className="mini-done">
+              {me && <span className="mini-done-badge"><AvatarIcon avatar={me.avatar} seed={me.id} size={80} /><Check /></span>}
+              <p>{tr('Klaar! Je poging is opgeslagen. Punten verschijnen bij de onthulling.',
+                'Done! Your attempt is saved. Points appear at the reveal.')}</p>
+            </div>
               : <>
-                <p className="mini-progress">{view.progress}/{definition.goal} · {view.correct} {tr('goed', 'correct')}</p>
+                {definition.goal > 1 && definition.id !== 'luggage' && <div className="mini-progress">
+                  <p><strong>{view.progress}/{definition.goal}</strong> · {view.correct} {tr('goed', 'correct')}</p>
+                  <span className="mini-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, view.progress / definition.goal * 100)}%` }} /></span>
+                </div>}
                 {definition.id === 'banana' ? <button className={`mini-reaction ${signaled ? 'go' : ''}`}
                   disabled={disabled} onClick={() => void send({ action: 'tap' })}>
                   {signaled ? '🍌 ' + tr('TIK!', 'TAP!') : tr('Wacht op de banaan…', 'Wait for the banana…')}
                 </button>
-                  : definition.id === 'clock' ? <button className="mini-reaction" disabled={disabled}
+                  : definition.id === 'clock' ? <button className="mini-reaction go" disabled={disabled}
                     onClick={() => void send({ action: 'tap' })}>{tr('STOP — zeven seconden?', 'STOP — seven seconds?')}</button>
-                    : definition.id === 'maze' ? <Maze view={view} disabled={disabled} choose={choice => void send({ action: 'choose', choice })} />
+                    : definition.id === 'maze' ? <Maze view={view} me={me} disabled={disabled} choose={choice => void send({ action: 'choose', choice })} />
                       : definition.id === 'luggage' ? <Luggage view={view} disabled={disabled} submit={order => void send({ action: 'order', order })} />
                         : <>
-                          {view.stage === 'memorize' && <div className="mini-sequence" aria-label={tr('Onthoud de optocht', 'Remember the parade')}>
+                          {stage === 'memorize' && <div className="mini-sequence" role="group" aria-label={tr('Onthoud de optocht', 'Remember the parade')}>
                             {view.sequence?.map((value, index) => <span key={index} title={objectName(value)}>{objects[value][0]}<small>{objectName(value)}</small></span>)}
                           </div>}
                           {definition.id === 'sandwich' && <ol className="mini-recipe" aria-label={tr('Recept', 'Recipe')}>
-                            {view.sequence?.map((value, index) => <li key={index} aria-current={index === view.progress ? 'step' : undefined}>
-                              {objects[value][0]} {objectName(value)}{index < view.progress && ' ✓'}
+                            {view.sequence?.map((value, index) => <li key={index} aria-current={index === view.progress ? 'step' : undefined}
+                              data-done={index < view.progress || undefined}>
+                              {index < view.progress && <><Check /><span className="sr-only">{tr('klaar', 'done')}</span></>}
+                              <span aria-hidden="true">{objects[value][0]}</span> {objectName(value)}
                             </li>)}
                           </ol>}
                           {definition.id === 'color' && view.cue !== null && view.ink !== null && <p className={`mini-color ink-${view.ink}`} aria-label={
                             tr(`Woord: ${colors[view.cue]}. Kies de zichtbare inktkleur.`, `Word: ${colors[view.cue]}. Choose the visible ink color.`)}>
                             {colors[view.cue]}
                           </p>}
-                          {view.stage === 'cover' && <p role="status">{tr('Onthoud ze… de kaartjes gaan weer dicht.', 'Remember them… the cards will turn over.')}</p>}
+                          {wait && <p className="mini-cover" role="status">{tr('Onthoud ze… de kaartjes gaan weer dicht.', 'Remember them… the cards will turn over.')}
+                            {switchIn !== null && <span aria-hidden="true"> {tr(`Nog ${switchIn} s`, `${switchIn} s left`)}</span>}</p>}
                           <div className={`mini-grid ${definition.id === 'socks' ? 'pairs' : ''}`}
                             aria-label={tr('Spelbord', 'Game board')}>
-                            {view.tiles?.map((value, index) => <button key={index} type="button" className="mini-tile"
-                              disabled={disabled || view.stage === 'memorize' || view.stage === 'cover' || Boolean(view.matched?.includes(index))}
-                              aria-label={definition.id === 'color' ? colors[value] : definition.id === 'socks'
-                                ? `${tr('Kaart', 'Card')} ${index + 1}${value < 0 ? '' : ': ' + objectName(value)}`
-                                : `${objectName(value)} ${index + 1}`}
-                              onClick={() => void send({ action: 'choose', choice: definition.id === 'parade' ||
-                                definition.id === 'color' || definition.id === 'sandwich' ? value : index })}>
-                              {definition.id === 'color' ? colors[value] : value < 0 ? (definition.id === 'socks' ? '?' : '·') : objects[value][0]}
-                              {definition.id !== 'color' && value >= 0 && <small>{objectName(value)}</small>}
-                            </button>)}
+                            {view.tiles?.map((value, index) => {
+                              const matched = Boolean(view.matched?.includes(index));
+                              return <button key={index} type="button" className="mini-tile" data-wait={wait || undefined} data-matched={matched || undefined}
+                                disabled={disabled || wait || matched}
+                                aria-label={definition.id === 'color' ? colors[value] : definition.id === 'socks'
+                                  ? `${tr('Kaart', 'Card')} ${index + 1}${value < 0 ? '' : ': ' + objectName(value)}`
+                                  : `${objectName(value)} ${index + 1}`}
+                                onClick={() => void send({ action: 'choose', choice: definition.id === 'parade' ||
+                                  definition.id === 'color' || definition.id === 'sandwich' ? value : index })}>
+                                {definition.id === 'color' ? <span className="mini-word">{colors[value]}</span>
+                                  : <span className="mini-glyph">{value < 0 ? (definition.id === 'socks' ? '?' : '·') : objects[value][0]}</span>}
+                                {definition.id !== 'color' && value >= 0 && <small>{objectName(value)}</small>}
+                                {matched && <Check />}
+                              </button>;
+                            })}
                           </div>
                         </>}
-                <button type="button" className="button mt-4" disabled={disabled} onClick={() => {
-                  if (window.confirm(tr('Je poging nu afronden? Je kunt daarna niet verder spelen.',
-                    'Finish your attempt now? You cannot continue afterwards.'))) void send({ action: 'finish' });
-                }}>{tr('Poging afronden', 'Finish attempt')}</button>
+                <div className="mini-foot">
+                  <Turnout game={game} />
+                  <button type="button" className="button button-quiet" disabled={disabled} onClick={() => {
+                    if (window.confirm(tr('Je poging nu afronden? Je kunt daarna niet verder spelen.',
+                      'Finish your attempt now? You cannot continue afterwards.'))) void send({ action: 'finish' });
+                  }}>{tr('Poging afronden', 'Finish attempt')}</button>
+                </div>
+                <details className="mini-help"><summary>{tr('Spelregels', 'Rules')}</summary><p>{english ? definition.englishDescription : definition.description}</p></details>
               </>}
     </>}
   </section>;
 }
 
-function Maze({ view, disabled, choose }: { view: MiniGameView; disabled: boolean; choose: (direction: number) => void }) {
+function Maze({ view, me, disabled, choose }: { view: MiniGameView; me?: Player; disabled: boolean; choose: (direction: number) => void }) {
   const walls = view.tiles;
   const directions = [tr('Omhoog', 'Up'), tr('Rechts', 'Right'), tr('Omlaag', 'Down'), tr('Links', 'Left')];
-  return <div>
+  return <div className="mini-board">
     <div className="mini-maze" role="img" aria-label={tr(`Doolhof. Je staat in rij ${Math.floor(view.position / 5) + 1}, kolom ${view.position % 5 + 1}. Het feest is rechtsonder.`,
       `Maze. You are in row ${Math.floor(view.position / 5) + 1}, column ${view.position % 5 + 1}. The party is at the bottom right.`)}>
-      {walls?.map((wall, index) => <span key={index} style={{
+      {walls?.map((wall, index) => <span key={index} data-me={view.position === index || undefined} data-goal={index === 24 || undefined} style={{
         borderTopWidth: wall & 1 ? 3 : 0, borderRightWidth: wall & 2 ? 3 : 0,
         borderBottomWidth: wall & 4 ? 3 : 0, borderLeftWidth: wall & 8 ? 3 : 0,
-      }}>{view.position === index ? '🦆' : index === 24 ? '🎉' : ''}</span>)}
+      }}>{view.position === index ? (me ? <AvatarIcon avatar={me.avatar} seed={me.id} size={40} /> : '🦆') : index === 24 ? '🎉' : ''}</span>)}
     </div>
-    <p>{view.moves}/80 {tr('stappen', 'moves')}</p>
+    <p className="mini-moves"><strong>{view.moves}</strong>/80 {tr('stappen', 'moves')}</p>
     <div className="mini-directions">{directions.map((label, direction) => <button className="button" key={label}
+      data-direction={['up', 'right', 'down', 'left'][direction]}
       disabled={disabled || !walls || Boolean(walls[view.position] & (1 << direction))}
       onClick={() => choose(direction)}>{['↑', '→', '↓', '←'][direction]} {label}</button>)}</div>
   </div>;
@@ -149,14 +227,15 @@ function Luggage({ view, disabled, submit }: { view: MiniGameView; disabled: boo
     [next[index], next[index + offset]] = [next[index + offset], next[index]];
     setOrder(next);
   }
-  return <div>
+  return <div className="mini-board">
     <ol className="mini-luggage">{order.map((tile, index) => <li key={tile}>
-      <span>🧳 {view.tiles?.[tile]} kg</span>
+      <span className="mini-slot" aria-hidden="true">{index + 1}</span>
+      <span className="mini-weight"><b>{view.tiles?.[tile]}</b> kg</span>
       <button className="button" disabled={disabled || index === 0} aria-label={tr(`Koffer ${view.tiles?.[tile]} omhoog`, `Move suitcase ${view.tiles?.[tile]} up`)}
-        onClick={() => move(index, -1)}>↑</button>
+        onClick={() => move(index, -1)}><Chevron direction="up" /></button>
       <button className="button" disabled={disabled || index === order.length - 1} aria-label={tr(`Koffer ${view.tiles?.[tile]} omlaag`, `Move suitcase ${view.tiles?.[tile]} down`)}
-        onClick={() => move(index, 1)}>↓</button>
+        onClick={() => move(index, 1)}><Chevron direction="down" /></button>
     </li>)}</ol>
-    <button className="button primary mt-3" disabled={disabled} onClick={() => submit(order)}>{tr('Koffers insturen', 'Submit suitcases')}</button>
+    <button className="button primary mini-submit" disabled={disabled} onClick={() => submit(order)}>{tr('Koffers insturen', 'Submit suitcases')}</button>
   </div>;
 }

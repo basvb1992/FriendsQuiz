@@ -7,6 +7,7 @@ import { AppearanceProvider } from './Appearance';
 import './styles.css';
 import './presentation.css';
 import './room.css';
+import './moments.css';
 
 document.documentElement.lang = english ? 'en' : 'nl';
 createRoot(document.getElementById('root')!).render(<StrictMode><AppearanceProvider><App /></AppearanceProvider></StrictMode>);

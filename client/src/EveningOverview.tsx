@@ -1,5 +1,7 @@
 import type { EveningStats, Highlight, TeamStanding } from './api';
+import { Crown } from './Icons';
 import { tr } from './language';
+import './recap.css';
 
 const labels: Record<string, string> = {
   unanimous: tr('Meest unanieme vraag', 'Most unanimous question'),
@@ -18,10 +20,12 @@ export function highlightLabel(key: string) {
 
 export function TeamScores({ rows }: { rows: TeamStanding[] | null }) {
   if (!rows?.length) return null;
-  return <section className="mt-4">
+  return <section className="team-scores">
     <h2>{tr('Teamscore', 'Team scores')}</h2>
-    <ol className="leaderboard">{rows.map(row => <li key={row.name}>
-      <span className="rank">{row.rank}</span><span>{row.name}</span><strong>{row.score} pt</strong>
+    <ol className="leaderboard">{rows.map(row => <li key={row.name} data-leader={row.rank === 1 && row.score > 0 ? '' : undefined}>
+      <span className="rank">{row.rank}</span>
+      <span className="team-name">{row.name}{row.rank === 1 && row.score > 0 && <Crown />}</span>
+      <strong>{row.score} pt</strong>
     </li>)}</ol>
   </section>;
 }
@@ -34,17 +38,16 @@ export function EveningOverview({ stats, highlights }: { stats: EveningStats; hi
     [tr('Punten gescoord', 'Points scored'), stats.points],
     [tr('Jokers ingezet', 'Jokers played'), stats.jokers],
   ] as const;
-  return <section className="evening-overview mt-6">
+  return <section className="eve">
     <h2>{tr('Quizavond-overzicht', 'Quiz night recap')}</h2>
-    <dl className="evening-grid">{figures.map(([label, count]) => <div className="notice" key={label}>
+    <dl className="eve-stats">{figures.map(([label, count]) => <div className="eve-stat" key={label}>
       <dt>{label}</dt><dd>{count}</dd>
     </div>)}</dl>
-    {highlights.length > 0 && <details className="mt-4" open>
+    {highlights.length > 0 && <details className="eve-more" open>
       <summary>{tr('Hoogtepunten', 'Highlights')}</summary>
-      <ul className="evening-grid">{highlights.map(item => <li className="notice" key={item.key}>
-        <strong>{highlightLabel(item.key)}</strong>
-        <p>{item.value}</p>
-        <span>{item.count}{item.key === 'unanimous' || item.key === 'controversial' ? '%' : ''}</span>
+      <ul className="eve-highlights">{highlights.map(item => <li key={item.key}>
+        <span className="eve-count">{item.count}{item.key === 'unanimous' || item.key === 'controversial' ? '%' : ''}</span>
+        <div><strong>{highlightLabel(item.key)}</strong><p>{item.value}</p></div>
       </li>)}</ul>
     </details>}
   </section>;

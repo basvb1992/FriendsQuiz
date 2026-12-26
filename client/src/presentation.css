@@ -77,12 +77,12 @@
 
 .drum, .spotlight, .slot-machine { display: grid; place-items: center; align-content: center; gap: .4rem; min-height: 10rem; }
 .drum-count { font-size: clamp(4.5rem, 20vw, 8.5rem); line-height: 1; font-weight: 950; color: var(--mint); animation: drum-beat .7s ease-out both; }
-.drum-kit { display: inline-block; font-size: 2rem; animation: drum-shake .14s ease-in-out 12 alternate; }
+.drum-kit { display: block; width: 2.4rem; height: 2.4rem; border: .3rem solid var(--mint); border-radius: 50%; animation: drum-shake .14s ease-in-out 12 alternate; }
 .spotlight { background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--mint) 38%, transparent), transparent 70%); animation: spot-on .5s ease-out both; }
 .spotlight p, .slot-machine p { color: var(--muted); font-weight: 700; }
 .spotlight strong { font-size: clamp(2rem, 8vw, 4rem); line-height: 1.05; font-weight: 950; overflow-wrap: anywhere; animation: winner-pop .7s cubic-bezier(.2, 1.6, .4, 1) .15s both; }
 @keyframes drum-beat { from { scale: 2.3; rotate: -9deg; opacity: 0; } 35% { opacity: 1; } to { scale: 1; rotate: 0deg; opacity: 1; } }
-@keyframes drum-shake { from { rotate: -14deg; } to { rotate: 14deg; } }
+@keyframes drum-shake { from { scale: .85; } to { scale: 1.15; } }
 @keyframes spot-on { from { opacity: 0; } }
 
 .slot-window { display: grid; place-items: center; width: min(100%, 26rem); min-height: 5rem; overflow: hidden; color: #fff; background: #12142b;
@@ -99,12 +99,13 @@
 .race-name { font-size: .95em; font-weight: 700; overflow-wrap: anywhere; }
 .race-track .is-winner .race-name { font-weight: 950; }
 .race-lane { position: relative; height: 2.4rem; border-bottom: 3px dashed var(--border); }
-.race-lane::after { content: "🏁"; position: absolute; right: 0; bottom: .1rem; }
+.race-lane::after { content: ""; position: absolute; right: 0; bottom: 0; width: .7rem; height: 1.4rem;
+  background: repeating-conic-gradient(var(--cp-text) 0 25%, transparent 0 50%) 0 0 / .7rem .7rem; opacity: .75; }
 .race-runner { position: absolute; bottom: .2rem; left: 0; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%;
   background: var(--mint); animation: race-run 2.4s cubic-bezier(.25, .7, .3, 1) both, race-bounce .3s ease-in-out 8 alternate; }
 .race-runner::before { content: ""; position: absolute; right: 100%; top: 50%; width: 0; height: .3rem; margin-top: -.15rem;
   background: linear-gradient(to left, var(--mint), transparent); animation: race-trail 2.4s ease-out both; }
-.race-trophy { position: absolute; right: 0; bottom: .1rem; animation: winner-pop .5s cubic-bezier(.2, 1.6, .4, 1) 2.45s both; }
+.race-trophy { position: absolute; right: 0; bottom: .1rem; display: grid; color: var(--gold); font-size: 1.5rem; animation: winner-pop .5s cubic-bezier(.2, 1.6, .4, 1) 2.45s both; }
 .race-track .is-winner .race-lane::after { animation: flag-out .01s linear 2.45s both; }
 @keyframes flag-out { to { opacity: 0; } }
 @keyframes race-run { from { left: 0; } to { left: calc((100% - 3.4rem) * var(--p)); } }
