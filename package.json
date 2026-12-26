@@ -8,7 +8,8 @@
     "dev": "vite --port 5173 --strictPort",
     "storage": "azurite-table --location .azurite --silent",
     "build": "tsc --noEmit && vite build",
-    "test": "playwright test"
+    "test": "playwright test",
+    "promo:videos": "node scripts/record-promo-videos.mjs"
   },
   "dependencies": {
     "@microsoft/signalr": "10.0.0",

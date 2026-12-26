@@ -9,6 +9,7 @@
 
 /* Game show: big coloured tiles with a symbol, like a TV quiz. */
 .answer-gameshow { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .75rem; }
+@media (min-width: 40rem) { .answer-gameshow:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .answer-gameshow .answer { --tile: #c62839; --ink: #fff; justify-content: flex-start; gap: .75rem; min-height: 5.25rem; padding: .75rem 1rem;
   text-align: left; font-size: 1.3rem; font-weight: 850; color: var(--ink); background: var(--tile); border: 0; border-bottom: .4rem solid rgb(0 0 0 / .28);
   transition: translate 120ms ease, filter 120ms ease; }

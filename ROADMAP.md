@@ -41,8 +41,10 @@ and phased redesign (waves W1–W4) are in
 - Hosts can share versioned JSON quiz templates, choose a high-contrast theme,
   and preview question types and media descriptions before publishing. Voting and
   reveal sound cues are optional on each device.
-- The public landing page introduces year-round friends' gatherings with a
-  responsive product walkthrough and real demo videos. Supported browsers can install Roundmates
+- The public landing page introduces year-round friends' gatherings. It describes
+  the mechanics, scoring, mini-games and limits, and embeds six recordings of the
+  working app (scripted by `npm run promo:videos`, fictional participants, under a
+  minute each, no autoplay). Supported browsers can install Roundmates
   as a standalone app; live gameplay still requires a connection. Quiz owners can
   invite active quizmasters to co-edit quizzes with stale-edit protection. Hosts
   can submit feedback and the administrator can triage the persisted backlog.
@@ -51,6 +53,11 @@ and phased redesign (waves W1–W4) are in
 
 ### Latest implemented additions
 
+- The promotional page was rewritten with concrete claims and an explicit
+  "what it does not do" section, and its six demo videos were re-recorded from
+  the current build. Recording them surfaced two layout bugs that are fixed:
+  a four-option Kleurkolder wrapping into 3+1 tiles and a game-show preview that
+  split words mid-word; four-option game-show tiles now form a 2×2 grid.
 - Quizmasters can choose how answers look while voting (game show, bubbles,
   wanted poster, arcade, surprise) and how results are revealed (drumroll,
   race, podium, card flip, slot machine, surprise), per quiz with a per-question
@@ -93,11 +100,16 @@ and phased redesign (waves W1–W4) are in
   Custom Web Receiver is feasible for Chromium senders (one-time US$5 Google
   registration, a registered test Chromecast), while AirPlay only supports OS
   screen mirroring. Phase B below sequences the work.
+- The TV page is laid out for a tall viewport: on a 1280×720 screen the results
+  and scoreboard can be cut off. Fit the layout to 16:9 and check it on the
+  actual TV. (Seen while recording the demos; not fixed yet.)
 
 ### 2. Party polish and collaboration
 
 - Co-edit conflicts let editors keep their own draft copy or explicitly load the
   newest version. Validate this and feedback triage with real quizmasters.
+- The join form's photo and selfie pickers still use the browser's default file
+  inputs and look out of place next to the styled controls. Style them.
 
 ### 3. Operational maturity
 

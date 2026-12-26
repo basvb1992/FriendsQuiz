@@ -1,6 +1,6 @@
 # Roundmates
 
-**The party quiz about your people.** Formerly Friends Quiz; existing room links, browser identities, exported template versions, accounts and Azure resource names remain compatible. The product name changes, not the underlying storage keys or API authentication headers.
+**A quiz game for groups of friends.** Formerly Friends Quiz; existing room links, browser identities, exported template versions, accounts and Azure resource names remain compatible. The product name changes, not the underlying storage keys or API authentication headers.
 
 A mobile-first party game where friends decide the winning answer. The public home introduces the game for friends' gatherings throughout the year; prepare quizzes in the host library, invite players by QR code, and optionally open the synchronized TV screen. A quizmaster account requires an administrator's invitation or approval; players do not need an account.
 
@@ -8,9 +8,29 @@ On the hosted HTTPS site, use your browser's **Install app** or **Add to Home Sc
 
 ## Share the promotional website
 
-The root `/` is the mobile-first promotional onepager; `/ontdek/` serves the same content as a second Vite entry on the existing App Service. Share the root link before a quiz night: it includes the player checklist, rules, question types, invitation-only hosting, TV setup, reconnect guidance, privacy/retention explanation and two real app demo videos with text descriptions. It supports Dutch/English and saved light or night appearance presets, does not autoplay videos or add tracking, and provides native sharing with a clipboard fallback and explicit error messages.
+The root `/` is the mobile-first promotional onepager; `/ontdek/` serves the same content as a second Vite entry on the existing App Service. Share the root link before a quiz night. The page explains what the game is, how an evening runs in three steps, the four question types with their scoring rules, the ten mini-games with their durations, the answer styles and reveal animations, what quizmasters and the administrator can do, and what Roundmates does *not* do (no built-in Chromecast or AirPlay, no offline play, no translated quiz content, tested with simulation rather than at a real event). It also has a participant checklist, a share button and an FAQ about privacy, retention and reconnecting. Dutch and English are supported, with saved light or night appearance presets; there is no autoplay and no tracking, and sharing uses the native share sheet with a clipboard fallback and explicit error messages.
 
-**Inloggen** links to the existing same-origin quizmaster login, not a new identity system. **Meedoen** opens the existing room-code form; sharing the guide does not share a room credential. The recordings use local, fictional demo participants, not production data. The app and promotional page share browser storage only for the existing language preference and normal app sign-in.
+**Inloggen** links to the existing same-origin quizmaster login, not a new identity system. **Meedoen** opens the existing room-code form; sharing the guide does not share a room credential. The app and promotional page share browser storage only for the existing language preference and normal app sign-in.
+
+### Demo videos
+
+The page embeds six recordings (`client/public/promo/*.webm`, each under a minute, no sound, with a `.jpg` poster so nothing downloads until a visitor presses play): joining and voting and the mini-games on a phone, and the TV reveal and recap, the answer styles and reveals, the quiz editor and the administrator console on a computer. They are made by a script that drives the real app against a local emulator with fictional participants, so they show real behaviour and no production data. Regenerate them after changing the UI:
+
+```powershell
+npm run promo:videos                          # record all six videos and posters
+npm run promo:videos -- --only=editor,admin   # only some scenarios
+npm run promo:videos -- --dry                 # rehearse and refresh posters without recording
+$env:PROMO_SHOTS = 'C:\temp\shots'            # optional: also save a screenshot per step
+```
+
+Scenarios are `join-and-vote`, `minigames`, `reveal-and-recap`, `reveal-styles`, `editor` and `admin`; `PROMO_OUT` changes the output folder. The recorder uses its own ports (10202, 15273, 15275), so do not run it at the same time as `npm test`. Check each video after re-recording: the end-to-end tests assert that each one plays and lasts between 5 and 60 seconds.
+
+## Project documents
+
+- [ROADMAP.md](ROADMAP.md): what is built, what is planned and the open decisions.
+- [docs/design-direction.md](docs/design-direction.md): the design review and proposed visual identity (a plan, not yet built).
+- [docs/tv-casting-research.md](docs/tv-casting-research.md): Chromecast and AirPlay research.
+- [BEOORDELING.md](BEOORDELING.md): the architecture and marketing assessment.
 
 ## Customize the appearance
 

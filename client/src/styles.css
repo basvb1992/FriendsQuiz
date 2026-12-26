@@ -4,6 +4,7 @@
 .mini-time, .mini-progress, .mini-turnout { margin-block: 1rem; font-variant-numeric: tabular-nums; }
 .mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-top: 1rem; }
 .mini-grid.pairs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mini-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mini-tile { min-height: 80px; border: 1px solid var(--border); border-radius: var(--app-radius); background: var(--panel); color: var(--cp-text); font-size: 2rem; padding: .5rem; cursor: pointer; }
 .mini-tile small, .mini-sequence small { display: block; font-size: .7rem; }
 .mini-tile:disabled { cursor: default; opacity: .65; }

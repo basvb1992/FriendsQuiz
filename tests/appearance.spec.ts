@@ -104,7 +104,7 @@ test('mobile onepager links to real login, shares no room credentials and plays 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto('/ontdek/');
-  await expect(page.getByRole('heading', { name: 'Wie kent jullie écht?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Een quiz over jullie eigen groep' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByText('Wie kan mijn naam, foto en antwoorden zien?', { exact: true }).click();
   await expect(page.getByText('In een anonieme quiz worden stemmen niet aan spelers gekoppeld in de recap.', { exact: false })).toBeVisible();
@@ -115,9 +115,13 @@ test('mobile onepager links to real login, shares no room credentials and plays 
   await page.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async () => { throw new Error('Denied'); } }));
   await page.getByRole('button', { name: 'Deel de deelnemersgids' }).click();
   await expect(page.getByRole('alert')).toContainText('Delen is niet gelukt.');
-  for (const label of ['Demo: meedoen en stemmen', 'Demo: onthulling en recap']) {
+  for (const label of ['Demo: meedoen en stemmen', 'Demo: minigames', 'Demo: onthulling en recap', 'Demo: antwoordstijlen en onthullingen', 'Demo: een quiz samenstellen', 'Demo: beheerderspagina']) {
     const video = page.getByLabel(label, { exact: true });
     await video.scrollIntoViewIfNeeded();
+    const poster = await video.getAttribute('poster');
+    expect(poster).toMatch(/^\/promo\/[a-z-]+\.jpg$/);
+    expect((await page.request.get(poster!)).headers()['content-type']).toBe('image/jpeg');
+    expect(await video.evaluate((element: HTMLVideoElement) => element.autoplay || !element.paused)).toBe(false);
     const duration = await video.evaluate(async (element: HTMLVideoElement) => {
       await element.play();
       element.pause();
@@ -126,6 +130,9 @@ test('mobile onepager links to real login, shares no room credentials and plays 
     expect(duration).toBeGreaterThan(5);
     expect(duration).toBeLessThan(60);
   }
+  await expect(page.locator('.promo-game-list li')).toHaveCount(10);
+  await expect(page.locator('.promo-limits li')).toHaveCount(6);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('link', { name: 'Inloggen', exact: false }).first().click();
   await expect(page).toHaveURL(/\?host=dashboard/);
   await expect(page.getByRole('heading', { name: 'Quizbibliotheek' })).toBeVisible();

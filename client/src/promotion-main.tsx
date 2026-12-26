@@ -4,5 +4,5 @@ import { english, tr } from './language';
 import { Promotion } from './promotion';
 
 document.documentElement.lang = english ? 'en' : 'nl';
-document.title = tr('Roundmates — Wie kent jullie écht?', 'Roundmates — Who knows you best?');
+document.title = tr('Roundmates — quiz voor vriendengroepen', 'Roundmates — quiz for groups of friends');
 createRoot(document.getElementById('root')!).render(<AppearanceProvider><Promotion /></AppearanceProvider>);

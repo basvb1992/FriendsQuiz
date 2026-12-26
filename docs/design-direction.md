@@ -1,9 +1,16 @@
 # Roundmates design direction: "De Ronde Tafel"
 
-Status: agreed direction, **not implemented yet**. Nothing in `client\` changed.
-Reviewed 26 December 2026 by three specialist roles (web designer, UX expert,
-marketing expert) in three rounds. See [How this was produced](#how-this-was-produced)
-for what was and was not verified.
+Status: agreed direction, **not implemented yet**. Nothing in the visual identity
+(palette, typography, mark) has been built. Reviewed 26 December 2026 by three
+specialist roles (web designer, UX expert, marketing expert) in three rounds. See
+[How this was produced](#how-this-was-produced) for what was and was not verified.
+
+**Update, later the same day:** the owner asked for less promotional language on
+the public page. The promo copy was therefore rewritten around concrete mechanics
+and limits, and no longer uses the tagline "Wie kent jullie écht?" proposed in
+§4, §9 and §15. Treat the copy in those sections as superseded; the structure,
+palette and identity proposals are unchanged. The promo page and its six demo
+videos were updated to match the current build, without the new visual identity.
 
 ## Contents
 

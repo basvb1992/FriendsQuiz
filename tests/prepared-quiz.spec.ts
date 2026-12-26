@@ -1007,13 +1007,13 @@ test('templates import as independent drafts and unsaved edits can be kept', asy
 test('the public home introduces the game and links to joining and quizmaster tools', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Wie kent jullie écht?' })).toBeVisible();
-  await expect(page.getByText('Zo organiseer je jullie quizavond.')).toBeVisible();
-  await expect(page.getByText('Geen app voor deelnemers. Geen deelnemersaccount.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Een quiz over jullie eigen groep' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Zo verloopt een quizavond.' })).toBeVisible();
+  await expect(page.getByText('Deelnemers installeren niets en hebben geen account nodig.', { exact: false })).toBeVisible();
   await page.getByText('Hoe kan ik zelf een quiz organiseren?').click();
-  await expect(page.getByText('Je hebt een quizmasteruitnodiging van de beheerder nodig', { exact: false })).toBeVisible();
+  await expect(page.getByText('Er zijn twee wegen', { exact: false })).toBeVisible();
   await page.getByText('Is een tv verplicht?').click();
-  await expect(page.getByText('Nee, maar samen de uitslag op een groot scherm zien', { exact: false })).toBeVisible();
+  await expect(page.getByText('Nee. Het helpt wel', { exact: false })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await page.getByRole('link', { name: 'Ik doe mee' }).click();
   await expect(page.getByRole('heading', { name: 'Wie van jullie?' })).toBeVisible();
@@ -1032,9 +1032,9 @@ test('the public home introduces the game and links to joining and quizmaster to
   expect(new URL(login!, page.url()).searchParams.get('post_login_redirect_uri')).toBe('/?host=dashboard&invite=1');
   await page.goto('/');
   await page.getByRole('button', { name: 'Switch to English' }).click();
-  await expect(page.getByRole('heading', { name: 'Who knows you best?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'A quiz about your own group' })).toBeVisible();
   await page.getByText('How can I host a quiz?').click();
-  await expect(page.getByText('You need a quizmaster invitation from the administrator', { exact: false })).toBeVisible();
+  await expect(page.getByText('There are two routes', { exact: false })).toBeVisible();
 });
 
 test('invited quizmasters run isolated sessions and revocation removes access', async ({ request, playwright, baseURL }) => {
