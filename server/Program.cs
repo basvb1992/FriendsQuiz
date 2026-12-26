@@ -19,11 +19,13 @@ var quizzesTable = tables.GetTableClient("FriendsQuizQuizzes");
 var quizSharesTable = tables.GetTableClient("FriendsQuizQuizShares");
 var feedbackTable = tables.GetTableClient("FriendsQuizFeedback");
 var hostsTable = tables.GetTableClient("FriendsQuizHosts");
+var settingsTable = tables.GetTableClient("FriendsQuizSettings");
 builder.Services.AddSingleton(hostAccess);
 builder.Services.AddSingleton(new GameStore(gamesTable));
 builder.Services.AddSingleton(new QuizStore(quizzesTable, quizSharesTable));
 builder.Services.AddSingleton(new FeedbackStore(feedbackTable));
 builder.Services.AddSingleton(new HostAccountStore(hostsTable));
+builder.Services.AddSingleton(new AppearanceStore(settingsTable));
 builder.Services.AddSingleton(new InvitationEmail(builder.Configuration));
 builder.Services.AddSingleton<RoomPresence>();
 builder.Services.AddHostedService<GameRetention>();
@@ -65,7 +67,8 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 await Task.WhenAll(gamesTable.CreateIfNotExistsAsync(), quizzesTable.CreateIfNotExistsAsync(),
-    quizSharesTable.CreateIfNotExistsAsync(), feedbackTable.CreateIfNotExistsAsync(), hostsTable.CreateIfNotExistsAsync());
+    quizSharesTable.CreateIfNotExistsAsync(), feedbackTable.CreateIfNotExistsAsync(), hostsTable.CreateIfNotExistsAsync(),
+    settingsTable.CreateIfNotExistsAsync());
 app.UseExceptionHandler();
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -100,6 +103,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 }).RequireRateLimiting("readiness");
 app.MapHub<GameHub>("/live");
 HostEndpoints.Map(app);
+app.MapGet("/api/appearance", async (AppearanceStore store, CancellationToken ct) => Results.Ok(await store.Read(ct)));
 
 app.MapPost("/api/rooms", async (CreateRequest request, HttpContext context, GameStore store, HostAccess access, CancellationToken ct) =>
 {

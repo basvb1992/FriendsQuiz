@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <script>
+      (() => {
+        const param = new URLSearchParams(window.location.search).get("scoutTheme");
+        const theme =
+          param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="same-origin" />
+    <meta name="description" content="Jullie vrienden zijn de antwoorden. Ontdek Friends Quiz: persoonlijke quizzen, stemmen op je telefoon, een live scorebord en samen terugkijken. Zonder app voor deelnemers." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Friends Quiz — Maak van jullie avond een verhaal" />
+    <meta property="og:description" content="Een persoonlijke quizavond met je vrienden. Speel op je telefoon, onthul de uitslag en beleef alle antwoorden opnieuw." />
+    <meta property="og:locale" content="nl_NL" />
+    <link rel="icon" href="/app-icon.svg" type="image/svg+xml" />
+    <title>Friends Quiz — Maak van jullie avond een verhaal</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/promotion-main.tsx"></script>
+  </body>
+</html>

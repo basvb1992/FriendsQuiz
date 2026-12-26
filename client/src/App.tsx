@@ -8,6 +8,7 @@ import { TvApproval, TvCheck, TvSetup } from './TvSetup';
 import { EveningOverview, TeamScores, highlightLabel } from './EveningOverview';
 import { AnswerHistory } from './AnswerHistory';
 import { ProfilePhoto } from './ProfilePhoto';
+import { Promotion } from './promotion';
 
 const paths = (code: string) => new URL(`/?room=${encodeURIComponent(code)}`, location.origin).href;
 const tokenKey = (role: Role, code: string) => `friendsquiz:${role}:${code}`;
@@ -41,94 +42,15 @@ export function App() {
   if (host) return <Room role="host" code={host.toUpperCase()} />;
   if (room && localStorage.getItem(tokenKey('player', room))) return <Room role="player" code={room} />;
   if (route.get('join') === '1' || room) return <StartForm mode="player" code={room} />;
-  if (route.size === 0) return <Home />;
+  if (route.size === 0) return <Promotion />;
   return <StartForm mode="player" code={room} />;
-}
-
-function Home() {
-  return <Shell>
-    <div className="home">
-      <section className="home-hero">
-        <div>
-          <p className="eyebrow">{tr('Een avond om nooit te vergeten', 'Make tonight unforgettable')}</p>
-          <h1>{tr('Jullie vrienden. Jullie quiz.', 'Your friends. Your quiz.')}<span className="gold-title"> {tr('Eén onvergetelijke avond.', 'One unforgettable night.')}</span></h1>
-          <p className="lead">{tr('Maak van je vrienden de antwoorden en ontdek wie de groep het beste kent. Voor een spelletjesavond, verjaardag of een sprankelende jaarwisseling.',
-            'Make your friends the answers and discover who knows the group best. For a game night, birthday, or sparkling New Year’s Eve.')}</p>
-          <div className="actions">
-            <a className="button primary" href="/?join=1">{tr('Ik doe mee', 'Join a game')}</a>
-            <a className="button" href="/?host=dashboard">{tr('Quizmaster worden', 'I’m the quizmaster')}</a>
-          </div>
-          <p className="muted home-note">{tr('Spelers doen mee zonder account of app. Voor een eigen quiz heb je een quizmasteruitnodiging nodig.',
-            'Players join without an account or app. You need a quizmaster invitation to create your own quiz.')}</p>
-        </div>
-        <div className="home-stage" aria-label={tr('Voorbeeld van een Friends Quiz-vraag', 'Friends Quiz question preview')}>
-          <div className="stage-sparkle sparkle-one">✦</div><div className="stage-sparkle sparkle-two">✧</div>
-          <div className="mock-tv">
-            <div className="mock-top"><span>FRIENDS QUIZ</span><span>00:24</span></div>
-            <p>{tr('Wie staat om middernacht als eerste op de dansvloer?', 'Who hits the dance floor first at midnight?')}</p>
-            <div className="mock-answer">✨ Sophie</div><div className="mock-answer">🥂 Bas</div><div className="mock-answer">🪩 Iedereen!</div>
-            <div className="mock-live">{tr('8 vrienden spelen mee', '8 friends are playing')}</div>
-          </div>
-        </div>
-      </section>
-      <section className="home-intro">
-        <p className="eyebrow">{tr('Zo werkt het', 'How it works')}</p>
-        <h2>{tr('Van eerste vraag tot laatste confetti', 'From first question to final confetti')}</h2>
-        <div className="home-steps">
-          <article><span>01</span><h3>{tr('Maak jouw quiz', 'Create your quiz')}</h3><p>{tr('Een uitgenodigde quizmaster kiest vragen, rondes en spelregels. Werk samen met andere quizmasters.',
-            'An invited quizmaster chooses questions, rounds, and rules. Collaborate with other quizmasters.')}</p>
-            <a className="text-link" href="/?host=dashboard&invite=1">{tr('Quizmaster uitnodigen', 'Invite a quizmaster')}</a></article>
-          <article><span>02</span><h3>{tr('Iedereen doet mee', 'Everyone joins in')}</h3><p>{tr('Deel een code of QR. Vrienden stemmen eenvoudig op hun eigen telefoon.',
-            'Share a code or QR. Friends vote easily from their own phones.')}</p></article>
-          <article><span>03</span><h3>{tr('Showtime!', 'Showtime!')}</h3><p>{tr('Toon vragen, onthullingen en het scorebord op een tv. De quizmaster houdt de regie.',
-            'Show questions, reveals, and the leaderboard on a TV. The quizmaster runs the show.')}</p>
-            <a className="text-link" href="/?tv=check">{tr('Test je tv', 'Test your TV')}</a></article>
-        </div>
-      </section>
-      <section className="home-tour">
-        <div className="tour-copy"><p className="eyebrow">{tr('Alles voor de perfecte quizavond', 'Everything for quiz night')}</p>
-          <h2>{tr('Jouw quiz. Jouw regels. Jullie verhalen.', 'Your quiz. Your rules. Your stories.')}</h2>
-          <p className="lead">{tr('Bewaar quizzen voor later, voeg vragen toe wanneer je wilt en bekijk na afloop de resultaten. Je kunt ook ideeën en verbeteringen rechtstreeks doorgeven.',
-            'Save quizzes for later, add questions whenever you like, and review results afterwards. You can also send ideas and improvements straight to the team.')}</p>
-          <a className="text-link" href="/?host=dashboard">{tr('Ontdek de quizmasterbibliotheek', 'Explore the quizmaster library')}</a>
-        </div>
-        <div className="tour-preview">
-          <div className="preview-window"><div className="preview-bar"><i></i><i></i><i></i><b>{tr('Jouw quizbibliotheek', 'Your quiz library')}</b></div>
-            <div className="preview-content"><strong>🥂 {tr('Glitter & Glamour NYE', 'Glitter & Glamour NYE')}</strong><span>{tr('4 rondes · 20 vragen', '4 rounds · 20 questions')}</span>
-              <div className="preview-progress"><i></i></div><strong>✨ {tr('Vrienden & herinneringen', 'Friends & memories')}</strong><span>{tr('Samen samengesteld', 'Co-created together')}</span></div>
-          </div>
-        </div>
-      </section>
-      <section className="home-faq" aria-labelledby="home-faq-title">
-        <p className="eyebrow">{tr('Goed om te weten', 'Good to know')}</p>
-        <h2 id="home-faq-title">{tr('Klaar voor jullie quizavond?', 'Ready for your quiz night?')}</h2>
-        <details><summary>{tr('Hoe doe ik mee?', 'How do I join?')}</summary>
-          <p>{tr('Scan de QR-code of vul de kamercode in. Kies een naam en avatar; een account of e-mailadres is niet nodig.',
-            'Scan the QR code or enter the room code. Choose a name and avatar; no account or email address is needed.')}</p></details>
-        <details><summary>{tr('Hoe maak ik zelf een quiz?', 'How do I create my own quiz?')}</summary>
-          <p>{tr('Je hebt een uitnodiging van de beheerder nodig voor een quizmasteraccount. Met dat account kun je quizzen maken en spelen.',
-            'You need an invitation from the administrator for a quizmaster account. You can then create and host quizzes.')}</p></details>
-        <details><summary>{tr('Hoe verdien ik punten?', 'How do I score points?')}</summary>
-          <p>{tr('Bij een meerderheidsvraag scoor je als je een van de populairste antwoorden kiest, ook bij een gelijke stand. Kennisvragen en volgordevragen hebben hun eigen juiste antwoord.',
-            'In a majority question, you score by choosing one of the most popular answers, including a tie. Trivia and ranking questions have their own correct answers.')}</p></details>
-        <details><summary>{tr('Hebben we een tv nodig?', 'Do we need a TV?')}</summary>
-          <p>{tr('Nee. Een tv of projector maakt de uitslag voor iedereen zichtbaar, maar spelers en quizmaster kunnen ook op hun eigen apparaten spelen.',
-            'No. A TV or projector lets everyone see the results together, but players and the quizmaster can also use their own devices.')}</p></details>
-        <details><summary>{tr('Zijn mijn antwoorden privé?', 'Are my answers private?')}</summary>
-          <p>{tr('De quizmaster kiest of stemmen anoniem zijn. Bij anoniem stemmen worden individuele stemmen niet getoond; spelersnamen zijn wel zichtbaar in de kamer.',
-            'The quizmaster chooses whether votes are anonymous. Anonymous individual votes are not shown; player names are visible in the room.')}</p></details>
-      </section>
-      <section className="home-final"><h2>{tr('Klaar om de avond te laten schitteren?', 'Ready to make tonight shine?')}</h2>
-        <a className="button primary" href="/?join=1">{tr('Meedoen met een quiz', 'Join a quiz')}</a>
-      </section>
-    </div>
-  </Shell>;
 }
 
 function Shell({ children, screen = false, theme = 'party' }: { children: ReactNode; screen?: boolean; theme?: Game['theme'] }) {
   return <main className={screen ? 'shell screen' : 'shell'} data-theme={theme}>
     <header className="brand">
       <a href="/" aria-label={tr('Friends Quiz startpagina', 'Friends Quiz home')}>FRIENDS<span>QUIZ</span></a>
+      {!screen && <a className="brand-guide" href="/#deelnemers">{tr('Uitleg voor deelnemers', 'Player guide')}</a>}
       <button className="locale-toggle" type="button" onClick={switchLanguage}
         aria-label={tr('Switch to English', 'Naar Nederlands')}>{english ? 'NL' : 'EN'}</button>
     </header>

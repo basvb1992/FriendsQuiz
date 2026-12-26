@@ -1,11 +1,22 @@
 <!doctype html>
 <html lang="nl">
   <head>
+    <script>
+      (() => {
+        const param = new URLSearchParams(window.location.search).get("scoutTheme");
+        const theme =
+          param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      })();
+    </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="same-origin" />
     <meta name="theme-color" content="#141023" />
-    <meta name="description" content="Friends Quiz: maak een persoonlijke quiz voor vrienden, speel op je telefoon en ontdek wat de groep kiest." />
+    <meta name="description" content="Wie kent jullie écht? Maak een persoonlijke Friends Quiz, speel op je telefoon en ontdek wat de groep kiest. Uitleg en demo’s voor deelnemers en quizmasters." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Friends Quiz — Wie kent jullie écht?" />
+    <meta property="og:description" content="Een quiz over jullie. Speel op je telefoon, onthul de uitslag en kijk samen alle antwoorden terug." />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/app-icon.svg" type="image/svg+xml" />
     <title>Friends Quiz</title>

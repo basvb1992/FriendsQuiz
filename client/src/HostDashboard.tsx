@@ -8,6 +8,7 @@ import { AnswerHistory } from './AnswerHistory';
 import { MemoryPhoto } from './MemoryPhoto';
 import { EveningOverview, TeamScores } from './EveningOverview';
 import { sampleQuiz } from './sample';
+import { AppearanceEditor } from './Appearance';
 
 const hostNamePattern = '[A-Za-z0-9_\\-]{3,32}';
 const hostNameHint = tr('Gebruik 3 tot 32 letters (A-Z), cijfers, streepjes of underscores. Geen e-mailadres.',
@@ -331,6 +332,7 @@ export function HostDashboard() {
         setQuiz={quiz => setEditing(current => current ? { ...current, quiz } : null)} save={save}
         close={() => { if (mayLeave()) openEditor(null); }} busy={busy}
         conflict={editConflict ? { reload: reloadQuiz, copy: saveDraftCopy } : undefined} />}
+      {auth.administrator && <AppearanceEditor />}
       {auth.administrator && <section className="panel mt-5" id="quizmasters">
         <h2>{tr('Quizmasters beheren', 'Manage quizmasters')}</h2>
         <button className="button mt-3" disabled={busy} onClick={() => void act(loadAccounts)}>

@@ -1,8 +1,24 @@
 # Friends Quiz
 
-A mobile-first party game where friends decide the winning answer. The festive public home introduces the game for friends' gatherings throughout the year; prepare quizzes in the host library, invite players by QR code, and optionally open the synchronized TV screen. A quizmaster account requires an administrator's invitation; players do not need an account.
+A mobile-first party game where friends decide the winning answer. The public home introduces the game for friends' gatherings throughout the year; prepare quizzes in the host library, invite players by QR code, and optionally open the synchronized TV screen. A quizmaster account requires an administrator's invitation; players do not need an account.
 
 On the hosted HTTPS site, use your browser's **Install app** or **Add to Home Screen** menu where supported. The shortcut opens the Friends Quiz home page, not a private room. Installation is optional and a connection is still required to play.
+
+## Share the promotional website
+
+The root `/` is the mobile-first promotional onepager; `/ontdek/` serves the same content as a second Vite entry on the existing App Service. Share the root link before a quiz night: it includes the player checklist, rules, question types, invitation-only hosting, TV setup, reconnect guidance, privacy/retention explanation and two real app demo videos with text descriptions. It supports Dutch/English and saved light or night appearance presets, does not autoplay videos or add tracking, and provides native sharing with a clipboard fallback and explicit error messages.
+
+**Inloggen** links to the existing same-origin quizmaster login, not a new identity system. **Meedoen** opens the existing room-code form; sharing the guide does not share a room credential. The recordings use local, fictional demo participants, not production data. The app and promotional page share browser storage only for the existing language preference and normal app sign-in.
+
+## Customize the appearance
+
+Administrators can open **Huisstijl aanpassen** in the quiz library. Choose a preset or set background, panel, text, secondary text, accent, accent-text and border colors; select Segoe UI, Georgia or Trebuchet MS, corners from 0 to 24 pixels and comfortable or compact spacing. The scoped preview does not change visitors' pages. **Huisstijl opslaan** persists the global settings in the `FriendsQuizSettings` Azure Table and applies them to newly opened introductory, player, host and TV pages. Existing open pages do not receive a live appearance update. Quiz-specific neon, classic and high-contrast themes preserve their own readable colors.
+
+Only administrators can write `/api/host/appearance`; same-origin checks and the current `If-Match` version are required. `/api/appearance` is public and not cached. A concurrent change requires refreshing before saving again. Invalid fonts/colors and insufficient contrast are rejected by the server: text requires at least 4.5:1, and the accent against the background and panels at least 3:1. **Standaard herstellen** prepares a reset that still requires saving. Arbitrary CSS, scripts and externally loaded fonts are not supported.
+
+The design research used the public documentation of [Impeccable](https://github.com/pbakaus/impeccable), [Taste](https://github.com/Leonxlnx/taste-skill), [React Bits](https://github.com/DavidHDev/react-bits), [Magic UI](https://github.com/magicuidesign/magicui) and [Awesome Design MD](https://github.com/VoltAgent/awesome-design-md) for layout, typography and restraint. No third-party components or additional runtime dependencies were copied into this release.
+
+No additional Azure website or custom domain is required. The domain availability check found `friendsquiz.nl`, `playfriendsquiz.com` and `speelfriendsquiz.nl` available, but availability can change. Azure's public domain price was EUR 10.9293/year before DNS and tax, exceeding the approved under-EUR-10 budget; no domain was purchased or bound.
 
 ## Play locally
 
@@ -37,7 +53,7 @@ To try separate phones on a trusted local network, run `npm run dev -- --host 0.
 
 ## Invite a quizmaster
 
-The configured Microsoft administrator can follow **Quizmaster uitnodigen** on the home page to **Quizmasters beheren** in the quiz library, then create an account name and a one-time invitation code. If Azure Email is configured, **Verstuur uitnodiging** sends the code and instructions to one recipient; creating or resetting an account never sends email automatically. Azure's send confirmation does not guarantee inbox delivery. Friends Quiz does not store the recipient address. **Open uitnodigingsmail** opens a draft in your email app, and **Kopieer uitnodiging** copies the instructions. Both remain available without Azure Email.
+The configured Microsoft administrator can follow **Inloggen** on the home page to **Quizmasters beheren** in the quiz library, then create an account name and a one-time invitation code. If Azure Email is configured, **Verstuur uitnodiging** sends the code and instructions to one recipient; creating or resetting an account never sends email automatically. Azure's send confirmation does not guarantee inbox delivery. Friends Quiz does not store the recipient address. **Open uitnodigingsmail** opens a draft in your email app, and **Kopieer uitnodiging** copies the instructions. Both remain available without Azure Email.
 
 Share the code and account name privately. It expires after seven days; **Nieuwe code** replaces an unused code. The recipient opens the quiz library, selects **Uitnodigingscode gebruiken**, and chooses a password of at least 12 characters. They then sign in using **Aanmelden met quizmasteraccount** and their account name and password. These accounts use a separate app password, not Microsoft sign-in.
 
@@ -63,7 +79,7 @@ Live deployment deliberately uses one App Service instance. Add an appropriate S
 
 ## Rehearse and recover a quiz night
 
-The automated ten-profile rehearsal (`npm test -- --grep "ten independent players"`) checks all 50 individual question awards and cumulative scores across majority, trivia, moderated open answers, ranking and a double-points finale. It also covers a profile photo, anonymous history and the full answer recap. A matching rehearsal against the current production version verified the same 71-point total; the new photo and recap features remain local until deployed. Browser profiles do not replace physical-device and event-network testing.
+The automated ten-profile rehearsal (`npm test -- --grep "ten independent players"`) checks all 50 individual question awards and cumulative scores across majority, trivia, moderated open answers, ranking and a double-points finale. It also covers a profile photo, anonymous history and the full answer recap. A matching production rehearsal verified the same 71-point total; profile photos and answer recaps are available in the deployed game. Browser profiles do not replace physical-device and event-network testing.
 
 1. On the network you will use at the event, sign in as the quizmaster, make a practice copy of the quiz, and publish it. Connect the TV, then use two phones to scan the player QR code. Play one question through voting, reveal, and the scoreboard. On one phone, reopen the same room in the same browser and verify the original player and score return. Try any external audio or video on the devices that will actually play it.
 2. If the host browser disconnects, first reopen the same session in that browser. If the host has to switch devices, sign in as the session owner and choose **Spelgeschiedenis → Open sessie**. This keeps the room, players, and scores, but replaces the old host and TV access links. Pair the TV again and let players reuse their existing room links.

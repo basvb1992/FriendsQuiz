@@ -21,6 +21,12 @@ internal static class HostEndpoints
             administrator = access.GetAdministrator(http) is not null,
             invitationEmail = email.Enabled && access.GetAdministrator(http) is not null,
         }));
+        host.MapPut("/appearance", async (Appearance settings, HttpContext http, HostAccess access,
+            AppearanceStore store, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            return Results.Ok(await store.Save(settings, http.Request.Headers.IfMatch, ct));
+        }).RequireRateLimiting("hostmanage");
         host.MapPost("/login", async (LoginRequest request, HttpContext http, HostAccess access) =>
         {
             await access.Login(http, request.Key);

@@ -1,3 +1,5 @@
+import type { Appearance, SavedAppearance } from './Appearance';
+
 export type Phase = 'Lobby' | 'QuestionActive' | 'Paused' | 'VotingClosed' | 'ResultsRevealed' |
   'RoundIntroduction' | 'QuestionReady' | 'Leaderboard' | 'GameFinished' | 'Highlights' | 'CollectingAnswers' | 'ReviewingAnswers';
 export type Control = 'start' | 'pause' | 'resume' | 'close' | 'reveal' | 'open' | 'next' |
@@ -187,6 +189,10 @@ async function hostJson<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELET
 }
 
 export const hostApi = {
+  appearance: async (signal?: AbortSignal): Promise<SavedAppearance> =>
+    (await request('/appearance', 'GET', undefined, undefined, signal)).json(),
+  saveAppearance: (settings: Appearance, version: string) =>
+    hostJson<SavedAppearance>('/appearance', 'PUT', settings, version),
   auth: () => hostJson<{ authenticated: boolean; development: boolean; administrator: boolean; invitationEmail: boolean }>('/auth'),
   login: async (key: string) => { await request('/host/login', 'POST', undefined, { key }); },
   logout: async () => { await request('/host/logout', 'POST'); },

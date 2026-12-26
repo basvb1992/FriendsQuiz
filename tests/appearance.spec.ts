@@ -1,0 +1,132 @@
+import { expect, test } from '@playwright/test';
+import type { SavedAppearance } from '../client/src/Appearance';
+
+const csrf = { 'X-FriendsQuiz-Request': '1' };
+
+test('global appearance is admin-only, contrast-checked, versioned and persisted across public and player pages', async ({ page, request, playwright, baseURL }) => {
+  const anonymous = await playwright.request.newContext({ baseURL });
+  let original: SavedAppearance | null = null;
+  let changed = false;
+  try {
+    const current: SavedAppearance = await (await anonymous.get('/api/appearance')).json();
+    original = current;
+    expect((await anonymous.put('/api/host/appearance', { headers: { ...csrf, 'If-Match': current.version }, data: current.settings })).status()).toBe(403);
+    expect((await request.post('/api/host/login', { headers: csrf, data: { key: process.env.FRIENDSQUIZ_E2E_HOST_KEY } })).status()).toBe(204);
+    expect((await request.put('/api/host/appearance', { headers: { 'If-Match': current.version }, data: current.settings })).status()).toBe(403);
+    for (const settings of [
+      { ...current.settings, accent: 'red;display:none' },
+      { ...current.settings, border: '# ffff ' },
+      { ...current.settings, text: current.settings.surface },
+      { ...current.settings, muted: '#eeeeee' },
+      { ...current.settings, font: 'url(https://example.test/track)' },
+      { ...current.settings, radius: 100 },
+    ]) expect((await request.put('/api/host/appearance', { headers: { ...csrf, 'If-Match': current.version }, data: settings })).status()).toBe(400);
+    expect((await request.put('/api/host/appearance', { headers: { ...csrf, 'If-Match': '*' }, data: current.settings })).status()).toBe(400);
+    const next = { ...current.settings, accent: '#8c183b', radius: 4, density: 'compact' as const };
+    const saved = await request.put('/api/host/appearance', { headers: { ...csrf, 'If-Match': current.version }, data: next });
+    expect(saved.status()).toBe(200);
+    changed = true;
+    const updated: SavedAppearance = await saved.json();
+    expect(updated.settings).toEqual(next);
+    expect(await (await anonymous.get('/api/appearance')).json()).toEqual(updated);
+    expect((await request.put('/api/host/appearance', { headers: { ...csrf, 'If-Match': current.version }, data: current.settings })).status()).toBe(409);
+    for (const path of ['/', '/ontdek/', '/?join=1', '/?tv=check']) {
+      await page.goto(path);
+      await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--cp-accent'))).toBe(next.accent);
+    }
+    expect((await anonymous.get('/api/appearance')).headers()['cache-control']).toContain('no-store');
+  } finally {
+    try {
+      if (changed && original) {
+        const latest: SavedAppearance = await (await anonymous.get('/api/appearance')).json();
+        expect((await request.put('/api/host/appearance', { headers: { ...csrf, 'If-Match': latest.version }, data: original.settings })).status()).toBe(200);
+      }
+    } finally { await anonymous.dispose(); }
+  }
+});
+
+test('administrator can preview, save and restore appearance without publishing drafts', async ({ page }) => {
+  await page.goto('/?host=dashboard');
+  await page.getByLabel('Quizmastersleutel').fill(process.env.FRIENDSQUIZ_E2E_HOST_KEY!);
+  await page.getByRole('button', { name: 'Aanmelden', exact: true }).click();
+  await page.getByText('Huisstijl aanpassen', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Huisstijl vernieuwen' })).toBeEnabled();
+  const original = await page.evaluate(() => document.documentElement.style.getPropertyValue('--app-radius'));
+  await page.getByLabel('Afronding (px)').fill('6');
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--app-radius'))).toBe(original);
+  await expect(page.getByLabel('Huisstijlvoorbeeld')).toHaveCSS('border-radius', '6px');
+  await page.getByRole('button', { name: 'Huisstijl opslaan' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Huisstijl opgeslagen' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--app-radius'))).toBe('6px');
+  await page.getByLabel('Start met een stijl').selectOption('night');
+  await page.getByRole('button', { name: 'Huisstijl opslaan' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Huisstijl opgeslagen' })).toBeVisible();
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(36, 36, 36)');
+  await page.getByRole('button', { name: 'Standaard herstellen' }).click();
+  await page.getByRole('button', { name: 'Huisstijl opslaan' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Huisstijl opgeslagen' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--app-radius'))).toBe('10px');
+});
+
+test('quiz themes retain readable outer screens with a light global appearance', async ({ page, request }) => {
+  expect((await request.post('/api/host/login', { headers: csrf, data: { key: process.env.FRIENDSQUIZ_E2E_HOST_KEY } })).status()).toBe(204);
+  for (const [theme, background, text] of [
+    ['neon', 'rgb(20, 26, 50)', 'rgb(247, 243, 255)'],
+    ['classic', 'rgb(32, 26, 33)', 'rgb(247, 243, 255)'],
+    ['contrast', 'rgb(0, 0, 0)', 'rgb(255, 255, 255)'],
+  ]) {
+    const created = await request.post('/api/host/quizzes', { headers: csrf, data: {
+      title: 'Theme rehearsal', draft: false, theme, anonymous: true, hostVotes: false, doubleFinale: false,
+      rounds: [{ name: 'Friends', description: '', multiplier: 1, questions: [
+        { text: 'Who knows us best?', seconds: 60, doublePoints: false, unanimityBonus: false, answers: [], excludedNames: [] },
+      ] }],
+    } });
+    expect(created.status()).toBe(200);
+    const { id } = await created.json();
+    try {
+      const session = await request.post(`/api/host/quizzes/${id}/play`, { headers: csrf });
+      expect(session.status()).toBe(200);
+      const room = await session.json();
+      await page.goto(`/?screen=${room.code}#${room.screenToken}`);
+      await expect(page.locator('main')).toHaveAttribute('data-theme', theme);
+      await expect(page.locator('body')).toHaveCSS('background-color', background);
+      await expect(page.locator('main')).toHaveCSS('color', text);
+      await expect(page.getByRole('heading', { name: 'De lobby', exact: true })).toBeVisible();
+    } finally {
+      expect((await request.delete(`/api/host/quizzes/${id}`, { headers: csrf })).status()).toBe(204);
+    }
+  }
+  await page.goto('/');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 244, 239)');
+});
+
+test('mobile onepager links to real login, shares no room credentials and plays its demonstrations', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('/ontdek/');
+  await expect(page.getByRole('heading', { name: 'Wie kent jullie écht?' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByText('Wie kan mijn naam, foto en antwoorden zien?', { exact: true }).click();
+  await expect(page.getByText('In een anonieme quiz worden stemmen niet aan spelers gekoppeld in de recap.', { exact: false })).toBeVisible();
+  await page.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }));
+  await page.getByRole('button', { name: 'Deel de deelnemersgids' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Link gekopieerd' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL('/', page.url()).href);
+  await page.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async () => { throw new Error('Denied'); } }));
+  await page.getByRole('button', { name: 'Deel de deelnemersgids' }).click();
+  await expect(page.getByRole('alert')).toContainText('Delen is niet gelukt.');
+  for (const label of ['Demo: meedoen en stemmen', 'Demo: onthulling en recap']) {
+    const video = page.getByLabel(label, { exact: true });
+    await video.scrollIntoViewIfNeeded();
+    const duration = await video.evaluate(async (element: HTMLVideoElement) => {
+      await element.play();
+      element.pause();
+      return element.duration;
+    });
+    expect(duration).toBeGreaterThan(5);
+    expect(duration).toBeLessThan(60);
+  }
+  await page.getByRole('link', { name: 'Inloggen', exact: false }).first().click();
+  await expect(page).toHaveURL(/\?host=dashboard/);
+  await expect(page.getByRole('heading', { name: 'Quizbibliotheek' })).toBeVisible();
+});

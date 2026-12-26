@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 const backend = process.env.FRIENDSQUIZ_BACKEND ?? 'http://127.0.0.1:5075';
@@ -7,6 +8,14 @@ const backend = process.env.FRIENDSQUIZ_BACKEND ?? 'http://127.0.0.1:5075';
 export default defineConfig({
   root: 'client',
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      input: {
+        app: fileURLToPath(new URL('./client/index.html', import.meta.url)),
+        promotion: fileURLToPath(new URL('./client/ontdek/index.html', import.meta.url)),
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': { target: backend },
