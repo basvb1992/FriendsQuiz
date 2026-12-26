@@ -116,6 +116,8 @@ Keep invitation codes and passwords private. Invitation codes are shown once and
 
 You can still use **Open tv-scherm** or **Kopieer tv-link**, or mirror a computer's browser tab to the TV. Select **Volledig scherm** on supported browsers. Share only the player QR code or room code with players, not the TV link or TV code. The optional **Hoog contrast** quiz theme applies to the host room, players, and presentation. **Geluidseffecten** turns on short cues for voting and reveals on that device only.
 
+**Chromecast, Google TV and Apple TV:** Roundmates has no built-in Chromecast or AirPlay integration yet. A Chromecast or Apple TV has no general web browser, so mirror instead. With Chrome or Edge on a computer, open the TV page (`/?tv=1` or the private display link), then choose the browser menu → **Cast…** → your device → **Sources → Cast tab**. From an iPhone, iPad or Mac, open the TV page, then use Control Center → **Screen Mirroring** → your Apple TV or AirPlay 2 TV. Keep the sending device awake and on the same network, and rehearse it before the event. The [casting research](docs/tv-casting-research.md) explains why AirPlay cannot be integrated from a web page and how a Google Cast receiver could be added.
+
 Live deployment deliberately uses one App Service instance. Add an appropriate SignalR scale-out service and retest before enabling multiple instances. English is available via the language switch; authored quiz text is not automatically translated.
 
 ## Rehearse and recover a quiz night

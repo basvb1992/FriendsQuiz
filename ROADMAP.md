@@ -29,7 +29,8 @@ see [BEOORDELING.md](BEOORDELING.md).
   shows the live game, with a fullscreen option.
 - The TV view is a web page, not a video stream. Pair a TV browser with a short,
   single-use code, open its private display link, or mirror a browser tab.
-  There is no built-in Chromecast/AirPlay integration.
+  There is no built-in Chromecast/AirPlay integration; see the
+  [casting research](docs/tv-casting-research.md) for the options and the plan.
 - The configured administrator can create revocable quizmaster accounts using
   expiring one-time codes. Each invited host chooses an app password and has a
   separate library. A room code grants only player access. Administrators can
@@ -78,8 +79,11 @@ see [BEOORDELING.md](BEOORDELING.md).
 - The TV compatibility check includes a fullscreen corner pattern and a sample
   question at presentation size. Verify both on the actual TV browser, from the
   farthest seat.
-- Consider built-in casting only if direct casting is a real user need. The current
-  app does not stream video and does not implement Chromecast or AirPlay.
+- The app does not stream video and does not implement Chromecast or AirPlay yet.
+  The [casting research](docs/tv-casting-research.md) concludes that a Google Cast
+  Custom Web Receiver is feasible for Chromium senders (one-time US$5 Google
+  registration, a registered test Chromecast), while AirPlay only supports OS
+  screen mirroring. Phase B below sequences the work.
 
 ### 2. Party polish and collaboration
 
@@ -97,6 +101,87 @@ see [BEOORDELING.md](BEOORDELING.md).
   and test a full Azure Tables restore; revisit retention and privacy before
   widening access.
 
+## Phased roadmap
+
+Phases are ordered by risk reduction first, then reach. Sizes are rough:
+**S** = under a day, **M** = a few days, **L** = a week or more. Items marked
+**Owner** need a decision, a purchase, or real people; they are not started
+automatically.
+
+### Phase A — Prove the live game on real hardware
+
+Goal: show that a real quiz night works end to end before adding reach.
+
+| Item | Size | Exit criterion |
+| --- | --- | --- |
+| Rehearse with two real phones, the real TV and the venue Wi-Fi (checklist in the README) | S, **Owner** | One full quiz played; reconnect and TV re-pair succeed. |
+| Three independent pilot quizmasters with groups; define success criteria *before* the pilots (completion rate, setup time, issues found) | L, **Owner** | Written results; top five issues triaged into the backlog. |
+| Per-device TV instructions: Chrome *Cast tab*, AirPlay *Screen Mirroring*, TV browser, HDMI laptop | S | README and in-app help match what pilots can actually do. |
+| Quizmaster onboarding walkthrough for first-time hosts | M | A new host prepares and publishes a quiz unaided in under 15 minutes. |
+
+### Phase B — Cast to the TV (Chromecast first)
+
+Goal: remove the need for a TV browser or an HDMI laptop on Chromecast and
+Google TV. Detailed analysis: [casting research](docs/tv-casting-research.md).
+
+| Item | Size | Exit criterion |
+| --- | --- | --- |
+| B1. Presentation API experiment with a real Chromecast (no registration) | S, **Owner** (needs the device) | Documented yes/no: does an HTTPS page render on the Chromecast? |
+| B2. Decision gate: at least two quizmasters want one-click casting and own a Chromecast/Google TV | — , **Owner** | Owner approves the one-time US$5 Cast developer registration and a team email. |
+| B3. Cast Custom Web Receiver at `/cast-receiver`, receiving only a single-use pairing code over a custom namespace, pairing in memory, rendering the existing read-only TV view | M | Receiver works on a registered test device; no names in logs; burn-in protection. |
+| B4. Cast sender button on the host room, feature-flagged and lazy-loaded, hidden on unsupported browsers | S | Never auto-casts; game works unchanged when the Cast scripts are blocked. |
+| B5. Tests and hardening: fake-Cast Playwright tests, server privacy tests for the pairing path, 90-minute real-device soak, CSP/header review | M | Playwright and server tests green; soak passes on an older Chromecast. |
+| B6. Publish the receiver in the Cast console and release through the protected workflow | S, **Owner** | Version-specific probe passes; casting works on a non-registered device. |
+
+Out of scope unless there is a business case: an AirPlay integration (the web
+platform only allows AirPlay for audio/video elements), a native iOS/tvOS app,
+and an Android TV app with Cast Connect.
+
+### Phase C — Reliable operations
+
+Goal: a bigger event or a second quiz night in parallel does not need heroics.
+
+| Item | Size | Exit criterion |
+| --- | --- | --- |
+| Alerts on availability, error rate and storage health, with an owner | M, **Owner** (budget) | A failure notifies someone within minutes. |
+| Table restore drill in an isolated environment; documented recovery targets and costs | M | A written, rehearsed runbook; no restore tests on production. |
+| Multi-room load test: many rooms, real reconnects, long sessions, shared networks | M | Measured limits and a documented capacity per instance. |
+| SignalR scale-out design (for example Azure SignalR Service) before adding instances | L | Design and test results; the single-instance rule stays until then. |
+| Cost review and retention policy at larger volumes | S, **Owner** | Monthly cost forecast per active room. |
+
+### Phase D — Responsible sharing
+
+Goal: be able to invite strangers, not only friends of friends.
+
+| Item | Size | Exit criterion |
+| --- | --- | --- |
+| Privacy statement, terms, contact and deletion procedure, incident process | M, **Owner** (legal review) | Published and linked from the intro page and join flow. |
+| Policy for user-submitted content (avatars, photos, media links, open answers) with reporting and removal paths | M | Administrator can remove content; policy documented. |
+| Administrator console: moderation queue, request notes, audit export and usage trends | M | Administrator can answer "who ran quizzes, and when" without reading quizzes. |
+| Accessibility audit (keyboard, screen reader, contrast, reduced motion, large text on TV) | M | Findings fixed or tracked; results in the README. |
+
+### Phase E — Measured growth
+
+Goal: grow only with evidence from Phase A.
+
+| Item | Size | Exit criterion |
+| --- | --- | --- |
+| Decide audience, access model and price from pilot results | S, **Owner** | One written strategy; no tracking added without a lawful basis and transparency. |
+| Shareable end-of-night recap (image or page) with opt-in sharing | M | Players can share a recap without exposing individual votes. |
+| Bring-your-own-quiz library: community or curated template packs | L | Templates import cleanly; moderation exists first (Phase D). |
+| More languages beyond Dutch and English | M | Translated UI and templates reviewed by native speakers. |
+
+### Phase F — Game depth
+
+Goal: more reasons to replay, while keeping the simple majority rule central.
+
+| Item | Size | Exit criterion |
+| --- | --- | --- |
+| Mini-game library expansion, seasonal packs, and difficulty tuning from pilot data | M | New games keep the server-controlled attempt and replay rules. |
+| Team play improvements (team names, per-team recaps, tie-break rounds) | M | Verified by the ten-profile rehearsal. |
+| Photo and audio rounds with host-supplied, permission-checked media | M | Playback verified on iOS, Android and TV; no timer coupling. |
+| Optional AI-assisted question drafting for hosts | L, **Owner** | Only if privacy, cost and quality review pass; hosts always review output. |
+
 ## Suggested first releases
 
 | Release | Scope |
@@ -105,3 +190,7 @@ see [BEOORDELING.md](BEOORDELING.md).
 | **R2 — Clear question modes** | Player names, polls, trivia, and moderated open answers. |
 | **R3 — Multiple quizmasters** | Single-use invitations, password reset, and owner-scoped libraries. |
 | **R4 — Party extras** | Ranking and media questions, speed bonus, TV pairing, high contrast, quiz templates, and account deletion/audit history. |
+| **R5 — Real-world rehearsal** | Phase A: real-device rehearsal, three pilots, per-device TV instructions, host onboarding. |
+| **R6 — Chromecast** | Phase B: Presentation API experiment, then, if approved, the Cast receiver, sender button, tests and publication. |
+| **R7 — Trust and scale** | Phases C and D: alerting, restore drill, load test, privacy/terms, content policy, accessibility. |
+| **R8 — Growth and depth** | Phases E and F, guided by pilot results. |
