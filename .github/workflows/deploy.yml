@@ -46,7 +46,8 @@ jobs:
           [[ "$AZURE_WEBAPP_URL" == https://* ]] || { echo "Set AZURE_WEBAPP_URL to the Bicep appUrl output"; exit 1; }
           base="${AZURE_WEBAPP_URL%/}"
           ready=''
-          for attempt in {1..9}; do
+          deadline=$((SECONDS + 180))
+          while (( SECONDS < deadline )); do
             if ready=$(curl --max-time 10 --fail --silent --show-error "$base/health/ready") && [[ "$ready" == Ready ]]; then
               break
             fi
