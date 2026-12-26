@@ -293,7 +293,12 @@ app.MapPost("/api/rooms/{code}/control", async (string code, ControlRequest requ
 });
 
 app.Map("/api/{**path}", () => Results.NotFound());
-if (!hostAccess.Development) app.MapFallbackToFile("index.html");
+if (!hostAccess.Development)
+{
+    // The promo page is its own Vite entry; without this route the generic fallback would serve the app shell for /ontdek/.
+    app.MapFallbackToFile("ontdek/{**path:nonfile}", "ontdek/index.html");
+    app.MapFallbackToFile("index.html");
+}
 await app.RunAsync();
 
 static Task Notify(IHubContext<GameHub> hub, string code) => hub.Clients.Group(code).SendAsync("GameChanged");

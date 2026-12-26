@@ -115,7 +115,7 @@ async function caption(page, text, ms = 2800, where = 'bottom') {
 }
 async function snap(page, name) {
   if (!record && posters[current] === name) {
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(name === 'podium' ? 4500 : 800);
     await page.screenshot({ path: path.join(out, `${current}.jpg`), type: 'jpeg', quality: 72 });
   }
   if (shots) { await mkdir(shots, { recursive: true }); await page.screenshot({ path: path.join(shots, `${String(++shotCount).padStart(2, '0')}-${name}.png`) }); }
@@ -123,6 +123,14 @@ async function snap(page, name) {
 async function withRecording(browser, name, viewport, scenario, setup) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: viewport.width < 600, hasTouch: viewport.width < 600 });
   try {
+    // The local address of the recording environment is not part of the product.
+    await context.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = '.tv-url{visibility:hidden}';
+        document.head.append(style);
+      });
+    });
     const page = await context.newPage();
     if (setup) await setup(context, page);
     expect(await page.evaluate(() => document.visibilityState)).toBe('visible');

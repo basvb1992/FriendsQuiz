@@ -100,14 +100,59 @@ test('quiz themes retain readable outer screens with a light global appearance',
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(251, 243, 228)');
 });
 
+test('promo page is one honest page: own title, landmarks, a single h1, a code field that joins and no horizontal overflow', async ({ page }) => {
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/ontdek/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Wie kent jullie écht?' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no overflow at ${width}px`).toBe(true);
+  }
+  await expect(page).toHaveTitle('Roundmates — Wie kent jullie écht? Quiz op tv en telefoon');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /geen account voor spelers/);
+  await expect(page.getByRole('banner')).toHaveCount(1);
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await expect(page.getByRole('contentinfo')).toHaveCount(1);
+  await expect(page.getByText('Binnenkort', { exact: true })).toBeVisible();
+  await expect(page.locator('.promo-stage-art')).toBeVisible();
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: 'Naar de inhoud' });
+  await expect(skip).toBeFocused();
+  await expect(skip).toHaveCSS('outline-width', '3px');
+  const hero = page.locator('#hero');
+  await hero.getByLabel('Heb je al een kamercode?').fill('abc234');
+  await expect(hero.getByLabel('Heb je al een kamercode?')).toHaveValue('ABC234');
+  await hero.getByRole('button', { name: 'Ik doe mee' }).click();
+  await expect(page).toHaveURL(/\/\?room=ABC234$/);
+  await expect(page.getByRole('heading', { name: 'Schuif aan.' })).toBeVisible();
+  await expect(page.getByLabel('Kamercode')).toHaveValue('ABC234');
+});
+
+test('promo animation is a still picture for people who prefer reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/ontdek/');
+  const lone = page.locator('.promo-loop .is-lone .promo-loop-face');
+  await expect(lone).toHaveCount(1);
+  await expect(lone).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.promo-loop-caption')).toHaveCSS('animation-name', 'none');
+  await expect(page.getByRole('button', { name: 'Pauzeer de animatie' })).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(lone).not.toHaveCSS('animation-name', 'none');
+  const pause = page.getByRole('button', { name: 'Pauzeer de animatie' });
+  await pause.click();
+  await expect(page.getByRole('button', { name: 'Speel de animatie af' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(lone).toHaveCSS('animation-name', 'none');
+});
+
 test('mobile onepager links to real login, shares no room credentials and plays its demonstrations', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto('/ontdek/');
-  await expect(page.getByRole('heading', { name: 'Een quiz over jullie eigen groep' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Wie kent jullie écht?' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByText('Wie kan mijn naam, foto en antwoorden zien?', { exact: true }).click();
-  await expect(page.getByText('In een anonieme quiz worden stemmen niet aan spelers gekoppeld in de recap.', { exact: false })).toBeVisible();
+  await page.getByText('Wie ziet mijn stem?', { exact: true }).click();
+  await expect(page.getByText('Bij anoniem stemmen blijven stemmen anoniem', { exact: false })).toBeVisible();
   await page.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }));
   await page.getByRole('button', { name: 'Deel de deelnemersgids' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Link gekopieerd' })).toBeVisible();
@@ -118,6 +163,7 @@ test('mobile onepager links to real login, shares no room credentials and plays 
   for (const label of ['Demo: meedoen en stemmen', 'Demo: minigames', 'Demo: onthulling en hoogtepunten', 'Demo: antwoordstijlen en onthullingen', 'Demo: een quiz samenstellen', 'Demo: beheerderspagina']) {
     const video = page.getByLabel(label, { exact: true });
     await video.scrollIntoViewIfNeeded();
+    expect(await video.getAttribute('preload')).toBe('none');
     const poster = await video.getAttribute('poster');
     expect(poster).toMatch(/^\/promo\/[a-z-]+\.jpg$/);
     expect((await page.request.get(poster!)).headers()['content-type']).toBe('image/jpeg');
@@ -133,6 +179,7 @@ test('mobile onepager links to real login, shares no room credentials and plays 
   await expect(page.locator('.promo-game-list li')).toHaveCount(10);
   await expect(page.locator('.promo-limits li')).toHaveCount(6);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.evaluate(() => scrollTo(0, 0));
   await page.getByRole('link', { name: 'Inloggen', exact: false }).first().click();
   await expect(page).toHaveURL(/\?host=dashboard/);
   await expect(page.getByRole('heading', { name: 'Quizbibliotheek' })).toBeVisible();
