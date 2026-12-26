@@ -4,7 +4,9 @@ Roundmates is a Dutch-first, browser-based party quiz. This roadmap separates
 implemented features from checks and work still to do.
 
 For the original brief, game/marketing assessment, and prioritized milestones,
-see [BEOORDELING.md](BEOORDELING.md).
+see [BEOORDELING.md](BEOORDELING.md). The agreed visual identity, themes, TV layout
+and phased redesign (waves W1–W4) are in
+[docs/design-direction.md](docs/design-direction.md); none of it is built yet.
 
 ## Available now
 
@@ -188,6 +190,7 @@ Goal: more reasons to replay, while keeping the simple majority rule central.
 | Team play improvements (team names, per-team recaps, tie-break rounds) | M | Verified by the ten-profile rehearsal. |
 | Photo and audio rounds with host-supplied, permission-checked media | M | Playback verified on iOS, Android and TV; no timer coupling. |
 | Optional AI-assisted question drafting for hosts | L, **Owner** | Only if privacy, cost and quality review pass; hosts always review output. |
+| Visual identity redesign, waves W1–W4 ([design direction](docs/design-direction.md)) | L, **Owner** | W1 ships TV stage, tokens, fonts, mark and host cockpit; each wave passes the doc's accessibility and Playwright criteria. |
 
 ## Suggested first releases
 
