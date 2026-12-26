@@ -1,4 +1,4 @@
-import { type DragEvent, type FormEvent, useEffect, useState } from 'react';
+import { type DragEvent, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ApiError, enterHostRoom, errorMessage, hostApi, type Quiz, type QuizQuestion, type QuizRound, type SavedQuiz,
   type Session, type SessionDetail, type Theme, type QuestionMode,
   type FeedbackItem, type QuizCollaborator, type MiniGameDefinition } from './api';
@@ -10,10 +10,13 @@ import { QuestionPresentation, QuizPresentation } from './PresentationEditor';
 import { EveningOverview, TeamScores } from './EveningOverview';
 import { sampleQuiz } from './sample';
 import { hostNameHint, hostNamePattern } from './hostNames';
+import './library.css';
 
+const formatWhen = (iso: string) => new Date(iso).toLocaleString(english ? 'en-GB' : 'nl-NL',
+  { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const blankQuestion = (): QuizQuestion => ({ text: '', seconds: 30, doublePoints: false, unanimityBonus: false, answers: [], excludedNames: [] });
 const blankRound = (): QuizRound => ({ name: '', description: '', multiplier: 1, questions: [blankQuestion()] });
-const blankQuiz = (): Quiz => ({ title: '', theme: 'party', draft: true, anonymous: true, hostVotes: false, doubleFinale: false, rounds: [blankRound()] });
+const blankQuiz = (): Quiz => ({ title: '', theme: 'party', draft: true, anonymous: false, hostVotes: false, doubleFinale: false, rounds: [blankRound()] });
 const questionModes = {
   majority: tr('Wie van jullie? (spelersnamen)', 'Who among you? (player names)'),
   poll: tr('Meerderheidspeiling (eigen antwoorden)', 'Majority poll (custom answers)'),
@@ -48,6 +51,8 @@ export function HostDashboard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const templateChooser = useRef<HTMLDetailsElement>(null);
   const dirty = editing !== null && editing.quiz !== initialQuiz;
   const inviting = new URLSearchParams(location.search).get('invite') === '1';
   const activating = new URLSearchParams(location.search).get('activate') === '1';
@@ -89,7 +94,16 @@ export function HostDashboard() {
       setSessions(played);
       setFeedback(submissions);
       setMiniGames(games);
-    }
+      setLoaded(true);
+    } else setLoaded(false);
+  }
+
+  function showTemplates() {
+    const chooser = templateChooser.current;
+    if (!chooser) return;
+    chooser.open = true;
+    chooser.scrollIntoView({ block: 'nearest' });
+    chooser.querySelector('summary')?.focus();
   }
 
   useEffect(() => { void load().catch(reason => setError(errorMessage(reason))); }, []);
@@ -255,7 +269,7 @@ export function HostDashboard() {
         </form>
       </details>
       {auth.requestsOpen !== false && <details className="mt-4" open={requesting || undefined}>
-        <summary>{tr('Quizmaster worden? Vraag toegang aan', 'Want to host quizzes? Request access')}</summary>
+        <summary>{tr('Ik wil een avond organiseren', 'I want to host a quiz night')}</summary>
         <p className="muted mt-3">{tr('Kies een naam en wachtwoord en vertel kort waarom je quizzen wilt organiseren. De beheerder beslist; je krijgt geen e-mail, probeer later gewoon aan te melden.',
           'Choose a name and password and briefly say why you want to host quizzes. The administrator decides; you will not get an email, just try signing in later.')}</p>
         <form className="grid gap-4 mt-4" onSubmit={requestAccess}>
@@ -302,7 +316,12 @@ export function HostDashboard() {
             </button>
             : <a className="button" href="/.auth/logout?post_logout_redirect_uri=%2F">{tr('Afmelden', 'Sign out')}</a>}
         </div>
-        <details className="mt-4"><summary>{tr('Kies een quizsjabloon', 'Choose a quiz template')}</summary>
+        {loaded && quizzes.length === 0 && <div className="empty-state">
+          <h2>{tr('Nog geen avonden gespeeld.', 'No evenings played yet.')}</h2>
+          <p className="muted">{tr('Je eerste staat in één klik klaar.', 'Your first one is ready in one click.')}</p>
+          <button className="button primary" disabled={busy} onClick={showTemplates}>{tr('Kies een sjabloon', 'Choose a template')}</button>
+        </div>}
+        <details className="mt-4" ref={templateChooser}><summary>{tr('Kies een quizsjabloon', 'Choose a quiz template')}</summary>
           <p className="muted mt-3">{tr('Nederlandstalige quizzen die je kunt aanpassen voordat je ze opslaat.',
             'Dutch-language quizzes you can customize before saving.')}</p>
           <ul className="library-list">{quizTemplates.map(({ create, description, descriptionEn }) => {
@@ -329,7 +348,6 @@ export function HostDashboard() {
             }} />
           </label>
         </details>
-        {quizzes.length === 0 && <p className="muted mt-4">{tr('Er zijn nog geen opgeslagen quizzen.', 'No quizzes saved yet.')}</p>}
         <ul className="library-list">{quizzes.map(({ id, quiz, sharedWithMe }) => <li key={id}>
           <div className="min-w-0">
             <h2>{quiz.title}</h2>
@@ -361,9 +379,42 @@ export function HostDashboard() {
         setQuiz={quiz => setEditing(current => current ? { ...current, quiz } : null)} save={save}
         close={() => { if (mayLeave()) openEditor(null); }} busy={busy}
         conflict={editConflict ? { reload: reloadQuiz, copy: saveDraftCopy } : undefined} />}
-      <section className="panel mt-5" id="feedback">
-        <h2>{tr('Feedback & ideeën', 'Feedback & ideas')}</h2>
-        <p className="muted">{tr('Deel een idee, probleem of wens. Je feedback blijft bewaard en kan worden opgevolgd in de backlog.',
+      {(sessions.length > 0 || quizzes.length > 0) && <section className="panel mt-5">
+        <h2>{tr('Spelgeschiedenis', 'Game history')}</h2>
+        {sessions.length === 0 && <p className="muted mt-4">{tr('Nog geen avonden gespeeld. Druk bij een quiz op Spelen.', 'No evenings played yet. Press Play on a quiz.')}</p>}
+        <ul className="library-list">{sessions.map(session => <li key={session.code}>
+          <div><h3 className="font-bold">{session.title}</h3>
+            <p className="muted">{session.code} · <time dateTime={session.createdUtc}>{formatWhen(session.createdUtc)}</time> · {session.playerCount} {tr('spelers', 'players')}</p></div>
+          <div className="actions">
+            {session.finishedUtc
+              ? <a className="button" href={`/api/host/sessions/${session.code}/csv`}>{tr('Exporteer CSV', 'Export CSV')}</a>
+              : <button className="button" disabled={busy} onClick={() => void act(async () => {
+                if (localStorage.getItem(`friendsquiz:host:${session.code}`)) location.assign(`/?host=${session.code}`);
+                else enterHostRoom(await hostApi.resume(session.code));
+              })}>{tr('Open sessie', 'Open session')}</button>}
+            <button className="button" disabled={busy} onClick={() => void act(async () => setDetail(await hostApi.session(session.code)))}>
+              {tr('Bekijk resultaten', 'View results')}
+            </button>
+            <RowMenu label={tr(`Meer acties voor ${session.title}`, `More actions for ${session.title}`)}>
+              <button className="button" disabled={busy} onClick={() => {
+                if (!window.confirm(tr('Deze sessie en alle spelersgegevens verwijderen?', 'Delete this session and its player data?'))) return;
+                void act(async () => { await hostApi.deleteSession(session.code); setDetail(null); await load(); });
+              }}>{tr('Verwijder sessie', 'Delete session')}</button>
+            </RowMenu>
+          </div>
+        </li>)}</ul>
+        {detail && <div className="mt-5">
+          <h3 className="text-xl font-bold">{detail.title}</h3>
+          <ol className="leaderboard">{detail.leaderboard.map(row => <li key={row.playerId}><span>{row.rank}</span><span>{row.name}</span><strong>{row.score} pt</strong></li>)}</ol>
+          <TeamScores rows={detail.teamLeaderboard} />
+          {detail.evening && <EveningOverview stats={detail.evening} highlights={detail.highlights} />}
+          <AnswerHistory questions={detail.questions} finished />
+          <button className="button mt-3" onClick={() => setDetail(null)}>{tr('Sluit resultaten', 'Close results')}</button>
+        </div>}
+      </section>}
+      <details className="panel mt-5" id="feedback" open={location.hash === '#feedback' || undefined}>
+        <summary>{tr('Feedback & ideeën', 'Feedback & ideas')}</summary>
+        <p className="muted mt-3">{tr('Deel een idee, probleem of wens. Je feedback blijft bewaard en kan worden opgevolgd in de backlog.',
           'Share an idea, issue, or request. Your feedback is saved and can be tracked in the backlog.')}</p>
         <form className="grid gap-4 mt-4" onSubmit={event => {
           event.preventDefault();
@@ -398,40 +449,29 @@ export function HostDashboard() {
             <option value="declined">{tr('Niet gepland', 'Declined')}</option>
           </select></label>
         </li>)}</ul>
-      </section>
-      <section className="panel mt-5">
-        <h2>{tr('Spelgeschiedenis', 'Game history')}</h2>
-        {sessions.length === 0 && <p className="muted mt-4">{tr('Nog geen gespeelde sessies.', 'No game sessions yet.')}</p>}
-        <ul className="library-list">{sessions.map(session => <li key={session.code}>
-          <div><h3 className="font-bold">{session.title}</h3>
-            <p className="muted">{session.code} · {new Date(session.createdUtc).toLocaleDateString()} · {session.playerCount} {tr('spelers', 'players')}</p></div>
-          <div className="actions">
-            {session.finishedUtc
-              ? <a className="button" href={`/api/host/sessions/${session.code}/csv`}>{tr('Exporteer CSV', 'Export CSV')}</a>
-              : <button className="button" disabled={busy} onClick={() => void act(async () => {
-                if (localStorage.getItem(`friendsquiz:host:${session.code}`)) location.assign(`/?host=${session.code}`);
-                else enterHostRoom(await hostApi.resume(session.code));
-              })}>{tr('Open sessie', 'Open session')}</button>}
-            <button className="button" disabled={busy} onClick={() => void act(async () => setDetail(await hostApi.session(session.code)))}>
-              {tr('Bekijk resultaten', 'View results')}
-            </button>
-            <button className="button" disabled={busy} onClick={() => {
-              if (!window.confirm(tr('Deze sessie en alle spelersgegevens verwijderen?', 'Delete this session and its player data?'))) return;
-              void act(async () => { await hostApi.deleteSession(session.code); setDetail(null); await load(); });
-            }}>{tr('Verwijder sessie', 'Delete session')}</button>
-          </div>
-        </li>)}</ul>
-        {detail && <div className="mt-5">
-          <h3 className="text-xl font-bold">{detail.title}</h3>
-          <ol className="leaderboard">{detail.leaderboard.map(row => <li key={row.playerId}><span>{row.rank}</span><span>{row.name}</span><strong>{row.score} pt</strong></li>)}</ol>
-          <TeamScores rows={detail.teamLeaderboard} />
-          {detail.evening && <EveningOverview stats={detail.evening} highlights={detail.highlights} />}
-          <AnswerHistory questions={detail.questions} finished />
-          <button className="button mt-3" onClick={() => setDetail(null)}>{tr('Sluit resultaten', 'Close results')}</button>
-        </div>}
-      </section>
+      </details>
     </>}
   </>;
+}
+
+function RowMenu({ label, children }: { label: string; children: ReactNode }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function closeOutside(event: PointerEvent) {
+      if (menu.current?.open && !menu.current.contains(event.target as Node)) menu.current.open = false;
+    }
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, []);
+  function close() {
+    if (!menu.current?.open) return;
+    menu.current.open = false;
+    menu.current.querySelector('summary')?.focus();
+  }
+  return <details className="menu" ref={menu} onKeyDown={event => { if (event.key === 'Escape') close(); }}>
+    <summary aria-label={label}><span aria-hidden="true">⋯</span></summary>
+    <div className="menu-panel" onClick={close}>{children}</div>
+  </details>;
 }
 
 function SharingControls({ id, busy, act }: { id: string; busy: boolean; act: (action: () => Promise<void>) => Promise<void> }) {
@@ -516,14 +556,20 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames }
         <label>{tr('Quiztitel', 'Quiz title')}<input value={quiz.title} maxLength={70} onChange={event => setQuiz({ ...quiz, title: event.target.value })} /></label>
         <label>{tr('Thema', 'Theme')}
           <select value={quiz.theme} onChange={event => setQuiz({ ...quiz, theme: event.target.value as Theme })}>
-            <option value="party">{tr('Feest', 'Party')}</option><option value="neon">Neon</option><option value="classic">{tr('Klassiek', 'Classic')}</option>
+            <option value="party">{tr('Feest', 'Party')}</option><option value="neon">{tr('Nacht', 'Night')}</option><option value="classic">{tr('Klassiek', 'Classic')}</option>
             <option value="contrast">{tr('Hoog contrast', 'High contrast')}</option>
           </select>
         </label>
       </div>
       <div className="flex flex-wrap gap-4">
-        <label className="check"><input type="checkbox" checked={quiz.anonymous} onChange={event => setQuiz({ ...quiz, anonymous: event.target.checked })} />
-          {tr('Anoniem stemmen', 'Anonymous voting')}</label>
+        <div className="vote-visibility">
+          <label className="check"><input type="checkbox" checked={quiz.anonymous} aria-describedby="vote-visibility-hint"
+            onChange={event => setQuiz({ ...quiz, anonymous: event.target.checked })} />
+            {tr('Anoniem stemmen', 'Anonymous voting')}</label>
+          <small className="muted" id="vote-visibility-hint">{quiz.anonymous
+            ? tr('Stemmen blijven anoniem.', 'Votes stay anonymous.')
+            : tr('Stemmen zijn zichtbaar voor de groep na de uitslag.', 'Votes are visible to the group after the results.')}</small>
+        </div>
         <label className="check"><input type="checkbox" checked={quiz.hostVotes} onChange={event => setQuiz({ ...quiz, hostVotes: event.target.checked })} />
           {tr('Quizmaster mag stemmen', 'Quizmaster may vote')}</label>
         <label className="check"><input type="checkbox" checked={quiz.doubleFinale} onChange={event => setQuiz({ ...quiz, doubleFinale: event.target.checked })} />

@@ -97,6 +97,7 @@ export type Game = {
   miniGame?: MiniGameView | null;
   answerStyle: ConcreteAnswerStyle;
   revealStyle: ConcreteRevealStyle;
+  questionSeconds: number;
 };
 
 export type ConcreteAnswerStyle = 'classic' | 'gameshow' | 'bubbles' | 'wanted' | 'arcade';

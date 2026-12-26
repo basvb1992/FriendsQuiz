@@ -112,6 +112,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 }).RequireRateLimiting("readiness");
 app.MapHub<GameHub>("/live");
 HostEndpoints.Map(app);
+CastConfig.Map(app);
 app.MapGet("/api/appearance", async (AppearanceStore store, CancellationToken ct) => Results.Ok(await store.Read(ct)));
 
 app.MapPost("/api/rooms", async (CreateRequest request, HttpContext context, GameStore store, HostAccess access, CancellationToken ct) =>

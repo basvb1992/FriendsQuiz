@@ -1,0 +1,4 @@
+.cast-control { display: grid; gap: .5rem; justify-items: start; }
+.cast-control .error, .cast-control .cast-status { margin: 0; }
+.cast-control .cast-status { font-weight: 700; overflow-wrap: anywhere; }
+.cast-icon { flex: none; }

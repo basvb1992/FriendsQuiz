@@ -16,11 +16,16 @@ function quiz(title: string, theme: Theme, ...rounds: QuizRound[]): Quiz {
   return { title, theme, draft: true, anonymous: true, hostVotes: false, doubleFinale: false, rounds };
 }
 
+// Friend quizzes default to open voting; trivia stays anonymous.
+function friendsQuiz(title: string, theme: Theme, ...rounds: QuizRound[]): Quiz {
+  return { ...quiz(title, theme, ...rounds), anonymous: false };
+}
+
 export const quizTemplates = [
   {
     description: 'Stem op vrienden, voorspel de meerderheid en bedenk samen de grappigste antwoorden.',
     descriptionEn: 'Vote for friends, predict the majority and come up with funny answers together.',
-    create: () => quiz('Vriendenavond', 'party',
+    create: () => friendsQuiz('Vriendenavond', 'party',
       round('Wie van jullie?', 'Kies de speler die het beste bij de vraag past.',
         question('Wie zou van een gemiste trein alsnog een leuk avontuur maken?', 'majority'),
         question('Wie zou op een rommelmarkt met de beste vondst thuiskomen?', 'majority'),

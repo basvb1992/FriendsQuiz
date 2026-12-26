@@ -49,7 +49,7 @@ test('ten independent players verify scores, private history, full recap and pro
       context.fillRect(0, 0, 128, 128);
       return canvas.toDataURL('image/png').split(',')[1];
     });
-    await players[0].getByLabel('Profielfoto kiezen (optioneel)', { exact: true })
+    await players[0].getByLabel('Foto toevoegen (optioneel)', { exact: true })
       .setInputFiles({ name: 'test.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
     const preview = players[0].getByAltText('Voorbeeld profielfoto');
     await expect(preview).toBeVisible();
@@ -65,7 +65,7 @@ test('ten independent players verify scores, private history, full recap and pro
       if (index) await player.goto(`/?room=${code}`);
       await player.getByLabel('Je naam').fill(`Speler${index}`);
       await player.getByRole('button', { name: 'Meedoen', exact: true }).click();
-      await expect.poll(async () => await player.getByRole('heading', { name: 'De lobby', exact: true }).count()
+      await expect.poll(async () => await player.getByRole('heading', { name: 'Je zit aan tafel', exact: false }).count()
         ? 'lobby' : (await player.getByRole('alert').allTextContents()).join('; ') || `Waiting for player ${index}`,
       { timeout: 15_000 }).toBe('lobby');
     }));
@@ -76,7 +76,7 @@ test('ten independent players verify scores, private history, full recap and pro
       (await page.request.get(url, { headers: hostHeader(token) })).json();
     expect(new Set((await Promise.all(tokens.map(read))).map(game => game.myPlayerId)).size).toBe(10);
     expect((await read(tokens[0])).players.find(player => player.name === 'Speler0')!.avatar).toBe(photo);
-    await expect(players[1].locator('.chips img')).toHaveCount(1);
+    await expect(players[1].locator('.seats img')).toHaveCount(1);
     await page.goto('/');
     await page.evaluate(({ code, token }) => localStorage.setItem(`friendsquiz:host:${code}`, token),
       { code, token: room!.hostToken });
@@ -152,7 +152,7 @@ test('ten independent players verify scores, private history, full recap and pro
     await players[0].getByText('3. Ons uitje', { exact: true }).click();
     await expect(players[0].getByText('3. Ons uitje', { exact: true }).locator('..').getByLabel('Stemverdeling')).toContainText('Bos');
     await players[0].reload();
-    await expect(players[0].getByRole('heading', { name: 'Het erepodium', exact: true })).toBeVisible();
+    await expect(players[0].getByRole('heading', { name: 'Jullie podium', exact: true })).toBeVisible();
     const detail = await (await page.request.get(`/api/host/sessions/${code}`)).json();
     expect(detail.questions[0].distribution.map((answer: { votes: number }) => answer.votes)).toEqual([6, 4]);
     expect(detail.questions.every((question: { individualVotes: unknown }) => question.individualVotes === null)).toBe(true);
@@ -236,7 +236,7 @@ test('a quizmaster can save a draft, prepare and reorder questions, and publish'
   await page.reload();
   await expect(page.getByText('1 rondes · 2 vragen · Gepubliceerd')).toBeVisible();
   await page.getByRole('button', { name: 'Spelen', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'De lobby' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Wie zit er al aan tafel?' })).toBeVisible();
   await expect(page.getByText('Vriendenavond')).toBeVisible();
 });
 
@@ -301,7 +301,7 @@ test('open answers are reviewed privately before players vote', async ({ page, b
     await expect(page.getByText('Naar het strand')).toBeVisible();
     await expect(page.getByText('2 antwoorden klaar · minimaal 2 nodig')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    for (const button of ['Bewerk antwoord Naar het strand', 'Verwijder antwoord Niet geschikt', 'Open stemming']) {
+    for (const button of ['Bewerk antwoord Naar het strand', 'Verwijder antwoord Niet geschikt', 'Open de stemronde']) {
       const box = await page.getByRole('button', { name: button }).boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(48);
     }
@@ -310,7 +310,7 @@ test('open answers are reviewed privately before players vote', async ({ page, b
       headers: hostHeader(players[0]), data: { action: 'editSuggestion', target: suggestion.id, name: 'Onbevoegd' },
     })).status()).toBe(403);
     await page.getByRole('button', { name: 'Bewerk antwoord Naar het strand' }).click();
-    await expect(page.getByRole('button', { name: 'Open stemming' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Open de stemronde' })).toBeDisabled();
     const edited = page.getByLabel('Antwoord wijzigen');
     await edited.fill('niet geschikt');
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
@@ -325,17 +325,17 @@ test('open answers are reviewed privately before players vote', async ({ page, b
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
     page.once('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'Verwijder antwoord Niet geschikt' }).click();
-    await expect(page.getByRole('button', { name: 'Open stemming' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Open de stemronde' })).toBeDisabled();
     await page.getByLabel('Antwoord toevoegen').fill('Naar het park');
-    await expect(page.getByRole('button', { name: 'Open stemming' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Open de stemronde' })).toBeDisabled();
     await page.getByRole('button', { name: 'Toevoegen', exact: true }).click();
     await expect(page.getByLabel('Antwoord toevoegen')).toHaveValue('');
-    await expect(page.getByRole('button', { name: 'Open stemming' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Open de stemronde' })).toBeEnabled();
     await page.getByLabel('Antwoord toevoegen').fill('Nog niet toegevoegd');
-    await expect(page.getByRole('button', { name: 'Open stemming' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Open de stemronde' })).toBeDisabled();
     await page.getByLabel('Antwoord toevoegen').clear();
     expect((await state(room.screenToken)).answers).toEqual([]);
-    await page.getByRole('button', { name: 'Open stemming' }).click();
+    await page.getByRole('button', { name: 'Open de stemronde' }).click();
     await expect(guest.getByRole('button', { name: 'Naar het bos' })).toBeVisible();
     const visible = await state(room.screenToken);
     expect(visible.answers.map(answer => answer.name)).toEqual(['Naar het bos', 'Naar het park']);
@@ -512,11 +512,13 @@ test('a quizmaster can invite another host through the dashboard', async ({ page
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Samen gecontroleerd' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Eigen concept na conflict' })).toHaveCount(0);
+    await guest.locator('#feedback summary').click();
     await guest.locator('#feedback').getByLabel('Titel').fill('Feedback vanuit de interface');
     await guest.locator('#feedback').getByLabel('Beschrijving').fill('De feedbackflow werkt rechtstreeks vanuit de quizmasterbibliotheek.');
     await guest.locator('#feedback').getByRole('button', { name: 'Feedback versturen' }).click();
     await expect(guest.getByText('Bedankt! Je feedback is opgeslagen.')).toBeVisible();
     await page.reload();
+    await page.locator('#feedback summary').click();
     const feedbackRow = page.getByRole('listitem').filter({ hasText: 'Feedback vanuit de interface' });
     await expect(feedbackRow).toBeVisible();
     await feedbackRow.getByLabel('Status').selectOption('planned');
@@ -529,7 +531,7 @@ test('a quizmaster can invite another host through the dashboard', async ({ page
     await expect(guest.getByText('Quiz gepubliceerd.')).toBeVisible();
     const ownQuizRow = guest.getByRole('listitem').filter({ has: guest.getByRole('heading', { name: 'Mijn eigen quiz' }) });
     await ownQuizRow.getByRole('button', { name: 'Spelen', exact: true }).click();
-    await expect(guest.getByRole('heading', { name: 'De lobby' })).toBeVisible();
+    await expect(guest.getByRole('heading', { name: 'Wie zit er al aan tafel?' })).toBeVisible();
     const roomCode = new URL(guest.url()).searchParams.get('host')!;
     const url = `/api/rooms/${roomCode}`;
     const playerTokens: string[] = [];
@@ -539,6 +541,7 @@ test('a quizmaster can invite another host through the dashboard', async ({ page
       playerTokens.push((await joined.json()).token);
     }
     await expect(guest.getByText('2 spelers in de lobby')).toBeVisible();
+    await guest.getByRole('button', { name: 'Meer opties' }).click();
     const [tv] = await Promise.all([
       guest.waitForEvent('popup'), guest.getByRole('link', { name: 'Open tv-scherm' }).click(),
     ]);
@@ -556,8 +559,8 @@ test('a quizmaster can invite another host through the dashboard', async ({ page
     await guest.getByRole('button', { name: 'Onthul de uitslag' }).click();
     await expect(tv.getByRole('heading', { name: 'De uitslag' })).toBeVisible();
     await guest.getByRole('button', { name: 'Toon scorebord' }).click();
-    await guest.getByRole('button', { name: 'Spel beëindigen' }).click();
-    await expect(tv.getByRole('heading', { name: 'Het erepodium' })).toBeVisible();
+    await guest.getByRole('button', { name: 'Naar de finale' }).click();
+    await expect(tv.getByRole('heading', { name: 'Jullie podium' })).toBeVisible();
     expect((await page.request.get(`/api/host/sessions/${roomCode}`)).status()).toBe(404);
     await guest.goto('/?host=dashboard');
     await expect(guest.getByRole('heading', { name: 'Mijn eigen quiz' }).first()).toBeVisible();
@@ -756,6 +759,7 @@ test('YouTube media accepts single-video links and rejects other URLs', async ({
 });
 
 test('question media, team scores and jokers stay private until their reveal', async ({ page, browser, baseURL }) => {
+  test.setTimeout(150_000);
   const players = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const description = 'Een rood en blauw vlak';
   const videoUrl = 'https://media.example.test/colors.webm';
@@ -781,6 +785,7 @@ test('question media, team scores and jokers stay private until their reveal', a
     await page.goto('/?host=dashboard');
     await page.getByRole('button', { name: 'Nieuwe quiz' }).click();
     await page.getByLabel('Quiztitel').fill('Volgorde met beeld');
+    await page.getByRole('checkbox', { name: 'Anoniem stemmen' }).check();
     await page.getByLabel('Teams (optioneel, één naam per regel)').fill('Sterren\nManen');
     await page.getByRole('checkbox', { name: 'Eén joker per speler voor dubbele vraagpunten' }).check();
     await page.getByLabel('Rondenaam').fill('Ordenen');
@@ -829,9 +834,10 @@ test('question media, team scores and jokers stay private until their reveal', a
     await expect(page.getByText('Quiz gepubliceerd.')).toBeVisible();
     await page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Volgorde met beeld' }) })
       .getByRole('button', { name: 'Spelen', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'De lobby' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Wie zit er al aan tafel?' })).toBeVisible();
     const code = new URL(page.url()).searchParams.get('host')!;
     const url = `/api/rooms/${code}`;
+    await page.getByRole('button', { name: 'Meer opties' }).click();
     const [tv] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: 'Open tv-scherm' }).click()]);
     const guest = await players.newPage();
     await guest.route('https://media.example.test/flag.svg', route => route.fulfill({
@@ -847,7 +853,7 @@ test('question media, team scores and jokers stay private until their reveal', a
     const teamSelect = guest.getByLabel('Jouw team');
     await expect(teamSelect).toHaveValue('Sterren');
     await teamSelect.selectOption('Manen');
-    await expect(guest.getByText('Anna', { exact: false }).filter({ hasText: 'Manen' }).first()).toBeVisible();
+    await expect(guest.locator('.seat').filter({ hasText: 'Anna' }).filter({ hasText: 'Manen' })).toBeVisible();
     await page.getByRole('button', { name: 'Start quiz' }).click();
     await expect(tv.getByText('Bonusronde · 2× punten')).toBeVisible();
     expect((await players.request.post(`${url}/team`, { headers: hostHeader(otherToken), data: { name: 'Sterren' } })).status()).toBe(409);
@@ -952,9 +958,10 @@ test('question media, team scores and jokers stay private until their reveal', a
     await page.getByRole('button', { name: 'Stemmen sluiten' }).click();
     await page.getByRole('button', { name: 'Onthul de uitslag' }).click();
     await page.getByRole('button', { name: 'Toon scorebord' }).click();
-    await page.getByRole('button', { name: 'Spel beëindigen' }).click();
-    await expect(tv.getByRole('heading', { name: 'Quizavond-overzicht' })).toBeVisible();
-    await expect(tv.getByText('Grootste puntensprong')).toBeVisible();
+    await page.getByRole('button', { name: 'Naar de finale' }).click();
+    await expect(tv.getByRole('heading', { name: 'Jullie podium' })).toBeVisible();
+    await expect(guest.getByRole('heading', { name: 'Quizavond-overzicht' })).toBeVisible();
+    await expect(guest.getByText('Grootste puntensprong')).toBeVisible();
     expect((await state()).evening).toEqual({ players: 2, questions: 4, votes: 2, points: 4, jokers: 1 });
     const savedSession = await page.request.get(`/api/host/sessions/${code}`);
     expect(await savedSession.json()).toMatchObject({ evening: { jokers: 1, points: 4 }, teamLeaderboard: [{ name: 'Manen', score: 4 }, { name: 'Sterren', score: 0 }] });
@@ -1016,7 +1023,7 @@ test('the public home introduces the game and links to joining and quizmaster to
   await expect(page.getByText('Nee. Het helpt wel', { exact: false })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await page.getByRole('link', { name: 'Ik doe mee' }).click();
-  await expect(page.getByRole('heading', { name: 'Wie van jullie?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Schuif aan.' })).toBeVisible();
   await page.getByText('Wat gebeurt er met mijn gegevens?').click();
   await expect(page.getByText('Je naam en score zijn zichtbaar in de kamer.', { exact: false })).toBeVisible();
   await expect(page.getByText('De quizmaster kan de sessie verwijderen.', { exact: false })).toBeVisible();

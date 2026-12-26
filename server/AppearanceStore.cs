@@ -8,8 +8,8 @@ namespace FriendsQuiz;
 internal sealed record Appearance(string Background, string Surface, string Text, string Muted,
     string Accent, string AccentText, string Border, string Font, int Radius, string Density)
 {
-    public static Appearance Default => new("#f7f4ef", "#ffffff", "#242424", "#5c5c5c",
-        "#b11f4b", "#ffffff", "#dedede", "sans", 10, "comfortable");
+    public static Appearance Default => new("#FBF3E4", "#FFFDF8", "#2A1230", "#5B5168",
+        "#B11F4B", "#FFFFFF", "#E4D8C4", "sans", 10, "comfortable");
 
     public void Validate()
     {

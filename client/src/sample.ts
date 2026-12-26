@@ -35,7 +35,7 @@ const rounds = [
 
 export function sampleQuiz(): Quiz {
   return {
-    title: 'Wie van jullie? — Feesteditie', theme: 'party', draft: true, anonymous: true, hostVotes: false, doubleFinale: true,
+    title: 'Wie van jullie? — Feesteditie', theme: 'party', draft: true, anonymous: false, hostVotes: false, doubleFinale: true,
     rounds: rounds.map(([name, questions]) => ({
       name, description: '', multiplier: 1,
       questions: questions.map(text => ({ text, seconds: 30, doublePoints: false, unanimityBonus: true, answers: [], excludedNames: [] })),

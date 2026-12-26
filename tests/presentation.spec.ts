@@ -127,14 +127,14 @@ test('answer styles reach players and the TV, and reveal animations delay the wr
       await player.goto(`/?room=${room.room.code}`);
       await player.getByLabel('Je naam').fill('Mila');
       await player.getByRole('button', { name: 'Meedoen', exact: true }).click();
-      await expect(player.getByRole('heading', { name: 'De lobby', exact: true })).toBeVisible();
+      await expect(player.getByRole('heading', { name: 'Je zit aan tafel', exact: false })).toBeVisible();
       const playerToken = await player.evaluate(code => localStorage.getItem(`friendsquiz:player:${code}`)!, room.room.code);
       await page.goto(room.tv);
       await room.command('start');
       await room.command('open');
 
       await expect(player.locator('.answer-gameshow button.answer')).toHaveCount(2);
-      await expect(player.locator('.answer-gameshow .answer-glyph').first()).toHaveText('▲');
+      await expect(player.locator('.answer-gameshow .answer-glyph').first()).toHaveText('A');
       await expect(page.locator('ul.answer-static.answer-gameshow li.answer')).toHaveCount(2);
       await expect(page.locator('.answer-static button')).toHaveCount(0);
       const first = await room.state();
@@ -146,10 +146,11 @@ test('answer styles reach players and the TV, and reveal animations delay the wr
 
       for (const view of [page, player]) {
         await expect(view.locator('.reveal-stage.reveal-drumroll')).toBeVisible();
-        await expect(view.getByRole('button', { name: 'Animatie overslaan' })).toBeVisible();
         await expect(view.getByText('Winnaar: Pizza')).toHaveCount(0);
         await expect(view.getByRole('heading', { name: 'Scorebord' })).toBeHidden();
       }
+      await expect(player.getByRole('button', { name: 'Animatie overslaan' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Animatie overslaan' })).toHaveCount(0);
       await expect(page.getByText('Winnaar: Pizza')).toBeVisible({ timeout: 10_000 });
       await expect(page.getByRole('heading', { name: 'Scorebord' })).toBeVisible();
       await expect(page.locator('.reveal-stage')).toBeVisible();
@@ -167,9 +168,10 @@ test('answer styles reach players and the TV, and reveal animations delay the wr
       await room.command('reveal');
       await expect(page.locator('.reveal-stage.reveal-podium')).toBeVisible();
       await expect(page.getByText('Winnaar: Sushi')).toHaveCount(0);
-      await page.getByRole('button', { name: 'Animatie overslaan' }).click();
-      await expect(page.getByText('Winnaar: Sushi')).toBeVisible();
-      await expect(page.locator('.reveal-stage')).toHaveCount(0);
+      await player.getByRole('button', { name: 'Animatie overslaan' }).click();
+      await expect(player.getByText('Winnaar: Sushi')).toBeVisible();
+      await expect(player.locator('.reveal-stage')).toHaveCount(0);
+      await expect(page.getByText('Winnaar: Sushi')).toBeVisible({ timeout: 10_000 });
       await expect(page.getByRole('heading', { name: 'Scorebord' })).toBeVisible();
     } finally {
       await playerContext.close();

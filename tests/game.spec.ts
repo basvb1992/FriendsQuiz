@@ -1,4 +1,4 @@
-import { devices, expect, test, type APIRequestContext, type BrowserContext } from '@playwright/test';
+import { devices, expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
 import type { Game } from '../client/src/api';
 
 declare global {
@@ -80,6 +80,16 @@ async function mockWakeLock(context: BrowserContext) {
   });
 }
 
+async function openMenu(page: Page, name = 'Meer opties') {
+  await page.getByRole('button', { name, exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+}
+
+async function closeMenu(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
 test('readiness verifies storage and is not cached', async ({ request }) => {
   const readiness = await request.get('/health/ready');
   expect(readiness.status()).toBe(200);
@@ -137,7 +147,7 @@ test('TV calibration previews playback-sized text and offers a keyboard fullscre
     if (index < 2) expect(corner.y).toBeLessThan(viewport.height * .15);
     else expect(corner.bottom).toBeGreaterThan(viewport.height * .85);
   }
-  await expect(sample).toHaveCSS('font-size', await page.locator('h1').evaluate(heading => getComputedStyle(heading).fontSize));
+  await expect(sample).toHaveCSS('font-size', `${viewport.height * 0.08}px`);
   await exit.press('Enter');
   await expect(frame).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Test volledig scherm' })).toBeFocused();
@@ -158,9 +168,10 @@ test('the host, two mobile players, and the TV complete a private round', async 
     await page.getByLabel('Dubbele punten').check();
     await page.getByLabel('Bonus bij unanimiteit').check();
     await page.getByRole('button', { name: 'Kamer aanmaken' }).click();
-    await expect(page.getByRole('heading', { name: 'De lobby' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Wie zit er al aan tafel?' })).toBeVisible();
     const joinUrl = await page.locator('.qr-card a').getAttribute('href');
     expect(joinUrl).toBeTruthy();
+    await openMenu(page);
     await page.getByRole('button', { name: 'Tv-code maken' }).click();
     const codes = page.getByRole('status').filter({ hasText: 'Eenmalige tv-code' });
     const roomCode = await codes.locator('strong').first().innerText();
@@ -175,14 +186,17 @@ test('the host, two mobile players, and the TV complete a private round', async 
     await tv.getByLabel('Tv-code').fill(pairingCode);
     await tv.getByRole('button', { name: 'Koppel scherm' }).click();
     await expect(tv.getByText('Live', { exact: true })).toBeVisible();
-    const sound = tv.getByRole('button', { name: 'Geluidseffecten' });
-    await expect(sound).toHaveAttribute('aria-pressed', 'false');
-    await sound.click();
-    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+    const hint = tv.locator('.tv-hint');
+    await expect(hint).toContainText('S Geluid uit');
+    await tv.keyboard.press('s');
+    await expect(hint).toContainText('S Geluid aan');
     if (await tv.evaluate(() => document.fullscreenEnabled)) {
-      await tv.getByRole('button', { name: 'Volledig scherm', exact: true }).click();
-      await tv.getByRole('button', { name: 'Volledig scherm verlaten', exact: true }).click();
-      await expect(tv.getByRole('button', { name: 'Volledig scherm', exact: true })).toBeVisible();
+      await tv.keyboard.press('f');
+      await expect(hint).toContainText('verlaat volledig scherm');
+      expect(await tv.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+      await tv.keyboard.press('f');
+      await expect(hint).toContainText('F volledig scherm');
+      expect(await tv.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
     }
     const replay = await tv.request.post(`/api/rooms/${roomCode}/pair-screen`, { data: { pairingCode } });
     expect(replay.status()).toBe(400);
@@ -209,7 +223,7 @@ test('the host, two mobile players, and the TV complete a private round', async 
     await approval.getByRole('button', { name: 'Koppel deze tv' }).click();
     await expect(approval.getByText('De tv is gekoppeld', { exact: false })).toBeVisible();
     await expect(qrTv.getByText('Live', { exact: true })).toBeVisible();
-    await expect(qrTv.getByRole('heading', { name: 'De lobby' })).toBeVisible();
+    await expect(qrTv.getByRole('heading', { name: 'Wie zit er al aan tafel?' })).toBeVisible();
     const qrToken = await qrTv.evaluate(code => sessionStorage.getItem(`friendsquiz:screen:${code}`)!, roomCode);
     expect(qrToken).not.toBe(approvalData.approval);
     expect((await qrTv.request.post(`${roomApi}/control`, { headers: headers(qrToken), data: { action: 'start' } })).status()).toBe(403);
@@ -236,17 +250,19 @@ test('the host, two mobile players, and the TV complete a private round', async 
     const noorToken = await noor.evaluate(code => localStorage.getItem(`friendsquiz:player:${code}`)!, roomCode);
     expect((await rename(noorToken, noorPlayer.id, 'Noortje')).status()).toBe(403);
     expect((await rename(hostToken, noorPlayer.id, ' ')).status()).toBe(400);
+    await openMenu(page);
     await page.getByText('Spelers beheren', { exact: true }).click();
     await page.getByRole('button', { name: 'Naam wijzigen: Noor', exact: true }).click();
     const nameInput = page.getByLabel('Nieuwe spelersnaam');
     const saveName = page.getByRole('button', { name: 'Naam opslaan' });
     await nameInput.fill(' sam ');
     await saveName.click();
-    await expect(page.getByRole('alert')).toHaveText('Deze naam is al in gebruik.');
+    await expect(page.getByRole('alert')).toHaveText('Die naam is al bezet. Kies een bijnaam.');
     await nameInput.fill('Noortje');
     await saveName.click();
-    await expect(tv.locator('.chips').getByText('Noortje', { exact: false })).toBeVisible();
+    await expect(tv.locator('.seats').getByText('Noortje', { exact: false })).toBeVisible();
     await expect(nameInput).toHaveCount(0);
+    await closeMenu(page);
     const temporaryPlayer = hostState.players.find(player => player.name === 'Tijdelijk');
     if (!temporaryPlayer) throw new Error('The temporary player is missing from the host lobby.');
     const removal = await request.post(`/api/rooms/${roomCode}/control`, {
@@ -266,7 +282,7 @@ test('the host, two mobile players, and the TV complete a private round', async 
       await removedPlayer.getByRole('button', { name: 'Opnieuw deelnemen' }).click();
       await removedPlayer.getByLabel('Je naam').fill('Tijdelijk');
       await removedPlayer.getByRole('button', { name: 'Meedoen' }).click();
-      await expect(removedPlayer.getByRole('heading', { name: 'De lobby' })).toBeVisible();
+      await expect(removedPlayer.getByRole('heading', { name: 'Je zit aan tafel' })).toBeVisible();
     } finally {
       await removedContext.close();
     }
@@ -286,6 +302,7 @@ test('the host, two mobile players, and the TV complete a private round', async 
     await noor.goto(joinUrl!);
     await expect(noor.getByLabel('Je naam')).toHaveCount(0);
     await expect(tv.getByText('2 spelers in de lobby')).toBeVisible();
+    await openMenu(noor, 'Menu');
     await noor.getByRole('button', { name: 'Houd scherm actief' }).click();
     const keepAwake = noor.getByRole('button', { name: 'Scherm actief' });
     await expect(keepAwake).toHaveAttribute('aria-pressed', 'true');
@@ -294,21 +311,22 @@ test('the host, two mobile players, and the TV complete a private round', async 
     await expect.poll(() => noor.evaluate(() => window.__wakeLockTest.requests)).toBe(2);
     await keepAwake.click();
     await expect(noor.getByRole('button', { name: 'Houd scherm actief' })).toHaveAttribute('aria-pressed', 'false');
+    await closeMenu(noor);
 
     await sam.goto(new URL('/?join=1', page.url()).href);
     await sam.getByLabel('Kamercode').fill(roomCode);
     await sam.getByLabel('Je naam').fill('Sam');
     await sam.getByRole('button', { name: 'Meedoen' }).click();
-    await expect(sam.getByRole('heading', { name: 'De lobby' })).toBeVisible();
+    await expect(sam.getByRole('heading', { name: 'Je zit aan tafel' })).toBeVisible();
     await sam.reload();
-    await expect(sam.getByRole('heading', { name: 'De lobby' })).toBeVisible();
+    await expect(sam.getByRole('heading', { name: 'Je zit aan tafel' })).toBeVisible();
     await sam.goto(new URL('/?join=1', page.url()).href);
     await sam.getByLabel('Kamercode').fill(roomCode);
     await sam.getByLabel('Je naam').fill('Sam');
     await sam.getByRole('button', { name: 'Meedoen' }).click();
-    await expect(sam.getByRole('heading', { name: 'De lobby' })).toBeVisible();
+    await expect(sam.getByRole('heading', { name: 'Je zit aan tafel' })).toBeVisible();
     await sam.reload();
-    await expect(sam.getByRole('heading', { name: 'De lobby' })).toBeVisible();
+    await expect(sam.getByRole('heading', { name: 'Je zit aan tafel' })).toBeVisible();
     const restoredName = await sam.evaluate(async code => {
       const token = localStorage.getItem(`friendsquiz:player:${code}`)!;
       const response = await fetch(`/api/rooms/${code}`, { headers: { 'X-FriendsQuiz-Room': token } });
@@ -324,13 +342,16 @@ test('the host, two mobile players, and the TV complete a private round', async 
     await expect(noor.getByText('Kies een van de antwoorden met de meeste stemmen', { exact: false })).toBeVisible();
     await expect(noor.getByText('Je eerste stem staat vast.', { exact: false })).toBeVisible();
     await noor.getByRole('button', { name: 'Noortje', exact: true }).click();
-    await expect(noor.getByText('Je stem op Noortje is verzonden.')).toBeVisible();
+    await expect(noor.getByText('Je koos Noortje ✓', { exact: true })).toBeVisible();
+    await openMenu(page);
+    await page.getByText('Spelers beheren', { exact: true }).click();
     await page.getByRole('button', { name: 'Naam wijzigen: Noortje', exact: true }).click();
     await nameInput.fill('NOORTJE');
     await saveName.click();
-    await expect(noor.getByText('Je stem op NOORTJE is verzonden.', { exact: true })).toBeVisible();
+    await closeMenu(page);
+    await expect(noor.getByText('Je koos NOORTJE ✓', { exact: true })).toBeVisible();
     await noor.reload();
-    await expect(noor.getByText('Je stem op NOORTJE is verzonden.', { exact: true })).toBeVisible();
+    await expect(noor.getByText('Je koos NOORTJE ✓', { exact: true })).toBeVisible();
     await expect(tv.getByText('1 van 2 stemmen binnen')).toBeVisible();
     await expect(tv.getByRole('heading', { name: 'De uitslag' })).toHaveCount(0);
 
@@ -341,7 +362,7 @@ test('the host, two mobile players, and the TV complete a private round', async 
     await sam.getByRole('button', { name: 'NOORTJE', exact: true }).click();
     await expect(tv.getByText('2 van 2 stemmen binnen')).toBeVisible();
     await sam.reload();
-    await expect(sam.getByText('Je stem op NOORTJE is verzonden.')).toBeVisible();
+    await expect(sam.getByText('Je koos NOORTJE ✓')).toBeVisible();
     await page.getByRole('button', { name: 'Stemmen sluiten' }).click();
     await expect(tv.getByText('Stemmen gesloten. Wacht op de uitslag.')).toBeVisible();
     await expect(tv.getByRole('heading', { name: 'De uitslag' })).toHaveCount(0);

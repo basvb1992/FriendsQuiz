@@ -72,7 +72,7 @@ internal sealed class HostAccess
     public void ValidateLocalKey(string? key)
     {
         if (_localHash is null || key is null || key.Length is < 16 or > 256 || !Tokens.Equal(Tokens.Hash(key), _localHash))
-            throw new GameError(401, "Onjuiste quizmastersleutel.");
+            throw new GameError(401, "Die toegangscode klopt niet. Vraag een nieuwe aan.");
     }
 
     public async Task Login(HttpContext context, string? key)

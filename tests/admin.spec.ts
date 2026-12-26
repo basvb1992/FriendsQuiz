@@ -272,7 +272,7 @@ test('the admin console shows usage and lets the administrator approve and decli
     await page.goto('/?host=dashboard');
     await page.context().clearCookies();
     await page.reload();
-    await expect(page.getByText('Quizmaster worden? Vraag toegang aan')).toHaveCount(0);
+    await expect(page.getByText('Ik wil een avond organiseren')).toHaveCount(0);
   } finally {
     await admin.put('/api/host/access', { headers: csrf, data: { requestsOpen: true } });
     for (const name of [yes, no]) await remove(admin, name).catch(() => undefined);
@@ -287,7 +287,7 @@ test('visitors can request quizmaster access in English and the honeypot stays h
   try {
     await page.addInitScript(() => localStorage.setItem('friendsquiz:language', 'en'));
     await page.goto('/?host=dashboard');
-    await page.getByText('Want to host quizzes? Request access').click();
+    await page.getByText('I want to host a quiz night').click();
     expect(await page.locator('.hp-field input').evaluate(input => {
       const box = input.getBoundingClientRect();
       return box.right <= 0 || box.width <= 1;

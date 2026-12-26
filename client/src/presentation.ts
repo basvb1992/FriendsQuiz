@@ -4,11 +4,11 @@ import { tr } from './language';
 type Option<T extends string> = { id: T; label: string; hint: string };
 
 export const answerStyleOptions: Option<AnswerStyle>[] = [
-  { id: 'classic', label: tr('Klassiek', 'Classic'), hint: tr('Rustige knoppen, precies zoals altijd.', 'Calm buttons, just like always.') },
-  { id: 'gameshow', label: tr('Spelshow', 'Game show'), hint: tr('Grote gekleurde tegels met symbolen, als in een tv-quiz.', 'Big coloured tiles with symbols, like a TV quiz.') },
-  { id: 'bubbles', label: tr('Zeepbellen', 'Bubbles'), hint: tr('Zwevende bellen die zachtjes op en neer dobberen.', 'Floating bubbles that gently bob up and down.') },
-  { id: 'wanted', label: tr('Gezocht', 'Wanted'), hint: tr('Scheve opsporingsaffiches. Perfect voor vragen over vrienden.', 'Tilted wanted posters. Perfect for questions about friends.') },
-  { id: 'arcade', label: 'Arcade', hint: tr('Gloeiende speelhalknoppen met highscore-nummers.', 'Glowing arcade buttons with high-score numbers.') },
+  { id: 'classic', label: tr('Pillen', 'Pills'), hint: tr('Rustige, brede pillen met een letter. Goed leesbaar, ook vanaf de bank.', 'Calm, wide pills with a letter. Easy to read, even from the couch.') },
+  { id: 'gameshow', label: tr('Letters', 'Letters'), hint: tr('Donkere tegels in een raster met gekleurde letters, als in een tv-quiz.', 'Dark tiles in a grid with coloured letters, like a TV quiz.') },
+  { id: 'bubbles', label: tr('Zeepbellen', 'Bubbles'), hint: tr('Ronde bellen die bij het openen van de vraag naar binnen ploppen.', 'Round bubbles that pop in when the question opens.') },
+  { id: 'wanted', label: tr('Gezocht', 'Wanted'), hint: tr('Opsporingsaffiches met een stempel. Perfect voor vragen over vrienden.', 'Wanted posters with a stamp. Perfect for questions about friends.') },
+  { id: 'arcade', label: 'Arcade', hint: tr('Speelhalknoppen met highscore-nummers. Het mooist in het thema Nacht.', 'Arcade buttons with high-score numbers. Best in the Night theme.') },
   { id: 'surprise', label: tr('Verrassing', 'Surprise me'), hint: tr('Elke vraag een andere weergave.', 'A different look every question.') },
 ];
 
@@ -22,10 +22,11 @@ export const revealStyleOptions: Option<RevealStyle>[] = [
   { id: 'surprise', label: tr('Verrassing', 'Surprise me'), hint: tr('Elke vraag een andere onthulling.', 'A different reveal every question.') },
 ];
 
-const gameshowGlyphs = ['▲', '●', '■', '◆', '★', '✚', '⬢', '☾', '♣', '♠', '☀', '♥'];
+const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
+// Pills and Letters carry an A, B, C… disc; Arcade keeps its high-score numbers.
 export function answerGlyph(style: ConcreteAnswerStyle, index: number) {
-  if (style === 'gameshow') return gameshowGlyphs[index % gameshowGlyphs.length];
+  if (style === 'classic' || style === 'gameshow') return letters[index % letters.length];
   if (style === 'arcade') return String(index + 1).padStart(2, '0');
   return null;
 }

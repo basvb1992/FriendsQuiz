@@ -1,31 +1,44 @@
 import type { CSSProperties } from 'react';
 import type { ConcreteAnswerStyle, Player } from './api';
-import { avatars, tr } from './language';
+import { tr } from './language';
+import { Mate, playerFills } from './Mates';
 import { answerGlyph } from './presentation';
 
-export function AvatarIcon({ avatar }: { avatar: string }) {
-  return <span aria-hidden="true">{avatar.startsWith('data:image/jpeg;base64,')
-    ? <img src={avatar} alt="" width={32} height={32} style={{ display: 'inline-block', borderRadius: '50%', marginRight: 8 }} />
-    : avatars[avatar]}</span>;
+function fillFor(seed: string) {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) hash = Math.imul(hash ^ seed.charCodeAt(i), 16777619);
+  return playerFills[(hash >>> 0) % playerFills.length];
+}
+
+export function AvatarIcon({ avatar, seed, size = 28 }: { avatar: string; seed?: string; size?: number }) {
+  const photo = avatar.startsWith('data:image/jpeg;base64,');
+  return <span className="avatar" aria-hidden="true">{photo
+    ? <img src={avatar} alt="" width={size} height={size} className="avatar-photo" />
+    : <Mate id={avatar} fill={fillFor(seed ?? avatar)} size={size} />}</span>;
 }
 
 type Choice = Pick<Player, 'id' | 'name' | 'avatar'>;
 
-function Content({ style, choice, index }: { style: ConcreteAnswerStyle; choice: Choice; index: number }) {
+function Content({ style, choice, index, picked }: { style: ConcreteAnswerStyle; choice: Choice; index: number; picked?: boolean }) {
   const glyph = answerGlyph(style, index);
   return <>
     {style === 'wanted' && <span className="answer-tag" aria-hidden="true">{tr('Gezocht', 'Wanted')}</span>}
     {glyph && <span className="answer-glyph" aria-hidden="true">{glyph}</span>}
-    <AvatarIcon avatar={choice.avatar} />{choice.name}
+    <AvatarIcon avatar={choice.avatar} seed={choice.id} />
+    <span className="answer-name">{choice.name}</span>
+    {picked && <span className="answer-picked"><span aria-hidden="true">✓ </span>{tr('Jouw keuze', 'Your pick')}</span>}
   </>;
 }
 
-export function AnswerChoices({ style, answers, busy, onPick }: {
-  style: ConcreteAnswerStyle; answers: Choice[]; busy: boolean; onPick: (id: string) => void;
+// After voting the list stays on screen: the pick is marked and the other options are disabled.
+export function AnswerChoices({ style, answers, busy, chosenId, onPick }: {
+  style: ConcreteAnswerStyle; answers: Choice[]; busy: boolean; chosenId?: string | null; onPick: (id: string) => void;
 }) {
+  const voted = Boolean(chosenId);
   return <div className={`answer-grid answer-${style}`}>
     {answers.map((answer, index) => <button key={answer.id} className="answer" style={{ '--i': index } as CSSProperties}
-      disabled={busy} onClick={() => onPick(answer.id)}><Content style={style} choice={answer} index={index} /></button>)}
+      aria-pressed={voted ? answer.id === chosenId : undefined} disabled={busy || voted}
+      onClick={() => onPick(answer.id)}><Content style={style} choice={answer} index={index} picked={voted && answer.id === chosenId} /></button>)}
   </div>;
 }
 

@@ -1,0 +1,51 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { createPairingCode } from '../api';
+import { tr } from '../language';
+import './cast.css';
+import type { CastConfig } from './protocol';
+import { castSender, fetchCastConfig, isCastCapableBrowser, type CastFailure } from './sender';
+
+const failureText: Record<CastFailure, () => string> = {
+  unavailable: () => tr('Chromecast is niet beschikbaar in deze browser.', 'Chromecast is not available in this browser.'),
+  nodevice: () => tr('Geen Chromecast gevonden op dit netwerk.', 'No Chromecast found on this network.'),
+  receiver: () => tr('Roundmates kon niet starten op de Chromecast. Probeer het opnieuw.', 'Roundmates could not start on the Chromecast. Try again.'),
+  pairing: () => tr('De tv kon niet worden gekoppeld. Probeer het opnieuw.', 'The TV could not be paired. Try again.'),
+};
+
+function CastIcon() {
+  return <svg className="cast-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+    <path fill="currentColor" d="M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm0-4v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11z" />
+  </svg>;
+}
+
+// Casts this room to a Chromecast. Renders nothing unless the server has Cast configured and the browser can cast.
+// The Google sender script is only requested after the host presses the button.
+export function CastButton({ code, token, label }: { code: string; token: string; label?: string }) {
+  const [config, setConfig] = useState<CastConfig | null>(null);
+  const state = useSyncExternalStore(castSender.subscribe, castSender.getState);
+
+  useEffect(() => {
+    if (!isCastCapableBrowser()) return;
+    const controller = new AbortController();
+    void fetchCastConfig(controller.signal).then(next => { if (!controller.signal.aborted) setConfig(next); });
+    return () => controller.abort();
+  }, []);
+
+  if (!config) return null;
+
+  const start = () => void castSender.start({
+    applicationId: config.applicationId,
+    room: code,
+    createCode: async () => (await createPairingCode(code, token)).pairingCode,
+  });
+
+  return <div className="cast-control">
+    {state.kind === 'connected' ? <>
+      <p className="cast-status" role="status">{tr(`Verbonden met ${state.device}`, `Connected to ${state.device}`)}</p>
+      <button type="button" className="button" onClick={() => castSender.stop()}><CastIcon />{tr('Stop casten', 'Stop casting')}</button>
+    </> : <button type="button" className="button" disabled={state.kind === 'connecting'} onClick={start}>
+      <CastIcon />{state.kind === 'connecting' ? tr('Verbinden…', 'Connecting…') : label ?? tr('Cast naar tv', 'Cast to TV')}
+    </button>}
+    {state.kind === 'error' && <p className="error" role="alert">{failureText[state.reason]()}</p>}
+  </div>;
+}

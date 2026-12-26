@@ -1,0 +1,30 @@
+html, body { overflow: hidden; cursor: none; }
+
+/* The waiting screen covers the page with a fixed dark base. Its content drifts very slowly so nothing burns in. */
+.cast-wait {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; overflow: hidden;
+  background: #2A1230; color: #FBF3E4; text-align: center; padding: 6vh 6vw;
+}
+.cast-drift { max-width: 70vw; animation: cast-drift 240s ease-in-out infinite; }
+.cast-wait .cast-brand { margin: 0 0 4vh; font-size: clamp(1.5rem, 3vw, 3rem); font-weight: 800; letter-spacing: .2em; color: #FBF3E4; }
+.cast-wait .cast-brand span { opacity: .7; }
+.cast-wait h1 { margin: 0; font-size: clamp(2.5rem, 6vw, 6rem); line-height: 1.1; font-weight: 800; color: #FBF3E4; }
+.cast-wait .cast-detail { margin: 4vh 0 0; font-size: clamp(1.25rem, 2.4vw, 2.5rem); line-height: 1.4; color: #FBF3E4; opacity: .85; }
+
+@keyframes cast-drift {
+  0%, 100% { transform: translate(-6vw, -5vh); }
+  25% { transform: translate(6vw, -3vh); }
+  50% { transform: translate(5vw, 6vh); }
+  75% { transform: translate(-5vw, 4vh); }
+}
+
+/* The live view moves a few pixels every few minutes; left/top (not transform) keeps fixed-position children intact. */
+.cast-live { position: relative; min-height: 100vh; animation: cast-shift 600s steps(1, end) infinite; }
+
+@keyframes cast-shift {
+  0%, 100% { left: 0; top: 0; }
+  20% { left: 6px; top: 0; }
+  40% { left: 6px; top: 6px; }
+  60% { left: 0; top: 6px; }
+  80% { left: -6px; top: 3px; }
+}

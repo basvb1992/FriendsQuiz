@@ -1,0 +1,44 @@
+import { lazy, StrictMode, Suspense, useSyncExternalStore } from 'react';
+import { createRoot } from 'react-dom/client';
+import { CastReceiver, type ReceiverView } from './cast/receiver';
+import { english, tr } from './language';
+import './fonts';
+import './styles.css';
+import './presentation.css';
+import './room.css';
+import './cast-receiver.css';
+
+const LiveScreen = lazy(() => import('./cast/LiveScreen'));
+const receiver = new CastReceiver();
+receiver.start();
+
+function Waiting({ view }: { view: ReceiverView }) {
+  const text = view.kind === 'unavailable'
+    ? { title: tr('Dit is de Chromecast-ontvanger van Roundmates', 'This is the Roundmates Chromecast receiver'),
+      detail: tr('Open Roundmates als quizmaster en kies Cast naar tv in Chrome of Edge. Deze pagina werkt alleen op een Chromecast.',
+        'Open Roundmates as the quizmaster and choose Cast to TV in Chrome or Edge. This page only works on a Chromecast.') }
+    : view.kind === 'waiting' && view.failed
+      ? { title: tr('Koppelen mislukt', 'Pairing failed'),
+        detail: tr('De quizmaster kan het opnieuw proberen via Cast naar tv.', 'The quizmaster can try again with Cast to TV.') }
+      : view.kind === 'pairing'
+        ? { title: tr('Verbinden…', 'Connecting…'), detail: '' }
+        : { title: tr('Wacht op de quizmaster…', 'Waiting for the quizmaster…'), detail: '' };
+  return <main className="cast-wait" role="status" aria-busy={view.kind === 'loading'}>
+    {view.kind !== 'loading' && <div className="cast-drift">
+      <p className="cast-brand">ROUND<span>MATES</span></p>
+      <h1>{text.title}</h1>
+      {text.detail && <p className="cast-detail">{text.detail}</p>}
+    </div>}
+  </main>;
+}
+
+function Receiver() {
+  const view = useSyncExternalStore(receiver.subscribe, receiver.getView);
+  if (view.kind !== 'live') return <Waiting view={view} />;
+  return <div className="cast-live">
+    <Suspense fallback={<Waiting view={{ kind: 'pairing' }} />}><LiveScreen key={view.generation} /></Suspense>
+  </div>;
+}
+
+document.documentElement.lang = english ? 'en' : 'nl';
+createRoot(document.getElementById('root')!).render(<StrictMode><Receiver /></StrictMode>);

@@ -7,32 +7,53 @@ export type Appearance = {
   font: 'sans' | 'serif' | 'rounded'; radius: number; density: 'comfortable' | 'compact';
 };
 export type SavedAppearance = { settings: Appearance; version: string };
-export const defaultAppearance: Appearance = { background: '#f7f4ef', surface: '#ffffff', text: '#242424', muted: '#5c5c5c',
-  accent: '#b11f4b', accentText: '#ffffff', border: '#dedede', font: 'sans', radius: 10, density: 'comfortable' };
-const fonts = {
-  sans: '"Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif',
+export const defaultAppearance: Appearance = { background: '#FBF3E4', surface: '#FFFDF8', text: '#2A1230', muted: '#5B5168',
+  accent: '#B11F4B', accentText: '#FFFFFF', border: '#E4D8C4', font: 'sans', radius: 10, density: 'comfortable' };
+const previousDefaultColors = ['#f7f4ef', '#ffffff', '#242424', '#5c5c5c', '#b11f4b', '#ffffff', '#dedede'];
+const colorFields = ['background', 'surface', 'text', 'muted', 'accent', 'accentText', 'border'] as const;
+/** The saved colours are the house palette (current or previous default): the stylesheet then owns colours, dark stage and Nacht/Klassiek. */
+export function isHouse(settings: Appearance) {
+  const values = colorFields.map(field => settings[field].toLowerCase());
+  return [colorFields.map(field => defaultAppearance[field].toLowerCase()), previousDefaultColors]
+    .some(palette => palette.every((color, index) => color === values[index]));
+}
+const customFonts = {
   serif: 'Georgia, "Times New Roman", serif',
   rounded: '"Trebuchet MS", "Segoe UI", sans-serif',
 };
-export function appearanceStyle(settings: Appearance): CSSProperties {
+function colorStyle(settings: Appearance): Record<string, string> {
   return {
-    '--cp-bg': settings.background, '--cp-bg-elevated': settings.background, '--cp-surface': settings.surface,
-    '--cp-surface-soft': `color-mix(in srgb, ${settings.text} 5%, ${settings.surface})`,
-    '--cp-text': settings.text, '--cp-text-muted': settings.muted, '--cp-text-soft': settings.muted,
+    '--cp-bg': settings.background, '--cp-surface': settings.surface,
+    '--cp-text': settings.text, '--cp-text-muted': settings.muted,
     '--cp-accent': settings.accent, '--cp-accent-fg': settings.accentText,
-    '--cp-accent-hover': `color-mix(in srgb, ${settings.accent} 90%, ${settings.text})`,
-    '--cp-accent-soft': `color-mix(in srgb, ${settings.accent} 8%, ${settings.surface})`,
-    '--cp-highlight': `color-mix(in srgb, ${settings.accent} 12%, ${settings.surface})`,
     '--cp-border': settings.border, '--cp-border-strong': settings.muted,
-    '--app-font': fonts[settings.font], '--app-radius': `${settings.radius}px`,
-    '--app-padding': settings.density === 'compact' ? '1.25rem' : '2rem',
-    colorScheme: luminance(settings.background) < 0.2 ? 'dark' : 'light',
-  } as CSSProperties;
+    '--ctl-border': settings.text,
+    'color-scheme': luminance(settings.background) < 0.2 ? 'dark' : 'light',
+  };
+}
+function shapeStyle(settings: Appearance): Record<string, string> {
+  const shape: Record<string, string> = { '--app-radius': `${settings.radius}px`,
+    '--app-padding': settings.density === 'compact' ? '1.25rem' : '2rem' };
+  if (settings.font !== 'sans') {
+    shape['--font-body'] = customFonts[settings.font];
+    shape['--font-display'] = customFonts[settings.font];
+  }
+  return shape;
+}
+/** Inline tokens for the preview; derived tokens (soft, hover, highlight) come from the stylesheet. */
+export function appearanceStyle(settings: Appearance): CSSProperties {
+  const { 'color-scheme': colorScheme, ...rest } = colorStyle(settings);
+  return { ...rest, colorScheme, ...shapeStyle(settings) } as CSSProperties;
 }
 
 function applyAppearance(settings: Appearance) {
-  for (const [property, value] of Object.entries(appearanceStyle(settings)))
-    document.documentElement.style.setProperty(property === 'colorScheme' ? 'color-scheme' : property, String(value));
+  const root = document.documentElement;
+  const house = isHouse(settings);
+  for (const [property, value] of Object.entries(colorStyle(settings)))
+    house ? root.style.removeProperty(property) : root.style.setProperty(property, value);
+  for (const property of ['--font-body', '--font-display']) root.style.removeProperty(property);
+  for (const [property, value] of Object.entries(shapeStyle(settings))) root.style.setProperty(property, value);
+  root.toggleAttribute('data-custom', !house);
 }
 function luminance(color: string) {
   const channels = [1, 3, 5].map(start => {
@@ -125,15 +146,15 @@ export function AppearanceEditor() {
           if (event.target.value === 'night') change({ ...defaultAppearance, background: '#242424', surface: '#292929', text: '#f7f4ef',
             muted: '#b0b0b0', accent: '#fd8ea1', accentText: '#1a1a1a', border: '#5f5f5f' });
           if (event.target.value === 'mono') change({ ...defaultAppearance, accent: '#242424', radius: 2 });
-        }}><option value="">{tr('Kies een basis', 'Choose a starting point')}</option><option value="paper">{tr('Papier & framboos', 'Paper & raspberry')}</option><option value="night">{tr('Avond', 'Night')}</option><option value="mono">{tr('Zwart op wit', 'Black on white')}</option></select></label>
+        }}><option value="">{tr('Kies een basis', 'Choose a starting point')}</option><option value="paper">{tr('Feest (huisstijl)', 'Feest (house style)')}</option><option value="night">{tr('Avond', 'Night')}</option><option value="mono">{tr('Zwart op wit', 'Black on white')}</option></select></label>
         <div className="editor-grid">{fields.map(([field, label]) => <label key={field}>{label}<input type="color" value={settings[field]} onChange={event => change({ ...settings, [field]: event.target.value })} /></label>)}
-          <label>{tr('Lettertype', 'Font')}<select value={settings.font} onChange={event => change({ ...settings, font: event.target.value as Appearance['font'] })}><option value="sans">Segoe UI</option><option value="serif">Georgia</option><option value="rounded">Trebuchet MS</option></select></label>
+          <label>{tr('Lettertype', 'Font')}<select value={settings.font} onChange={event => change({ ...settings, font: event.target.value as Appearance['font'] })}><option value="sans">{tr('Huisstijl (Bricolage Grotesque)', 'House style (Bricolage Grotesque)')}</option><option value="serif">Georgia</option><option value="rounded">Trebuchet MS</option></select></label>
           <label>{tr('Afronding (px)', 'Corner radius (px)')}<input type="number" min={0} max={24} value={settings.radius} onChange={event => change({ ...settings, radius: Number(event.target.value) })} /></label>
           <label>{tr('Weergavedichtheid', 'Density')}<select value={settings.density} onChange={event => change({ ...settings, density: event.target.value as Appearance['density'] })}><option value="comfortable">{tr('Ruim', 'Comfortable')}</option><option value="compact">{tr('Compact', 'Compact')}</option></select></label>
         </div>
       </fieldset>
       <div className="appearance-preview" style={appearanceStyle(settings)} aria-label={tr('Huisstijlvoorbeeld', 'Appearance preview')}>
-        <p className="eyebrow">ROUNDMATES</p><h3>{tr('Wie kent jullie het best?', 'Who knows you best?')}</h3>
+        <p className="eyebrow">Roundmates</p><h3>{tr('Wie kent jullie het best?', 'Who knows you best?')}</h3>
         <p className="muted">{tr('Zo zien tekst, panelen en knoppen eruit.', 'This is how text, panels and buttons look.')}</p>
         <div className="actions"><button type="button" className="button primary">{tr('Voorbeeldknop', 'Example button')}</button><span className="button">{tr('Tweede keuze', 'Second choice')}</span></div>
       </div>

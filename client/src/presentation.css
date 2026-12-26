@@ -1,59 +1,70 @@
 /* Answer display modes (while voting) and reveal animations (after the vote). Imported after styles.css so it can refine .answer. */
 
 .answer-static { list-style: none; padding: 0; }
-.answer-static .answer { cursor: default; }
-.answer-grid:not(.answer-classic) .answer { animation: tile-pop .45s cubic-bezier(.2, 1.4, .4, 1) calc(var(--i, 0) * 70ms) both; }
-.answer-glyph { display: inline-grid; place-items: center; flex: none; min-width: 2.4rem; height: 2.4rem; border-radius: calc(var(--app-radius) * .6);
-  background: rgb(255 255 255 / .22); font-size: 1.25rem; line-height: 1; }
+.answer-static .answer { cursor: default; box-shadow: none; }
+.answer-grid:not(.answer-classic) .answer { animation: tile-pop .45s var(--ease-spring) calc(var(--i, 0) * 70ms) both; }
+.answer-glyph { display: inline-grid; place-items: center; flex: none; min-width: 2.25rem; height: 2.25rem; border-radius: 50%;
+  background: var(--cp-accent-soft); color: var(--cp-text); border: 2px solid currentColor; font: 800 1rem/1 var(--font-display); }
+.answer-name { min-width: 0; overflow-wrap: anywhere; text-align: left; flex: 1 1 auto; }
+.answer-picked { flex: none; font-size: .875rem; font-weight: 700; }
+.answer[aria-pressed=true] { background: var(--cp-accent); color: var(--cp-accent-fg); opacity: 1; }
+.answer[aria-pressed=true] .answer-glyph { color: var(--cp-accent-fg); background: transparent; }
+.answer[aria-pressed=false]:disabled { opacity: .55; }
 @keyframes tile-pop { from { scale: .6; opacity: 0; } to { scale: 1; opacity: 1; } }
 
-/* Game show: big coloured tiles with a symbol, like a TV quiz. */
-.answer-gameshow { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .75rem; }
-@media (min-width: 40rem) { .answer-gameshow:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.answer-gameshow .answer { --tile: #c62839; --ink: #fff; justify-content: flex-start; gap: .75rem; min-height: 5.25rem; padding: .75rem 1rem;
-  text-align: left; font-size: 1.3rem; font-weight: 850; color: var(--ink); background: var(--tile); border: 0; border-bottom: .4rem solid rgb(0 0 0 / .28);
-  transition: translate 120ms ease, filter 120ms ease; }
-.answer-gameshow .answer:nth-child(4n+2) { --tile: #1f5fbf; }
-.answer-gameshow .answer:nth-child(4n+3) { --tile: #f2b100; --ink: #1c1500; }
-.answer-gameshow .answer:nth-child(4n) { --tile: #1b7f4a; }
-.answer-gameshow .answer:hover:enabled { background: var(--tile); filter: brightness(1.1); translate: 0 -3px; }
-.answer-gameshow .answer:active:enabled { translate: 0 1px; border-bottom-width: .15rem; }
+/* Pills: stacked, full width, at least 56 px high. The default. */
+.answer-classic { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+.answer-classic .answer { justify-content: flex-start; gap: .65rem; min-height: 3.5rem; padding: .45rem 1rem .45rem .55rem; border-radius: var(--r-pill); text-align: left; }
 
-/* Bubbles: round, slowly bobbing. */
+/* Letters: a two-column grid of ink tiles with a coloured letter disc, like a TV quiz. */
+.answer-gameshow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.answer-gameshow .answer { --disc: #FF7A98; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: .45rem; min-height: 5.5rem; padding: .7rem .85rem;
+  text-align: left; font-size: 1.125rem; font-weight: 800; color: var(--cp-bg); background: var(--cp-text); border-color: var(--cp-text); border-radius: calc(var(--app-radius) * 1.6); }
+.answer-gameshow .answer:nth-child(4n+2) { --disc: #FFC94D; }
+.answer-gameshow .answer:nth-child(4n+3) { --disc: #7BDCB5; }
+.answer-gameshow .answer:nth-child(4n) { --disc: #8FC8FF; }
+.answer-gameshow .answer .answer-glyph { background: var(--disc); color: #2A1230; border-color: #2A1230; }
+.answer-gameshow .answer:hover:enabled { background: var(--cp-text); filter: brightness(1.12); }
+.answer-gameshow .answer[aria-pressed=true] { background: var(--cp-lamp); color: var(--cp-lamp-fg); border-color: var(--cp-lamp); }
+.answer-gameshow .answer[aria-pressed=true] .answer-glyph { background: var(--disc); color: #2A1230; }
+.answer-gameshow .avatar { display: none; }
+.answer-gameshow .answer-picked { align-self: flex-start; }
+
+/* Bubbles: round, popping in when the question opens. */
 .answer-bubbles { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.1rem; padding-block: .75rem; }
-.answer-bubbles .answer { --ring: #e0457b; flex-direction: column; gap: .25rem; flex: none; inline-size: clamp(7rem, 20vw, 9.5rem); aspect-ratio: 1; min-height: 0; padding: .75rem;
+.answer-bubbles .answer { --ring: var(--cp-accent); flex-direction: column; gap: .25rem; flex: none; inline-size: clamp(7rem, 20vw, 9.5rem); aspect-ratio: 1; min-height: 0; padding: .75rem;
   border: 3px solid var(--ring); border-radius: 50%; overflow-wrap: anywhere; text-align: center; font-size: .95rem;
   background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .3), transparent 38%), var(--cp-surface-soft);
-  box-shadow: inset 0 -.6rem 1rem rgb(0 0 0 / .08), 0 .4rem 1.2rem rgb(0 0 0 / .14);
-  animation: tile-pop .5s cubic-bezier(.2, 1.4, .4, 1) calc(var(--i, 0) * 80ms) both, bubble-bob 3.6s ease-in-out calc(var(--i, 0) * -.7s) infinite;
-  transition: scale 150ms ease; }
-.answer-bubbles .answer:nth-child(4n+2) { --ring: #2f9e8f; }
-.answer-bubbles .answer:nth-child(4n+3) { --ring: #e0a100; }
-.answer-bubbles .answer:nth-child(4n) { --ring: #5b6ee1; }
-.answer-bubbles .answer:hover:enabled { background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .4), transparent 38%), var(--cp-accent-soft); scale: 1.07; }
-@keyframes bubble-bob { 50% { translate: 0 -.55rem; } }
+  box-shadow: none; transition: scale var(--t-tick) var(--ease-out); }
+.answer-bubbles .answer:nth-child(4n+2) { --ring: var(--cp-you); }
+.answer-bubbles .answer:nth-child(4n+3) { --ring: var(--cp-ok); }
+.answer-bubbles .answer:nth-child(4n) { --ring: var(--cp-lamp); }
+.answer-bubbles .answer:hover:enabled { background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .4), transparent 38%), var(--cp-accent-soft); scale: 1.05; }
+.answer-bubbles .answer-name { flex: none; text-align: center; }
 
-/* Wanted: tilted posters, made for questions about friends. */
+/* Wanted: cream posters with a crimson stamp, made for questions about friends. */
 .answer-wanted { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 1.1rem; padding: .5rem; }
 .answer-wanted .answer { --tilt: -1.6deg; position: relative; flex-direction: column; gap: .15rem; min-height: 7rem; padding: 1.1rem .8rem .8rem;
-  background: #f3e3b8; color: #3b2a12; border: 3px double #7a5a2b; border-radius: 3px; rotate: var(--tilt);
-  font: 800 1.25rem/1.2 Georgia, "Times New Roman", serif; box-shadow: 0 .35rem 0 rgb(0 0 0 / .22); transition: rotate 150ms ease, scale 150ms ease; }
+  background: #FBF3E4; color: #2A1230; border: 3px double #5B5168; border-radius: 3px; rotate: var(--tilt);
+  font: 800 1.25rem/1.2 var(--font-display); box-shadow: 0 .35rem 0 rgb(0 0 0 / .22); transition: rotate var(--t-tick) var(--ease-out), scale var(--t-tick) var(--ease-out); }
 .answer-wanted .answer:nth-child(even) { --tilt: 1.3deg; }
 .answer-wanted .answer:nth-child(3n) { --tilt: .4deg; }
-.answer-wanted .answer::before { content: ""; position: absolute; top: -.45rem; left: 50%; width: .8rem; height: .8rem; margin-left: -.4rem;
-  border-radius: 50%; background: #b3261e; box-shadow: 0 .12rem 0 rgb(0 0 0 / .35); }
-.answer-wanted .answer-tag { padding-bottom: .15rem; margin-bottom: .2rem; border-bottom: 2px solid #7a5a2b; font-size: .75rem; letter-spacing: .32em; text-transform: uppercase; }
-.answer-wanted .answer:hover:enabled { background: #f8ecc9; rotate: 0deg; scale: 1.04; }
+.answer-wanted .answer-tag { padding: .1rem .5rem; margin-bottom: .2rem; border: 2px solid #B11F4B; border-radius: 3px; color: #B11F4B; rotate: -4deg;
+  font: 800 .8rem/1.2 var(--font-display); letter-spacing: .28em; text-transform: uppercase; }
+.answer-wanted .answer:hover:enabled { background: #FFFDF8; rotate: 0deg; scale: 1.03; }
+.answer-wanted .answer-name { flex: none; text-align: center; }
+.answer-wanted .answer[aria-pressed=true] { background: #B11F4B; color: #fff; }
 
-/* Arcade: glowing cabinet buttons with high-score numbers. */
+/* Arcade: cabinet buttons with high-score numbers. Meant for the Night theme. */
 .answer-arcade .answer { --glow: #7dfcb5; justify-content: flex-start; gap: .8rem; min-height: 4.5rem; text-align: left;
-  font: 800 1.1rem/1.2 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .06em; text-transform: uppercase;
-  color: var(--glow); background: #0b0d1f; border: 2px solid var(--glow);
-  box-shadow: 0 0 0 .2rem #0b0d1f, 0 0 1rem color-mix(in srgb, var(--glow) 45%, transparent), inset 0 0 .8rem color-mix(in srgb, var(--glow) 18%, transparent); }
+  font: 700 1.1rem/1.2 var(--font-mono); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--glow); background: #0b0d1f; border: 2px solid var(--glow); box-shadow: none; }
 .answer-arcade .answer:nth-child(3n+2) { --glow: #ff7ad9; }
 .answer-arcade .answer:nth-child(3n) { --glow: #ffe14d; }
 .answer-arcade .answer .answer-glyph { border: 1px solid currentColor; background: transparent; font-size: 1rem; }
 .answer-arcade .answer:hover:enabled { background: var(--glow); color: #0b0d1f; }
+.answer-arcade .answer[aria-pressed=true] { background: var(--glow); color: #0b0d1f; }
+.answer-arcade .answer[aria-pressed=true] .answer-glyph { color: #0b0d1f; }
 
 /* Reveal animations. */
 .reveal-stage { position: relative; overflow: hidden; margin-top: 1rem; padding: 1.25rem; min-height: 12rem; text-align: center;
@@ -66,7 +77,7 @@
 
 .drum, .spotlight, .slot-machine { display: grid; place-items: center; align-content: center; gap: .4rem; min-height: 10rem; }
 .drum-count { font-size: clamp(4.5rem, 20vw, 8.5rem); line-height: 1; font-weight: 950; color: var(--mint); animation: drum-beat .7s ease-out both; }
-.drum-kit { display: inline-block; font-size: 2rem; animation: drum-shake .14s ease-in-out infinite alternate; }
+.drum-kit { display: inline-block; font-size: 2rem; animation: drum-shake .14s ease-in-out 12 alternate; }
 .spotlight { background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--mint) 38%, transparent), transparent 70%); animation: spot-on .5s ease-out both; }
 .spotlight p, .slot-machine p { color: var(--muted); font-weight: 700; }
 .spotlight strong { font-size: clamp(2rem, 8vw, 4rem); line-height: 1.05; font-weight: 950; overflow-wrap: anywhere; animation: winner-pop .7s cubic-bezier(.2, 1.6, .4, 1) .15s both; }
@@ -123,6 +134,8 @@
 @keyframes flip-glow { from { box-shadow: none; } to { box-shadow: 0 0 1.5rem var(--mint); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .answer-grid .answer, .bar > div, .reveal-cascade li { animation: none; }
-  .answer-gameshow .answer, .answer-bubbles .answer, .answer-wanted .answer { transition: none; }
+  .reveal-stage *, .reveal-stage *::before, .reveal-stage *::after, .answer-grid .answer, .bar > div, .reveal-cascade li { animation: none !important; }
+  .flip-inner { transform: rotateY(180deg); }
+  .race-runner { left: calc((100% - 3.4rem) * var(--p)); }
+  .answer-grid .answer, .answer-wanted .answer { transition: none; }
 }

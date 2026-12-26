@@ -56,7 +56,7 @@ test('all ten mini-games are playable on mobile and combine with questions, team
       await player.goto('/?join=1');
       await player.evaluate(({ code,token }) => localStorage.setItem(`friendsquiz:player:${code}`,token),{ code: room.code,token });
       await player.goto(`/?room=${room.code}`);
-      await expect(player.getByRole('heading',{ name: 'De lobby',exact: true })).toBeVisible();
+      await expect(player.getByRole('heading',{ name: 'Je zit aan tafel',exact: false })).toBeVisible();
       tokens.push(token as string);
     }
     const url=`/api/rooms/${room.code}`;

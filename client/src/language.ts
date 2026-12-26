@@ -11,15 +11,15 @@ export const avatars: Record<string, string> = {
 };
 
 const errors: Record<string, string> = {
-  'Onjuiste quizmastersleutel.': 'Incorrect quizmaster key.',
+  'Die toegangscode klopt niet. Vraag een nieuwe aan.': 'That access code is not right. Ask for a new one.',
   'Meld je aan als quizmaster.': 'Sign in as the quizmaster.',
   'Kamer niet gevonden.': 'Room not found.',
   'Quiz niet gevonden.': 'Quiz not found.',
   'Ongeldige sessiesleutel.': 'This session is no longer valid.',
   'Je bent uit de kamer verwijderd.': 'You were removed from the room.',
-  'Deze ronde is al begonnen.': 'This round has already started.',
+  'Net te laat voor deze vraag. Vanaf de volgende doe je mee!': 'Just too late for this question. You join from the next one!',
   'Deze kamer is vol.': 'This room is full.',
-  'Deze naam is al in gebruik.': 'That name is already in use.',
+  'Die naam is al bezet. Kies een bijnaam.': 'That name is taken. Pick a nickname.',
   'Gebruik een naam van 1 tot 24 tekens.': 'Use a name of 1 to 24 characters.',
   'Kies een geldige speler.': 'Choose a valid player.',
   'Stemmen is niet meer mogelijk.': 'Voting is closed.',

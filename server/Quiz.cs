@@ -40,6 +40,8 @@ internal static class QuizRules
     {
         if (value is null) return "star";
         if (value is "star" or "spark" or "bolt" or "heart" or "moon" or "sun") return value;
+        if (value.Length == 7 && value.StartsWith("mate-", StringComparison.Ordinal) &&
+            (value[5] == '0' && value[6] is >= '1' and <= '9' || value[5] == '1' && value[6] is >= '0' and <= '2')) return value;
         const string prefix = "data:image/jpeg;base64,";
         const string error = "Kies een geldige avatar of een kleine profielfoto zonder fotometadata.";
         if (!value.StartsWith(prefix, StringComparison.Ordinal) || value.Length > prefix.Length + 2048)

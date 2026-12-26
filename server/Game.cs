@@ -58,6 +58,7 @@ internal sealed record GameView(
     public MiniGameView? MiniGame { get; init; }
     public string AnswerStyle { get; init; } = "classic";
     public string RevealStyle { get; init; } = "bars";
+    public int QuestionSeconds { get; init; }
 }
 
 internal sealed class Game(string question, int seconds, bool doublePoints, bool unanimityBonus,
@@ -186,6 +187,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             HasSubmitted = viewer.PlayerId is { } submittingPlayer && SubmittedAnswers.Contains(submittingPlayer),
             HasRanked = viewer.PlayerId is { } rankingPlayer && Rankings.ContainsKey(rankingPlayer),
             SpeedBonus = CurrentQuestion.SpeedBonus,
+            QuestionSeconds = CurrentQuestion.Seconds,
             Media = questionVisible && phase is (Phase.QuestionActive or Phase.Paused or Phase.VotingClosed or
                 Phase.ResultsRevealed or Phase.CollectingAnswers or Phase.ReviewingAnswers) ? CurrentQuestion.Media : null,
             Teams = Quiz?.Teams ?? [],
@@ -204,7 +206,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public void Join(Member member)
     {
         if ((Quiz is null && Stage != Phase.Lobby) || Stage is Phase.GameFinished or Phase.Highlights)
-            throw new GameError(409, "Deze ronde is al begonnen.");
+            throw new GameError(409, "Net te laat voor deze vraag. Vanaf de volgende doe je mee!");
         if (Players.Count >= 50) throw new GameError(409, "Deze kamer is vol.");
         RequireUniqueName(member.Name);
         var eligibleFrom = Stage is Phase.Lobby or Phase.RoundIntroduction or Phase.QuestionReady ? Number : Number + 1;
@@ -238,7 +240,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     private void RequireUniqueName(string name, Guid? except = null)
     {
         if (ActivePlayers.Any(player => player.Id != except && string.Equals(player.Name, name, StringComparison.OrdinalIgnoreCase)))
-            throw new GameError(409, "Deze naam is al in gebruik.");
+            throw new GameError(409, "Die naam is al bezet. Kies een bijnaam.");
     }
 
     public void Vote(Viewer viewer, Guid? answerId, Guid[]? order, DateTimeOffset now, bool joker)

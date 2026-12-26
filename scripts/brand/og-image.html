@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Roundmates share image</title>
+<style>
+/*FONTS*/
+:root {
+  --paper: #FBF3E4;
+  --ink: #2A1230;
+  --panel: #3A1D44;
+  --muted: #5B5168;
+  --crimson: #B11F4B;
+  --gold: #FFC94D;
+  --you: #9AA5FF;
+  --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  --font-body: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1200px; height: 630px; background: var(--paper); }
+.canvas { position: relative; width: 1200px; height: 630px; overflow: hidden; color: var(--ink); }
+
+/* The mark's overlap, enlarged and quiet, behind the stage card. */
+.echo { position: absolute; border-radius: 50%; mix-blend-mode: multiply; }
+.echo-a { width: 380px; height: 380px; left: 690px; top: 236px; background: #F6D9DB; }
+.echo-b { width: 380px; height: 380px; left: 860px; top: 236px; background: #DADDF6; }
+
+.brand { position: absolute; left: 72px; top: 72px; --wordmark-size: 44px; line-height: 1; }
+
+h1 {
+  position: absolute; left: 72px; top: 172px; margin: 0;
+  font: 800 96px/1 var(--font-display);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+h1 em { font-style: normal; color: var(--crimson); }
+
+.sub {
+  position: absolute; left: 72px; top: 404px; margin: 0;
+  font: 500 40px/1.3 var(--font-body);
+  color: var(--muted);
+}
+.sub span { display: block; white-space: nowrap; }
+
+.card {
+  position: absolute; left: 730px; top: 108px; width: 398px; height: 398px;
+  padding: 20px; border-radius: 40px; background: var(--ink);
+  transform: rotate(4deg);
+  box-shadow: 0 28px 56px rgba(42, 18, 48, 0.28);
+}
+.panel { height: 100%; padding: 22px 18px; border-radius: 26px; background: var(--panel); display: flex; flex-direction: column; gap: 18px; }
+.question { display: flex; flex-direction: column; gap: 10px; padding: 6px 6px 4px; }
+.bar { height: 16px; border-radius: 8px; background: #5A3A66; }
+.pill {
+  position: relative; display: flex; align-items: center; gap: 14px; height: 108px;
+  padding: 0 14px; border-radius: 54px; background: var(--ink);
+  border: 3px solid #A58BB0;
+}
+.pill.group { border: 5px solid var(--gold); padding: 0 12px; }
+.disc {
+  flex: none; width: 56px; height: 56px; border-radius: 50%;
+  display: grid; place-items: center;
+  font: 800 38px/1 var(--font-display);
+}
+.group .disc { background: var(--gold); color: var(--ink); }
+.pill:not(.group) .disc { background: #A58BB0; color: var(--ink); }
+.pill .bar { flex: 1; min-width: 20px; }
+.stack { display: flex; flex: none; }
+.stack .av { margin-left: -18px; }
+.stack .av:first-child { margin-left: 0; }
+.av { flex: none; width: 72px; height: 72px; border-radius: 50%; background: var(--ink); border: 4px solid var(--ink); }
+.av svg { display: block; width: 100%; height: 100%; }
+.you { border: 5px solid var(--you); width: 76px; height: 76px; background: var(--ink); }
+.crown {
+  position: absolute; right: 22px; top: -26px; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--gold); display: grid; place-items: center; border: 4px solid var(--panel);
+}
+</style>
+</head>
+<body>
+<!--SPRITE-->
+<div class="canvas">
+  <div class="echo echo-a"></div>
+  <div class="echo echo-b"></div>
+  <div class="brand"><!--WORDMARK--></div>
+  <h1>Een quiz over<br><em>jullie</em> groep.</h1>
+  <p class="sub"><span>Eén tv, ieders telefoon.</span><span>Geen app of account voor spelers.</span></p>
+  <div class="card">
+    <div class="panel">
+      <div class="question"><div class="bar" style="width:92%"></div><div class="bar" style="width:58%"></div></div>
+      <div class="pill group">
+        <div class="disc">A</div>
+        <div class="bar"></div>
+        <div class="stack">
+          <div class="av"><svg viewBox="0 0 64 64" style="--mate-fill:#FF7A98"><use href="#mate-02"/></svg></div>
+          <div class="av"><svg viewBox="0 0 64 64" style="--mate-fill:#7BDCB5"><use href="#mate-11"/></svg></div>
+          <div class="av"><svg viewBox="0 0 64 64" style="--mate-fill:#8FC8FF"><use href="#mate-04"/></svg></div>
+        </div>
+        <div class="crown"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 18L2 7l6 5l4-8l4 8l6-5l-1 11Z" fill="#2A1230" stroke="#2A1230" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+      </div>
+      <div class="pill">
+        <div class="disc">B</div>
+        <div class="bar"></div>
+        <div class="av you"><svg viewBox="0 0 64 64" style="--mate-fill:#F7A8D8"><use href="#mate-10"/></svg></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

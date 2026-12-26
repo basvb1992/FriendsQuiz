@@ -3,15 +3,21 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": "^22.12.0 || >=24.0.0" },
+  "engines": {
+    "node": "^22.12.0 || >=24.0.0"
+  },
   "scripts": {
     "dev": "vite --port 5173 --strictPort",
     "storage": "azurite-table --location .azurite --silent",
     "build": "tsc --noEmit && vite build",
     "test": "playwright test",
-    "promo:videos": "node scripts/record-promo-videos.mjs"
+    "promo:videos": "node scripts/record-promo-videos.mjs",
+    "brand:assets": "node scripts/render-brand-assets.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource/atkinson-hyperlegible-mono": "^5.3.1",
+    "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
     "@microsoft/signalr": "10.0.0",
     "qrcode.react": "4.2.0",
     "react": "19.2.7",
