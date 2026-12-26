@@ -50,16 +50,17 @@ builder.Services.AddHealthChecks().AddAsyncCheck("room-storage", async ct =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy("join", context => Limit(context, 90));
-    options.AddPolicy("create", context => Limit(context, 12));
-    options.AddPolicy("hostauth", context => Limit(context, 12));
-    options.AddPolicy("hostredeem", context => Limit(context, 12));
-    options.AddPolicy("hostmanage", context => Limit(context, 12));
-    options.AddPolicy("inviteemail", context => Limit(context, 6));
-    options.AddPolicy("feedback", context => Limit(context, 6));
-    options.AddPolicy("screenpair", context => Limit(context, 12));
-    options.AddPolicy("vote", context => Limit(context, 240));
-    options.AddPolicy("readiness", context => Limit(context, 12));
+    var development = builder.Environment.IsDevelopment();
+    options.AddPolicy("join", context => Limit(context, 90, development));
+    options.AddPolicy("create", context => Limit(context, 12, development));
+    options.AddPolicy("hostauth", context => Limit(context, 12, development));
+    options.AddPolicy("hostredeem", context => Limit(context, 12, development));
+    options.AddPolicy("hostmanage", context => Limit(context, 12, development));
+    options.AddPolicy("inviteemail", context => Limit(context, 6, development));
+    options.AddPolicy("feedback", context => Limit(context, 6, development));
+    options.AddPolicy("screenpair", context => Limit(context, 12, development));
+    options.AddPolicy("vote", context => Limit(context, 240, development));
+    options.AddPolicy("readiness", context => Limit(context, 12, development));
 });
 
 var app = builder.Build();
@@ -266,9 +267,14 @@ await app.RunAsync();
 
 static Task Notify(IHubContext<GameHub> hub, string code) => hub.Clients.Group(code).SendAsync("GameChanged");
 
-static RateLimitPartition<string> Limit(HttpContext context, int permitLimit) =>
-    RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "local",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = permitLimit, Window = TimeSpan.FromMinutes(1) });
+static RateLimitPartition<string> Limit(HttpContext context, int permitLimit, bool development)
+{
+    var key = context.Connection.RemoteIpAddress?.ToString() ?? "local";
+    return development
+        ? RateLimitPartition.GetNoLimiter(key)
+        : RateLimitPartition.GetFixedWindowLimiter(key,
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = permitLimit, Window = TimeSpan.FromMinutes(1) });
+}
 
 static string Bearer(HttpContext context)
 {
