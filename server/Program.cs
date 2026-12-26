@@ -3,7 +3,10 @@ using Azure.Data.Tables;
 using Azure.Identity;
 using FriendsQuiz;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 var hostAccess = new HostAccess(builder.Environment, builder.Configuration);
@@ -21,6 +24,7 @@ builder.Services.AddSingleton(new GameStore(gamesTable));
 builder.Services.AddSingleton(new QuizStore(quizzesTable, quizSharesTable));
 builder.Services.AddSingleton(new FeedbackStore(feedbackTable));
 builder.Services.AddSingleton(new HostAccountStore(hostsTable));
+builder.Services.AddSingleton(new InvitationEmail(builder.Configuration));
 builder.Services.AddSingleton<RoomPresence>();
 builder.Services.AddHostedService<GameRetention>();
 builder.Services.AddAuthentication(HostAccess.Cookie).AddCookie(HostAccess.Cookie, options =>
@@ -33,6 +37,16 @@ builder.Services.AddAuthentication(HostAccess.Cookie).AddCookie(HostAccess.Cooki
 });
 builder.Services.AddSignalR();
 builder.Services.AddProblemDetails();
+builder.Services.AddHealthChecks().AddAsyncCheck("room-storage", async ct =>
+{
+    // An empty query against a reserved partition checks table access without reading rooms.
+    var probe = gamesTable.QueryAsync<TableEntity>(
+        TableClient.CreateQueryFilter($"PartitionKey eq {"readiness"} and RowKey eq {"probe"}"),
+        maxPerPage: 1, select: ["PartitionKey"], cancellationToken: ct);
+    await using var pages = probe.AsPages().GetAsyncEnumerator(ct);
+    await pages.MoveNextAsync();
+    return HealthCheckResult.Healthy();
+}, timeout: TimeSpan.FromSeconds(3));
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -41,9 +55,11 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("hostauth", context => Limit(context, 12));
     options.AddPolicy("hostredeem", context => Limit(context, 12));
     options.AddPolicy("hostmanage", context => Limit(context, 12));
+    options.AddPolicy("inviteemail", context => Limit(context, 6));
     options.AddPolicy("feedback", context => Limit(context, 6));
     options.AddPolicy("screenpair", context => Limit(context, 12));
     options.AddPolicy("vote", context => Limit(context, 240));
+    options.AddPolicy("readiness", context => Limit(context, 12));
 });
 
 var app = builder.Build();
@@ -76,6 +92,11 @@ app.Use(async (context, next) =>
 });
 
 app.MapGet("/health", () => Results.Ok());
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    ResponseWriter = (context, _) => context.Response.WriteAsync(
+        context.Response.StatusCode == StatusCodes.Status200OK ? "Ready" : "Not ready"),
+}).RequireRateLimiting("readiness");
 app.MapHub<GameHub>("/live");
 HostEndpoints.Map(app);
 
@@ -97,11 +118,9 @@ app.MapPost("/api/rooms/{code}/join", async (string code, JoinRequest request, G
     IHubContext<GameHub> hub, CancellationToken ct) =>
 {
     code = GameStore.NormalizeCode(code);
-    var name = QuizRules.Text(request.Name, 24, "Gebruik een naam van 1 tot 24 tekens.");
+    var name = QuizRules.PlayerName(request.Name);
     var token = Tokens.Generate();
-    var avatar = request.Avatar ?? "star";
-    if (avatar is not ("star" or "spark" or "bolt" or "heart" or "moon" or "sun"))
-        throw new GameError(400, "Kies een geldige avatar.");
+    var avatar = QuizRules.Avatar(request.Avatar);
     var member = new Member(Guid.NewGuid(), name, Tokens.Hash(token), avatar);
     await store.Change(code, game => game.Join(member), ct);
     await Notify(hub, code);
@@ -130,7 +149,22 @@ app.MapPost("/api/rooms/{code}/vote", async (string code, VoteRequest request, H
     {
         var viewer = game.Authorize(token);
         if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
-        game.Vote(viewer, request.AnswerId, request.Order, DateTimeOffset.UtcNow);
+        game.Vote(viewer, request.AnswerId, request.Order, DateTimeOffset.UtcNow, request.Joker);
+    }, ct);
+    await Notify(hub, code);
+    return Results.NoContent();
+}).RequireRateLimiting("vote");
+
+app.MapPost("/api/rooms/{code}/team", async (string code, TeamRequest request, HttpContext context,
+    GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
+{
+    code = GameStore.NormalizeCode(code);
+    var token = RoomToken(context, access);
+    await store.Change(code, game =>
+    {
+        var viewer = game.Authorize(token);
+        if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
+        game.ChooseTeam(viewer, request.Name);
     }, ct);
     await Notify(hub, code);
     return Results.NoContent();
@@ -173,6 +207,41 @@ app.MapPost("/api/rooms/{code}/pair-screen", async (string code, PairScreenReque
     var token = Tokens.Generate();
     await store.Change(code, game => game.PairScreen(request.PairingCode, token, DateTimeOffset.UtcNow), ct);
     return Results.Ok(new { token });
+}).RequireRateLimiting("screenpair");
+
+var screenRequests = app.Services.GetRequiredService<IDataProtectionProvider>()
+    .CreateProtector("FriendsQuiz.TV.Request.v1");
+app.MapGet("/api/screen/check", () => Results.NoContent());
+app.MapPost("/api/rooms/{code}/screen-request", async (string code, HttpContext context, GameStore store, CancellationToken ct) =>
+{
+    HostEndpoints.RequireSameOriginRequest(context);
+    code = GameStore.NormalizeCode(code);
+    await store.Read(code, ct);
+    var token = Tokens.Generate();
+    return Results.Ok(new { token, approval = screenRequests.CreateProtector(code).ToTimeLimitedDataProtector()
+        .Protect(Tokens.Hash(token), TimeSpan.FromMinutes(5)) });
+}).RequireRateLimiting("screenpair");
+
+app.MapPost("/api/rooms/{code}/approve-screen", async (string code, ScreenApprovalRequest request, HttpContext context,
+    GameStore store, HostAccess access, CancellationToken ct) =>
+{
+    code = GameStore.NormalizeCode(code);
+    var token = RoomToken(context, access);
+    await store.Change(code, game =>
+    {
+        if (game.Authorize(token).Audience != Audience.Host) throw new GameError(403, "Alleen de quizmaster kan dit doen.");
+        if (game.Quiz is not null || !access.Development) HostEndpoints.RequireRoomOwner(context, access, game);
+        if (request.Approval is not { Length: > 0 and <= 512 })
+            throw new GameError(400, "Het tv-verzoek is ongeldig of verlopen. Maak een nieuwe QR-code op de tv.");
+        string hash;
+        try { hash = screenRequests.CreateProtector(code).ToTimeLimitedDataProtector().Unprotect(request.Approval); }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            throw new GameError(400, "Het tv-verzoek is ongeldig of verlopen. Maak een nieuwe QR-code op de tv.");
+        }
+        game.ApproveScreen(hash);
+    }, ct);
+    return Results.NoContent();
 }).RequireRateLimiting("screenpair");
 
 app.MapPost("/api/rooms/{code}/control", async (string code, ControlRequest request, HttpContext context,
@@ -219,13 +288,17 @@ static string RoomToken(HttpContext context, HostAccess access)
 
 internal sealed record CreateRequest(string? Question, int Seconds, bool DoublePoints, bool UnanimityBonus);
 internal sealed record JoinRequest(string? Name, string? Avatar);
-internal sealed record VoteRequest(Guid? AnswerId, Guid[]? Order);
+internal sealed record VoteRequest(Guid? AnswerId, Guid[]? Order, bool Joker = false);
+internal sealed record TeamRequest(string? Name);
 internal sealed record SuggestionRequest(string? Text);
 internal sealed record PairScreenRequest(string? PairingCode);
+internal sealed record ScreenApprovalRequest(string? Approval);
 internal sealed record ControlRequest(string? Action, Guid? Target, string? Name);
 
 internal sealed class GameHub(GameStore store, RoomPresence presence) : Hub
 {
+    public bool CheckDisplay() => true;
+
     public async Task Subscribe(string? code, string? token)
     {
         try

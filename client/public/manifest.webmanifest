@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Friends Quiz",
+  "short_name": "Friends Quiz",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#141023",
+  "theme_color": "#141023",
+  "icons": [
+    {
+      "src": "/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -14,6 +14,201 @@ test.beforeAll(async ({ playwright, baseURL }) => {
   } finally { await editor.dispose(); }
 });
 
+test('ten independent players verify scores, private history, full recap and profile photos', async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.context().addCookies(editorSession.cookies);
+  const contexts = await Promise.all(Array.from({ length: 10 }, () =>
+    browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })));
+  let room: RoomAccess | undefined;
+  let saved: SavedQuiz | undefined;
+  try {
+    const question = (text: string, mode: 'majority' | 'trivia' | 'open' | 'ranking', answers: string[]) =>
+      ({ text, mode, answers, seconds: 120, doublePoints: false, unanimityBonus: false, excludedNames: [] });
+    const quiz: Quiz = { title: 'Tien spelers', theme: 'party', draft: false, anonymous: true, hostVotes: false,
+      doubleFinale: true, jokers: true, rounds: [
+        { name: 'Start', description: '', multiplier: 1, questions: [
+          question('Kies A of B', 'majority', ['A', 'B']),
+          { ...question('Trivia A', 'trivia', ['A', 'B']), correctAnswer: 'A' },
+          { ...question('Ons uitje', 'open', []), unanimityBonus: true },
+        ] },
+        { name: 'Bonus', description: '', multiplier: 3, questions: [
+          question('Een twee drie', 'ranking', ['Een', 'Twee', 'Drie']),
+          { ...question('Finale A', 'trivia', ['A', 'B']), correctAnswer: 'A', doublePoints: true },
+        ] },
+      ] };
+    saved = await (await page.request.post('/api/host/quizzes', { headers: csrf, data: quiz })).json();
+    room = await (await page.request.post(`/api/host/quizzes/${saved!.id}/play`, { headers: csrf })).json();
+    const code = room!.code, url = `/api/rooms/${code}`;
+    const players = await Promise.all(contexts.map(context => context.newPage()));
+    await players[0].goto(`/?room=${code}`);
+    const png = await players[0].evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 128;
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = 'blue';
+      context.fillRect(0, 0, 128, 128);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    await players[0].getByLabel('Profielfoto kiezen (optioneel)', { exact: true })
+      .setInputFiles({ name: 'test.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    const preview = players[0].getByAltText('Voorbeeld profielfoto');
+    await expect(preview).toBeVisible();
+    const photo = (await preview.getAttribute('src'))!;
+    expect(photo.length).toBeLessThanOrEqual(2071);
+    const jpeg = Buffer.from(photo.split(',')[1], 'base64');
+    const metadata = Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, 8, 69, 120, 105, 102, 0, 0]), jpeg.subarray(2)]);
+    for (const avatar of ['data:image/svg+xml;base64,PHN2Zz4=', 'data:image/jpeg;base64,' + 'A'.repeat(2049),
+      'data:image/jpeg;base64,' + metadata.toString('base64')]) {
+      expect((await players[0].request.post(`${url}/join`, { data: { name: 'Invalid', avatar } })).status()).toBe(400);
+    }
+    const joined = await Promise.allSettled(players.map(async (player, index) => {
+      if (index) await player.goto(`/?room=${code}`);
+      await player.getByLabel('Je naam').fill(`Speler${index}`);
+      await player.getByRole('button', { name: 'Meedoen', exact: true }).click();
+      await expect.poll(async () => await player.getByRole('heading', { name: 'De lobby', exact: true }).count()
+        ? 'lobby' : (await player.getByRole('alert').allTextContents()).join('; ') || `Waiting for player ${index}`,
+      { timeout: 15_000 }).toBe('lobby');
+    }));
+    expect(joined.filter(result => result.status === 'rejected').map(result => String(result.reason))).toEqual([]);
+    const tokens = await Promise.all(players.map(player =>
+      player.evaluate(code => localStorage.getItem(`friendsquiz:player:${code}`)!, code)));
+    const read = async (token: string): Promise<Game> =>
+      (await page.request.get(url, { headers: hostHeader(token) })).json();
+    expect(new Set((await Promise.all(tokens.map(read))).map(game => game.myPlayerId)).size).toBe(10);
+    expect((await read(tokens[0])).players.find(player => player.name === 'Speler0')!.avatar).toBe(photo);
+    await expect(players[1].locator('.chips img')).toHaveCount(1);
+    await page.goto('/');
+    await page.evaluate(({ code, token }) => localStorage.setItem(`friendsquiz:host:${code}`, token),
+      { code, token: room!.hostToken });
+    await page.goto(`/?host=${code}`);
+    const command = async (action: string) => {
+      expect((await page.request.post(`${url}/control`, { headers: hostHeader(room!.hostToken), data: { action } })).status()).toBe(204);
+    };
+    const expected = [
+      [2, 1, 1, 1, 1, 1, 0, 0, 0, 0],
+      [1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
+      [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+      [3, 0, 3, 0, 3, 0, 3, 0, 3, 0],
+      [6, 0, 0, 6, 0, 0, 6, 0, 0, 6],
+    ];
+    const totals = Array<number>(10).fill(0);
+    await command('start');
+    for (let index = 0; index < 5; index++) {
+      await command('open');
+      if (index === 0) await players[0].getByRole('checkbox', { name: /Zet mijn joker in/ }).check();
+      if (index === 2) {
+        await Promise.all(players.map(async (player, i) => {
+          await player.getByLabel('Jouw anonieme antwoord').fill(i === 0 ? 'Bos' : 'Strand');
+          await player.getByRole('button', { name: 'Antwoord insturen', exact: true }).click();
+        }));
+        await command('review');
+        await command('open');
+      }
+      await Promise.all(players.map(async (player, i) => {
+        if (index === 3) {
+          const order = i % 2 === 0 ? ['Een', 'Twee', 'Drie'] : ['Drie', 'Twee', 'Een'];
+          await expect(player.getByRole('button', { name: 'Volgorde insturen', exact: true })).toBeVisible();
+          for (const [position, label] of order.entries()) {
+            for (let n = 0; n < 3; n++) {
+              if ((await player.locator('.ranking-list li').nth(position).innerText()).includes(label)) break;
+              await player.getByRole('button', { name: `Verplaats ${label} omhoog`, exact: true }).click();
+            }
+          }
+          await player.getByRole('button', { name: 'Volgorde insturen', exact: true }).click();
+        } else {
+          const answer = index === 0 ? (i < 6 ? 'A' : 'B') : index === 2 ? 'Bos'
+            : (index === 4 ? i % 3 === 0 : i % 2 === 0) ? 'A' : 'B';
+          await player.getByRole('button', { name: answer, exact: true }).click();
+        }
+      }));
+      await expect.poll(async () => (await read(room!.hostToken)).voteCount).toBe(10);
+      expect((await read(room!.hostToken)).answerHistory).toHaveLength(index);
+      expect((await read(tokens[0])).answerHistory).toBeNull();
+      await command('close');
+      await command('reveal');
+      const snapshots = await Promise.all(tokens.map(read));
+      snapshots.forEach((game, i) => {
+        expect(game.myPoints, `question ${index + 1}, player ${i}`).toBe(expected[index][i]);
+        totals[i] += expected[index][i];
+        expect(game.result!.leaderboard.find(row => row.name === `Speler${i}`)!.score).toBe(totals[i]);
+      });
+      const history = (await read(room!.hostToken)).answerHistory!;
+      expect(history).toHaveLength(index + 1);
+      expect(history.every(question => question.individualVotes === null)).toBe(true);
+      await command('leaderboard');
+      if (index < 4) await command('next');
+    }
+    await page.getByText('Eerdere uitslagen', { exact: true }).click();
+    await page.getByText('1. Kies A of B', { exact: true }).click();
+    await expect(page.getByText('1. Kies A of B', { exact: true }).locator('..').getByLabel('Stemverdeling')).toContainText('A');
+    await command('finish');
+    expect(totals).toEqual([14, 3, 7, 9, 7, 3, 12, 2, 6, 8]);
+    const final = await read(tokens[0]);
+    expect(final.evening!.points).toBe(71);
+    expect(final.answerHistory).toHaveLength(5);
+    expect(final.answerHistory![3].correctOrder).toEqual(['Een', 'Twee', 'Drie']);
+    expect(final.answerHistory![3].correctCount).toBe(5);
+    await players[0].getByText('Alle antwoorden terugkijken', { exact: true }).click();
+    await players[0].getByText('3. Ons uitje', { exact: true }).click();
+    await expect(players[0].getByText('3. Ons uitje', { exact: true }).locator('..').getByLabel('Stemverdeling')).toContainText('Bos');
+    await players[0].reload();
+    await expect(players[0].getByRole('heading', { name: 'Het erepodium', exact: true })).toBeVisible();
+    const detail = await (await page.request.get(`/api/host/sessions/${code}`)).json();
+    expect(detail.questions[0].distribution.map((answer: { votes: number }) => answer.votes)).toEqual([6, 4]);
+    expect(detail.questions.every((question: { individualVotes: unknown }) => question.individualVotes === null)).toBe(true);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+    if (room) expect((await page.request.delete(`/api/host/sessions/${room.code}`, { headers: csrf })).status()).toBe(204);
+    if (saved) expect((await page.request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf })).status()).toBe(204);
+  }
+});
+
+test('non-anonymous history preserves named votes and excludes unfinished questions', async ({ page }) => {
+  await page.context().addCookies(editorSession.cookies);
+  const quiz: Quiz = { title: 'Zichtbare stemmen', theme: 'party', draft: false, anonymous: false,
+    hostVotes: false, doubleFinale: false, rounds: [{ name: 'Ronde', description: '', multiplier: 1,
+      questions: ['Eerste vraag', 'Niet onthulde vraag'].map(text =>
+        ({ text, seconds: 120, doublePoints: false, unanimityBonus: false, answers: ['A', 'B'], excludedNames: [] })) }] };
+  const saved: SavedQuiz = await (await page.request.post('/api/host/quizzes', { headers: csrf, data: quiz })).json();
+  const room: RoomAccess = await (await page.request.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf })).json();
+  const url = `/api/rooms/${room.code}`;
+  try {
+    const players = await Promise.all(['Anna', 'Bram'].map(async name =>
+      (await (await page.request.post(`${url}/join`, { data: { name } })).json()).token as string));
+    const command = async (action: string) => {
+      expect((await page.request.post(`${url}/control`, { headers: hostHeader(room.hostToken), data: { action } })).status()).toBe(204);
+    };
+    const read = async (token: string): Promise<Game> =>
+      (await page.request.get(url, { headers: hostHeader(token) })).json();
+    await command('start');
+    await command('open');
+    const answers = (await read(players[0])).answers;
+    for (const [index, token] of players.entries()) {
+      expect((await page.request.post(`${url}/vote`, {
+        headers: hostHeader(token), data: { answerId: answers.find(answer => answer.name === ['A', 'B'][index])!.id },
+      })).status()).toBe(204);
+    }
+    await command('close');
+    await command('reveal');
+    await command('leaderboard');
+    await command('next');
+    await command('open');
+    expect((await read(players[0])).answerHistory).toBeNull();
+    const history = (await read(room.hostToken)).answerHistory!;
+    expect(history).toHaveLength(1);
+    expect(history[0].individualVotes).toEqual(expect.arrayContaining([
+      { player: 'Anna', answer: 'A' }, { player: 'Bram', answer: 'B' },
+    ]));
+    await command('finish');
+    expect((await read(players[0])).answerHistory).toEqual(history);
+    const detail = await (await page.request.get(`/api/host/sessions/${room.code}`)).json();
+    expect(detail.questions).toEqual(history);
+  } finally {
+    expect((await page.request.delete(`/api/host/sessions/${room.code}`, { headers: csrf })).status()).toBe(204);
+    expect((await page.request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf })).status()).toBe(204);
+  }
+});
+
 test('a quizmaster can save a draft, prepare and reorder questions, and publish', async ({ page }) => {
   await page.goto('/?host=dashboard');
   await page.getByLabel('Quizmastersleutel').fill(key);
@@ -49,6 +244,7 @@ test('open answers are reviewed privately before players vote', async ({ page, b
   const anonymous = await playwright.request.newContext({ baseURL });
   const playerContext = await browser.newContext({ baseURL });
   try {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.context().addCookies(editorSession.cookies);
     const quiz: Quiz = { title: 'Open antwoorden', theme: 'party', draft: false, anonymous: true, hostVotes: false, doubleFinale: false,
       rounds: [{ name: 'Ideeën', description: '', multiplier: 1, questions: [
@@ -86,36 +282,72 @@ test('open answers are reviewed privately before players vote', async ({ page, b
     await expect(guest.getByText('Je antwoord is ingestuurd.')).toBeVisible();
     expect((await suggest(players[0], 'Nog een idee')).status()).toBe(409);
     expect((await suggest(players[1], 'Niet geschikt')).status()).toBe(204);
-    expect((await suggest(players[2], 'naar het strand')).status()).toBe(204);
-    expect((await state(room.screenToken)).suggestions).toBeNull();
-    expect((await state(room.hostToken, true)).suggestions).toBeNull();
-    expect((await command('review')).status()).toBe(204);
-    expect((await suggest(players[1], 'Te laat')).status()).toBe(409);
-    expect((await state(players[0])).suggestions).toBeNull();
-
     await page.goto('/');
     await page.evaluate(({ code, token }) => localStorage.setItem(`friendsquiz:host:${code}`, token), { code: room.code, token: room.hostToken });
     await page.goto(`/?host=${room.code}`);
+    await expect(page.getByText('2 van 3 antwoorden ontvangen')).toBeVisible();
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.getByRole('button', { name: 'Antwoorden controleren' }).click();
+    expect((await state(room.screenToken)).phase).toBe('CollectingAnswers');
+    expect((await suggest(players[2], 'naar het strand')).status()).toBe(204);
+    expect((await state(room.screenToken)).suggestions).toBeNull();
+    expect((await state(room.hostToken, true)).suggestions).toBeNull();
+    await expect(page.getByText('3 van 3 antwoorden ontvangen')).toBeVisible();
+    await page.getByRole('button', { name: 'Antwoorden controleren' }).click();
+    expect((await suggest(players[1], 'Te laat')).status()).toBe(409);
+    expect((await state(players[0])).suggestions).toBeNull();
+
     await expect(page.getByText('Niet geschikt')).toBeVisible();
     await expect(page.getByText('Naar het strand')).toBeVisible();
+    await expect(page.getByText('2 antwoorden klaar · minimaal 2 nodig')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    for (const button of ['Bewerk antwoord Naar het strand', 'Verwijder antwoord Niet geschikt', 'Open stemming']) {
+      const box = await page.getByRole('button', { name: button }).boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(48);
+    }
+    const suggestion = (await state(room.hostToken, true)).suggestions!.find(answer => answer.name === 'Naar het strand')!;
+    expect((await anonymous.post(`${url}/control`, {
+      headers: hostHeader(players[0]), data: { action: 'editSuggestion', target: suggestion.id, name: 'Onbevoegd' },
+    })).status()).toBe(403);
+    await page.getByRole('button', { name: 'Bewerk antwoord Naar het strand' }).click();
+    await expect(page.getByRole('button', { name: 'Open stemming' })).toBeDisabled();
+    const edited = page.getByLabel('Antwoord wijzigen');
+    await edited.fill('niet geschikt');
+    await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveText('Gebruik een uniek antwoord; maximaal 50 antwoorden zijn toegestaan.');
+    await expect(edited).toHaveValue('niet geschikt');
+    await edited.fill('Naar het bos');
+    await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
+    await expect(page.getByText('Naar het bos', { exact: true })).toBeVisible();
+    expect((await state(room.hostToken, true)).suggestions).toContainEqual({ ...suggestion, name: 'Naar het bos' });
+    expect((await state(room.screenToken)).suggestions).toBeNull();
+    await page.setViewportSize({ width: 768, height: 1024 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
+    page.once('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'Verwijder antwoord Niet geschikt' }).click();
     await expect(page.getByRole('button', { name: 'Open stemming' })).toBeDisabled();
     await page.getByLabel('Antwoord toevoegen').fill('Naar het park');
+    await expect(page.getByRole('button', { name: 'Open stemming' })).toBeDisabled();
     await page.getByRole('button', { name: 'Toevoegen', exact: true }).click();
+    await expect(page.getByLabel('Antwoord toevoegen')).toHaveValue('');
     await expect(page.getByRole('button', { name: 'Open stemming' })).toBeEnabled();
+    await page.getByLabel('Antwoord toevoegen').fill('Nog niet toegevoegd');
+    await expect(page.getByRole('button', { name: 'Open stemming' })).toBeDisabled();
+    await page.getByLabel('Antwoord toevoegen').clear();
     expect((await state(room.screenToken)).answers).toEqual([]);
     await page.getByRole('button', { name: 'Open stemming' }).click();
-    await expect(guest.getByRole('button', { name: 'Naar het strand' })).toBeVisible();
+    await expect(guest.getByRole('button', { name: 'Naar het bos' })).toBeVisible();
     const visible = await state(room.screenToken);
-    expect(visible.answers.map(answer => answer.name)).toEqual(['Naar het strand', 'Naar het park']);
+    expect(visible.answers.map(answer => answer.name)).toEqual(['Naar het bos', 'Naar het park']);
     expect(JSON.stringify(visible)).not.toContain('Niet geschikt');
-    await guest.getByRole('button', { name: 'Naar het strand' }).click();
+    expect((await command('editSuggestion', suggestion.id, 'Te laat')).status()).toBe(409);
+    await guest.getByRole('button', { name: 'Naar het bos' }).click();
     expect((await anonymous.post(`${url}/vote`, { headers: hostHeader(players[1]), data: { answerId: visible.answers[0].id } })).status()).toBe(204);
     expect((await command('close')).status()).toBe(204);
     expect((await command('reveal')).status()).toBe(204);
     const result = await state(players[0]);
     expect(result.myPoints).toBe(1);
-    expect(result.result?.distribution.find(answer => answer.name === 'Naar het strand')).toMatchObject({ votes: 2, winner: true });
+    expect(result.result?.distribution.find(answer => answer.name === 'Naar het bos')).toMatchObject({ votes: 2, winner: true });
     expect((await command('leaderboard')).status()).toBe(204);
     expect((await command('next')).status()).toBe(204);
     expect((await command('open')).status()).toBe(204);
@@ -140,30 +372,97 @@ test('open answers are reviewed privately before players vote', async ({ page, b
   }
 });
 
+test('direct invitation email requires an explicit send and reports send outcomes', async ({ page }) => {
+  const recipient = 'quiz+test@example.test';
+  const invite = { name: 'email-ui-host', code: 'x'.repeat(43), expiresUtc: new Date(Date.now() + 86400000).toISOString() };
+  await page.context().addCookies(editorSession.cookies);
+
+  await page.route('**/api/host/auth', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), invitationEmail: true } });
+  });
+  await page.route('**/api/host/accounts', route => route.request().method() === 'POST'
+    ? route.fulfill({ json: invite })
+    : route.continue());
+  let submissions = 0;
+  await page.route('**/api/host/accounts/email', async route => {
+    expect(route.request().postDataJSON()).toEqual({ code: invite.code, recipient, english: false });
+    submissions++;
+    if (submissions === 1) {
+      await route.fulfill({ status: 502, contentType: 'application/problem+json',
+        json: { title: 'Het verzenden van de uitnodigingsmail is niet bevestigd.' } });
+    } else {
+      await route.fulfill({ status: 204 });
+    }
+  });
+  await page.goto('/?host=dashboard&invite=1');
+  await page.getByLabel('Nieuwe quizmasternaam').fill(invite.name);
+  await page.getByRole('button', { name: 'Uitnodiging maken' }).click();
+  const send = page.getByRole('button', { name: 'Verstuur uitnodiging' });
+  await expect(send).toBeVisible();
+  expect(submissions).toBe(0);
+  await page.getByLabel('E-mailadres van de ontvanger').fill(recipient);
+  await send.click();
+  await expect(page.getByRole('alert')).toHaveText('Het verzenden van de uitnodigingsmail is niet bevestigd.');
+  await expect(page.getByRole('link', { name: 'Open uitnodigingsmail' })).toBeVisible();
+  await send.click();
+  await expect(page.getByRole('status')).toContainText('Bezorging is nog niet bevestigd.');
+  await expect(send).toBeDisabled();
+  expect(submissions).toBe(2);
+});
+
 test('a quizmaster can invite another host through the dashboard', async ({ page, browser, baseURL }) => {
   await page.context().addCookies(editorSession.cookies);
-  await page.goto('/?host=dashboard');
-  await page.getByLabel('Nieuwe quizmasternaam').fill('browserhost');
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
+    configurable: true, value: { writeText: async (value: string) => sessionStorage.setItem('test:copied-invitation', value) },
+  }));
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Quizmaster uitnodigen' }).click();
+  await expect(page).toHaveURL(/host=dashboard&invite=1/);
+  await expect(page.getByRole('heading', { name: 'Quizmasters beheren' })).toBeVisible();
+  const nameInput = page.getByLabel('Nieuwe quizmasternaam');
+  await nameInput.fill('host@example.test');
+  expect(await nameInput.evaluate(input => (input as HTMLInputElement).validity.patternMismatch)).toBe(true);
+  await nameInput.fill('browser-host_1');
   await page.getByRole('button', { name: 'Uitnodiging maken' }).click();
   const codeElement = page.locator('code');
   await expect(codeElement).toBeVisible();
   const code = await codeElement.innerText();
+  const mailto = await page.getByRole('link', { name: 'Open uitnodigingsmail' }).getAttribute('href');
+  expect(mailto).toBeTruthy();
+  const draft = new URL(mailto!);
+  expect(draft.protocol).toBe('mailto:');
+  expect(draft.pathname).toBe('');
+  expect(draft.searchParams.get('subject')).toContain('Uitnodiging');
+  const body = draft.searchParams.get('body')!;
+  expect(body).toContain(code);
+  expect(body).toContain('browser-host_1');
+  expect(body).toContain('minimaal 12 tekens');
+  expect(body).toContain('geen Microsoft-aanmelding');
+  const activationUrl = `${baseURL}/?host=dashboard&activate=1`;
+  expect(body).toContain(activationUrl);
+  expect(activationUrl).not.toContain(code);
+  await page.getByRole('button', { name: 'Kopieer uitnodiging' }).click();
+  await expect(page.getByText('Uitnodiging gekopieerd.', { exact: false })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('test:copied-invitation'))).toContain(body);
   const context = await browser.newContext({ baseURL });
   try {
     const guest = await context.newPage();
-    await guest.goto('/?host=dashboard');
-    await guest.getByText('Uitnodigingscode gebruiken').click();
+    await guest.goto(activationUrl);
+    await expect(guest.getByLabel('Uitnodigingscode')).toBeVisible();
     await guest.getByLabel('Uitnodigingscode').fill(code);
     await guest.getByLabel('Nieuw wachtwoord').fill('a secure guest test password');
     await guest.getByLabel('Herhaal wachtwoord').fill('a secure guest test password');
     await guest.getByRole('button', { name: 'Account activeren' }).click();
     await expect(guest.getByText(/Account geactiveerd/)).toBeVisible();
     await guest.getByText('Aanmelden met quizmasteraccount').click();
-    await guest.getByLabel('Quizmasternaam', { exact: true }).fill('browserhost');
+    await guest.getByLabel('Quizmasternaam', { exact: true }).fill('browser-host_1');
     await guest.getByLabel('Wachtwoord', { exact: true }).fill('a secure guest test password');
     await guest.getByRole('button', { name: 'Account aanmelden' }).click();
     await expect(guest.getByRole('button', { name: 'Nieuwe quiz' })).toBeVisible();
     await expect(guest.getByRole('heading', { name: 'Quizmasters beheren' })).toHaveCount(0);
+    await guest.goto('/?host=dashboard&invite=1');
+    await expect(guest.getByText('Alleen de beheerder kan quizmasters uitnodigen.', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Nieuwe quiz' }).click();
     await page.getByLabel('Quiztitel').fill('Samen quizzen');
     await page.getByLabel('Rondenaam').fill('Samen');
@@ -171,17 +470,44 @@ test('a quizmaster can invite another host through the dashboard', async ({ page
     await page.getByRole('button', { name: 'Concept opslaan' }).click();
     const sharedRow = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Samen quizzen' }) });
     await sharedRow.getByText('Quiz delen met quizmaster').click();
-    await sharedRow.getByLabel('Quizmasternaam').fill('browserhost');
+    await sharedRow.getByLabel('Quizmasternaam').fill('browser-host_1');
     await sharedRow.getByRole('button', { name: 'Toegang geven' }).click();
     await guest.reload();
     const guestSharedRow = guest.getByRole('listitem').filter({ has: guest.getByRole('heading', { name: 'Samen quizzen' }) });
     await expect(guestSharedRow).toContainText('Met mij gedeeld');
     await guestSharedRow.getByRole('button', { name: 'Bewerken' }).click();
+    await guest.getByLabel('Quiztitel').fill('Eigen concept na conflict');
+    await page.getByLabel('Quiztitel').fill('Samen aangepast');
+    await page.getByRole('button', { name: 'Concept opslaan' }).click();
+    await expect(page.getByRole('heading', { name: 'Samen aangepast' })).toBeVisible();
+    await guest.getByRole('button', { name: 'Concept opslaan' }).click();
+    await expect(guest.getByRole('alert')).toContainText('Je wijzigingen staan nog in de editor.');
+    await expect(guest.getByLabel('Quiztitel')).toHaveValue('Eigen concept na conflict');
+    guest.once('dialog', dialog => dialog.dismiss());
+    await guest.getByRole('button', { name: 'Laad nieuwste versie' }).click();
+    await expect(guest.getByLabel('Quiztitel')).toHaveValue('Eigen concept na conflict');
+    await guest.getByRole('button', { name: 'Bewaar mijn versie als concept' }).click();
+    await expect(guest.getByText('De oorspronkelijke quiz is niet gewijzigd.', { exact: false })).toBeVisible();
+    const draftCopy = guest.getByRole('listitem').filter({ has: guest.getByRole('heading', { name: 'Eigen concept na conflict' }) });
+    await expect(draftCopy).toContainText('Concept');
+    await expect(draftCopy).not.toContainText('Met mij gedeeld');
+    const updatedShare = guest.getByRole('listitem').filter({ has: guest.getByRole('heading', { name: 'Samen aangepast' }) });
+    await updatedShare.getByRole('button', { name: 'Bewerken' }).click();
+    await page.getByLabel('Quiztitel').fill('Samen, nieuwste versie');
+    await page.getByRole('button', { name: 'Concept opslaan' }).click();
+    await expect(page.getByRole('heading', { name: 'Samen, nieuwste versie' })).toBeVisible();
     await guest.getByLabel('Quiztitel').fill('Samen aangepast');
+    await guest.getByRole('button', { name: 'Concept opslaan' }).click();
+    await expect(guest.getByRole('alert')).toContainText('Je wijzigingen staan nog in de editor.');
+    guest.once('dialog', dialog => dialog.accept());
+    await guest.getByRole('button', { name: 'Laad nieuwste versie' }).click();
+    await expect(guest.getByLabel('Quiztitel')).toHaveValue('Samen, nieuwste versie');
+    await guest.getByLabel('Quiztitel').fill('Samen gecontroleerd');
     await guest.getByRole('button', { name: 'Concept opslaan' }).click();
     await expect(guest.getByText('Concept opgeslagen.')).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Samen aangepast' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Samen gecontroleerd' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Eigen concept na conflict' })).toHaveCount(0);
     await guest.locator('#feedback').getByLabel('Titel').fill('Feedback vanuit de interface');
     await guest.locator('#feedback').getByLabel('Beschrijving').fill('De feedbackflow werkt rechtstreeks vanuit de quizmasterbibliotheek.');
     await guest.locator('#feedback').getByRole('button', { name: 'Feedback versturen' }).click();
@@ -240,6 +566,9 @@ test('a quizmaster can invite another host through the dashboard', async ({ page
     await expect(page.locator('code')).not.toHaveText(code);
     const resetCode = await page.locator('code').innerText();
     expect(resetCode).not.toBe(code);
+    const resetDraft = new URL((await page.getByRole('link', { name: 'Open uitnodigingsmail' }).getAttribute('href'))!);
+    expect(resetDraft.searchParams.get('subject')).toContain('Herstel');
+    expect(resetDraft.searchParams.get('body')).toContain(resetCode);
     await guest.reload();
     await guest.getByText('Uitnodigingscode gebruiken').click();
     await guest.getByLabel('Uitnodigingscode').fill(resetCode);
@@ -315,13 +644,20 @@ test('round scores carry over, late joiners wait, and history preserves privacy'
     expect(second.answers.map(answer => answer.name)).toEqual(['Sam', 'Mila']);
     expect((await state(mila)).mayVote).toBe(true);
     for (const token of [noor, sam, mila]) expect((await vote(token, second.answers[1].id)).status()).toBe(204);
+    expect((await request.post(`${url}/control`, {
+      headers: hostHeader(room.hostToken), data: { action: 'rename', target: second.answers[1].id, name: 'Milou' },
+    })).status()).toBe(204);
+    const corrected = await state(mila);
+    expect(corrected.myPlayerId).toBe(second.answers[1].id);
+    expect(corrected.myVote).toBe(second.answers[1].id);
+    expect(corrected.answers).toEqual([second.answers[0], { ...second.answers[1], name: 'Milou' }]);
     expect((await command('close')).status()).toBe(204);
     expect((await command('reveal')).status()).toBe(204);
     expect(await state(sam)).toMatchObject({ myPoints: 12, result: { unanimous: true } });
     expect((await command('finish')).status()).toBe(204);
     expect((await state()).leaderboard?.map(entry => entry.score)).toEqual([14, 14, 12]);
     expect((await command('highlights')).status()).toBe(204);
-    expect((await state()).highlights).toContainEqual({ key: 'nominated', value: 'Mila', count: 3 });
+    expect((await state()).highlights).toContainEqual({ key: 'nominated', value: 'Milou', count: 3 });
     const history = await request.get(`/api/host/sessions/${room.code}`);
     expect(await history.json()).toMatchObject({ questions: [{ total: 2 }, { total: 3 }] });
     const csv = await request.get(`/api/host/sessions/${room.code}/csv`);
@@ -385,23 +721,106 @@ test('trivia rewards correctness and only grants the speed bonus in the first ha
   } finally { await anonymous.dispose(); }
 });
 
-test('a ranked media question stays private until reveal and scores the exact order', async ({ page, browser, baseURL }) => {
+test('YouTube media accepts single-video links and rejects other URLs', async ({ page }) => {
+  await page.context().addCookies(editorSession.cookies);
+  const id = 'QuizDemo_01';
+  const canonical = `https://www.youtube.com/watch?v=${id}`;
+  const question = { text: 'Wat zie je?', seconds: 30, doublePoints: false, unanimityBonus: false, answers: [], excludedNames: [] };
+  const withVideo = (url: string) => ({ ...question, media: { kind: 'youtube' as const, url, description: 'Een quizvideo' } });
+  const quiz: Quiz = { title: 'YouTube-linktest', theme: 'party', draft: false, anonymous: true, hostVotes: false, doubleFinale: false,
+    rounds: [{ name: 'Video', description: '', multiplier: 1, questions: [
+      withVideo(`https://m.youtube.com/watch?feature=share&v=${id}&t=42`),
+      withVideo(`https://youtu.be/${id}?si=share`),
+      withVideo(`https://www.youtube.com/shorts/${id}`),
+      withVideo(`https://www.youtube-nocookie.com/embed/${id}?autoplay=1`),
+    ] }] };
+  const save = (data: Quiz) => page.request.post('/api/host/quizzes', { headers: csrf, data });
+  const response = await save(quiz);
+  expect(response.status()).toBe(200);
+  const saved: SavedQuiz = await response.json();
+  expect(saved.quiz.rounds[0].questions.map(item => item.media?.url)).toEqual(quiz.rounds[0].questions.map(() => canonical));
+
+  for (const url of [
+    `http://youtu.be/${id}`,
+    `https://www.youtube.com.example.test/watch?v=${id}`,
+    `https://www.youtube.com/playlist?list=${id}`,
+    'https://youtu.be/not-a-valid-id',
+  ]) {
+    const invalid = await save({ ...quiz, rounds: [{ ...quiz.rounds[0], questions: [withVideo(url)] }] });
+    expect(invalid.status(), url).toBe(400);
+  }
+});
+
+test('question media, team scores and jokers stay private until their reveal', async ({ page, browser, baseURL }) => {
   const players = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const description = 'Een rood en blauw vlak';
+  const videoUrl = 'https://media.example.test/colors.webm';
+  const youtubeDescription = 'Een video over kleuren';
+  const embedUrl = 'https://www.youtube-nocookie.com/embed/QuizDemo_01?playsinline=1';
+  // A short, silent 32×32 clip generated from a canvas for offline playback.
+  const clip = Buffer.from(
+    'GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwEAAAAAAAJMEU2bdLlNu4tTq4QVSalmU6yBbk27i1OrhBZUrmtTrIGTTbuLU6uEH0O2dVOsgcFNu4xTq4QcU7trU6yCAjrsrgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmoCrXsYMPQkBEiYREGpLhTYCGQ2hyb21lV0GGQ2hyb21lFlSua6mup9eBAXPFh0SxDe/NfQ2DgQFV7oEBhoVWX1ZQOOCKsIEguoEgU8CBAR9DtnUBAAAAAAABbeeBAKDtocCBAAAAMAMAnQEqIAAgAAAHCIWFiJmEiAEkEBOtUB/AH9AQQsl0g4D+/Vez/+wAhiL0n/sAT//b30gLpdL/7dsAdaGopqbugQGloVACAJ0BKiAAIAAABwiFhYiZhIgBJBAAPIeeTgD+/7qDAKDSobGBANYA8QEAABAJIADAAPK/oGACCHAA/v9NEv/9vfSAul0v/t77/7O2F/nbC/zu/vfAdaGZppfugQGlktEBAAAQCSAAwADCwX+gAEOAAPuBAKDQoa+BAaEA8QEAABAJIADAAPK/oGACCHAA/v1Xs//sAIYi9J/7AE//299IC6XS/+3bAHWhmaaX7oEBpZLRAQAAEAkgAMAAwsF/oABDgAD7gdag06GxgQJqAPEBAAAQCSAAwADyv6BgAghwAP7/TRL//b30gLpdL/7e+/+zthf52wv87v73wHWhmaaX7oEBpZLRAQAAEAkgAMAAwsF/oABDgAD7ggGhHFO7a427i7OBALeG94EB8YHB',
+    'base64',
+  );
   try {
     await page.context().addCookies(editorSession.cookies);
+    const videoReferers: (string | null)[] = [];
+    await page.context().route(videoUrl, async route => {
+      videoReferers.push(await route.request().headerValue('referer'));
+      await route.fulfill({ contentType: 'video/webm', body: clip });
+    });
+    const referers: (string | null)[] = [];
+    await page.context().route('https://www.youtube-nocookie.com/**', async route => {
+      referers.push(await route.request().headerValue('referer'));
+      await route.fulfill({ contentType: 'text/html', body: '<p>YouTube mock</p>' });
+    });
     await page.goto('/?host=dashboard');
     await page.getByRole('button', { name: 'Nieuwe quiz' }).click();
     await page.getByLabel('Quiztitel').fill('Volgorde met beeld');
+    await page.getByLabel('Teams (optioneel, één naam per regel)').fill('Sterren\nManen');
+    await page.getByRole('checkbox', { name: 'Eén joker per speler voor dubbele vraagpunten' }).check();
     await page.getByLabel('Rondenaam').fill('Ordenen');
+    await page.getByLabel('Ronde multiplier').fill('2');
     await page.getByLabel('Vraag 1', { exact: true }).fill('Zet de kleuren op volgorde');
     await page.getByLabel('Vraagtype').selectOption('ranking');
     await page.getByLabel('Juiste volgorde (3 tot 6 antwoorden, één per regel)').fill('Rood\nGroen\nBlauw');
     await page.getByLabel('Vraagmedia').selectOption('image');
-    await page.getByLabel('Openbare HTTPS-link naar het bestand').fill('http://media.example.test/flag.svg');
+    await page.getByLabel('Openbare HTTPS-link naar het bestand').fill('https://media.example.test/flag.svg');
     await page.getByLabel('Toegankelijke omschrijving').fill('Een vlag met drie kleuren');
+    await page.getByRole('button', { name: 'Vraag toevoegen' }).click();
+    await page.getByLabel('Vraag 2', { exact: true }).fill('Welke kleur zag je als eerste?');
+    const videoQuestion = page.locator('.editor-question').nth(1);
+    await videoQuestion.getByLabel('Vraagtype').selectOption('trivia');
+    await videoQuestion.getByLabel('Trivia-antwoorden (één per regel)').fill('Rood\nBlauw');
+    await videoQuestion.getByLabel('Juiste antwoord').selectOption({ label: 'Rood' });
+    await videoQuestion.getByLabel('Vraagmedia').selectOption('video');
+    const link = videoQuestion.getByLabel('Openbare HTTPS-link naar het bestand');
+    await link.fill(videoUrl.replace('https:', 'http:'));
+    await videoQuestion.getByLabel('Toegankelijke omschrijving').fill(description);
     await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
     await expect(page.getByRole('alert')).toHaveText('Gebruik een openbare HTTPS-link voor de media.');
-    await page.getByLabel('Openbare HTTPS-link naar het bestand').fill('https://media.example.test/flag.svg');
+    await link.fill(videoUrl);
+    await page.getByRole('button', { name: 'Vraag toevoegen' }).click();
+    await page.getByLabel('Vraag 3', { exact: true }).fill('Wie zou deze video delen?');
+    const youtubeQuestion = page.locator('.editor-question').nth(2);
+    await youtubeQuestion.getByLabel('Vraagmedia').selectOption('youtube');
+    await youtubeQuestion.getByLabel('HTTPS-link naar een YouTube-video').fill('https://youtu.be/QuizDemo_01?si=example');
+    await youtubeQuestion.getByLabel('Toegankelijke omschrijving').fill(youtubeDescription);
+    await page.getByRole('button', { name: 'Vraag toevoegen' }).click();
+    const memoryQuestion = page.locator('.editor-question').nth(3);
+    await memoryQuestion.getByLabel('Vraag 4', { exact: true }).fill('Wie herinnert zich deze foto?');
+    await memoryQuestion.getByLabel('Vraagmedia').selectOption('memory');
+    await memoryQuestion.getByLabel('Toegankelijke omschrijving').fill('Onze herinnering');
+    const photo = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 40;
+      canvas.height = 30;
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    await memoryQuestion.getByLabel('Herinneringsfoto kiezen').setInputFiles({
+      name: 'herinnering.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64'),
+    });
+    await expect(memoryQuestion.getByRole('img', { name: 'Onze herinnering' })).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
     await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
     await expect(page.getByText('Quiz gepubliceerd.')).toBeVisible();
     await page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Volgorde met beeld' }) })
@@ -409,23 +828,36 @@ test('a ranked media question stays private until reveal and scores the exact or
     await expect(page.getByRole('heading', { name: 'De lobby' })).toBeVisible();
     const code = new URL(page.url()).searchParams.get('host')!;
     const url = `/api/rooms/${code}`;
+    const [tv] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: 'Open tv-scherm' }).click()]);
     const guest = await players.newPage();
     await guest.route('https://media.example.test/flag.svg', route => route.fulfill({
       contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="red"/></svg>',
     }));
+    await guest.route(videoUrl, route => route.fulfill({ status: 404 }));
     await guest.goto(`/?room=${code}`);
     await guest.getByLabel('Je naam').fill('Anna');
     await guest.getByRole('button', { name: 'Meedoen' }).click();
     const other = await players.request.post(`${url}/join`, { data: { name: 'Bram' } });
     expect(other.status()).toBe(200);
     const otherToken: string = (await other.json()).token;
+    const teamSelect = guest.getByLabel('Jouw team');
+    await expect(teamSelect).toHaveValue('Sterren');
+    await teamSelect.selectOption('Manen');
+    await expect(guest.getByText('Anna', { exact: false }).filter({ hasText: 'Manen' }).first()).toBeVisible();
     await page.getByRole('button', { name: 'Start quiz' }).click();
+    await expect(tv.getByText('Bonusronde · 2× punten')).toBeVisible();
+    expect((await players.request.post(`${url}/team`, { headers: hostHeader(otherToken), data: { name: 'Sterren' } })).status()).toBe(409);
     await expect(guest.getByRole('img', { name: 'Een vlag met drie kleuren' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Open de vraag' }).click();
     await expect(guest.getByRole('img', { name: 'Een vlag met drie kleuren' })).toBeVisible();
+    await guest.getByText('Hoe werkt de puntentelling?').click();
+    await expect(guest.getByText('Alleen de volledige juiste volgorde levert een punt op.')).toBeVisible();
+    await expect(guest.getByText('Een joker verdubbelt je vraagpunten', { exact: false })).toBeVisible();
     const state = async (): Promise<Game> => (await players.request.get(url, { headers: hostHeader(otherToken) })).json();
     const before = await state();
     expect(before.result).toBeNull();
+    expect(before.teamLeaderboard).toBeNull();
+    expect(before.evening).toBeNull();
     expect(before.answers.map(answer => answer.name)).not.toEqual(['Rood', 'Groen', 'Blauw']);
     const shuffledIds = before.answers.map(answer => answer.id);
     const submitOther = (order: string[]) => players.request.post(`${url}/vote`, { headers: hostHeader(otherToken), data: { order } });
@@ -437,17 +869,115 @@ test('a ranked media question stays private until reveal and scores the exact or
       for (let move = 0; move < 2 && !(await guest.locator('.ranking-list li').nth(index).innerText()).includes(color); move++)
         await up.click();
     }
+    await guest.getByRole('checkbox', { name: /Zet mijn joker in/ }).check();
     await guest.getByRole('button', { name: 'Volgorde insturen' }).click();
     await expect(guest.getByText('Je volgorde is ingestuurd.')).toBeVisible();
     await guest.reload();
     await expect(guest.getByText('Je volgorde is ingestuurd.')).toBeVisible();
+    await expect(guest.getByText('Joker ingezet voor deze vraag.')).toBeVisible();
     await page.getByRole('button', { name: 'Stemmen sluiten' }).click();
     expect((await state()).result).toBeNull();
     await page.getByRole('button', { name: 'Onthul de uitslag' }).click();
-    await expect(guest.getByText('Jouw score: 1 (+1)')).toBeVisible();
+    await expect(guest.getByText('Jouw score: 4 (+4)')).toBeVisible();
     expect(await state()).toMatchObject({ myPoints: 0, voteCount: 2,
+      myJokerPlayed: false, teamLeaderboard: [{ name: 'Manen', score: 4 }, { name: 'Sterren', score: 0 }],
       result: { correctOrder: ['Rood', 'Groen', 'Blauw'], correctCount: 1, individualVotes: null } });
+
+    await page.getByRole('button', { name: 'Toon scorebord' }).click();
+    await page.getByRole('button', { name: 'Volgende vraag' }).click();
+    for (const view of [tv, guest]) {
+      await expect(view.getByRole('heading', { name: 'Klaar voor de volgende vraag?' })).toBeVisible();
+      await expect(view.locator('video')).toHaveCount(0);
+    }
+    expect((await state()).media).toBeNull();
+    await page.getByRole('button', { name: 'Open de vraag' }).click();
+    await guest.getByText('Hoe werkt de puntentelling?').click();
+    await expect(guest.getByText('Alleen het juiste antwoord levert een punt op.')).toBeVisible();
+    const tvVideo = tv.getByLabel(description);
+    await expect(tvVideo).toHaveAttribute('src', videoUrl);
+    await expect(tvVideo).toHaveJSProperty('controls', true);
+    await expect(tvVideo).toHaveJSProperty('autoplay', false);
+    await expect(tvVideo).toHaveJSProperty('paused', true);
+    await tvVideo.evaluate(async (video: HTMLVideoElement) => { video.muted = true; await video.play(); });
+    await expect(tvVideo).toHaveJSProperty('videoWidth', 32);
+    expect(videoReferers.length).toBeGreaterThan(0);
+    expect(videoReferers.every(value => value === null)).toBe(true);
+
+    const guestVideo = guest.getByLabel(description);
+    await expect(guestVideo).toHaveJSProperty('playsInline', true);
+    await guestVideo.evaluate((video: HTMLVideoElement) => video.load());
+    await expect(guest.getByText('De media konden niet worden geladen.')).toBeVisible();
+    await expect(guest.getByText(description, { exact: true })).toBeVisible();
+    await expect(guest.getByRole('button', { name: 'Rood', exact: true })).toBeEnabled();
+    await expect(guest.getByRole('checkbox', { name: /Zet mijn joker in/ })).toHaveCount(0);
+    const guestToken = await guest.evaluate(code => localStorage.getItem(`friendsquiz:player:${code}`)!, code);
+    const nextGame: Game = await (await players.request.get(url, { headers: hostHeader(guestToken) })).json();
+    expect((await players.request.post(`${url}/vote`, {
+      headers: hostHeader(guestToken), data: { answerId: nextGame.answers[0].id, joker: true },
+    })).status()).toBe(409);
+
+    await page.getByRole('button', { name: 'Stemmen sluiten' }).click();
+    await page.getByRole('button', { name: 'Onthul de uitslag' }).click();
+    await page.getByRole('button', { name: 'Toon scorebord' }).click();
+    await page.getByRole('button', { name: 'Volgende vraag' }).click();
+    const loadYouTube = tv.getByRole('button', { name: 'YouTube-speler laden' });
+    await expect(tv.getByRole('heading', { name: 'Klaar voor de volgende vraag?' })).toBeVisible();
+    await expect(loadYouTube).toHaveCount(0);
+    expect((await state()).media).toBeNull();
+    await page.getByRole('button', { name: 'Open de vraag' }).click();
+    await expect(loadYouTube).toBeVisible();
+    await expect(guest.getByRole('button', { name: 'YouTube-speler laden' })).toBeVisible();
+    await expect(tv.getByTitle(youtubeDescription)).toHaveCount(0);
+    expect(referers).toEqual([]);
+    await loadYouTube.click();
+    await expect(tv.getByTitle(youtubeDescription)).toHaveAttribute('src', embedUrl);
+    await expect(tv.frameLocator('iframe').getByText('YouTube mock')).toBeVisible();
+    expect(referers).toEqual([`${new URL(page.url()).origin}/`]);
+    await expect(tv.getByRole('link', { name: 'Open op YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=QuizDemo_01');
+    await tv.getByRole('button', { name: 'YouTube-speler sluiten' }).click();
+    await expect(tv.getByTitle(youtubeDescription)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Stemmen sluiten' }).click();
+    await page.getByRole('button', { name: 'Onthul de uitslag' }).click();
+    await page.getByRole('button', { name: 'Toon scorebord' }).click();
+    await page.getByRole('button', { name: 'Volgende vraag' }).click();
+    await expect(tv.getByRole('heading', { name: 'Klaar voor de volgende vraag?' })).toBeVisible();
+    expect((await state()).media).toBeNull();
+    await page.getByRole('button', { name: 'Open de vraag' }).click();
+    await expect(guest.getByRole('img', { name: 'Onze herinnering' })).toHaveJSProperty('naturalWidth', 40);
+    await expect(tv.getByRole('img', { name: 'Onze herinnering' })).toBeVisible();
+    await page.getByRole('button', { name: 'Stemmen sluiten' }).click();
+    await page.getByRole('button', { name: 'Onthul de uitslag' }).click();
+    await page.getByRole('button', { name: 'Toon scorebord' }).click();
+    await page.getByRole('button', { name: 'Spel beëindigen' }).click();
+    await expect(tv.getByRole('heading', { name: 'Quizavond-overzicht' })).toBeVisible();
+    await expect(tv.getByText('Grootste puntensprong')).toBeVisible();
+    expect((await state()).evening).toEqual({ players: 2, questions: 4, votes: 2, points: 4, jokers: 1 });
+    const savedSession = await page.request.get(`/api/host/sessions/${code}`);
+    expect(await savedSession.json()).toMatchObject({ evening: { jokers: 1, points: 4 }, teamLeaderboard: [{ name: 'Manen', score: 4 }, { name: 'Sterren', score: 0 }] });
   } finally { await players.close(); }
+});
+
+test('built-in quiz templates open as editable copies and can be published', async ({ page }) => {
+  await page.context().addCookies(editorSession.cookies);
+  await page.goto('/?host=dashboard');
+  await page.getByText('Kies een quizsjabloon', { exact: true }).click();
+  for (const title of ['Vriendenavond', 'Wereldreis', 'Muziek & film', 'Feestdagen']) {
+    const useTemplate = page.getByRole('button', { name: `Gebruik ${title}`, exact: true });
+    await useTemplate.click();
+    await expect(page.getByLabel('Quiztitel')).toHaveValue(title);
+    await expect(page.getByLabel('Rondenaam')).toHaveCount(3);
+    await expect(page.getByLabel('Vraagtype')).toHaveCount(9);
+
+    const copy = `${title} (sjabloontest)`;
+    const saved = page.locator('li').filter({ has: page.getByRole('heading', { name: copy, exact: true }) });
+    await page.getByLabel('Quiztitel').fill(copy);
+    await expect(saved).toHaveCount(0);
+    await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
+    await expect(saved.getByRole('button', { name: 'Spelen', exact: true })).toBeEnabled();
+
+    await useTemplate.click();
+    await expect(page.getByLabel('Quiztitel')).toHaveValue(title);
+  }
 });
 
 test('templates import as independent drafts and unsaved edits can be kept', async ({ page }) => {
@@ -473,14 +1003,34 @@ test('templates import as independent drafts and unsaved edits can be kept', asy
 test('the public home introduces the game and links to joining and quizmaster tools', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Glitter & Glamour — New Year’s Eve' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Jullie vrienden. Jullie quiz. Eén onvergetelijke avond.' })).toBeVisible();
   await expect(page.getByText('Van eerste vraag tot laatste confetti')).toBeVisible();
+  await expect(page.getByText('Spelers doen mee zonder account of app.', { exact: false })).toBeVisible();
+  await page.getByText('Hoe maak ik zelf een quiz?').click();
+  await expect(page.getByText('Je hebt een uitnodiging van de beheerder nodig', { exact: false })).toBeVisible();
+  await page.getByText('Hebben we een tv nodig?').click();
+  await expect(page.getByText('Nee. Een tv of projector maakt de uitslag', { exact: false })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await page.getByRole('link', { name: 'Ik doe mee' }).click();
   await expect(page.getByRole('heading', { name: 'Wie van jullie?' })).toBeVisible();
+  await page.getByText('Wat gebeurt er met mijn gegevens?').click();
+  await expect(page.getByText('Je naam en score zijn zichtbaar in de kamer.', { exact: false })).toBeVisible();
+  await expect(page.getByText('De quizmaster kan de sessie verwijderen.', { exact: false })).toBeVisible();
   await page.goto('/');
   await page.getByRole('link', { name: 'Quizmaster worden' }).click();
   await expect(page.getByRole('heading', { name: 'Quizbibliotheek' })).toBeVisible();
+  await page.route('**/api/host/auth', route => route.fulfill({
+    json: { authenticated: false, development: false, administrator: false },
+  }));
+  await page.goto('/?host=dashboard&invite=1');
+  await expect(page.getByText('Alleen de beheerder kan quizmasters uitnodigen.', { exact: false })).toBeVisible();
+  const login = await page.getByRole('link', { name: 'Aanmelden met Microsoft' }).getAttribute('href');
+  expect(new URL(login!, page.url()).searchParams.get('post_login_redirect_uri')).toBe('/?host=dashboard&invite=1');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Switch to English' }).click();
+  await expect(page.getByRole('heading', { name: 'Your friends. Your quiz. One unforgettable night.' })).toBeVisible();
+  await page.getByText('How do I create my own quiz?').click();
+  await expect(page.getByText('You need an invitation from the administrator', { exact: false })).toBeVisible();
 });
 
 test('invited quizmasters run isolated sessions and revocation removes access', async ({ request, playwright, baseURL }) => {
@@ -499,6 +1049,16 @@ test('invited quizmasters run isolated sessions and revocation removes access', 
     const renewed = await request.post('/api/host/accounts/guesthost/invite', { headers: csrf });
     expect(renewed.ok()).toBe(true);
     const newer: { code: string } = await renewed.json();
+    const emailRoute = '/api/host/accounts/email';
+    const email = { code: newer.code, recipient: 'quiz+test@example.test', english: false };
+    expect((await guest.post(emailRoute, { headers: csrf, data: email })).status()).toBe(403);
+    expect((await request.post(emailRoute, { data: email })).status()).toBe(403);
+    expect((await request.post(emailRoute, { headers: csrf, data: { ...email, recipient: `${email.recipient}, extra@example.test` } })).status()).toBe(400);
+    const stale = await request.post(emailRoute, { headers: csrf, data: { ...email, code: invitation.code } });
+    expect(stale.status()).toBe(400);
+    expect(await stale.json()).toMatchObject({ title: 'Deze uitnodiging is niet meer beschikbaar.' });
+    expect((await request.post(emailRoute, { headers: csrf, data: email })).status()).toBe(503);
+    expect(await (await request.get('/api/host/auth')).json()).toMatchObject({ invitationEmail: false });
     const password = 'a sufficiently long test password';
     const redeem = (code: string) => guest.post('/api/host/account/redeem', { headers: csrf, data: { code, password } });
     expect((await redeem(invitation.code)).status()).toBe(400);
@@ -641,6 +1201,7 @@ test('invited quizmasters run isolated sessions and revocation removes access', 
     const reset = await request.post('/api/host/accounts/guesthost/reset', { headers: csrf });
     expect(reset.status()).toBe(200);
     const recovery: { code: string } = await reset.json();
+    expect((await request.post(emailRoute, { headers: csrf, data: { ...email, code: recovery.code } })).status()).toBe(503);
     expect((await guest.get('/api/host/quizzes')).status()).toBe(401);
     expect((await guest.get(`/api/rooms/${room.code}`, { headers: hostHeader(room.hostToken) })).status()).toBe(401);
     expect((await guest.post('/api/host/account/login', { headers: csrf, data: { name: 'guesthost', password } })).status()).toBe(401);

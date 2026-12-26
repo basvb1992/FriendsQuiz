@@ -1,7 +1,9 @@
+using Microsoft.AspNetCore.WebUtilities;
+
 namespace FriendsQuiz;
 
 internal sealed record Quiz(string Title, string Theme, bool Draft, bool Anonymous, bool HostVotes,
-    bool DoubleFinale, QuizRound[] Rounds);
+    bool DoubleFinale, QuizRound[] Rounds, string[]? Teams = null, bool Jokers = false);
 
 internal sealed record QuizRound(string Name, string Description, int Multiplier, QuizQuestion[] Questions);
 
@@ -13,16 +15,62 @@ internal sealed record QuestionMedia(string Kind, string Url, string Description
 
 internal static class QuizRules
 {
+    public static string PlayerName(string? value) => Text(value, 24, "Gebruik een naam van 1 tot 24 tekens.");
+
+    public static string Avatar(string? value)
+    {
+        if (value is null) return "star";
+        if (value is "star" or "spark" or "bolt" or "heart" or "moon" or "sun") return value;
+        const string prefix = "data:image/jpeg;base64,";
+        const string error = "Kies een geldige avatar of een kleine profielfoto zonder fotometadata.";
+        if (!value.StartsWith(prefix, StringComparison.Ordinal) || value.Length > prefix.Length + 2048)
+            throw new GameError(400, error);
+        var bytes = new byte[1536];
+        if (!Convert.TryFromBase64Chars(value.AsSpan(prefix.Length), bytes, out var length) || length < 4 ||
+            bytes[0] != 0xff || bytes[1] != 0xd8 || bytes[length - 2] != 0xff || bytes[length - 1] != 0xd9 ||
+            value[prefix.Length..] != Convert.ToBase64String(bytes, 0, length))
+            throw new GameError(400, error);
+        var frame = false;
+        for (var position = 2; position + 3 < length;)
+        {
+            if (bytes[position++] != 0xff) break;
+            var marker = bytes[position++];
+            var size = bytes[position] * 256 + bytes[position + 1];
+            if (size < 2 || position + size > length) break;
+            // Canvas JPEG encoders may retain a color profile, but not camera metadata.
+            var colorProfile = marker == 0xe2 && size >= 14 &&
+                bytes.AsSpan(position + 2, 12).SequenceEqual("ICC_PROFILE\0"u8);
+            if (!colorProfile && marker is (>= 0xe1 and <= 0xef) or 0xfe) break;
+            if (marker is 0xc0 or 0xc2)
+            {
+                if (size < 8) break;
+                var height = bytes[position + 3] * 256 + bytes[position + 4];
+                var width = bytes[position + 5] * 256 + bytes[position + 6];
+                if (height is < 1 or > 128 || width is < 1 or > 128) break;
+                frame = true;
+            }
+            if (marker == 0xda && frame) return value;
+            position += size;
+        }
+        throw new GameError(400, error);
+    }
+
     public static Quiz Validate(Quiz quiz)
     {
         if (quiz.Rounds is not { Length: >= 1 and <= 12 } || quiz.Rounds.Any(round => round is null ||
             round.Questions is not { Length: >= 1 }) || quiz.Rounds.Sum(round => (long)round.Questions.Length) > 60)
             throw new GameError(400, "Een quiz heeft 1 tot 12 rondes en 1 tot 60 vragen nodig.");
         if (quiz.Theme is not ("party" or "neon" or "classic" or "contrast")) throw new GameError(400, "Kies een geldig thema.");
+        if (quiz.Rounds.SelectMany(round => round.Questions).Count(question => question?.Media?.Kind == "memory") > 6)
+            throw new GameError(400, "Voeg maximaal zes herinneringsfoto’s toe per quiz.");
+        var teams = quiz.Teams?.Select(team => Text(team, 24, "Gebruik teamnamen van 1 tot 24 tekens.")).ToArray() ?? [];
+        if (teams.Length > 6 || (!quiz.Draft && teams.Length == 1) || teams.Distinct(StringComparer.OrdinalIgnoreCase).Count() != teams.Length)
+            throw new GameError(400, "Gebruik twee tot zes unieke teamnamen, of laat de teams leeg.");
         return quiz with
         {
             Title = Text(quiz.Title, 70, "Geef de quiz een titel van maximaal 70 tekens."),
             Rounds = quiz.Rounds.Select(round => ValidateRound(round, quiz.Draft)).ToArray(),
+            Teams = teams,
         };
     }
 
@@ -72,7 +120,7 @@ internal static class QuizRules
             UnanimityBonus = question.Mode != "ranking" && question.UnanimityBonus,
             Media = ValidateMedia(question.Media, draft),
             ExcludedNames = question.ExcludedNames.Where(name => !string.IsNullOrWhiteSpace(name))
-                .Select(name => Text(name, 24, "Gebruik een naam van 1 tot 24 tekens."))
+                .Select(PlayerName)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
         };
     }
@@ -80,14 +128,60 @@ internal static class QuizRules
     private static QuestionMedia? ValidateMedia(QuestionMedia? media, bool draft)
     {
         if (media is null) return null;
-        var link = Text(media.Url, 512, "Gebruik een openbare HTTPS-link voor de media.", optional: draft);
-        if (media.Kind is not ("image" or "audio") ||
-            (link.Length > 0 && (!Uri.TryCreate(link, UriKind.Absolute, out var uri) ||
+        if (media.Kind == "memory")
+        {
+            const string prefix = "data:image/jpeg;base64,";
+            if (!(draft && media.Url == ""))
+            {
+                if (media.Url is null || media.Url.Length > prefix.Length + 32_768 ||
+                    !media.Url.StartsWith(prefix, StringComparison.Ordinal))
+                    throw new GameError(400, "Voeg een geldige herinneringsfoto toe.");
+                var encoded = media.Url.AsSpan(prefix.Length);
+                var bytes = new byte[24_576];
+                if (!Convert.TryFromBase64Chars(encoded, bytes, out var length) || length < 4 ||
+                    bytes[0] != 0xff || bytes[1] != 0xd8 || bytes[length - 2] != 0xff || bytes[length - 1] != 0xd9 ||
+                    !encoded.SequenceEqual(Convert.ToBase64String(bytes, 0, length)))
+                    throw new GameError(400, "Voeg een geldige herinneringsfoto toe.");
+            }
+            return media with { Description = Text(media.Description, 180, "Beschrijf de media in maximaal 180 tekens.", optional: draft) };
+        }
+        var youtube = media.Kind == "youtube";
+        var linkError = youtube ? "Gebruik een geldige HTTPS-link naar een YouTube-video." : "Gebruik een openbare HTTPS-link voor de media.";
+        var link = Text(media.Url, 512, linkError, optional: draft);
+        if (media.Kind is not ("image" or "audio" or "video" or "youtube"))
+            throw new GameError(400, linkError);
+        if (link.Length > 0)
+        {
+            if (!Uri.TryCreate(link, UriKind.Absolute, out var uri) ||
                 uri.Scheme != Uri.UriSchemeHttps || uri.HostNameType != UriHostNameType.Dns ||
-                !uri.Host.Contains('.') || uri.IsLoopback || uri.UserInfo.Length != 0)))
-            throw new GameError(400, "Gebruik een openbare HTTPS-link voor de media.");
-        var description = Text(media.Description, 180, "Beschrijf de afbeelding of audio in maximaal 180 tekens.", optional: draft);
+                !uri.Host.Contains('.') || uri.IsLoopback || uri.UserInfo.Length != 0)
+                throw new GameError(400, linkError);
+            if (youtube)
+            {
+                var videoId = YouTubeVideoId(uri);
+                if (videoId is null) throw new GameError(400, linkError);
+                link = $"https://www.youtube.com/watch?v={videoId}";
+            }
+        }
+        var description = Text(media.Description, 180, "Beschrijf de media in maximaal 180 tekens.", optional: draft);
         return media with { Url = link, Description = description };
+    }
+
+    private static string? YouTubeVideoId(Uri uri)
+    {
+        if (!uri.IsDefaultPort) return null;
+        var host = uri.IdnHost;
+        var youtube = host is "youtube.com" or "www.youtube.com" or "m.youtube.com";
+        var id = uri.AbsolutePath.TrimEnd('/').Split('/') switch
+        {
+            ["", var shortId] when host == "youtu.be" => shortId,
+            ["", "watch"] when youtube && QueryHelpers.ParseQuery(uri.Query).TryGetValue("v", out var videos) &&
+                videos.Count == 1 => videos[0],
+            ["", "shorts", var shortsId] when youtube => shortsId,
+            ["", "embed", var embedId] when youtube || host == "www.youtube-nocookie.com" => embedId,
+            _ => null,
+        };
+        return id is { Length: 11 } && id.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_') ? id : null;
     }
 
     public static string Text(string? value, int limit, string message, bool optional = false)

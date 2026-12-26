@@ -1,7 +1,10 @@
 # Friends Quiz roadmap
 
-The live game is a Dutch-first, browser-based party quiz. This roadmap separates
-what is already available from proposed work; planned features are not implemented yet.
+Friends Quiz is a Dutch-first, browser-based party quiz. This roadmap separates
+implemented features from checks and work still to do.
+
+For the original brief, game/marketing assessment, and prioritized milestones,
+see [BEOORDELING.md](BEOORDELING.md).
 
 ## Available now
 
@@ -13,7 +16,7 @@ what is already available from proposed work; planned features are not implement
   it score, even if a different answer is more popular. An optional speed bonus
   rewards correct answers submitted in the first half of the voting time.
 - Ranking questions shuffle three to six options and score only the exact order.
-  Any question can have a linked HTTPS image or audio clip.
+  Any question can have a linked HTTPS image, audio clip, video file, or embedded YouTube video.
 - Open-answer questions collect short suggestions from players for private host
   moderation before a majority vote. Suggestions are not labeled with authors.
 - In majority questions, the scoring rule is **pick the most popular option**. Players who chose a
@@ -30,44 +33,59 @@ what is already available from proposed work; planned features are not implement
 - The configured administrator can create revocable quizmaster accounts using
   expiring one-time codes. Each invited host chooses an app password and has a
   separate library. A room code grants only player access. Administrators can
-  also delete revoked accounts and see recent account-management actions.
+  also send invitations directly when Azure Email is configured, delete revoked
+  accounts, and see recent account-management actions.
 - Hosts can share versioned JSON quiz templates, choose a high-contrast theme,
   and preview question types and media descriptions before publishing. Voting and
   reveal sound cues are optional on each device.
 - The public landing page presents the Glitter & Glamour — New Year's Eve experience
-  with a responsive product walkthrough. Quiz owners can invite active quizmasters
-  to co-edit quizzes with stale-edit protection. Hosts can submit feedback and the
-  administrator can triage the persisted backlog.
+  with a responsive product walkthrough. Supported browsers can install Friends Quiz
+  as a standalone app; live gameplay still requires a connection. Quiz owners can
+  invite active quizmasters to co-edit quizzes with stale-edit protection. Hosts
+  can submit feedback and the administrator can triage the persisted backlog.
 
 ## Suggested roadmap
 
-### 0. Finish the first live-game check
+### Locally implemented, pending rollout
 
-- Create and publish a quiz, then test one complete question with the host, two
-  phones, and a separate TV/browser. Confirm voting, reveal, scoring, reconnect,
-  and fullscreen all work on the real network.
+- Hosts can review previously revealed answers during play; the final podium, TV
+  and session history include a complete answer recap, preserving vote anonymity.
+- Players can choose an optional bounded, metadata-free profile photo or selfie
+  before joining. Photos follow room retention and deletion.
+- A ten-profile browser rehearsal verifies question-by-question and final scores.
+
+### 0. Rehearse on the event network
+
+- The automated browser rehearsal covers host, phone-sized players, and a
+  separate presentation browser. The [organizer checklist](README.md#rehearse-and-recover-a-quiz-night)
+  covers the remaining rehearsal with two real phones and the venue network.
+- A larger rehearsal with ten independent browser profiles and five questions
+  checked all 50 individual awards and cumulative scores, both locally and
+  against the current production version. The planned total of 71 points matched.
 
 ### 1. Improve hosting the room on a TV
 
-- Keep the existing TV-browser route as the primary display; verify it on common
-  TV browsers and at party-distance font sizes.
+- The TV compatibility check includes a fullscreen corner pattern and a sample
+  question at presentation size. Verify both on the actual TV browser, from the
+  farthest seat.
 - Consider built-in casting only if direct casting is a real user need. The current
   app does not stream video and does not implement Chromecast or AirPlay.
 
 ### 2. Party polish and collaboration
 
-- Consider installable PWA support.
-- Validate quiz co-editing and feedback triage with real quizmasters, then refine
-  the owner/editor experience based on their feedback.
+- Co-edit conflicts let editors keep their own draft copy or explicitly load the
+  newest version. Validate this and feedback triage with real quizmasters.
 
 ### 3. Operational maturity
 
-- Add alerting and useful application diagnostics before relying on the game for
-  larger events. Review costs and data retention as usage grows.
+- Room-storage readiness and the installable app assets are checked by the
+  deployment workflow. Configure external alerting and review costs and data
+  retention before larger events.
 - Keep the current single App Service instance until a scale-out design for realtime
   updates has been added and tested.
-- Add backup/recovery and organizer documentation; revisit retention and privacy
-  choices before allowing more quizmasters.
+- The organizer guide covers room recovery and template/score exports. Design
+  and test a full Azure Tables restore; revisit retention and privacy before
+  widening access.
 
 ## Suggested first releases
 

@@ -1,15 +1,23 @@
 export type Phase = 'Lobby' | 'QuestionActive' | 'Paused' | 'VotingClosed' | 'ResultsRevealed' |
   'RoundIntroduction' | 'QuestionReady' | 'Leaderboard' | 'GameFinished' | 'Highlights' | 'CollectingAnswers' | 'ReviewingAnswers';
 export type Control = 'start' | 'pause' | 'resume' | 'close' | 'reveal' | 'open' | 'next' |
-  'leaderboard' | 'finish' | 'highlights' | 'nextHighlight' | 'podium' | 'joinHost' | 'exclude' | 'remove' |
-  'review' | 'removeSuggestion' | 'addSuggestion';
+  'leaderboard' | 'finish' | 'highlights' | 'nextHighlight' | 'podium' | 'joinHost' | 'exclude' | 'remove' | 'rename' |
+  'review' | 'removeSuggestion' | 'addSuggestion' | 'editSuggestion';
 export type Role = 'host' | 'player' | 'screen';
 
-export type Player = { id: string; name: string; avatar: string };
+export type Player = { id: string; name: string; avatar: string; team?: string | null };
 export type Standing = { playerId: string; name: string; score: number; rank: number };
+export type TeamStanding = Omit<Standing, 'playerId'>;
+export type EveningStats = { players: number; questions: number; votes: number; points: number; jokers: number };
 export type Highlight = { key: string; value: string; count: number };
 export type QuestionMode = 'majority' | 'poll' | 'trivia' | 'open' | 'ranking';
-export type QuestionMedia = { kind: 'image' | 'audio'; url: string; description: string };
+export type QuestionMedia = { kind: 'image' | 'audio' | 'video' | 'youtube' | 'memory'; url: string; description: string };
+export type AnswerRecap = {
+  number: number; question: string; total: number; winners: string[]; mode: string;
+  distribution: NonNullable<Game['result']>['distribution'] | null;
+  individualVotes: { player: string; answer: string }[] | null;
+  correctOrder: string[] | null; correctCount: number | null;
+};
 export type Game = {
   code: string;
   phase: Phase;
@@ -61,6 +69,12 @@ export type Game = {
   hasRanked: boolean;
   speedBonus: boolean;
   media: QuestionMedia | null;
+  teams: string[];
+  teamLeaderboard: TeamStanding[] | null;
+  canUseJoker: boolean;
+  myJokerPlayed: boolean;
+  evening: EveningStats | null;
+  answerHistory: AnswerRecap[] | null;
 };
 
 export type Theme = 'party' | 'neon' | 'classic' | 'contrast';
@@ -69,7 +83,7 @@ export type QuizQuestion = { text: string; seconds: number; doublePoints: boolea
   speedBonus?: boolean; media?: QuestionMedia | null };
 export type QuizRound = { name: string; description: string; multiplier: number; questions: QuizQuestion[] };
 export type Quiz = { title: string; theme: Theme; draft: boolean; anonymous: boolean; hostVotes: boolean;
-  doubleFinale: boolean; rounds: QuizRound[] };
+  doubleFinale: boolean; rounds: QuizRound[]; teams?: string[]; jokers?: boolean };
 export type SavedQuiz = { id: string; quiz: Quiz; updatedUtc: string; version: string; sharedWithMe: boolean };
 export type QuizCollaborator = { name: string; sharedUtc: string };
 export type FeedbackItem = { id: string; owner: string; category: 'idea' | 'bug' | 'other'; title: string; details: string;
@@ -77,7 +91,8 @@ export type FeedbackItem = { id: string; owner: string; category: 'idea' | 'bug'
 export type RoomAccess = { code: string; hostToken: string; screenToken: string };
 export type Session = { code: string; title: string; phase: Phase; createdUtc: string; finishedUtc: string | null; playerCount: number };
 export type SessionDetail = { title: string; finishedUtc: string | null; leaderboard: Standing[]; highlights: Highlight[];
-  questions: { question: string; total: number; winners: string[] }[] };
+  teamLeaderboard: TeamStanding[]; evening: EveningStats | null;
+  questions: AnswerRecap[] };
 export type HostAccount = { name: string; state: 'pending' | 'active' | 'revoked'; createdUtc: string };
 export type HostInvite = { name: string; code: string; expiresUtc: string };
 export type HostAudit = { occurredUtc: string; name: string; action: 'created' | 'reissued' | 'reset' | 'revoked' | 'deleted'; actor: string };
@@ -96,6 +111,8 @@ async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
   if (method !== 'GET') headers.set('X-FriendsQuiz-Request', '1');
   const response = await fetch(`/api${path}`, {
     method, headers, body: data && JSON.stringify(data), signal,
+    // App Service Authentication requires a same-origin referrer on authenticated writes.
+    referrerPolicy: method === 'GET' ? 'no-referrer' : 'strict-origin',
   });
   if (!response.ok) {
     if (response.status === 429)
@@ -127,9 +144,13 @@ export async function controlRoom(code: string, token: string, action: Control, 
   await request(`/rooms/${encodeURIComponent(code)}/control`, 'POST', token, { action, target, name });
 }
 
-export async function voteInRoom(code: string, token: string, choice: string | string[]) {
+export async function voteInRoom(code: string, token: string, choice: string | string[], joker: boolean) {
   await request(`/rooms/${encodeURIComponent(code)}/vote`, 'POST', token,
-    typeof choice === 'string' ? { answerId: choice } : { order: choice });
+    typeof choice === 'string' ? { answerId: choice, joker } : { order: choice, joker });
+}
+
+export async function chooseTeam(code: string, token: string, name: string) {
+  await request(`/rooms/${encodeURIComponent(code)}/team`, 'POST', token, { name });
 }
 
 export async function suggestInRoom(code: string, token: string, text: string) {
@@ -144,6 +165,18 @@ export async function pairScreen(code: string, pairingCode: string): Promise<{ t
   return (await request(`/rooms/${encodeURIComponent(code)}/pair-screen`, 'POST', undefined, { pairingCode })).json();
 }
 
+export async function requestScreen(code: string, signal: AbortSignal): Promise<{ token: string; approval: string }> {
+  return (await request(`/rooms/${encodeURIComponent(code)}/screen-request`, 'POST', undefined, undefined, signal)).json();
+}
+
+export async function checkScreen(signal: AbortSignal) {
+  await request('/screen/check', 'GET', undefined, undefined, signal);
+}
+
+export async function approveScreen(code: string, token: string, approval: string) {
+  await request(`/rooms/${encodeURIComponent(code)}/approve-screen`, 'POST', token, { approval });
+}
+
 export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : tr('Er ging iets mis. Probeer het opnieuw.', 'Something went wrong. Try again.');
 }
@@ -154,7 +187,7 @@ async function hostJson<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELET
 }
 
 export const hostApi = {
-  auth: () => hostJson<{ authenticated: boolean; development: boolean; administrator: boolean }>('/auth'),
+  auth: () => hostJson<{ authenticated: boolean; development: boolean; administrator: boolean; invitationEmail: boolean }>('/auth'),
   login: async (key: string) => { await request('/host/login', 'POST', undefined, { key }); },
   logout: async () => { await request('/host/logout', 'POST'); },
   accountLogin: async (name: string, password: string) => { await request('/host/account/login', 'POST', undefined, { name, password }); },
@@ -162,6 +195,9 @@ export const hostApi = {
   accounts: () => hostJson<HostAccount[]>('/accounts'),
   accountAudit: () => hostJson<HostAudit[]>('/accounts/audit'),
   createAccount: (name: string) => hostJson<HostInvite>('/accounts', 'POST', { name }),
+  sendInvite: async (code: string, recipient: string, english: boolean) => {
+    await request('/host/accounts/email', 'POST', undefined, { code, recipient, english });
+  },
   reissueInvite: (name: string) => hostJson<HostInvite>(`/accounts/${encodeURIComponent(name)}/invite`, 'POST'),
   resetAccount: (name: string) => hostJson<HostInvite>(`/accounts/${encodeURIComponent(name)}/reset`, 'POST'),
   revokeAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}`, 'DELETE'); },

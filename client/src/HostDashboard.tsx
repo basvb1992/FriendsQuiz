@@ -1,9 +1,17 @@
 import { type DragEvent, type FormEvent, useEffect, useState } from 'react';
-import { enterHostRoom, errorMessage, hostApi, type Quiz, type QuizQuestion, type QuizRound, type SavedQuiz,
+import { ApiError, enterHostRoom, errorMessage, hostApi, type Quiz, type QuizQuestion, type QuizRound, type SavedQuiz,
   type Session, type SessionDetail, type Theme, type HostAccount, type HostAudit, type HostInvite, type QuestionMode,
   type FeedbackItem, type QuizCollaborator } from './api';
-import { tr } from './language';
+import { english, tr } from './language';
+import { quizTemplates } from './quizTemplates';
+import { AnswerHistory } from './AnswerHistory';
+import { MemoryPhoto } from './MemoryPhoto';
+import { EveningOverview, TeamScores } from './EveningOverview';
 import { sampleQuiz } from './sample';
+
+const hostNamePattern = '[A-Za-z0-9_\\-]{3,32}';
+const hostNameHint = tr('Gebruik 3 tot 32 letters (A-Z), cijfers, streepjes of underscores. Geen e-mailadres.',
+  'Use 3 to 32 letters (A–Z), numbers, hyphens or underscores. Do not use an email address.');
 
 const blankQuestion = (): QuizQuestion => ({ text: '', seconds: 30, doublePoints: false, unanimityBonus: false, answers: [], excludedNames: [] });
 const blankRound = (): QuizRound => ({ name: '', description: '', multiplier: 1, questions: [blankQuestion()] });
@@ -37,20 +45,23 @@ function moved<T>(items: T[], from: number, to: number) {
 }
 
 export function HostDashboard() {
-  const [auth, setAuth] = useState<{ authenticated: boolean; development: boolean; administrator: boolean } | null>(null);
+  const [auth, setAuth] = useState<Awaited<ReturnType<typeof hostApi.auth>> | null>(null);
   const [accounts, setAccounts] = useState<HostAccount[]>([]);
   const [audit, setAudit] = useState<HostAudit[]>([]);
-  const [invite, setInvite] = useState<HostInvite | null>(null);
+  const [invite, setInvite] = useState<{ details: HostInvite; reset: boolean } | null>(null);
   const [quizzes, setQuizzes] = useState<SavedQuiz[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [initialQuiz, setInitialQuiz] = useState<Quiz | null>(null);
+  const [editConflict, setEditConflict] = useState(false);
   const [detail, setDetail] = useState<SessionDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const dirty = editing !== null && editing.quiz !== initialQuiz;
+  const inviting = new URLSearchParams(location.search).get('invite') === '1';
+  const activating = new URLSearchParams(location.search).get('activate') === '1';
 
   function mayLeave() {
     return !dirty || window.confirm(tr('Niet-opgeslagen wijzigingen weggooien?', 'Discard unsaved changes?'));
@@ -59,6 +70,7 @@ export function HostDashboard() {
   function openEditor(next: Editing | null) {
     setEditing(next);
     setInitialQuiz(next?.quiz ?? null);
+    setEditConflict(false);
   }
 
   useEffect(() => {
@@ -90,6 +102,11 @@ export function HostDashboard() {
   }
 
   useEffect(() => { void load().catch(reason => setError(errorMessage(reason))); }, []);
+
+  useEffect(() => {
+    if (inviting && auth?.authenticated && auth.administrator)
+      document.getElementById('quizmasters')?.scrollIntoView();
+  }, [inviting, auth]);
 
   async function act(action: () => Promise<void>) {
     setBusy(true);
@@ -135,11 +152,40 @@ export function HostDashboard() {
   }
 
   function save(draft: boolean) {
-    if (!editing) return;
+    if (!editing || editConflict) return;
     void act(async () => {
-      const saved = await hostApi.save({ ...editing.quiz, draft }, editing.id, editing.version);
+      const saved = await hostApi.save({ ...editing.quiz, draft }, editing.id, editing.version).catch(reason => {
+        if (!(reason instanceof ApiError && reason.status === 409 && editing.id)) throw reason;
+        setEditConflict(true);
+        return null;
+      });
+      if (!saved) return;
       openEditor(saved);
       setMessage(draft ? tr('Concept opgeslagen.', 'Draft saved.') : tr('Quiz gepubliceerd.', 'Quiz published.'));
+      await load();
+    });
+  }
+
+  function reloadQuiz() {
+    if (!editing?.id || !mayLeave()) return;
+    const id = editing.id;
+    void act(async () => {
+      const saved = await hostApi.quizzes();
+      setQuizzes(saved);
+      const latest = saved.find(item => item.id === id);
+      if (!latest) throw new Error(tr('Deze quiz is niet meer beschikbaar.', 'This quiz is no longer available.'));
+      openEditor(latest);
+      setMessage(tr('Nieuwste versie geladen.', 'Latest version loaded.'));
+    });
+  }
+
+  function saveDraftCopy() {
+    if (!editing) return;
+    void act(async () => {
+      const saved = await hostApi.save({ ...editing.quiz, draft: true });
+      openEditor(saved);
+      setMessage(tr('Je wijzigingen staan in een eigen concept. De oorspronkelijke quiz is niet gewijzigd.',
+        'Your changes are saved in your own draft. The original quiz was not changed.'));
       await load();
     });
   }
@@ -178,12 +224,14 @@ export function HostDashboard() {
     {auth && !auth.authenticated && <section className="panel intro">
       <p className="eyebrow">{tr('Quizmaster', 'Quizmaster')}</p>
       <h1>{tr('Quizbibliotheek', 'Quiz library')}</h1>
+      {inviting && <p className="notice">{tr('Alleen de beheerder kan quizmasters uitnodigen. Meld je eerst aan als beheerder.',
+        'Only the administrator can invite quizmasters. Sign in as administrator first.')}</p>}
       {auth.development
         ? <form className="grid gap-4 mt-4" onSubmit={login}>
           <label>{tr('Quizmastersleutel', 'Quizmaster key')}<input name="key" type="password" autoComplete="off" maxLength={256} required /></label>
           <button className="button primary" disabled={busy}>{tr('Aanmelden', 'Sign in')}</button>
         </form>
-        : <a className="button primary mt-4" href="/.auth/login/aad?post_login_redirect_uri=%2F%3Fhost%3Ddashboard">
+        : <a className="button primary mt-4" href={`/.auth/login/aad?post_login_redirect_uri=${encodeURIComponent(inviting ? '/?host=dashboard&invite=1' : '/?host=dashboard')}`}>
           {tr('Aanmelden met Microsoft', 'Sign in with Microsoft')}
         </a>}
       {auth.development && <a className="text-link" href="/?host=new">{tr('Snel één vraag spelen', 'Play one quick question')}</a>}
@@ -194,7 +242,7 @@ export function HostDashboard() {
           <button className="button" disabled={busy}>{tr('Account aanmelden', 'Sign in to account')}</button>
         </form>
       </details>
-      <details className="mt-4"><summary>{tr('Uitnodigingscode gebruiken', 'Redeem an invitation code')}</summary>
+      <details className="mt-4" open={activating || undefined}><summary>{tr('Uitnodigingscode gebruiken', 'Redeem an invitation code')}</summary>
         <form className="grid gap-4 mt-4" onSubmit={redeem}>
           <label>{tr('Uitnodigingscode', 'Invitation code')}<input name="code" autoComplete="off" required maxLength={43} /></label>
           <label>{tr('Nieuw wachtwoord', 'New password')}<input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256} /></label>
@@ -207,6 +255,8 @@ export function HostDashboard() {
       <section className="panel mb-5">
         <p className="eyebrow">{tr('Quizmaster', 'Quizmaster')}</p>
         <h1>{tr('Quizbibliotheek', 'Quiz library')}</h1>
+        {inviting && !auth.administrator && <p className="notice">{tr('Alleen de beheerder kan quizmasters uitnodigen.',
+          'Only the administrator can invite quizmasters.')}</p>}
         <div className="actions">
           <button className="button primary" disabled={busy} onClick={() => { if (mayLeave()) openEditor({ quiz: blankQuiz() }); }}>
             {tr('Nieuwe quiz', 'New quiz')}
@@ -222,6 +272,24 @@ export function HostDashboard() {
             </button>
             : <a className="button" href="/.auth/logout?post_logout_redirect_uri=%2F">{tr('Afmelden', 'Sign out')}</a>}
         </div>
+        <details className="mt-4"><summary>{tr('Kies een quizsjabloon', 'Choose a quiz template')}</summary>
+          <p className="muted mt-3">{tr('Nederlandstalige quizzen die je kunt aanpassen voordat je ze opslaat.',
+            'Dutch-language quizzes you can customize before saving.')}</p>
+          <ul className="library-list">{quizTemplates.map(({ create, description, descriptionEn }) => {
+            const quiz = create();
+            const count = quiz.rounds.reduce((sum, round) => sum + round.questions.length, 0);
+            return <li key={quiz.title}>
+              <div className="min-w-0">
+                <h3>{quiz.title}</h3>
+                <p>{tr(description, descriptionEn)}</p>
+                <p className="muted">{quiz.rounds.length} {tr('rondes', 'rounds')} · {count} {tr('vragen', 'questions')}</p>
+              </div>
+              <button className="button" disabled={busy} onClick={() => { if (mayLeave()) openEditor({ quiz }); }}>
+                {tr(`Gebruik ${quiz.title}`, `Use ${quiz.title}`)}
+              </button>
+            </li>;
+          })}</ul>
+        </details>
         <details className="mt-4"><summary>{tr('Quizsjabloon importeren', 'Import quiz template')}</summary>
           <label className="mt-3">{tr('Friends Quiz JSON-bestand', 'Friends Quiz JSON file')}
             <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
@@ -261,8 +329,9 @@ export function HostDashboard() {
       </section>
       {editing && <QuizEditor key={editing.id ?? 'new'} editing={editing}
         setQuiz={quiz => setEditing(current => current ? { ...current, quiz } : null)} save={save}
-        close={() => { if (mayLeave()) openEditor(null); }} busy={busy} />}
-      {auth.administrator && <section className="panel mt-5">
+        close={() => { if (mayLeave()) openEditor(null); }} busy={busy}
+        conflict={editConflict ? { reload: reloadQuiz, copy: saveDraftCopy } : undefined} />}
+      {auth.administrator && <section className="panel mt-5" id="quizmasters">
         <h2>{tr('Quizmasters beheren', 'Manage quizmasters')}</h2>
         <button className="button mt-3" disabled={busy} onClick={() => void act(loadAccounts)}>
           {tr('Ververs quizmasters', 'Refresh quizmasters')}
@@ -274,29 +343,30 @@ export function HostDashboard() {
           const form = event.currentTarget;
           const name = String(new FormData(form).get('name'));
           setInvite(null);
-          void act(async () => { const created = await hostApi.createAccount(name); setInvite(created); form.reset(); await loadAccounts(); });
+          void act(async () => { const created = await hostApi.createAccount(name); setInvite({ details: created, reset: false }); form.reset(); await loadAccounts(); });
         }}>
-          <label>{tr('Nieuwe quizmasternaam', 'New quizmaster name')}<input name="name" minLength={3} maxLength={32} pattern="[A-Za-z0-9_-]+" required /></label>
+          <div>
+            <label>{tr('Nieuwe quizmasternaam', 'New quizmaster name')}
+              <input name="name" maxLength={32} pattern={hostNamePattern} aria-describedby="invite-name-hint" required />
+            </label>
+            <small className="muted font-normal" id="invite-name-hint">{hostNameHint}</small>
+          </div>
           <button className="button" disabled={busy}>{tr('Uitnodiging maken', 'Create invitation')}</button>
         </form>
-        {invite && <div className="notice mt-4" role="status">
-          <p>{tr('Deel deze code veilig met', 'Share this code securely with')} <strong>{invite.name}</strong>. {tr('De code wordt maar één keer getoond.', 'The code is shown only once.')}</p>
-          <p><code>{invite.code}</code></p>
-          <p>{tr('Geldig tot', 'Expires')}: {new Date(invite.expiresUtc).toLocaleString()}</p>
-          <button className="button" onClick={() => setInvite(null)}>{tr('Code verbergen', 'Hide code')}</button>
-        </div>}
+        {invite && <InvitationDetails key={invite.details.code} invite={invite.details} reset={invite.reset}
+          emailEnabled={auth?.invitationEmail === true} close={() => setInvite(null)} />}
         <ul className="library-list">{accounts.map(account => <li key={account.name}>
           <div><strong>{account.name}</strong> · {account.state === 'active' ? tr('Actief', 'Active') : account.state === 'pending' ? tr('Uitgenodigd', 'Invited') : tr('Ingetrokken', 'Revoked')}</div>
           {account.state === 'pending' && <button className="button" disabled={busy} onClick={() => {
             if (!window.confirm(tr('De vorige code wordt ongeldig. Nieuwe code maken?', 'The previous code will stop working. Create a new code?'))) return;
             setInvite(null);
-            void act(async () => { setInvite(await hostApi.reissueInvite(account.name)); await loadAccounts(); });
+            void act(async () => { setInvite({ details: await hostApi.reissueInvite(account.name), reset: false }); await loadAccounts(); });
           }}>{tr('Nieuwe code', 'New code')}</button>}
           {account.state === 'active' && <button className="button" disabled={busy} onClick={() => {
             if (!window.confirm(tr(`Wachtwoord van ${account.name} herstellen? De huidige toegang stopt direct.`,
               `Reset ${account.name}'s password? Current access stops immediately.`))) return;
             setInvite(null);
-            void act(async () => { const created = await hostApi.resetAccount(account.name); setInvite(created); await loadAccounts(); });
+            void act(async () => { const created = await hostApi.resetAccount(account.name); setInvite({ details: created, reset: true }); await loadAccounts(); });
           }}>{tr('Wachtwoord herstellen', 'Reset password')}</button>}
           {account.state !== 'revoked' && <button className="button" disabled={busy} onClick={() => {
             if (!window.confirm(tr(`Toegang van ${account.name} intrekken?`, `Revoke access for ${account.name}?`))) return;
@@ -378,14 +448,106 @@ export function HostDashboard() {
         {detail && <div className="mt-5">
           <h3 className="text-xl font-bold">{detail.title}</h3>
           <ol className="leaderboard">{detail.leaderboard.map(row => <li key={row.playerId}><span>{row.rank}</span><span>{row.name}</span><strong>{row.score} pt</strong></li>)}</ol>
-          <ul className="grid gap-2 mt-4">{detail.questions.map((round, index) => <li key={index}>
-            <strong>{round.question}</strong> — {round.winners.join(', ') || tr('Geen winnaar', 'No winner')} ({round.total})
-          </li>)}</ul>
+          <TeamScores rows={detail.teamLeaderboard} />
+          {detail.evening && <EveningOverview stats={detail.evening} highlights={detail.highlights} />}
+          <AnswerHistory questions={detail.questions} finished />
           <button className="button mt-3" onClick={() => setDetail(null)}>{tr('Sluit resultaten', 'Close results')}</button>
         </div>}
       </section>
     </>}
   </>;
+}
+
+function InvitationDetails({ invite, reset, emailEnabled, close }: {
+  invite: HostInvite; reset: boolean; emailEnabled: boolean; close: () => void;
+}) {
+  const [copyStatus, setCopyStatus] = useState('');
+  const [copyError, setCopyError] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [sendError, setSendError] = useState('');
+  const url = new URL('/?host=dashboard&activate=1', location.origin).href;
+  const expires = new Date(invite.expiresUtc).toLocaleString(undefined, { timeZoneName: 'short' });
+  const subject = reset ? tr('Herstel je Friends Quiz-quizmasteraccount', 'Reset your Friends Quiz quizmaster account')
+    : tr('Uitnodiging voor Friends Quiz-quizmaster', 'Your Friends Quiz quizmaster invitation');
+  const message = [
+    reset ? tr('Je kunt het wachtwoord van je Friends Quiz-quizmasteraccount herstellen.',
+      'You can reset the password for your Friends Quiz quizmaster account.')
+      : tr('Je bent uitgenodigd om quizmaster te worden bij Friends Quiz.',
+        'You have been invited to become a Friends Quiz quizmaster.'),
+    '',
+    `${tr('Quizmasternaam', 'Quizmaster name')}: ${invite.name}`,
+    `${tr('Eenmalige code', 'One-time code')}: ${invite.code}`,
+    `${tr('Geldig tot', 'Expires')}: ${expires}`,
+    '',
+    tr('Zo werkt het:', 'How to get started:'),
+    `1. ${tr('Open', 'Open')} ${url}`,
+    `2. ${tr('Vul de uitnodigingscode in en kies een wachtwoord van minimaal 12 tekens.',
+      'Enter the invitation code and choose a password of at least 12 characters.')}`,
+    `3. ${tr('Meld je daarna aan via "Aanmelden met quizmasteraccount" met je quizmasternaam en nieuwe wachtwoord.',
+      'Then choose "Sign in with a quizmaster account" and sign in with your quizmaster name and new password.')}`,
+    '',
+    tr('Deze code werkt één keer. Deel hem niet met anderen. Je hebt hiervoor geen Microsoft-aanmelding nodig.',
+      'This code works once. Do not share it with others. Microsoft sign-in is not required.'),
+  ].join('\n');
+  const mailto = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+  return <section className="notice mt-4" aria-label={tr('Uitnodiging delen', 'Share invitation')}>
+    <p>{tr('Deel deze code veilig met', 'Share this code securely with')} <strong>{invite.name}</strong>. {tr('De code wordt maar één keer getoond.', 'The code is shown only once.')}</p>
+    <p><code>{invite.code}</code></p>
+    <p>{tr('Geldig tot', 'Expires')}: {expires}</p>
+    {emailEnabled && <form className="mt-2" onSubmit={async event => {
+      event.preventDefault();
+      if (sending || sent) return;
+      const recipient = String(new FormData(event.currentTarget).get('recipient'));
+      setSending(true);
+      setSendError('');
+      try {
+        await hostApi.sendInvite(invite.code, recipient, english);
+        setSent(true);
+      } catch (reason) {
+        setSendError(errorMessage(reason));
+      } finally {
+        setSending(false);
+      }
+    }}>
+      <label>{tr('E-mailadres van de ontvanger', 'Recipient email address')}
+        <input name="recipient" type="email" autoComplete="off" maxLength={254} required disabled={sending || sent} />
+      </label>
+      <div className="actions">
+        <button className="button primary" disabled={sending || sent}>{sending
+          ? tr('Bezig met verzenden…', 'Sending…')
+          : tr('Verstuur uitnodiging', 'Send invitation')}</button>
+      </div>
+      {sent && <p role="status">{tr('Azure heeft de mail voor verzending geaccepteerd. Bezorging is nog niet bevestigd.',
+        'Azure accepted the email for sending. Delivery is not yet confirmed.')}</p>}
+      {sendError && <p className="error" role="alert">{sendError}</p>}
+    </form>}
+    {!emailEnabled && <p className="mt-2">{tr(
+      'De e-mail bevat de eenmalige code en instructies. Je mailprogramma opent een concept; kies daar de ontvanger en verstuur het zelf.',
+      'The email contains the one-time code and instructions. Your email app opens a draft; choose the recipient and send it yourself.')}</p>}
+    {emailEnabled && <p className="mt-2">{tr(
+      'Je kunt de uitnodiging ook kopiëren of als concept openen als terugvaloptie.',
+      'You can also copy the invitation or open it as a draft as a fallback.')}</p>}
+    <div className="actions">
+      <a className={emailEnabled ? 'button' : 'button primary'} href={mailto}>{tr('Open uitnodigingsmail', 'Open invitation email')}</a>
+      <button className="button" type="button" onClick={() => {
+        setCopyStatus('');
+        setCopyError('');
+        if (!navigator.clipboard) {
+          setCopyError(tr('Kopiëren is niet beschikbaar in deze browser.', 'Copying is not available in this browser.'));
+          return;
+        }
+        void navigator.clipboard.writeText(`${subject}\n\n${message}`).then(() => setCopyStatus(tr(
+          'Uitnodiging gekopieerd. Deel deze alleen met de bedoelde ontvanger.',
+          'Invitation copied. Share it only with the intended recipient.')))
+          .catch(() => setCopyError(tr('Kopiëren is mislukt. Gebruik de mailknop of deel de code handmatig.',
+            'Copying failed. Use the email button or share the code manually.')));
+      }}>{tr('Kopieer uitnodiging', 'Copy invitation')}</button>
+      <button className="button" type="button" onClick={close} disabled={sending}>{tr('Code verbergen', 'Hide code')}</button>
+    </div>
+    {copyStatus && <p role="status">{copyStatus}</p>}
+    {copyError && <p className="error" role="alert">{copyError}</p>}
+  </section>;
 }
 
 function SharingControls({ id, busy, act }: { id: string; busy: boolean; act: (action: () => Promise<void>) => Promise<void> }) {
@@ -410,8 +572,8 @@ function SharingControls({ id, busy, act }: { id: string; busy: boolean; act: (a
         form.reset();
       });
     }}>
-      <label>{tr('Quizmasternaam', 'Quizmaster name')}<input name="name" minLength={3} maxLength={32}
-        pattern="[A-Za-z0-9_-]+" required /></label>
+      <label>{tr('Quizmasternaam', 'Quizmaster name')}<input name="name" maxLength={32}
+        pattern={hostNamePattern} title={hostNameHint} required /></label>
       <button className="button" disabled={busy}>{tr('Toegang geven', 'Grant access')}</button>
     </form>
     <ul className="library-list">{collaborators.map(item => <li key={item.name}>
@@ -427,13 +589,15 @@ function SharingControls({ id, busy, act }: { id: string; busy: boolean; act: (a
   </details>;
 }
 
-function QuizEditor({ editing, setQuiz, save, close, busy }: {
+function QuizEditor({ editing, setQuiz, save, close, busy, conflict }: {
   editing: Editing; setQuiz: (quiz: Quiz) => void; save: (draft: boolean) => void; close: () => void; busy: boolean;
+  conflict?: { reload: () => void; copy: () => void };
 }) {
   const { quiz } = editing;
   const [preview, setPreview] = useState(false);
   const [moving, setMoving] = useState<Move | null>(null);
   const total = quiz.rounds.reduce((sum, round) => sum + round.questions.length, 0);
+  const photos = quiz.rounds.reduce((sum, round) => sum + round.questions.filter(question => question.media?.kind === 'memory').length, 0);
   function changeRound(index: number, round: QuizRound) {
     setQuiz({ ...quiz, rounds: quiz.rounds.map((existing, i) => i === index ? round : existing) });
   }
@@ -479,7 +643,15 @@ function QuizEditor({ editing, setQuiz, save, close, busy }: {
           {tr('Quizmaster mag stemmen', 'Quizmaster may vote')}</label>
         <label className="check"><input type="checkbox" checked={quiz.doubleFinale} onChange={event => setQuiz({ ...quiz, doubleFinale: event.target.checked })} />
           {tr('Dubbele punten voor de finale', 'Double points for the finale')}</label>
+        <label className="check"><input type="checkbox" checked={quiz.jokers ?? false} onChange={event => setQuiz({ ...quiz, jokers: event.target.checked })} />
+          {tr('Eén joker per speler voor dubbele vraagpunten', 'One joker per player for double question points')}</label>
       </div>
+      <label>{tr('Teams (optioneel, één naam per regel)', 'Teams (optional, one name per line)')}
+        <textarea rows={3} maxLength={160} defaultValue={quiz.teams?.join('\n') ?? ''}
+          onChange={event => setQuiz({ ...quiz, teams: event.target.value.split('\n').map(team => team.trim()).filter(Boolean) })} />
+        <small className="muted">{tr('Laat leeg voor individueel spelen. Gebruik twee tot zes teams en houd ze ongeveer even groot.',
+          'Leave blank for individual play. Use two to six teams and keep them roughly the same size.')}</small>
+      </label>
       {quiz.rounds.map((round, ri) => <fieldset className="editor-round" key={ri}
         onDragOver={event => { if (moving?.question === undefined) event.preventDefault(); }}
         onDrop={event => drop({ round: ri }, event)}>
@@ -497,6 +669,8 @@ function QuizEditor({ editing, setQuiz, save, close, busy }: {
           <label>{tr('Ronde multiplier', 'Round multiplier')}<input value={round.multiplier} type="number" min={1} max={5}
             onChange={event => changeRound(ri, { ...round, multiplier: event.target.valueAsNumber || 1 })} /></label>
         </div>
+        <p className="muted mt-2">{tr('Kies 2× of hoger voor een bonusronde. De vermenigvuldiger geldt voor alle vragen in deze ronde.',
+          'Choose 2× or higher for a bonus round. The multiplier applies to all questions in the round.')}</p>
         <label className="mt-3">{tr('Introductie', 'Introduction')}<input value={round.description} maxLength={180}
           onChange={event => changeRound(ri, { ...round, description: event.target.value })} /></label>
         {round.questions.map((question, qi) => {
@@ -569,36 +743,61 @@ function QuizEditor({ editing, setQuiz, save, close, busy }: {
           <label className="mt-3">{tr('Vraagmedia', 'Question media')}
             <select value={question.media?.kind ?? ''} onChange={event => {
               const kind = event.target.value;
-              changeQuestion(ri, qi, { ...question, media: kind === 'image' || kind === 'audio'
-                ? { kind, url: question.media?.url ?? '', description: question.media?.description ?? '' } : null });
+              changeQuestion(ri, qi, { ...question, media: kind === 'image' || kind === 'audio' || kind === 'video' || kind === 'youtube' || kind === 'memory'
+                ? { kind, url: kind === 'memory' || question.media?.kind === 'memory' ? '' : question.media?.url ?? '',
+                  description: question.media?.description ?? '' } : null });
             }}>
               <option value="">{tr('Geen media', 'No media')}</option>
               <option value="image">{tr('Afbeelding', 'Image')}</option>
+              <option value="memory" disabled={photos >= 6 && question.media?.kind !== 'memory'}>{tr('Herinneringsfoto uploaden', 'Upload memory photo')}</option>
               <option value="audio">Audio</option>
+              <option value="video">Video</option>
+              <option value="youtube">YouTube</option>
             </select>
           </label>
           {question.media && <div className="editor-grid mt-3">
-            <label>{tr('Openbare HTTPS-link naar het bestand', 'Public HTTPS link to the file')}
+            {question.media.kind === 'memory' ? <MemoryPhoto media={question.media} update={url => {
+              if (question.media?.kind === 'memory') changeQuestion(ri, qi, { ...question, media: { ...question.media, url } });
+            }} /> : <label>{question.media.kind === 'youtube' ? tr('HTTPS-link naar een YouTube-video', 'HTTPS link to a YouTube video')
+              : tr('Openbare HTTPS-link naar het bestand', 'Public HTTPS link to the file')}
               <input type="url" maxLength={512} value={question.media.url}
                 onChange={event => question.media && changeQuestion(ri, qi, { ...question, media: { ...question.media, url: event.target.value } })} />
-            </label>
+            </label>}
             <label>{tr('Toegankelijke omschrijving', 'Accessible description')}
               <input maxLength={180} value={question.media.description}
                 onChange={event => question.media && changeQuestion(ri, qi, { ...question, media: { ...question.media, description: event.target.value } })} />
             </label>
           </div>}
+          {question.media?.kind === 'video' && <p className="muted mt-2">{tr(
+            'Gebruik een directe link naar een videobestand, bijvoorbeeld een MP4. Kies YouTube voor een YouTube-link.',
+            'Use a direct link to a video file, such as an MP4. Choose YouTube for a YouTube link.')}</p>}
+          {question.media?.kind === 'youtube' && <p className="muted mt-2">{tr(
+            'Plak een link naar één video die YouTube op andere websites mag afspelen, geen afspeellijst.',
+            'Paste a link to one video that YouTube allows on other sites, not a playlist.')}</p>}
           </div>;
         })}
         <button type="button" className="button mt-3" disabled={total >= 60} onClick={() => changeRound(ri, { ...round, questions: [...round.questions, blankQuestion()] })}>
           {tr('Vraag toevoegen', 'Add question')}
         </button>
       </fieldset>)}
+      {conflict && <div className="notice">
+        <p role="alert">{tr('Deze quiz is intussen gewijzigd. Je wijzigingen staan nog in de editor.',
+          'This quiz was changed in the meantime. Your changes are still in the editor.')}</p>
+        <div className="actions">
+          <button type="button" className="button primary" disabled={busy} onClick={conflict.copy}>
+            {tr('Bewaar mijn versie als concept', 'Save my version as a draft')}
+          </button>
+          <button type="button" className="button" disabled={busy} onClick={conflict.reload}>
+            {tr('Laad nieuwste versie', 'Load latest version')}
+          </button>
+        </div>
+      </div>}
       <div className="actions">
         <button type="button" className="button" disabled={quiz.rounds.length >= 12 || total >= 60}
           onClick={() => setQuiz({ ...quiz, rounds: [...quiz.rounds, blankRound()] })}>{tr('Ronde toevoegen', 'Add round')}</button>
         <button type="button" className="button" onClick={() => setPreview(!preview)}>{tr('Voorbeeld', 'Preview')}</button>
-        <button type="button" className="button" disabled={busy} onClick={() => save(true)}>{tr('Concept opslaan', 'Save draft')}</button>
-        <button className="button primary" disabled={busy}>{tr('Publiceren', 'Publish')}</button>
+        <button type="button" className="button" disabled={busy || !!conflict} onClick={() => save(true)}>{tr('Concept opslaan', 'Save draft')}</button>
+        <button className="button primary" disabled={busy || !!conflict}>{tr('Publiceren', 'Publish')}</button>
         <button type="button" className="button" onClick={close}>{tr('Sluiten', 'Close')}</button>
       </div>
     </form>

@@ -80,6 +80,66 @@ async function mockWakeLock(context: BrowserContext) {
   });
 }
 
+test('readiness verifies storage and is not cached', async ({ request }) => {
+  const readiness = await request.get('/health/ready');
+  expect(readiness.status()).toBe(200);
+  expect(await readiness.text()).toBe('Ready');
+  expect(readiness.headers()['cache-control']).toContain('no-store');
+});
+
+test('Friends Quiz is installable and launches at the public home', async ({ page }) => {
+  await page.goto('/?join=1');
+  const session = await page.context().newCDPSession(page);
+  try {
+    const { parsed, manifest } = await session.send('Page.getAppManifest');
+    const home = new URL('/', page.url()).href;
+    expect(parsed?.scope).toBe(home);
+    expect(manifest).toMatchObject({ startUrl: home, display: 'kStandalone' });
+    const { installabilityErrors } = await session.send('Page.getInstallabilityErrors');
+    expect(installabilityErrors).toEqual([]);
+  } finally {
+    await session.detach();
+  }
+});
+
+test('TV calibration previews playback-sized text and offers a keyboard fullscreen exit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.goto('/?tv=check');
+  const sample = page.getByRole('heading', { name: 'Wie is er altijd te laat?' });
+  await expect(sample).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  const confirmDisplay = page.getByRole('checkbox', { name: 'Ik zie alle vier de hoeken en kan de tekst lezen.' });
+  await confirmDisplay.check();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(confirmDisplay).not.toBeChecked();
+
+  await page.getByRole('button', { name: 'Test volledig scherm' }).press('Enter');
+  const exit = page.getByRole('button', { name: 'Volledig scherm verlaten' });
+  await expect(exit).toBeFocused();
+  const frame = page.locator('.tv-test-frame:fullscreen');
+  await expect(frame).toBeVisible();
+  const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  const corners = await frame.locator('.tv-test-pattern > span').evaluateAll(markers => markers.map(marker => {
+    const { x, y, right, bottom } = marker.getBoundingClientRect();
+    return { x, y, right, bottom };
+  }));
+  expect(corners).toHaveLength(4);
+  for (const [index, corner] of corners.entries()) {
+    expect(corner.x).toBeGreaterThanOrEqual(0);
+    expect(corner.right).toBeLessThanOrEqual(viewport.width);
+    expect(corner.y).toBeGreaterThanOrEqual(0);
+    expect(corner.bottom).toBeLessThanOrEqual(viewport.height);
+    if (index % 2 === 0) expect(corner.x).toBeLessThan(viewport.width * .1);
+    else expect(corner.right).toBeGreaterThan(viewport.width * .9);
+    if (index < 2) expect(corner.y).toBeLessThan(viewport.height * .15);
+    else expect(corner.bottom).toBeGreaterThan(viewport.height * .85);
+  }
+  await expect(sample).toHaveCSS('font-size', await page.locator('h1').evaluate(heading => getComputedStyle(heading).fontSize));
+  await exit.press('Enter');
+  await expect(frame).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Test volledig scherm' })).toBeFocused();
+});
+
 test('the host, two mobile players, and the TV complete a private round', async ({ page, browser, request }) => {
   let first = await browser.newContext(devices['iPhone 13']);
   const second = await browser.newContext(devices['Pixel 7']);
@@ -105,6 +165,7 @@ test('the host, two mobile players, and the TV complete a private round', async 
     const tv = await tvContext.newPage();
     await tv.goto(new URL('/?tv=1', page.url()).href);
     await tv.getByLabel('Kamercode').fill(roomCode);
+    await tv.getByText('Handmatig koppelen met tv-code').click();
     await tv.getByLabel('Tv-code').fill('00000000');
     await tv.getByRole('button', { name: 'Koppel scherm' }).click();
     await expect(tv.getByRole('alert')).toHaveText('De tv-code is onjuist, verlopen of al gebruikt.');
@@ -125,6 +186,32 @@ test('the host, two mobile players, and the TV complete a private round', async 
     const displayToken = await tv.evaluate(code => sessionStorage.getItem(`friendsquiz:screen:${code}`)!, roomCode);
     const roomApi = `/api/rooms/${roomCode}`;
     expect((await tv.request.post(`${roomApi}/screen-code`, { headers: headers(displayToken) })).status()).toBe(403);
+    const qrTv = await tvContext.newPage();
+    await qrTv.goto('/?tv=check');
+    await expect(qrTv.getByText('Serververbinding: Geslaagd')).toBeVisible();
+    await expect(qrTv.getByText('Live updates: Geslaagd')).toBeVisible();
+    await qrTv.getByRole('checkbox', { name: 'Ik zie alle vier de hoeken en kan de tekst lezen.' }).check();
+    await expect(qrTv.getByText('Schermweergave bevestigd.')).toBeVisible();
+    await qrTv.getByRole('link', { name: 'Tv-scherm koppelen' }).click();
+    await qrTv.getByLabel('Kamercode').fill(roomCode);
+    await qrTv.getByRole('button', { name: 'Toon koppel-QR' }).click();
+    const approvalUrl = await qrTv.getByRole('link', { name: 'Open goedkeuringslink' }).getAttribute('href');
+    expect(approvalUrl).toBeTruthy();
+    const qrData = new URL(approvalUrl!);
+    expect(qrData.searchParams.has('token')).toBe(false);
+    const approvalData = { approval: qrData.hash.slice(1) };
+    expect((await tv.request.post(`${roomApi}/approve-screen`, { headers: headers(displayToken), data: approvalData })).status()).toBe(403);
+    const approval = await page.context().newPage();
+    await approval.goto(approvalUrl!);
+    await approval.getByRole('button', { name: 'Koppel deze tv' }).click();
+    await expect(approval.getByText('De tv is gekoppeld', { exact: false })).toBeVisible();
+    await expect(qrTv.getByText('Live', { exact: true })).toBeVisible();
+    await expect(qrTv.getByRole('heading', { name: 'De lobby' })).toBeVisible();
+    const qrToken = await qrTv.evaluate(code => sessionStorage.getItem(`friendsquiz:screen:${code}`)!, roomCode);
+    expect(qrToken).not.toBe(approvalData.approval);
+    expect((await qrTv.request.post(`${roomApi}/control`, { headers: headers(qrToken), data: { action: 'start' } })).status()).toBe(403);
+    await approval.close();
+    await qrTv.close();
     await Promise.all([noor.goto(joinUrl!), sam.goto(joinUrl!)]);
     await noor.getByLabel('Je naam').fill('Noor');
     await sam.getByLabel('Je naam').fill('Sam');
@@ -138,6 +225,25 @@ test('the host, two mobile players, and the TV complete a private round', async 
     if (!hostToken) throw new Error('The host room token is missing from this browser.');
     const hostStateResponse = await request.get(`/api/rooms/${roomCode}`, { headers: headers(hostToken) });
     const hostState: Game = await hostStateResponse.json();
+    const noorPlayer = hostState.players.find(player => player.name === 'Noor')!;
+    const rename = (token: string, target: string, name: string) => request.post(`${roomApi}/control`, {
+      headers: headers(token), data: { action: 'rename', target, name },
+    });
+    expect((await rename(displayToken, noorPlayer.id, 'Noortje')).status()).toBe(403);
+    const noorToken = await noor.evaluate(code => localStorage.getItem(`friendsquiz:player:${code}`)!, roomCode);
+    expect((await rename(noorToken, noorPlayer.id, 'Noortje')).status()).toBe(403);
+    expect((await rename(hostToken, noorPlayer.id, ' ')).status()).toBe(400);
+    await page.getByText('Spelers beheren', { exact: true }).click();
+    await page.getByRole('button', { name: 'Naam wijzigen: Noor', exact: true }).click();
+    const nameInput = page.getByLabel('Nieuwe spelersnaam');
+    const saveName = page.getByRole('button', { name: 'Naam opslaan' });
+    await nameInput.fill(' sam ');
+    await saveName.click();
+    await expect(page.getByRole('alert')).toHaveText('Deze naam is al in gebruik.');
+    await nameInput.fill('Noortje');
+    await saveName.click();
+    await expect(tv.locator('.chips').getByText('Noortje', { exact: false })).toBeVisible();
+    await expect(nameInput).toHaveCount(0);
     const temporaryPlayer = hostState.players.find(player => player.name === 'Tijdelijk');
     if (!temporaryPlayer) throw new Error('The temporary player is missing from the host lobby.');
     const removal = await request.post(`/api/rooms/${roomCode}/control`, {
@@ -191,6 +297,15 @@ test('the host, two mobile players, and the TV complete a private round', async 
     await sam.getByLabel('Je naam').fill('Sam');
     await sam.getByRole('button', { name: 'Meedoen' }).click();
     await expect(sam.getByRole('heading', { name: 'De lobby' })).toBeVisible();
+    await sam.reload();
+    await expect(sam.getByRole('heading', { name: 'De lobby' })).toBeVisible();
+    await sam.goto(new URL('/?join=1', page.url()).href);
+    await sam.getByLabel('Kamercode').fill(roomCode);
+    await sam.getByLabel('Je naam').fill('Sam');
+    await sam.getByRole('button', { name: 'Meedoen' }).click();
+    await expect(sam.getByRole('heading', { name: 'De lobby' })).toBeVisible();
+    await sam.reload();
+    await expect(sam.getByRole('heading', { name: 'De lobby' })).toBeVisible();
     const restoredName = await sam.evaluate(async code => {
       const token = localStorage.getItem(`friendsquiz:player:${code}`)!;
       const response = await fetch(`/api/rooms/${code}`, { headers: { 'X-FriendsQuiz-Room': token } });
@@ -202,28 +317,38 @@ test('the host, two mobile players, and the TV complete a private round', async 
 
     await page.getByRole('button', { name: 'Start de vraag' }).click();
     await expect(noor.getByRole('heading', { name: 'Wie komt altijd te laat?' })).toBeVisible();
-    await noor.getByRole('button', { name: 'Noor' }).click();
-    await expect(noor.getByText('Je stem op Noor is verzonden.')).toBeVisible();
+    await noor.getByText('Hoe werkt de puntentelling?').click();
+    await expect(noor.getByText('Kies een van de antwoorden met de meeste stemmen', { exact: false })).toBeVisible();
+    await expect(noor.getByText('Je eerste stem staat vast.', { exact: false })).toBeVisible();
+    await noor.getByRole('button', { name: 'Noortje', exact: true }).click();
+    await expect(noor.getByText('Je stem op Noortje is verzonden.')).toBeVisible();
+    await page.getByRole('button', { name: 'Naam wijzigen: Noortje', exact: true }).click();
+    await nameInput.fill('NOORTJE');
+    await saveName.click();
+    await expect(noor.getByText('Je stem op NOORTJE is verzonden.', { exact: true })).toBeVisible();
     await noor.reload();
-    await expect(noor.getByText('Je stem op Noor is verzonden.')).toBeVisible();
+    await expect(noor.getByText('Je stem op NOORTJE is verzonden.', { exact: true })).toBeVisible();
     await expect(tv.getByText('1 van 2 stemmen binnen')).toBeVisible();
     await expect(tv.getByRole('heading', { name: 'De uitslag' })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Pauzeren' }).click();
     await expect(sam.getByText('De vraag is gepauzeerd.')).toBeVisible();
-    await expect(sam.getByRole('button', { name: 'Noor' })).toHaveCount(0);
+    await expect(sam.getByRole('button', { name: 'NOORTJE', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Verder spelen' }).click();
-    await sam.getByRole('button', { name: 'Noor' }).click();
+    await sam.getByRole('button', { name: 'NOORTJE', exact: true }).click();
     await expect(tv.getByText('2 van 2 stemmen binnen')).toBeVisible();
+    await sam.reload();
+    await expect(sam.getByText('Je stem op NOORTJE is verzonden.')).toBeVisible();
     await page.getByRole('button', { name: 'Stemmen sluiten' }).click();
     await expect(tv.getByText('Stemmen gesloten. Wacht op de uitslag.')).toBeVisible();
     await expect(tv.getByRole('heading', { name: 'De uitslag' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Onthul de uitslag' }).click();
-    await expect(tv.getByText('Winnaar: Noor')).toBeVisible();
+    await expect(tv.getByText('Winnaar: NOORTJE', { exact: true })).toBeVisible();
     await expect(noor.getByText('Jouw score: 4')).toBeVisible();
     await expect(sam.getByText('Jouw score: 4')).toBeVisible();
+    expect((await rename(hostToken, noorPlayer.id, 'Noor')).status()).toBe(409);
     await tv.reload();
-    await expect(tv.getByText('Winnaar: Noor')).toBeVisible();
+    await expect(tv.getByText('Winnaar: NOORTJE', { exact: true })).toBeVisible();
   } finally {
     await Promise.all([first.close(), second.close(), tvContext.close()]);
   }

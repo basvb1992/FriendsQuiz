@@ -14,11 +14,12 @@ internal static class HostEndpoints
             return await next(invocation);
         });
 
-        host.MapGet("/auth", (HttpContext http, HostAccess access) => Results.Ok(new
+        host.MapGet("/auth", (HttpContext http, HostAccess access, InvitationEmail email) => Results.Ok(new
         {
             authenticated = access.GetOwner(http) is not null,
             development = access.Development,
             administrator = access.GetAdministrator(http) is not null,
+            invitationEmail = email.Enabled && access.GetAdministrator(http) is not null,
         }));
         host.MapPost("/login", async (LoginRequest request, HttpContext http, HostAccess access) =>
         {
@@ -55,6 +56,15 @@ internal static class HostEndpoints
         {
             return Results.Ok(await accounts.Create(request.Name, access.RequireAdministrator(http), ct));
         }).RequireRateLimiting("hostmanage");
+        host.MapPost("/accounts/email", async (InviteEmailRequest request, HttpContext http, HostAccess access,
+            HostAccountStore accounts, InvitationEmail email, ILogger<InvitationEmail> logger, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            if (!InvitationEmail.IsAddress(request.Recipient)) throw new GameError(400, "Vul één geldig e-mailadres in.");
+            var invite = await accounts.GetPendingInvite(request.Code, ct);
+            await email.Send(invite, request.Recipient!, request.English, logger, ct);
+            return Results.NoContent();
+        }).RequireRateLimiting("inviteemail");
         host.MapDelete("/accounts/{name}", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
         {
             await accounts.Revoke(name, access.RequireAdministrator(http), ct);
@@ -158,8 +168,10 @@ internal static class HostEndpoints
             {
                 game.Title, game.FinishedUtc,
                 Leaderboard = game.Leaderboard(),
+                TeamLeaderboard = game.TeamLeaderboard(),
+                Evening = game.FinishedUtc is not null ? game.EveningOverview() : null,
                 Highlights = game.Recap(),
-                Questions = game.History.Select(question => new { question.Question, question.Total, question.Winners }),
+                Questions = game.AnswerHistory(),
             });
         });
         host.MapPost("/sessions/{code}/access", async (string code, HttpContext http, HostAccess access, GameStore store,
@@ -213,7 +225,7 @@ internal static class HostEndpoints
         return game.Owner == owner ? game : throw new GameError(404, "Kamer niet gevonden.");
     }
 
-    private static void RequireSameOriginRequest(HttpContext context)
+    internal static void RequireSameOriginRequest(HttpContext context)
     {
         if (context.Request.Headers["X-FriendsQuiz-Request"] != "1")
             throw new GameError(403, "Dit verzoek is niet toegestaan.");
@@ -225,6 +237,7 @@ internal static class HostEndpoints
     private sealed record LoginRequest(string? Key);
     private sealed record AccountLogin(string? Name, string? Password);
     private sealed record AccountRedeem(string? Code, string? Password);
+    private sealed record InviteEmailRequest(string? Code, string? Recipient, bool English);
     private sealed record AccountCreate(string? Name);
     private sealed record ShareQuizRequest(string? Name);
     private sealed record FeedbackRequest(string? Category, string? Title, string? Details);

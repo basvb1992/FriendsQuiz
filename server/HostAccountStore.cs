@@ -51,16 +51,8 @@ internal sealed class HostAccountStore(TableClient table)
     {
         if (code is null || code.Length != 43 || password is null || password.Length is < 12 or > 256)
             throw new GameError(400, "Gebruik een geldige uitnodiging en een wachtwoord van 12 tot 256 tekens.");
-        var invitation = await table.GetEntityIfExistsAsync<TableEntity>(Partition, "i_" + Tokens.Hash(code), cancellationToken: ct);
-        if (!invitation.HasValue || invitation.Value is not { } entity ||
-            entity.GetDateTimeOffset("ExpiresUtc") is not { } expires || expires <= DateTimeOffset.UtcNow ||
-            entity.GetDateTimeOffset("UsedUtc") is not null)
-            throw new GameError(400, "Deze uitnodiging is ongeldig, verlopen of al gebruikt.");
-        var accountKey = entity.GetString("Account") ?? throw new InvalidOperationException("Invitation account is missing.");
-        var result = await table.GetEntityIfExistsAsync<TableEntity>(Partition, accountKey, cancellationToken: ct);
-        if (!result.HasValue || result.Value is not { } account || account.GetString("State") != "pending" ||
-            entity.GetString("Version") is not { } version || account.GetString("InviteVersion") != version)
-            throw new GameError(400, "Deze uitnodiging is niet meer beschikbaar.");
+        var (entity, account, _, _) = await PendingInvite(code, ct);
+        var accountKey = account.RowKey;
         account["PasswordHash"] = _passwords.HashPassword(accountKey, password);
         account["State"] = "active";
         account["SecurityStamp"] = Guid.NewGuid().ToString("N");
@@ -77,6 +69,29 @@ internal sealed class HostAccountStore(TableClient table)
         {
             throw new GameError(409, "Deze uitnodiging is niet meer beschikbaar.");
         }
+    }
+
+    public async Task<HostInvite> GetPendingInvite(string? code, CancellationToken ct)
+    {
+        if (code is not { Length: 43 })
+            throw new GameError(400, "Deze uitnodiging is ongeldig, verlopen of al gebruikt.");
+        var (_, account, expires, reset) = await PendingInvite(code, ct);
+        return new(account.GetString("Name")!, code, expires, reset);
+    }
+
+    private async Task<(TableEntity Invitation, TableEntity Account, DateTimeOffset Expires, bool Reset)> PendingInvite(string code, CancellationToken ct)
+    {
+        var invitation = await table.GetEntityIfExistsAsync<TableEntity>(Partition, "i_" + Tokens.Hash(code), cancellationToken: ct);
+        if (!invitation.HasValue || invitation.Value is not { } entity ||
+            entity.GetDateTimeOffset("ExpiresUtc") is not { } expires || expires <= DateTimeOffset.UtcNow ||
+            entity.GetDateTimeOffset("UsedUtc") is not null)
+            throw new GameError(400, "Deze uitnodiging is ongeldig, verlopen of al gebruikt.");
+        var accountKey = entity.GetString("Account") ?? throw new InvalidOperationException("Invitation account is missing.");
+        var result = await table.GetEntityIfExistsAsync<TableEntity>(Partition, accountKey, cancellationToken: ct);
+        if (!result.HasValue || result.Value is not { } account || account.GetString("State") != "pending" ||
+            entity.GetString("Version") is not { } version || account.GetString("InviteVersion") != version)
+            throw new GameError(400, "Deze uitnodiging is niet meer beschikbaar.");
+        return (entity, account, expires, entity.GetBoolean("Reset") ?? false);
     }
 
     public async Task<ClaimsPrincipal> Authenticate(string? username, string? password, CancellationToken ct)
@@ -169,7 +184,8 @@ internal sealed class HostAccountStore(TableClient table)
         {
             ["Account"] = account.RowKey,
             ["ExpiresUtc"] = expires,
-            ["Version"] = version
+            ["Version"] = version,
+            ["Reset"] = reset
         };
         try
         {
@@ -183,7 +199,7 @@ internal sealed class HostAccountStore(TableClient table)
         {
             throw new GameError(409, "De uitnodiging is gewijzigd. Probeer het opnieuw.");
         }
-        return new(name, code, expires);
+        return new(name, code, expires, reset);
     }
 
     public async Task Revoke(string? username, string actor, CancellationToken ct)
@@ -264,6 +280,6 @@ internal sealed class HostAccountStore(TableClient table)
     }
 }
 
-internal sealed record HostInvite(string Name, string Code, DateTimeOffset ExpiresUtc);
+internal sealed record HostInvite(string Name, string Code, DateTimeOffset ExpiresUtc, bool Reset = false);
 internal sealed record HostAccount(string Name, string State, DateTimeOffset CreatedUtc);
 internal sealed record HostAudit(DateTimeOffset OccurredUtc, string Name, string Action, string Actor);

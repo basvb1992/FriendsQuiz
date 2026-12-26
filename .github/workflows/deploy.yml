@@ -44,5 +44,16 @@ jobs:
           AZURE_WEBAPP_URL: ${{ vars.AZURE_WEBAPP_URL }}
         run: |
           [[ "$AZURE_WEBAPP_URL" == https://* ]] || { echo "Set AZURE_WEBAPP_URL to the Bicep appUrl output"; exit 1; }
-          curl --retry 8 --retry-all-errors --fail --silent --show-error "${AZURE_WEBAPP_URL%/}/health"
-          curl --fail --silent --show-error "${AZURE_WEBAPP_URL%/}/" | grep -q '<title>Friends Quiz</title>'
+          base="${AZURE_WEBAPP_URL%/}"
+          ready=''
+          for attempt in {1..9}; do
+            if ready=$(curl --max-time 10 --fail --silent --show-error "$base/health/ready") && [[ "$ready" == Ready ]]; then
+              break
+            fi
+            sleep 5
+          done
+          [[ "$ready" == Ready ]] || { echo "Room storage readiness did not pass"; exit 1; }
+          curl --fail --silent --show-error "$base/" | grep -q 'href="/manifest.webmanifest"'
+          curl --fail --silent --show-error "$base/manifest.webmanifest" |
+            jq -e '.start_url == "/" and .display == "standalone"' >/dev/null
+          curl --fail --silent --show-error "$base/app-icon.svg" | grep -q '<svg '
