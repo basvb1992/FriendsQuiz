@@ -60,7 +60,7 @@ Install the .NET 10 SDK and Node.js 22.12+ (or Node.js 24+), then run `npm ci` i
    ```
 
 3. In a third terminal, run `npm run dev`. Open `http://localhost:5173/?host=dashboard` and sign in with that key.
-4. Choose **Nieuwe quiz**, load the example with 50 Dutch questions, or select **Kies een quizsjabloon** for **Vriendenavond**, **Wereldreis**, **Muziek & film**, **Feestdagen**, or **Borrelavond (18+)**. The first four have three rounds and nine Dutch questions; Borrelavond has three rounds and twelve. Each opens as an editable copy and isn't saved until you save or publish it. Then choose **Publiceren → Spelen**. In the lobby, choose **Open tv-scherm** and have players join.
+4. Choose **Nieuwe quiz**, load the example with 50 Dutch questions, or select **Kies een quizsjabloon**. Its **Onderwerp** filter groups 25 examples: five each for **Vriendenavond**, **Wereldreis**, **Muziek & film**, **Feestdagen**, and **Borrelavond (18+)**. Every example has three rounds with nine Dutch questions, or twelve for the social edition. Each opens as an editable copy and isn't saved until you save or publish it. You can change its visual theme independently of its topic. Then choose **Publiceren → Spelen**. In the lobby, choose **Open tv-scherm** and have players join.
 
 To try separate phones on a trusted local network, run `npm run dev -- --host 0.0.0.0` and open the host view at the computer's LAN IP instead of `localhost`. The QR code uses the host page's address. Do not expose the development preview publicly. Use separate browser profiles if testing multiple players on one computer.
 
@@ -79,6 +79,8 @@ To try separate phones on a trusted local network, run `npm run dev -- --host 0.
 - **API:** `/api/host` manages owned and shared quizzes, collaboration, feedback, and game history. `/api/rooms/{code}` reads role-specific state; `/join`, `/suggestion`, `/vote` and `/control` are actions under that path. Room API authorization uses `X-FriendsQuiz-Room`. `/live` authorizes its `Subscribe(code, token)` method before joining a room group. Host mutations also require same-origin request headers and, for prepared quizzes, a signed-in owner; feedback triage and account management are administrator-only.
 
 ## Borrelavond / social edition (18+)
+
+The five social examples are **Borrelavond (18+)**, **Borrel: de huiskamerclub (18+)**, **Borrel: op avontuur (18+)**, **Borrel: café op de hoek (18+)**, and **Borrel: de finale (18+)**. They have different questions, not just renamed copies.
 
 In **Kies een quizsjabloon**, select **Gebruik Borrelavond (18+)** for twelve editable questions: who fits the prompt, experience predictions, dilemmas and an invented toast. Alcohol-free participation works identically; the game never awards points for drinking or prescribes drinking penalties or quantities.
 

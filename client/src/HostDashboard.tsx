@@ -3,7 +3,7 @@ import { ApiError, enterHostRoom, errorMessage, hostApi, type Quiz, type QuizQue
   type Session, type SessionDetail, type Theme, type QuestionMode,
   type FeedbackItem, type QuizCollaborator, type MiniGameDefinition } from './api';
 import { english, tr } from './language';
-import { quizTemplates } from './quizTemplates';
+import { quizTemplates, quizTemplateTopics } from './quizTemplates';
 import { BorrelRules } from './BorrelRules';
 import { AnswerHistory } from './AnswerHistory';
 import { MemoryPhoto } from './MemoryPhoto';
@@ -137,6 +137,7 @@ export function HostDashboard() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [templateTopic, setTemplateTopic] = useState('all');
   const templateChooser = useRef<HTMLDetailsElement>(null);
   const dirty = editing !== null && editing.quiz !== initialQuiz;
   const inviting = new URLSearchParams(location.search).get('invite') === '1';
@@ -434,22 +435,34 @@ export function HostDashboard() {
           <p className="muted">{tr('Je eerste staat in één klik klaar.', 'Your first one is ready in one click.')}</p>
           <button className="button primary" disabled={busy} onClick={showTemplates}>{tr('Kies een sjabloon', 'Choose a template')}</button>
         </div>}
-        <details className="mt-4" ref={templateChooser}><summary>{tr('Kies een quizsjabloon', 'Choose a quiz template')}</summary>
-          <p className="muted mt-3">{tr('Nederlandstalige quizzen die je kunt aanpassen voordat je ze opslaat.',
-            'Dutch-language quizzes you can customize before saving.')}</p>
-          <ul className="library-list">{quizTemplates.map(({ create, description, descriptionEn }) => {
-            const quiz = create();
-            return <li key={quiz.title}>
-              <div className="min-w-0">
-                <h3>{quiz.title}</h3>
-                <p>{tr(description, descriptionEn)}</p>
-                <p className="muted">{roundsLabel(quiz.rounds.length)} · {questionsLabel(countQuestions(quiz))}</p>
-              </div>
-              <button className="button" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz }); }}>
-                {tr(`Gebruik ${quiz.title}`, `Use ${quiz.title}`)}
-              </button>
-            </li>;
-          })}</ul>
+        <details className="mt-4" id="quiz-templates" ref={templateChooser}><summary>{tr('Kies een quizsjabloon', 'Choose a quiz template')}</summary>
+          <p className="muted mt-3">{tr('25 Nederlandstalige voorbeeldquizzen: vijf per onderwerp. Je kunt elke quiz aanpassen voordat je hem opslaat. Het visuele thema kies je daarna zelf.',
+            '25 Dutch-language example quizzes: five per topic. Customize any quiz before saving it, then choose its visual theme yourself.')}</p>
+          <label className="template-filter">{tr('Onderwerp', 'Topic')}
+            <select value={templateTopic} onChange={event => setTemplateTopic(event.target.value)}>
+              <option value="all">{tr('Alle onderwerpen', 'All topics')}</option>
+              {quizTemplateTopics.map(topic => <option key={topic.id} value={topic.id}>{tr(topic.label, topic.labelEn)}</option>)}
+            </select>
+          </label>
+          {quizTemplateTopics.filter(topic => templateTopic === 'all' || topic.id === templateTopic).map(topic => {
+            const templates = quizTemplates.filter(template => template.topic === topic.id);
+            return <section className="template-topic" key={topic.id} aria-label={tr(topic.label, topic.labelEn)}>
+              <h3>{tr(topic.label, topic.labelEn)} <span className="muted">· {tr(`${templates.length} quizzen`, `${templates.length} quizzes`)}</span></h3>
+              <ul className="library-list">{templates.map(({ create, description, descriptionEn }) => {
+                const quiz = create();
+                return <li key={quiz.title}>
+                  <div className="min-w-0">
+                    <h4>{quiz.title}</h4>
+                    <p>{tr(description, descriptionEn)}</p>
+                    <p className="muted">{roundsLabel(quiz.rounds.length)} · {questionsLabel(countQuestions(quiz))}</p>
+                  </div>
+                  <button className="button" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz }); }}>
+                    {tr(`Gebruik ${quiz.title}`, `Use ${quiz.title}`)}
+                  </button>
+                </li>;
+              })}</ul>
+            </section>;
+          })}
         </details>
         <details className="mt-4"><summary>{tr('Quizsjabloon importeren', 'Import quiz template')}</summary>
           <label className="mt-3">{tr('Roundmates JSON-bestand', 'Roundmates JSON file')}

@@ -13,6 +13,12 @@ promo rebuild) and were followed by a UX review; wave 4 is not.
 
 ## Available now
 
+- The template library has **25 editable examples**, five per content topic:
+  Friends night, World travel, Music & film, Holidays and Social evening (18+).
+  A mobile-friendly topic filter narrows the chooser to five quizzes.
+  Each has three rounds, with nine questions or twelve in the social edition.
+  Visual themes remain independently selectable.
+
 - **Borrelavond (18+)**: a twelve-question social quiz template, plus independent
   **Lounge** styling and a **Borrelspel (18+)** option. Group votes, experience
   predictions, dilemmas and a creative toast use normal quiz points, with no

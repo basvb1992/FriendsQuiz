@@ -3,6 +3,10 @@
 .empty-state .button { min-height: 3.5rem; margin-top: .5rem; padding-inline: 1.5rem; }
 
 .vote-visibility { display: grid; gap: .15rem; }
+.template-filter { display: grid; gap: .4rem; margin-top: 1rem; max-width: 24rem; }
+.template-topic { margin-top: 1.5rem; }
+.template-topic h3 { font-size: 1.25rem; }
+.template-topic h4 { font-size: 1.125rem; }
 
 details.panel > summary { padding-block: .5rem; }
 

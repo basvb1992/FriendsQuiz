@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import type { HostAccount, SavedQuiz, Session } from '../client/src/api';
+import { quizTemplates, quizTemplateTopics } from '../client/src/quizTemplates';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
@@ -22,6 +23,74 @@ async function removeAccount(admin: APIRequestContext, name: string) {
   if (!listed) return;
   if (listed.state === 'active') await admin.delete(`/api/host/accounts/${name}`, { headers: csrf });
   await admin.delete(`/api/host/accounts/${name}/data`, { headers: csrf });
+}
+
+test('all 25 examples have distinct questions, five per topic, independent copies and publishable content', async ({ playwright, baseURL }) => {
+  const request = await playwright.request.newContext({ baseURL, storageState: adminSession });
+  const ids: string[] = [];
+  try {
+    expect(quizTemplates).toHaveLength(25);
+    for (const topic of quizTemplateTopics) expect(quizTemplates.filter(template => template.topic === topic.id)).toHaveLength(5);
+    const quizzes = quizTemplates.map(template => template.create());
+    expect(new Set(quizzes.map(quiz => quiz.title)).size).toBe(25);
+    const questions = quizzes.flatMap(quiz => quiz.rounds.flatMap(round => round.questions));
+    expect(questions).toHaveLength(240);
+    expect(new Set(questions.map(question => question.text)).size).toBe(240);
+    for (const [index, template] of quizTemplates.entries()) {
+      const quiz = quizzes[index];
+      expect(quiz.rounds).toHaveLength(3);
+      expect(quiz.rounds.every(round => round.questions.length === (template.topic === 'social' ? 4 : 3))).toBe(true);
+      expect(Boolean(quiz.socialMode)).toBe(template.topic === 'social');
+      const original = structuredClone(quiz);
+      quiz.rounds[0].questions[0].text = 'Een wijziging voor mijn eigen avond';
+      quiz.rounds[0].questions[0].answers.push('Een eigen antwoord');
+      expect(template.create()).toEqual(original);
+      const response = await request.post('/api/host/quizzes', { headers: csrf, data: { ...original, draft: false } });
+      expect(response.status(), original.title).toBe(200);
+      const saved: SavedQuiz = await response.json();
+      ids.push(saved.id);
+      expect(saved.quiz.title).toBe(original.title);
+      expect(saved.quiz.draft).toBe(false);
+    }
+  } finally {
+    for (const id of ids) expect((await request.delete(`/api/host/quizzes/${id}`, { headers: csrf })).status()).toBe(204);
+    await request.dispose();
+  }
+});
+
+for (const language of ['nl', 'en'] as const) {
+  test(`the mobile ${language} library filters five examples per topic and opens an editable copy`, async ({ page, context }, testInfo) => {
+    await context.addInitScript(language => localStorage.setItem('friendsquiz:language', language), language);
+    await context.addCookies(adminSession.cookies);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/?host=dashboard');
+    const en = language === 'en';
+    await page.getByText(en ? 'Choose a quiz template' : 'Kies een quizsjabloon', { exact: true }).click();
+    const chooser = page.locator('#quiz-templates');
+    const useButtons = chooser.getByRole('button', { name: en ? /^Use / : /^Gebruik / });
+    await expect(useButtons).toHaveCount(25);
+    const filter = chooser.getByLabel(en ? 'Topic' : 'Onderwerp');
+    for (const topic of quizTemplateTopics) {
+      await filter.selectOption(topic.id);
+      await expect(chooser.getByRole('region')).toHaveCount(1);
+      const group = chooser.getByRole('region', { name: en ? topic.labelEn : topic.label, exact: true });
+      await expect(group.getByRole('button')).toHaveCount(5);
+      await expect(useButtons).toHaveCount(5);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    const screenshot = testInfo.outputPath(`example-library-${language}.png`);
+    await page.screenshot({ path: screenshot, fullPage: true });
+    await testInfo.attach('example-library', { path: screenshot, contentType: 'image/png' });
+    const template = quizTemplates.filter(template => template.topic === 'social').at(-1)!.create();
+    const use = chooser.getByRole('button', { name: `${en ? 'Use' : 'Gebruik'} ${template.title}`, exact: true });
+    await use.click();
+    await expect(page.getByLabel(en ? 'Quiz title' : 'Quiztitel', { exact: true })).toHaveValue(template.title);
+    await expect(page.getByLabel(en ? 'Question type' : 'Vraagtype')).toHaveCount(12);
+    await expect(page.getByLabel(en ? 'Social edition (18+)' : 'Borrelspel (18+)', { exact: true })).toBeChecked();
+    await expect(page.getByRole('button', { name: en ? 'Publish' : 'Publiceren', exact: true })).toBeEnabled();
+    await filter.selectOption('all');
+    await expect(useButtons).toHaveCount(25);
+  });
 }
 
 test.describe('a brand-new quizmaster', () => {

@@ -7,6 +7,12 @@ originele vragen. Het combineert groepsstemmen, voorspellingen over ervaringen,
 dilemma's en een verzonnen toast. Er worden geen prompts van andere websites
 overgenomen.
 
+De bibliotheek bevat vijf borrelvoorbeelden: **Borrelavond (18+)**,
+**Borrel: de huiskamerclub (18+)**, **Borrel: op avontuur (18+)**,
+**Borrel: café op de hoek (18+)** en **Borrel: de finale (18+)**. Elk heeft
+drie rondes met twaalf verschillende vragen en dezelfde afspraken. Kies
+**Onderwerp → Borrelavond (18+)** in de sjabloonkiezer om alleen deze vijf te zien.
+
 Daarnaast zijn er twee losse instellingen:
 
 - **Thema: Lounge**: donkerblauw, mint en warm crème op telefoon en tv. Ook te
