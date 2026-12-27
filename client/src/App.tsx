@@ -28,6 +28,7 @@ import { Mate, MateSprite, mateNames, playerFills } from './Mates';
 import { MenuSheet } from './MenuSheet';
 import { CastButton } from './cast/CastButton';
 import { Faces, LonePickCallout, MyNight, Podium, Scoreboard, VersusGroup, podiumShown, voterFaces } from './Moments';
+import { useRoomSound, useRoomTransitions } from './useRoomEffects';
 
 const paths = (code: string) => new URL(`/?room=${encodeURIComponent(code)}`, location.origin).href;
 const tokenKey = (role: Role, code: string) => `friendsquiz:${role}:${code}`;
@@ -226,6 +227,8 @@ function Room({ role, code }: { role: Role; code: string }) {
   const canRename = !gameEnded && game?.phase !== 'ResultsRevealed' && game?.phase !== 'BonusFinale';
   const [fullscreen, setFullscreen] = useState(Boolean(document.fullscreenElement));
   const sound = useRoomSound(game);
+  const phaseTarget = useRef<HTMLDivElement>(null);
+  const transitions = useRoomTransitions(game, phaseTarget);
   const wakeLock = useKeepScreenAwake();
   const autoAwake = useRef(false);
   const soundToggle = sound.toggle;
@@ -264,7 +267,7 @@ function Room({ role, code }: { role: Role; code: string }) {
       if (key === 'f') {
         void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => undefined);
       } else if (key === 's') {
-        void soundToggle().catch(() => undefined);
+        void soundToggle();
       } else if (key === 'l') {
         setLightStage(current => !current);
       }
@@ -395,7 +398,7 @@ function Room({ role, code }: { role: Role; code: string }) {
       <ReactionDisplay event={reaction} enabled={Boolean(game?.reactions && isReactionPhase(game.phase))} />
       <div className="tv-main">
         {statusBlocks}
-        {phaseView}
+        <div ref={phaseTarget} className="room-phase" data-transitions={transitions.enabled ? 'on' : 'off'}>{phaseView}</div>
       </div>
       <aside className="tv-corner" aria-label={tr('Meedoen', 'Join', "Entrar")}>
         <div className="tv-qr"><QRCodeSVG value={paths(code)} size={160} marginSize={2} bgColor="#ffffff" fgColor="#2A1230"
@@ -408,6 +411,9 @@ function Room({ role, code }: { role: Role; code: string }) {
           <span>S {sound.enabled ? tr('Geluid aan', 'Sound on', "Activar sonido") : tr('Geluid uit', 'Sound off', "Desactivar sonido")}</span>
           <span>L {lightStage ? tr('donker', 'dark', "oscuro") : tr('licht', 'light', "claro")}</span>
         </p>
+        <div className="tv-effects"><SoundButton sound={sound} /><TransitionButton transitions={transitions} /></div>
+        {sound.error && <p className="error" role="alert">{sound.error}</p>}
+        {prefersReducedMotion() && transitions.enabled && <p className="tv-hint">{tr('Minder beweging is actief op dit apparaat.', 'Reduced motion is active on this device.', 'La reducción de movimiento está activada en este dispositivo.')}</p>}
         {!error && game?.phase === 'Lobby' && lobbyMusic.mode !== 'off' &&
           <LobbyMusicPlayer key={musicKey} music={lobbyMusic} compact />}
       </aside>
@@ -417,7 +423,7 @@ function Room({ role, code }: { role: Role; code: string }) {
   return <Shell theme={game?.theme} bar={roomBar} compact={inRoom && host} onMenu={inRoom && !host ? () => setMenuOpen(true) : undefined}>
     {statusBlocks}
     {game && <>
-      {phaseView}
+      <div ref={phaseTarget} className="room-phase" data-transitions={transitions.enabled ? 'on' : 'off'}>{phaseView}</div>
       {host && !error && game.phase === 'Lobby' && lobbyMusic.mode !== 'off' &&
         <LobbyMusicPlayer key={musicKey} music={lobbyMusic} />}
       {game.phase === 'Lobby' && game.myPlayerId && <PlayerWarmup game={game} busy={busy || Boolean(error)}
@@ -555,7 +561,9 @@ function Room({ role, code }: { role: Role; code: string }) {
                 </div>
               </li>)}</ul>
             </details>}
-          <SoundButton sound={sound} onError={reason => setActionError(errorMessage(reason))} onStart={() => setActionError('')} />
+          <SoundButton sound={sound} />
+          <TransitionButton transitions={transitions} />
+          <EffectsHelp sound={sound} transitions={transitions} />
           <LanguageSelector className="button" />
           {game.prepared && !gameEnded && primary?.action !== 'finish' &&
             <button type="button" className="button danger" disabled={busy} onClick={() => {
@@ -577,7 +585,9 @@ function Room({ role, code }: { role: Role; code: string }) {
               'The screen stays awake while this page is visible. Tap again after returning if your phone does not resume it automatically.', "La pantalla permanece activa mientras esta página está visible. Al volver, pulsa otra vez si tu teléfono no la reactiva automáticamente.")}
           </p>}
           {wakeLock.error && <p className="error" role="alert">{wakeLock.error}</p>}
-          <SoundButton sound={sound} onError={reason => setActionError(errorMessage(reason))} onStart={() => setActionError('')} />
+          <SoundButton sound={sound} />
+          <TransitionButton transitions={transitions} />
+          <EffectsHelp sound={sound} transitions={transitions} />
           <LanguageSelector className="button" />
         </div>}
       </MenuSheet>
@@ -585,11 +595,30 @@ function Room({ role, code }: { role: Role; code: string }) {
   </Shell>;
 }
 
-function SoundButton({ sound, onStart, onError }: { sound: { enabled: boolean; toggle: () => Promise<void> }; onStart: () => void; onError: (reason: unknown) => void }) {
-  if (typeof AudioContext === 'undefined') return null;
-  return <button className="button" type="button" aria-pressed={sound.enabled} onClick={() => { onStart(); void sound.toggle().catch(onError); }}>
-    {tr('Geluidseffecten', 'Sound effects', "Efectos de sonido")}
+function SoundButton({ sound }: { sound: ReturnType<typeof useRoomSound> }) {
+  const label = tr('Geluidseffecten', 'Sound effects', 'Efectos de sonido');
+  return <button className="button" type="button" aria-label={label} disabled={sound.busy} aria-pressed={sound.enabled} onClick={() => void sound.toggle()}>
+    {label}: {sound.enabled ? tr('aan', 'on', 'activados') : tr('uit', 'off', 'desactivados')}
   </button>;
+}
+
+function TransitionButton({ transitions }: { transitions: ReturnType<typeof useRoomTransitions> }) {
+  const label = tr('Schermovergangen', 'Screen transitions', 'Transiciones de pantalla');
+  return <button className="button" type="button" aria-label={label} aria-pressed={transitions.enabled} onClick={transitions.toggle}>
+    {label}: {transitions.enabled ? tr('aan', 'on', 'activadas') : tr('uit', 'off', 'desactivadas')}
+  </button>;
+}
+
+function EffectsHelp({ sound, transitions }: { sound: ReturnType<typeof useRoomSound>; transitions: ReturnType<typeof useRoomTransitions> }) {
+  return <>
+    <p className="muted">{tr('Geluid speelt alleen op dit apparaat. Bij inschakelen hoor je een testgeluid; na herladen zet je geluid opnieuw aan.',
+      'Sound plays only on this device. Turning it on plays a test sound; enable it again after reloading.',
+      'El sonido solo se reproduce en este dispositivo. Al activarlo suena una prueba; vuelve a activarlo después de recargar.')}</p>
+    {sound.error && <p className="error" role="alert">{sound.error}</p>}
+    {prefersReducedMotion() && transitions.enabled && <p className="muted">{tr('Minder beweging is actief op dit apparaat; schermovergangen blijven uit.',
+      'Reduced motion is active on this device; screen transitions remain off.',
+      'La reducción de movimiento está activada; las transiciones de pantalla permanecen desactivadas.')}</p>}
+  </>;
 }
 
 type ScreenWakeLock = {
@@ -677,43 +706,6 @@ function useKeepScreenAwake() {
       setEnabled(true);
       setError('');
       await acquire();
-    },
-  };
-}
-
-function useRoomSound(game: Game | undefined) {
-  const context = useRef<AudioContext | null>(null);
-  const previous = useRef('');
-  const [enabled, setEnabled] = useState(false);
-  const phase = game?.phase;
-  const number = game?.questionNumber;
-  useEffect(() => {
-    const key = `${number}:${phase}`;
-    if (previous.current === key) return;
-    previous.current = key;
-    const audio = context.current;
-    if (!enabled || audio?.state !== 'running' || (phase !== 'ResultsRevealed' && phase !== 'QuestionActive')) return;
-    const tone = audio.createOscillator();
-    const volume = audio.createGain();
-    const time = audio.currentTime;
-    tone.frequency.value = phase === 'QuestionActive' ? 440 : 660;
-    volume.gain.setValueAtTime(0.06, time);
-    volume.gain.exponentialRampToValueAtTime(0.001, time + 0.18);
-    tone.connect(volume).connect(audio.destination);
-    tone.start(time);
-    tone.stop(time + 0.18);
-  }, [enabled, number, phase]);
-  useEffect(() => () => { if (context.current) void context.current.close(); }, []);
-  return {
-    enabled,
-    async toggle() {
-      if (enabled) {
-        setEnabled(false);
-      } else {
-        const audio = context.current ??= new AudioContext();
-        await audio.resume();
-        setEnabled(true);
-      }
     },
   };
 }

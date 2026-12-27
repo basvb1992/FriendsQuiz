@@ -15,6 +15,7 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
 .locale-toggle { max-width: 100%; }
 .locale-toggle option { color: var(--cp-text); background: var(--cp-surface); }
 .brand-guide { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: .5rem; color: var(--cp-text); font-size: .9375rem; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
+.room-phase .stage, .room-phase .recap-slide { animation: none; }
 
 /* Header on a phone */
 .brand { min-height: 3rem; margin-bottom: 1rem; }
@@ -164,6 +165,8 @@ body:has(.tv-stage) { overflow: hidden; }
 .tv-url { margin: 0; font-size: 2.8vh; color: var(--muted); }
 .tv-corner .connection { font-size: 2.8vh; }
 .tv-hint { display: grid; gap: .4vh; margin: 2vh 0 0; font-size: 2.4vh; color: var(--muted); }
+.tv-effects { display: flex; flex-wrap: wrap; justify-content: center; gap: .6vh; }
+.tv-effects .button { min-height: 3.5vh; padding: .5vh 1vh; font-size: clamp(.75rem, 1.8vh, 1.25rem); }
 
 @media (prefers-reduced-motion: reduce) {
   .timer-bar > i, .icon-button, .sheet[open] { transition: none; animation: none; }

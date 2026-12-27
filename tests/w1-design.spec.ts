@@ -57,7 +57,7 @@ async function expectTvFits(page: Page, name: string) {
       corner: corner.scrollHeight <= corner.clientHeight + 1,
       stage: stage.scrollWidth <= stage.clientWidth + 1,
       visibleControlsOutsideMusic: [...document.querySelectorAll('button, details, summary, a[href]')]
-        .filter(element => (element as HTMLElement).offsetParent !== null && !element.closest('.lobby-music')).length,
+        .filter(element => (element as HTMLElement).offsetParent !== null && !element.closest('.lobby-music, .tv-effects')).length,
     };
   });
   expect(fit).toEqual({ page: true, main: true, corner: true, stage: true, visibleControlsOutsideMusic: 0 });

@@ -22,6 +22,12 @@ Spanish covers the website and guides, quiz library/editor, administrator tools,
 
 Run `npm test -- --grep 'Spanish|direct invitation email'` for the Spanish-focused browser regression, including publishing all 25 templates and the 50-question sample, language persistence, invitation errors, and a complete game with ten independent player windows plus host, TV and scoreboard. The narrowest phone is 320 pixels wide and the TV is 1280 by 720; this is a browser simulation, not native-speaker or real-device validation.
 
+### Room effects
+
+On the TV use **Sound effects** or the S key; on the host or player device use the room menu. Effects are off until explicitly enabled on that device and play a short test sound when enabled. Enable them again after reloading. Check the device volume and browser audio permission if no test sound is heard. Lobby music has separate controls; avoid enabling audio on several devices at once.
+
+**Screen transitions** are independently optional on the TV or in the room menu. The choice is stored per browser and defaults to off. System reduced-motion settings always suppress these transitions. Existing quiz-specific reveal animations remain separate.
+
 ### Demo videos
 
 The page embeds six silent recordings under a minute: joining and voting and the mini-games on a phone, and the TV reveal and highlights, the answer styles and reveals, the quiz editor and the administrator console on a computer. Each has a JPG poster and starts only on request. **Speel video af** uses the inline player, with H.264 MP4 first and WebM as an alternative; **Open MP4 apart** opens the file in its own tab. All files live in `client/public/promo/`. The recorder drives the real app against a local emulator with fictional participants, never production data. Install FFmpeg with `libx264` on your PATH (or set `FFMPEG_PATH` to its executable) to regenerate both formats:

@@ -10,5 +10,6 @@
 .tv-stage[data-phase="Lobby"]:has(.lobby-music) { --qr: 32vh; }
 .tv-stage[data-phase="Lobby"]:has(.lobby-music .error) { --qr: 24vh; }
 @media (min-height: 900px) {
-  .tv-stage[data-phase="Lobby"]:has(.lobby-music) { --qr: 42vh; }
+  .tv-stage[data-phase="Lobby"]:has(.lobby-music) { --qr: 40.5vh; }
+  .tv-stage[data-phase="Lobby"]:has(.lobby-music) .tv-corner .room-code { font-size: 9vh; }
 }
