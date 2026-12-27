@@ -238,10 +238,13 @@ test('a quizmaster can save a draft, prepare and reorder questions, and publish'
   await page.getByLabel('Beheerderssleutel').fill(key);
   await page.getByRole('button', { name: 'Aanmelden als beheerder' }).click();
   await page.getByRole('button', { name: 'Nieuwe quiz' }).click();
-  await page.getByLabel('Quiztitel').fill('Vriendenavond');
+  const title = 'Vriendenavond editorrepetitie';
+  await page.getByLabel('Quiztitel').fill(title);
+  const quizRow = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+  const play = quizRow.getByRole('button', { name: 'Spelen', exact: true });
   await page.getByRole('button', { name: 'Concept opslaan' }).click();
   await expect(page.getByText('Concept opgeslagen.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Spelen', exact: true })).toBeDisabled();
+  await expect(play).toBeDisabled();
   await page.getByLabel('Rondenaam').fill('Vriendschap');
   await page.getByLabel('Vraag 1', { exact: true }).fill('Wie kent alle inside jokes?');
   await page.getByRole('button', { name: 'Vraag toevoegen' }).click();
@@ -255,7 +258,7 @@ test('a quizmaster can save a draft, prepare and reorder questions, and publish'
   await page.getByLabel('Juiste antwoord').selectOption({ label: 'Ja' });
   await page.getByLabel('Quiztitel').press('Enter');
   await expect(page.getByLabel('Quiztitel')).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Spelen', exact: true })).toBeDisabled();
+  await expect(play).toBeDisabled();
   await page.getByRole('button', { name: 'Voorbeeld', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Quizvoorbeeld' }).getByRole('listitem').first()).toContainText('Wie komt altijd te laat?');
   await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
@@ -263,17 +266,17 @@ test('a quizmaster can save a draft, prepare and reorder questions, and publish'
   const unpublish = page.getByRole('button', { name: 'Terugzetten naar concept' });
   page.once('dialog', dialog => dialog.dismiss());
   await unpublish.click();
-  await expect(page.getByRole('button', { name: 'Spelen', exact: true })).toBeEnabled();
+  await expect(play).toBeEnabled();
   page.once('dialog', dialog => dialog.accept());
   await unpublish.click();
-  await expect(page.getByRole('button', { name: 'Spelen', exact: true })).toBeDisabled();
+  await expect(play).toBeDisabled();
   await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Spelen', exact: true })).toBeEnabled();
+  await expect(play).toBeEnabled();
   await page.reload();
-  await expect(page.getByText('1 ronde · 2 vragen · Gepubliceerd')).toBeVisible();
-  await page.getByRole('button', { name: 'Spelen', exact: true }).click();
+  await expect(quizRow.getByText('1 ronde · 2 vragen · Gepubliceerd')).toBeVisible();
+  await play.click();
   await expect(page.getByRole('heading', { name: 'Wie zit er al aan tafel?' })).toBeVisible();
-  await expect(page.getByText('Vriendenavond')).toBeVisible();
+  await expect(page.getByText(title, { exact: true })).toBeVisible();
 });
 
 test('open answers are reviewed privately before players vote', async ({ page, browser, playwright, baseURL }) => {

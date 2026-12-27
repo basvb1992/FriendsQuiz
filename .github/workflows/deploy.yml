@@ -29,7 +29,9 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: npm ci && npm run build
-      - run: dotnet publish server -c Release -o .artifacts/publish
+      - run: |
+          dotnet publish server -c Release -o .artifacts/publish
+          printf '%s\n' "$GITHUB_SHA" > .artifacts/publish/wwwroot/release.txt
       - uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -46,6 +48,7 @@ jobs:
           [[ "$AZURE_WEBAPP_URL" == https://* ]] || { echo "Set AZURE_WEBAPP_URL to the Bicep appUrl output"; exit 1; }
           base="${AZURE_WEBAPP_URL%/}"
           ready=''
+          release=''
           media=''
           deadline=$((SECONDS + 180))
           media_range() {
@@ -54,12 +57,15 @@ jobs:
           }
           while (( SECONDS < deadline )); do
             if ready=$(curl --max-time 10 --fail --silent --show-error "$base/health/ready") && [[ "$ready" == Ready ]] &&
+              release=$(curl --max-time 10 --silent --header 'Cache-Control: no-cache' "$base/release.txt?sha=$GITHUB_SHA") &&
+              [[ "$release" == "$GITHUB_SHA" ]] &&
               media=$(media_range join-and-vote) && [[ "$media" == '206 video/mp4 1024' ]]; then
               break
             fi
             sleep 5
           done
           [[ "$ready" == Ready ]] || { echo "Room storage readiness did not pass"; exit 1; }
+          [[ "$release" == "$GITHUB_SHA" ]] || { echo "The expected release did not become active"; exit 1; }
           [[ "$media" == '206 video/mp4 1024' ]] || { echo "New release media did not become ready: $media"; exit 1; }
           curl --fail --silent --show-error "$base/" | grep -q 'href="/manifest.webmanifest"'
           curl --fail --silent --show-error "$base/manifest.webmanifest" |
