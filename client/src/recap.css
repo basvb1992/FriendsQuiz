@@ -81,3 +81,24 @@ section.team-scores { margin-top: 1rem; }
 .finale-share { margin-top: 1rem; }
 .finale-card { padding: 1.25rem; border: 2px solid var(--cp-border-strong); border-radius: var(--r-card);
   color: var(--cp-text); background: var(--cp-surface-soft); white-space: pre-wrap; overflow-wrap: anywhere; font: 700 1.1rem/1.5 var(--font-display); }
+
+.shared-review, .shared-answer-summary { overflow-wrap: anywhere; }
+.shared-answer-summary > p { margin: .5em 0; font-weight: 700; }
+.shared-chart { display: grid; gap: .6rem; list-style: none; padding: 0; margin: .7rem 0; }
+.shared-chart li > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.shared-chart li span { flex: none; font-size: .85em; }
+.shared-bar { height: .55rem; margin-top: .2rem; border-radius: 1rem; background: var(--cp-border); overflow: hidden; }
+.shared-bar > span { display: block; height: 100%; background: var(--cp-accent); }
+.shared-order { padding-left: 1.5em; margin: .5em 0; }
+.shared-review-actions { align-items: center; }
+.recap-explanation { margin: .2em 0; }
+.tv-stage[data-review] .tv-main { align-self: start; }
+.tv-stage .shared-review h1 { font-size: 5vh; line-height: 1.1; }
+.tv-stage .shared-answer-summary { font-size: 2.8vh; line-height: 1.15; }
+.tv-stage .shared-chart { gap: 1vh; margin: 1vh 0; }
+.tv-stage .shared-bar { height: .8vh; }
+.tv-stage .recap-slide:has(.shared-answer-summary) h1 { font-size: 5vh; }
+.tv-stage .recap-slide:has(.shared-answer-summary) .lead { font-size: 3.2vh; margin: 1vh 0; }
+.tv-stage .recap-slide:has(.shared-answer-summary) .recap-count { display: inline; font-size: 5vh; margin: 0; }
+.tv-stage .recap-explanation { display: inline; margin-left: .5em; font-size: 2.5vh; }
+.tv-stage .recap-slide .shared-answer-summary { margin-top: 1vh; }

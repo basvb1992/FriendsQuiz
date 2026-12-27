@@ -35,7 +35,11 @@ internal sealed record PlayedQuestion(int Number, string Question, int Total, in
     public AnswerRecap? Answers { get; init; }
     public bool IsMiniGame { get; init; }
 }
-internal sealed record Highlight(string Key, string Value, int Count);
+internal sealed record Highlight(string Key, string Value, int Count)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? QuestionNumber { get; init; }
+}
 internal sealed record TeamStanding(string Name, int Score, int Rank);
 internal sealed record EveningStats(int Players, int Questions, int Votes, int Points, int Jokers);
 internal sealed record PlayerNight(int Rank, int Score, int Voted, int WithGroup);
@@ -80,6 +84,9 @@ internal sealed record GameView(
     public ConversationPrompt[]? ConversationPrompts { get; init; }
     public ConversationPrompt? Conversation { get; init; }
     public LobbyMusic? LobbyMusic { get; init; }
+    public AnswerRecap? ReviewAnswer { get; init; }
+    public int ReviewPage { get; init; }
+    public int HighlightIndex { get; init; }
 }
 
 internal sealed class Game(string question, int seconds, bool doublePoints, bool unanimityBonus,
@@ -135,6 +142,9 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public HashSet<Guid> ReadyPlayers { get; set; } = [];
     public string? ConversationId { get; set; }
     public LobbyMusic? LobbyMusic { get; set; }
+    public int? ReviewQuestion { get; set; }
+    public int ReviewPage { get; set; }
+    public int HighlightIndex { get; set; }
 
     [JsonIgnore] public string Title => Quiz?.Title ?? Question;
     [JsonIgnore] public int TotalQuestions => Quiz?.Rounds.Sum(round => round.Questions.Length) ?? 1;
@@ -252,6 +262,11 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             NextRoundName = Quiz is not null && phase == Phase.Leaderboard && CurrentRound is { } thisRound &&
                 QuestionIndex == thisRound.Questions.Length - 1 && RoundIndex + 1 < Quiz.Rounds.Length ? Quiz.Rounds[RoundIndex + 1].Name : null,
             AnswerHistory = viewer.Audience == Audience.Host || final ? AnswerHistory() : null,
+            ReviewAnswer = viewer.Audience is Audience.Host or Audience.Screen && ReviewQuestion is { } review
+                ? AnswerHistory().FirstOrDefault(answer => answer.Number == review && answer.Mode != "bonusFinale") is { } selected
+                    ? selected with { IndividualVotes = null } : null : null,
+            ReviewPage = ReviewPage,
+            HighlightIndex = HighlightIndex,
             MiniGame = phase == Phase.ResultsRevealed && viewer.PlayerId is { } feedbackPlayer &&
                 MiniFeedback.TryGetValue(feedbackPlayer, out var feedback) ? feedback :
                 CurrentQuestion.Mode == "minigame" && questionVisible ? MiniGames.View(CurrentQuestion.MiniGame!,
@@ -381,6 +396,25 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         var phase = CurrentPhase(now);
         switch (action)
         {
+            case "showAnswerReview" when phase is Phase.ResultsRevealed or Phase.Leaderboard or Phase.GameFinished or Phase.Highlights:
+                if (!int.TryParse(name, out var reviewNumber) || !History.Any(question => question.Number + 1 == reviewNumber))
+                    throw new GameError(400, "Kies een onthulde vraag.");
+                ReviewQuestion = reviewNumber;
+                ReviewPage = 0;
+                ConversationId = null;
+                break;
+            case "reviewNextPage" when ReviewQuestion is { } pagingQuestion && phase is Phase.ResultsRevealed or Phase.Leaderboard or Phase.GameFinished or Phase.Highlights:
+                var answerCount = History.First(question => question.Number + 1 == pagingQuestion).Answers?.Distribution?.Length ?? 0;
+                if ((ReviewPage + 1) * 4 >= answerCount) throw new GameError(409, "Deze actie is nu niet mogelijk.");
+                ReviewPage++;
+                break;
+            case "reviewPreviousPage" when ReviewQuestion is not null && ReviewPage > 0 && phase is Phase.ResultsRevealed or Phase.Leaderboard or Phase.GameFinished or Phase.Highlights:
+                ReviewPage--;
+                break;
+            case "closeAnswerReview" when ReviewQuestion is not null && phase is Phase.ResultsRevealed or Phase.Leaderboard or Phase.GameFinished or Phase.Highlights:
+                ReviewQuestion = null;
+                ReviewPage = 0;
+                break;
             case "musicDefault" when phase == Phase.Lobby:
                 LobbyMusic = new("default");
                 break;
@@ -543,9 +577,13 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             case "highlights" when phase == Phase.GameFinished:
                 Stage = Phase.Highlights;
                 HighlightsStartedUtc = now;
+                HighlightIndex = 0;
                 break;
             case "nextHighlight" when phase == Phase.Highlights:
-                HighlightsStartedUtc = (HighlightsStartedUtc ?? now).AddSeconds(-8);
+                HighlightIndex = Math.Min(HighlightIndex + 1, Math.Max(0, Recap().Length - 1));
+                break;
+            case "previousHighlight" when phase == Phase.Highlights && HighlightIndex > 0:
+                HighlightIndex--;
                 break;
             case "podium" when phase == Phase.Highlights:
                 Stage = Phase.GameFinished;
@@ -553,6 +591,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             default:
                 throw new GameError(409, "Deze actie is nu niet mogelijk.");
         }
+        if (Stage != phase || action == "conversation") { ReviewQuestion = null; ReviewPage = 0; }
         if (!Facilitation.BetweenQuestions(Stage)) ConversationId = null;
     }
 
@@ -720,10 +759,10 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             var least = voted.MinBy(question => (double)question.Highest / question.Total)!;
             var close = voted.MinBy(question => question.Margin)!;
             var wide = voted.MaxBy(question => question.Margin)!;
-            result.Add(new("unanimous", most.Question, (int)Math.Round(100.0 * most.Highest / most.Total)));
-            result.Add(new("controversial", least.Question, (int)Math.Round(100.0 * least.Highest / least.Total)));
-            result.Add(new("closest", close.Question, close.Margin));
-            result.Add(new("widest", wide.Question, wide.Margin));
+            result.Add(new("unanimous", most.Question, (int)Math.Round(100.0 * most.Highest / most.Total)) { QuestionNumber = most.Number + 1 });
+            result.Add(new("controversial", least.Question, (int)Math.Round(100.0 * least.Highest / least.Total)) { QuestionNumber = least.Number + 1 });
+            result.Add(new("closest", close.Question, close.Margin) { QuestionNumber = close.Number + 1 });
+            result.Add(new("widest", wide.Question, wide.Margin) { QuestionNumber = wide.Number + 1 });
         }
         var nominations = History.SelectMany(question => question.Nominations).GroupBy(entry => entry.Key)
             .ToDictionary(group => group.Key, group => group.Sum(entry => entry.Value));
@@ -736,7 +775,12 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         if (biggestComeback > 0)
             result.Add(new("comeback", string.Join(", ", comebacks.Where(entry => entry.Count == biggestComeback).Select(entry => entry.Name)), biggestComeback));
         if (History.Where(question => question.Points.Count > 0).MaxBy(question => question.Points.Values.Max()) is { } bigScore)
-            result.Add(new("bigScore", bigScore.Question, bigScore.Points.Values.Max()));
+            result.Add(new("bigScore", bigScore.Question, bigScore.Points.Values.Max()) { QuestionNumber = bigScore.Number + 1 });
+        if (History.Where(question => question.Points.Count > 0).MaxBy(question => question.Points.Values.Sum()) is { } groupScore)
+            result.Add(new("groupScore", groupScore.Question, groupScore.Points.Values.Sum()) { QuestionNumber = groupScore.Number + 1 });
+        if (History.Where(question => question.IsMiniGame && question.Answers?.MiniGame?.Completed > 0)
+            .MaxBy(question => question.Answers!.MiniGame!.Completed) is { } completed)
+            result.Add(new("miniCompleted", completed.Question, completed.Answers!.MiniGame!.Completed) { QuestionNumber = completed.Number + 1 });
         return [.. result];
 
         void AddPlayer(string label, Func<Member, int> metric)

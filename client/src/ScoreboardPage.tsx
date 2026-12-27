@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
 import { tr } from './language';
+import { AnswerSummary } from './AnswerReview';
+import type { AnswerRecap } from './api';
 import './scoreboard.css';
 
 type Standing = { name: string; score: number; rank: number };
-type Scoreboard = { theme: string; individuals: Standing[]; teams: Standing[];
-  lastResult: { number: number; question: string; winners: string[] } | null };
+type ScoreboardResult = { number: number; question: string; winners: string[]; mode: string | null;
+  distribution: { name: string; votes: number; winner: boolean }[] | null; correctOrder: string[] | null;
+  correctCount: number | null; miniGame: AnswerRecap['miniGame'] };
+type Scoreboard = { theme: string; individuals: Standing[]; teams: Standing[]; lastResult: ScoreboardResult | null;
+  reviewResult: ScoreboardResult | null; reviewPage: number };
 
 function screenKey(code: string) { return `friendsquiz:screen:${code}`; }
 function initialToken(code: string) {
@@ -31,6 +36,7 @@ export function ScoreboardPage({ code }: { code: string }) {
     let inFlight = false;
     let queued = false;
     let previous = '';
+    let previousReview = '';
     let changes = 0;
     let failures = 0;
     let terminal = false;
@@ -63,11 +69,15 @@ export function ScoreboardPage({ code }: { code: string }) {
             if (active) {
               failures = 0;
               const signature = JSON.stringify([next.lastResult, next.individuals, next.teams]);
-              if (previous && signature !== previous) {
+              const reviewSignature = JSON.stringify([next.reviewResult, next.reviewPage]);
+              if (previous && (signature !== previous || reviewSignature !== previousReview)) {
                 changes++;
-                setAnnouncement(tr(`De stand is bijgewerkt. Wijziging ${changes}.`, `The standings have been updated. Change ${changes}.`));
+                setAnnouncement(signature !== previous
+                  ? tr(`De stand is bijgewerkt. Wijziging ${changes}.`, `The standings have been updated. Change ${changes}.`)
+                  : tr(`De terugblik is bijgewerkt. Wijziging ${changes}.`, `The review has been updated. Change ${changes}.`));
               }
               previous = signature;
+              previousReview = reviewSignature;
               setData(next);
               setError('');
             }
@@ -109,9 +119,7 @@ export function ScoreboardPage({ code }: { code: string }) {
     {data && <>
       {!data.lastResult ? <section className="scoreboard-panel"><h2>{tr('Nog geen scores', 'No scores yet')}</h2>
         <p>{tr('De standen verschijnen na de eerste onthulling.', 'Standings appear after the first reveal.')}</p></section> : <>
-        <section className="scoreboard-panel" aria-labelledby="scoreboard-result"><h2 id="scoreboard-result">{tr('Laatst onthuld', 'Last revealed')} · {data.lastResult.number}</h2>
-          <p className="scoreboard-question">{data.lastResult.question}</p>
-          <p>{data.lastResult.winners.length ? `${tr('Winnende antwoorden', 'Winning answers')}: ${data.lastResult.winners.join(', ')}` : tr('Geen winnend antwoord onthuld.', 'No winning answer revealed.')}</p></section>
+        <ScoreboardResultPanel result={data.reviewResult ?? data.lastResult} reviewing={data.reviewResult !== null} reviewPage={data.reviewPage} />
         <div className="scoreboard-grid">
           <Standings title={tr('Individuele stand', 'Individual standings')} rows={data.individuals} />
           {data.teams.length > 0 && <Standings title={tr('Teamstand', 'Team standings')} rows={data.teams} />}
@@ -119,6 +127,35 @@ export function ScoreboardPage({ code }: { code: string }) {
       </>}
     </>}
   </main>;
+}
+
+function ScoreboardResultPanel({ result, reviewing, reviewPage }: { result: ScoreboardResult; reviewing: boolean; reviewPage: number }) {
+  return <section className="scoreboard-panel" aria-labelledby="scoreboard-result">
+    <h2 id="scoreboard-result">{reviewing ? tr('Samen terugkijken', 'Review together') : tr('Laatst onthuld', 'Last revealed')} · {result.number}</h2>
+    <p className="scoreboard-question">{result.question}</p>
+    {!result.miniGame && !result.correctOrder && <p>{result.winners.length
+      ? `${result.mode === 'trivia' ? tr('Juist antwoord', 'Correct answer') : tr('Winnende antwoorden', 'Winning answers')}: ${result.winners.join(', ')}`
+      : tr('Geen winnend antwoord onthuld.', 'No winning answer revealed.')}</p>}
+    <ScoreboardAnswers key={`${reviewing ? 'review' : 'last'}-${result.number}`}
+      result={result} fixedPage={reviewing ? reviewPage : undefined} />
+  </section>;
+}
+
+function ScoreboardAnswers({ result, fixedPage }: { result: ScoreboardResult; fixedPage?: number }) {
+  const [page, setPage] = useState(0);
+  const distribution = result.distribution?.map((item, index) => ({ ...item, playerId: String(index) })) ?? null;
+  const answer: AnswerRecap = { ...result, mode: result.mode ?? '', distribution,
+    total: distribution?.reduce((sum, item) => sum + item.votes, 0) ?? 0, individualVotes: null };
+  const pages = Math.max(1, Math.ceil((distribution?.length ?? 0) / 4));
+  const current = Math.min(fixedPage ?? page, pages - 1);
+  return <div key={result.number}>
+    <AnswerSummary answer={answer} page={current} />
+    {pages > 1 && fixedPage === undefined && <div className="actions">
+      <button type="button" className="button" disabled={current === 0} onClick={() => setPage(current - 1)}>{tr('Vorige antwoorden', 'Previous answers')}</button>
+      <span>{current + 1}/{pages}</span>
+      <button type="button" className="button" disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}>{tr('Volgende antwoorden', 'Next answers')}</button>
+    </div>}
+  </div>;
 }
 
 function Standings({ title, rows }: { title: string; rows: Standing[] }) {

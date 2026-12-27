@@ -16,13 +16,13 @@ async function phone(browser: Browser, baseURL: string, code: string, token: str
 }
 
 async function setup(playwright: Playwright, baseURL: string, names: string[], anonymous: boolean, rounds: [string, number][],
-  comebackSpotlight = false, anonymousResults = false) {
+  comebackSpotlight = false, anonymousResults = false, answers = ['Strand', 'Bos'], questionText?: string) {
   const editor = await playwright.request.newContext({ baseURL });
   expect((await editor.post('/api/host/login', { headers: csrf, data: { key } })).status()).toBe(204);
   const quiz: Quiz = { title: 'Momenten', theme: 'party', draft: false, anonymous, hostVotes: false, doubleFinale: false,
     revealStyle: 'bars', comebackSpotlight,
     rounds: rounds.map(([name, count]) => ({ name, description: '', multiplier: 1, questions: Array.from({ length: count }, (_, index) =>
-      ({ text: `${name} ${index + 1}`, seconds: 120, doublePoints: false, unanimityBonus: false, answers: ['Strand', 'Bos'], excludedNames: [],
+      ({ text: questionText ?? `${name} ${index + 1}`, seconds: 120, doublePoints: false, unanimityBonus: false, answers, excludedNames: [],
         anonymousResults: anonymousResults && index === 0 })) })) };
   const saved: SavedQuiz = await (await editor.post('/api/host/quizzes', { headers: csrf, data: quiz })).json();
   const room: RoomAccess = await (await editor.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf })).json();
@@ -57,6 +57,148 @@ async function setup(playwright: Playwright, baseURL: string, names: string[], a
     await players.dispose();
   } };
 }
+
+test('host revisits revealed answers on TV and controls highlights without exposing private votes', async ({ browser, playwright, baseURL }) => {
+  test.setTimeout(120_000);
+  const game = await setup(playwright, baseURL!, ['Anna', 'Bram', 'Cato'], false, [['Bespreek', 2]], false, true,
+    ['Strand', 'Bos', 'Bergen', 'Stad', 'Eiland', 'Thuis']);
+  const hostContext = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  const tvContext = await browser.newContext({ baseURL, viewport: { width: 1920, height: 1080 } });
+  const host = await hostContext.newPage();
+  const tv = await tvContext.newPage();
+  const scoreboard = await tvContext.newPage();
+  const url = `/api/rooms/${game.room.code}`;
+  const command = (action: string, name?: string, token = game.room.hostToken) =>
+    host.request.post(`${url}/control`, { headers: roomHeader(token), data: { action, name } });
+  try {
+    expect((await host.request.post('/api/host/login', { headers: csrf, data: { key } })).status()).toBe(204);
+    await hostContext.addInitScript(({ code, token }) => localStorage.setItem(`friendsquiz:host:${code}`, token),
+      { code: game.room.code, token: game.room.hostToken });
+    await host.goto(`/?host=${game.room.code}`);
+    await tv.goto(`/?screen=${game.room.code}#${game.room.screenToken}`);
+    expect((await command('showAnswerReview', '1')).status()).toBe(409);
+    await game.ask([0, 0, 4], true);
+    await scoreboard.goto(`/?scoreboard=${game.room.code}#${game.room.screenToken}`);
+    expect((await command('showAnswerReview', '1', game.tokens[0])).status()).toBe(403);
+    expect((await command('showAnswerReview', '2')).status()).toBe(400);
+    await host.getByText('Eerdere uitslagen', { exact: true }).click();
+    await host.locator('.history-q').first().locator('summary').click();
+    await host.getByRole('button', { name: 'Bespreek op tv' }).click();
+    await expect(tv.getByRole('heading', { name: 'Bespreek 1' })).toBeVisible();
+    await expect(scoreboard.getByRole('heading', { name: 'Samen terugkijken · 1' })).toBeVisible();
+    await expect(tv.locator('.shared-chart')).toContainText('Strand');
+    await expect(tv.locator('.shared-chart')).not.toContainText('Thuis');
+    const privateReview = (await game.state()).reviewAnswer!;
+    expect(privateReview.individualVotes).toBeNull();
+    expect(privateReview.distribution).toHaveLength(6);
+    await host.getByRole('button', { name: 'Volgende antwoorden' }).click();
+    await expect(tv.locator('.shared-chart')).toContainText('Stad');
+    await expect(tv.locator('.shared-chart')).toContainText('Thuis');
+    await expect(scoreboard.locator('.shared-chart')).toContainText('Thuis');
+    expect((await command('reviewNextPage')).status()).toBe(409);
+    await tv.reload();
+    await expect(tv.locator('.shared-chart')).toContainText('Stad');
+    await host.getByRole('button', { name: 'Vorige antwoorden' }).click();
+    await expect(tv.locator('.shared-chart')).toContainText('Strand');
+    await host.getByRole('button', { name: 'Sluit terugblik' }).click();
+    await expect(tv.locator('.shared-review')).toHaveCount(0);
+    await expect(scoreboard.getByRole('heading', { name: 'Laatst onthuld · 1' })).toBeVisible();
+    await game.command('next');
+    await game.command('open');
+    expect((await command('showAnswerReview', '1')).status()).toBe(409);
+    expect((await game.state()).reviewAnswer).toBeNull();
+    const active = await game.state();
+    for (const [index, token] of game.tokens.entries())
+      expect((await host.request.post(`${url}/vote`, {
+        headers: roomHeader(token), data: { answerId: active.answers[index === 2 ? 4 : 1].id },
+      })).status()).toBe(204);
+    await game.command('close');
+    await game.command('reveal');
+    expect((await command('showAnswerReview', '2')).status()).toBe(204);
+    const openQuestion = await game.state(game.room.hostToken);
+    expect(openQuestion.answerHistory![1].individualVotes).toHaveLength(3);
+    expect(openQuestion.reviewAnswer!.individualVotes).toBeNull();
+    expect((await game.state(game.tokens[0])).reviewAnswer).toBeNull();
+    await host.getByRole('button', { name: 'Sluit terugblik' }).click();
+    await game.command('finish');
+    await game.command('highlights');
+    await expect(tv.getByRole('heading', { name: 'Meeste overeenstemming' })).toBeVisible();
+    await expect(tv.locator('.shared-chart')).toContainText('Strand');
+    await expect(tv.locator('.recap-explanation')).toContainText('populairste antwoord');
+    await tv.waitForTimeout(8500);
+    await expect(tv.getByRole('heading', { name: 'Meeste overeenstemming' })).toBeVisible();
+    await host.getByRole('button', { name: 'Volgend hoogtepunt' }).click();
+    await expect(tv.getByRole('heading', { name: 'Meeste verdeeldheid' })).toBeVisible();
+    await host.getByRole('button', { name: 'Vorig hoogtepunt' }).click();
+    await host.getByRole('button', { name: 'Bespreek deze vraag op tv' }).click();
+    await expect(tv.locator('.shared-review')).toBeVisible();
+    for (const viewport of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) {
+      await tv.setViewportSize(viewport);
+      expect(await tv.locator('.shared-review').evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        return bounds.bottom <= innerHeight && bounds.right <= innerWidth;
+      })).toBe(true);
+    }
+    await host.getByRole('button', { name: 'Sluit terugblik' }).click();
+    await expect(tv.getByRole('heading', { name: 'Meeste overeenstemming' })).toBeVisible();
+    await game.command('podium');
+    expect((await game.state()).reviewAnswer).toBeNull();
+  } finally {
+    await hostContext.close(); await tvContext.close(); await game.dispose();
+  }
+});
+
+test('long revealed answers remain readable over every TV review page', async ({ browser, playwright, baseURL }) => {
+  const answers = Array.from({ length: 12 }, (_, index) => `Antwoord ${index + 1} ${'lang '.repeat(7).trim()}`);
+  const question = 'Welke van deze heel uitgebreide antwoorden past volgens jullie het beste bij deze bijzondere avond samen aan tafel met alle vrienden en waarom eigenlijk?';
+  const game = await setup(playwright, baseURL!, ['Anna', 'Bram'], true, [['Ronde', 1]], false, false, answers, question);
+  const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
+  const tv = await context.newPage();
+  const admin = await playwright.request.newContext({ baseURL });
+  try {
+    expect((await admin.post('/api/host/login', { headers: csrf, data: { key } })).status()).toBe(204);
+    await tv.goto(`/?screen=${game.room.code}#${game.room.screenToken}`);
+    await game.ask([0, 1], true);
+    expect((await admin.post(`/api/rooms/${game.room.code}/control`, {
+      headers: roomHeader(game.room.hostToken), data: { action: 'showAnswerReview', name: '1' },
+    })).status()).toBe(204);
+    const seen: string[] = [];
+    for (let page = 0; page < 3; page++) {
+      await expect(tv.locator('.shared-chart li')).toHaveCount(4);
+      seen.push(...await tv.locator('.shared-chart li strong').allTextContents());
+      for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+        await tv.setViewportSize(viewport);
+        expect(await tv.locator('.shared-review').evaluate(element => {
+          const box = element.getBoundingClientRect();
+          const main = element.closest('.tv-main')!.getBoundingClientRect();
+          return box.bottom <= main.bottom + 1 && box.right <= main.right + 1;
+        })).toBe(true);
+      }
+      if (page < 2) {
+        expect((await admin.post(`/api/rooms/${game.room.code}/control`, {
+          headers: roomHeader(game.room.hostToken), data: { action: 'reviewNextPage' },
+        })).status()).toBe(204);
+        await expect(tv.locator('.shared-answer-summary > p')).toContainText(`${(page + 1) * 4 + 1}–`);
+      }
+    }
+    expect(seen.sort()).toEqual(answers.sort());
+    for (const action of ['closeAnswerReview', 'finish', 'highlights'])
+      expect((await admin.post(`/api/rooms/${game.room.code}/control`, {
+        headers: roomHeader(game.room.hostToken), data: { action },
+      })).status()).toBe(204);
+    await expect(tv.locator('.recap-slide .shared-chart')).toBeVisible();
+    for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+      await tv.setViewportSize(viewport);
+      expect(await tv.locator('.recap-slide').evaluate(element => {
+        const box = element.getBoundingClientRect();
+        const main = element.closest('.tv-main')!.getBoundingClientRect();
+        return box.bottom <= main.bottom + 1 && box.right <= main.right + 1;
+      })).toBe(true);
+    }
+  } finally {
+    await admin.dispose(); await context.close(); await game.dispose();
+  }
+});
 
 test('a tied comeback includes every player with the largest rise', async ({ browser, playwright, baseURL }) => {
   const game = await setup(playwright, baseURL!, ['Anna', 'Bram', 'Cato', 'Daan', 'Eva'], true, [['Ronde', 3]], true);

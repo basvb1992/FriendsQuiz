@@ -32,14 +32,25 @@ internal static class ScoreboardEndpoints
             var teams = !revealed ? [] : RankTeams((game.Quiz?.Teams ?? [])
                 .Select(team => (Name: team, Score: game.Players.Where(player => player.Team == team)
                     .Sum(player => scores.GetValueOrDefault(player.Id)))));
+            var review = game.ReviewQuestion is { } reviewNumber
+                ? game.AnswerHistory().FirstOrDefault(answer => answer.Number == reviewNumber && answer.Mode != "bonusFinale") : null;
             return Results.Ok(new ScoreboardView(game.Quiz?.Theme ?? "party",
                 individuals.Select(entry => new ScoreboardStanding(entry.Name, entry.Score, entry.Rank)).ToArray(),
                 teams,
-                last is not null ? new ScoreboardResult(last.Number + 1, last.Question, last.Winners) :
+                last is not null ? new ScoreboardResult(last.Number + 1, last.Question, last.Winners,
+                    last.Answers?.Mode, last.Answers?.Distribution?.Select(entry => new ScoreboardAnswer(entry.Name, entry.Votes, entry.Winner)).ToArray(),
+                    last.Answers?.CorrectOrder, last.Answers?.CorrectCount, last.Answers?.MiniGame) :
                 legacy ? new ScoreboardResult(1, game.Question,
-                    game.Result!.Distribution.Where(entry => entry.Winner).Select(entry => entry.Name).ToArray()) : null));
+                    game.Result!.Distribution.Where(entry => entry.Winner).Select(entry => entry.Name).ToArray(), null,
+                    game.Result.Distribution.Select(entry => new ScoreboardAnswer(entry.Name, entry.Votes, entry.Winner)).ToArray(),
+                    game.Result.CorrectOrder, game.Result.CorrectCount, game.Result.MiniGame) : null,
+                review is null ? null : ToResult(review), game.ReviewPage));
         });
     }
+
+    private static ScoreboardResult ToResult(AnswerRecap answer) => new(answer.Number, answer.Question, answer.Winners,
+        answer.Mode, answer.Distribution?.Select(entry => new ScoreboardAnswer(entry.Name, entry.Votes, entry.Winner)).ToArray(),
+        answer.CorrectOrder, answer.CorrectCount, answer.MiniGame);
 
     private static Standing[] Rank(IEnumerable<(Guid Id, string Name, int Score)> entries)
     {
@@ -65,5 +76,8 @@ internal static class ScoreboardEndpoints
 }
 
 internal sealed record ScoreboardStanding(string Name, int Score, int Rank);
-internal sealed record ScoreboardResult(int Number, string Question, string[] Winners);
-internal sealed record ScoreboardView(string Theme, ScoreboardStanding[] Individuals, ScoreboardStanding[] Teams, ScoreboardResult? LastResult);
+internal sealed record ScoreboardAnswer(string Name, int Votes, bool Winner);
+internal sealed record ScoreboardResult(int Number, string Question, string[] Winners, string? Mode,
+    ScoreboardAnswer[]? Distribution, string[]? CorrectOrder, int? CorrectCount, MiniGameResult? MiniGame);
+internal sealed record ScoreboardView(string Theme, ScoreboardStanding[] Individuals, ScoreboardStanding[] Teams, ScoreboardResult? LastResult,
+    ScoreboardResult? ReviewResult, int ReviewPage);

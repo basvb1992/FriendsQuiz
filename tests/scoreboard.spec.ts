@@ -50,6 +50,9 @@ test('scoreboard requires room credentials and exposes only revealed scores acro
   await command('reveal');
   await expect(page.getByRole('heading', { name: 'Individuele stand' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Teamstand' })).toBeVisible();
+  await expect(page.locator('.shared-chart')).toContainText('Correct');
+  await expect(page.locator('.shared-chart')).toContainText('Wrong');
+  await expect(page.locator('.shared-chart')).toContainText('100%');
   await expect(page.getByRole('row', { name: /Alice/ })).toContainText('1');
   await expect(page.locator('.scoreboard-page .sr-only')).toContainText('De stand is bijgewerkt.');
   await page.context().setOffline(true);
@@ -65,6 +68,9 @@ test('scoreboard requires room credentials and exposes only revealed scores acro
     individuals: expect.arrayContaining([expect.objectContaining({ name: 'Alice', score: 1 })]),
     teams: expect.arrayContaining([expect.objectContaining({ name: 'Red', score: 1 })]) });
   expect(JSON.stringify(first)).not.toMatch(/individualVotes|playerId|token|SECRET/);
+  expect(first.lastResult.distribution).toEqual([
+    { name: 'Correct', votes: 1, winner: true }, { name: 'Wrong', votes: 0, winner: false },
+  ]);
   await command('next');
   await command('open');
   const during = await (await read(room.screenToken)).json();
@@ -107,4 +113,39 @@ test('scoreboard reports missing access without controls and supports English on
   await expect(page.locator('.scoreboard-status')).toContainText('valid screen key');
   await expect(page.getByRole('button')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});
+
+test('a revealed ranking shows its correct order on the scoreboard and shared review', async ({ request, page }) => {
+  expect((await request.post('/api/host/login', { headers: csrf, data: { key } })).status()).toBe(204);
+  const quiz: Quiz = { title: 'Rangschikking', theme: 'party', draft: false, anonymous: true, hostVotes: false,
+    doubleFinale: false, rounds: [{ name: 'Ronde', description: '', multiplier: 1, questions: [
+      { text: 'Zet op volgorde', mode: 'ranking', answers: ['Een', 'Twee', 'Drie'], seconds: 60,
+        doublePoints: false, unanimityBonus: false, excludedNames: [] },
+    ] }] };
+  const saved = await (await request.post('/api/host/quizzes', { headers: csrf, data: quiz })).json();
+  const room = await (await request.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf })).json();
+  const base = `/api/rooms/${room.code}`;
+  const command = (action: string, name?: string) => request.post(`${base}/control`, {
+    headers: roomHeaders(room.hostToken), data: { action, name },
+  });
+  try {
+    const players = await Promise.all(['Anna', 'Bram'].map(async name =>
+      (await (await request.post(`${base}/join`, { data: { name } })).json()).token as string));
+    expect((await command('start')).status()).toBe(204);
+    expect((await command('open')).status()).toBe(204);
+    const state = await (await request.get(base, { headers: roomHeaders(players[0]) })).json();
+    const order = ['Een', 'Twee', 'Drie'].map(name => state.answers.find((item: { name: string }) => item.name === name).id);
+    expect((await request.post(`${base}/vote`, { headers: roomHeaders(players[0]), data: { order } })).status()).toBe(204);
+    expect((await command('close')).status()).toBe(204);
+    expect((await command('reveal')).status()).toBe(204);
+    await page.goto(`/?scoreboard=${room.code}#${room.screenToken}`);
+    await expect(page.locator('.shared-order li')).toHaveText(['Een', 'Twee', 'Drie']);
+    await expect(page.locator('.shared-answer-summary')).toContainText('1 goed');
+    expect((await command('showAnswerReview', '1')).status()).toBe(204);
+    const review = await (await request.get(base, { headers: roomHeaders(room.screenToken) })).json();
+    expect(review.reviewAnswer).toMatchObject({ correctOrder: ['Een', 'Twee', 'Drie'], correctCount: 1, individualVotes: null });
+  } finally {
+    await request.delete(`/api/host/sessions/${room.code}`, { headers: csrf });
+    await request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf });
+  }
 });

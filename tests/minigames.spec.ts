@@ -84,6 +84,9 @@ test('the new game pack has English controls, private feedback and an anonymous 
       }
     }
     await control('finish');
+    const recap = await read(room.screenToken);
+    expect(recap.highlights).toContainEqual({ key: 'groupScore', value: 'Price sense', count: 3, questionNumber: 1 });
+    expect(recap.highlights).toContainEqual({ key: 'miniCompleted', value: 'Price sense', count: 2, questionNumber: 1 });
     await player.getByText('Anonymous night card', { exact: true }).click();
     await expect(player.getByLabel('Night card preview')).toContainText('2 players · 2 questions and games played');
     await player.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }));

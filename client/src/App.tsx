@@ -10,8 +10,9 @@ import { english, switchLanguage, tr } from './language';
 import { AnswerChoices, AnswerDisplay, AvatarIcon } from './AnswerChoices';
 import { RevealStage, prefersReducedMotion } from './RevealStage';
 import { TvApproval, TvCheck, TvSetup } from './TvSetup';
-import { EveningOverview, FinaleCard, TeamScores, highlightLabel } from './EveningOverview';
+import { EveningOverview, FinaleCard, TeamScores, highlightExplanation, highlightLabel } from './EveningOverview';
 import { AnswerHistory } from './AnswerHistory';
+import { AnswerReview, AnswerSummary } from './AnswerReview';
 import { ProfilePhoto } from './ProfilePhoto';
 import { Promotion } from './promotion';
 import { MiniGameRound } from './MiniGameRound';
@@ -310,7 +311,8 @@ function Room({ role, code }: { role: Role; code: string }) {
         : { action: 'next', label: tr('Volgende vraag', 'Next question') }
     : game.phase === 'BonusFinale' ? { action: 'finish', label: tr('Toon het eindpodium', 'Show final podium') }
     : game.phase === 'GameFinished' ? { action: 'highlights', label: tr('Toon hoogtepunten', 'Show highlights') }
-    : game.phase === 'Highlights' ? { action: 'nextHighlight', label: tr('Volgend hoogtepunt', 'Next highlight') }
+    : game.phase === 'Highlights' && (game.highlightIndex ?? 0) + 1 < (game.highlights?.length ?? 0)
+      ? { action: 'nextHighlight', label: tr('Volgend hoogtepunt', 'Next highlight') }
     : null;
   const secondary: Step | null = game?.phase === 'Leaderboard' && lastQuestion && game.bonusFinale
     ? { action: 'finish', label: tr('Bonus overslaan', 'Skip bonus') }
@@ -340,7 +342,10 @@ function Room({ role, code }: { role: Role; code: string }) {
   const lobbyMusic = game?.lobbyMusic ?? { mode: 'default' as const };
   const musicKey = `${code}:${lobbyMusic.mode}:${lobbyMusic.url ?? ''}`;
 
+  const canReview = game && ['ResultsRevealed', 'Leaderboard', 'GameFinished', 'Highlights'].includes(game.phase);
   const phaseView = !game ? null
+    : game.reviewAnswer && (host || screen) ? <AnswerReview answer={game.reviewAnswer} page={game.reviewPage ?? 0}
+      host={host} busy={busy || Boolean(error)} onControl={action => void act(() => controlRoom(code, token, action))} />
     : game.conversation && !host ? <ConversationStage game={game} />
     : game.phase === 'Lobby'
       ? <Lobby game={game} role={role} showCode={host} busy={busy}
@@ -356,7 +361,8 @@ function Room({ role, code }: { role: Role; code: string }) {
             onOpen={() => void act(() => controlRoom(code, token, 'open'))}
             onClearError={() => setActionError('')} />
         : game.phase === 'BonusFinale' ? <BonusFinalePanel game={game} role={role} token={host ? token : undefined} onChanged={reload} />
-        : game.phase === 'Highlights' ? <Recap game={game} observedAt={snapshot?.observedAt ?? 0} />
+        : game.phase === 'Highlights' ? <Recap game={game} host={host} busy={busy || Boolean(error)}
+          onControl={(action, name) => void act(() => controlRoom(code, token, action, undefined, name))} />
           : game.phase === 'GameFinished' || game.phase === 'Leaderboard' ? <FinalStandings game={game} tv={screen} />
             : game.questionMode === 'minigame' ? <MiniGameRound key={game.questionNumber} game={game}
               observedAt={snapshot?.observedAt ?? 0} remaining={remaining} busy={busy || Boolean(error)}
@@ -385,7 +391,7 @@ function Room({ role, code }: { role: Role; code: string }) {
   </>;
 
   if (screen) return <Shell screen bare theme={game?.theme} stage={lightStage ? 'light' : undefined}>
-    <div className="tv-stage" data-phase={game?.phase}>
+    <div className="tv-stage" data-phase={game?.phase} data-review={game?.reviewAnswer ? '' : undefined}>
       <ReactionDisplay event={reaction} enabled={Boolean(game?.reactions && isReactionPhase(game.phase))} />
       <div className="tv-main">
         {statusBlocks}
@@ -419,7 +425,9 @@ function Room({ role, code }: { role: Role; code: string }) {
       <ReactionDisplay event={reaction} enabled={Boolean(game.reactions && isReactionPhase(game.phase))} />
       {game.reactions && game.myPlayerId && <ReactionBar code={code} token={token} phase={game.phase} live={live} />}
       {game.mascot && game.myPlayerId && <DuckEasterEgg roomCode={code} phase={game.phase} />}
-      {game.answerHistory && <AnswerHistory questions={game.answerHistory} finished={gameEnded} />}
+      {game.answerHistory && <AnswerHistory questions={game.answerHistory} finished={gameEnded}
+        onShow={host && canReview ? number => void act(() => controlRoom(code, token, 'showAnswerReview', undefined, String(number))) : undefined}
+        busy={busy || Boolean(error)} />}
       {host && pairing && <div className="notice mt-4" role="status">
         <p>{tr('Open op de tv', 'On the TV, open')} <a className="underline" href="/?tv=1" target="_blank" rel="noreferrer">{location.origin}/?tv=1</a>.</p>
         <p>{tr('Kamercode', 'Room code')}: <strong>{code}</strong> · {tr('Eenmalige tv-code', 'One-time TV code')}: <strong>{pairing.pairingCode}</strong></p>
@@ -444,11 +452,14 @@ function Room({ role, code }: { role: Role; code: string }) {
         <div className="cockpit-row">
           {canPause && <button type="button" className="icon-button" aria-label={tr('Pauzeren', 'Pause')} disabled={busy || Boolean(error)}
             onClick={() => void act(() => controlRoom(code, token, 'pause'))}><span aria-hidden="true">❚❚</span></button>}
-          {game.phase === 'ReviewingAnswers'
+          {game.reviewAnswer && host ? <button type="button" className="button primary" disabled={busy || Boolean(error)}
+            onClick={() => void act(() => controlRoom(code, token, 'closeAnswerReview'))}>
+            {tr('Sluit terugblik', 'Close review')}</button>
+          : game.phase === 'ReviewingAnswers'
             ? <div className="cockpit-slot" ref={setPrimarySlot} />
             : primary && <button type="button" className="button primary" disabled={busy || Boolean(error) || needsPlayers || needsBonusScoring}
               onClick={() => runStep(primary)}>{primary.label}</button>}
-          {secondary && <button type="button" className="button" disabled={busy || Boolean(error)} onClick={() => runStep(secondary)}>{secondary.label}</button>}
+          {!game.reviewAnswer && secondary && <button type="button" className="button" disabled={busy || Boolean(error)} onClick={() => runStep(secondary)}>{secondary.label}</button>}
           <button type="button" className="icon-button" aria-label={tr('Meer opties', 'More options')} onClick={() => setMenuOpen(true)}><span aria-hidden="true">⋯</span></button>
         </div>
       </div>}
@@ -1074,24 +1085,26 @@ function FinalStandings({ game, tv }: { game: Game; tv: boolean }) {
   </section>;
 }
 
-function Recap({ game, observedAt }: { game: Game; observedAt: number }) {
-  const [now, setNow] = useState(() => performance.now());
+function Recap({ game, host, busy, onControl }: { game: Game; host: boolean; busy: boolean;
+  onControl: (action: Control, name?: string) => void }) {
   const cards = game.highlights ?? [];
-  const elapsed = game.highlightsStartedUtc
-    ? Date.parse(game.serverNow) - Date.parse(game.highlightsStartedUtc) + Math.max(0, now - observedAt) : 0;
-  const index = Math.max(0, Math.floor(elapsed / 8_000));
-  const slide = cards[index % Math.max(cards.length, 1)];
-  useEffect(() => {
-    if (cards.length < 2) return;
-    const timer = window.setInterval(() => setNow(performance.now()), 250);
-    return () => window.clearInterval(timer);
-  }, [cards.length]);
+  const index = Math.min(Math.max(0, game.highlightIndex ?? 0), Math.max(0, cards.length - 1));
+  const slide = cards[index];
+  const answer = game.answerHistory?.find(item => item.number === slide?.questionNumber);
   return <section className="panel stage">
-    <p className="eyebrow">{tr('Wat jullie onthouden', 'What you’ll remember')} {cards.length > 0 && `${index % cards.length + 1}/${cards.length}`}</p>
+    <p className="eyebrow">{tr('Wat jullie onthouden', 'What you’ll remember')} {cards.length > 0 && `${index + 1}/${cards.length}`}</p>
     {slide ? <div key={index} className="recap-slide">
       <h1>{highlightLabel(slide.key)}</h1>
       <p className="lead">{slide.value}</p>
       <p className="recap-count">{slide.count}{slide.key === 'unanimous' || slide.key === 'controversial' ? '%' : ''}</p>
+      <p className="recap-explanation">{highlightExplanation(slide)}</p>
+      {answer && <AnswerSummary answer={answer} />}
     </div> : <h1>{tr('Er zijn geen stemmen om samen te vatten.', 'There are no votes to recap.')}</h1>}
+    {host && <div className="actions recap-actions">
+      {index > 0 && <button type="button" className="button" disabled={busy} onClick={() => onControl('previousHighlight')}>
+        {tr('Vorig hoogtepunt', 'Previous highlight')}</button>}
+      {answer && <button type="button" className="button" disabled={busy}
+        onClick={() => onControl('showAnswerReview', String(answer.number))}>{tr('Bespreek deze vraag op tv', 'Discuss this question on TV')}</button>}
+    </div>}
   </section>;
 }

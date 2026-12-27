@@ -5,7 +5,8 @@ export type Phase = 'Lobby' | 'QuestionActive' | 'Paused' | 'VotingClosed' | 'Re
 export type Control = 'start' | 'pause' | 'resume' | 'close' | 'reveal' | 'open' | 'next' |
   'leaderboard' | 'finish' | 'highlights' | 'nextHighlight' | 'podium' | 'joinHost' | 'exclude' | 'remove' | 'rename' |
   'review' | 'removeSuggestion' | 'addSuggestion' | 'editSuggestion' | 'bonusFinale' |
-  'lockJoining' | 'unlockJoining' | 'conversation' | 'clearConversation' | 'musicDefault' | 'musicOff' | 'musicCustom';
+  'lockJoining' | 'unlockJoining' | 'conversation' | 'clearConversation' | 'musicDefault' | 'musicOff' | 'musicCustom' |
+  'showAnswerReview' | 'closeAnswerReview' | 'reviewNextPage' | 'reviewPreviousPage' | 'previousHighlight';
 export type Role = 'host' | 'player' | 'screen';
 
 export type Player = { id: string; name: string; avatar: string; team?: string | null };
@@ -14,7 +15,7 @@ export type TeamStanding = Omit<Standing, 'playerId' | 'previousRank'>;
 export type EveningStats = { players: number; questions: number; votes: number; points: number; jokers: number };
 export type PlayerNight = { rank: number; score: number; voted: number; withGroup: number };
 export type LonePick = { answerId: string; answer: string; player: string | null; mine: boolean };
-export type Highlight = { key: string; value: string; count: number };
+export type Highlight = { key: string; value: string; count: number; questionNumber?: number };
 export type BonusFinaleConfig = { prompt: string; pointsCap: number };
 export type BonusAward = { playerId: string; name: string; points: number | null };
 export type BonusFinaleView = BonusFinaleConfig & { awards: BonusAward[] | null };
@@ -127,6 +128,9 @@ export type Game = {
   conversationPrompts: ConversationPrompt[] | null;
   conversation: ConversationPrompt | null;
   lobbyMusic?: LobbyMusic | null;
+  reviewAnswer?: AnswerRecap | null;
+  reviewPage?: number;
+  highlightIndex?: number;
 };
 
 export type ConcreteAnswerStyle = 'classic' | 'gameshow' | 'bubbles' | 'wanted' | 'arcade';

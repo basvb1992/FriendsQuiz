@@ -5,20 +5,35 @@ import { tr } from './language';
 import './recap.css';
 
 const labels: Record<string, string> = {
-  unanimous: tr('Meest unanieme vraag', 'Most unanimous question'),
-  controversial: tr('Meest verdeelde vraag', 'Most controversial question'),
+  unanimous: tr('Meeste overeenstemming', 'Most agreement'),
+  controversial: tr('Meeste verdeeldheid', 'Most divided'),
   closest: tr('Kleinste verschil', 'Closest result'),
   widest: tr('Grootste verschil', 'Biggest winning margin'),
   nominated: tr('Het vaakst gekozen', 'Most selected player'),
-  streak: tr('Langste reeks juiste stemmen', 'Longest correct streak'),
+  streak: tr('Langste scorereeks', 'Longest scoring streak'),
   comeback: tr('Grootste comeback', 'Biggest comeback'),
   bigScore: tr('Grootste puntensprong', 'Biggest points haul'),
+  groupScore: tr('Meeste punten samen', 'Most points together'),
+  miniCompleted: tr('Een veel uitgespeeld spel', 'A frequently completed game'),
 };
 
 export function highlightLabel(key: string) {
   return labels[key] ?? key;
 }
 
+export function highlightExplanation(item: Highlight) {
+  switch (item.key) {
+    case 'unanimous': case 'controversial': return tr('van de stemmen voor het populairste antwoord', 'of votes for the most popular answer');
+    case 'closest': case 'widest': return tr('stemmen verschil tussen de twee populairste antwoorden', 'votes between the two most popular answers');
+    case 'nominated': return tr('keer gekozen', 'times selected');
+    case 'streak': return tr('vragen of spellen achter elkaar gescoord', 'questions or games scored in a row');
+    case 'comeback': return tr('plaatsen gestegen', 'places climbed');
+    case 'bigScore': return tr('punten op dit onderdeel', 'points on this item');
+    case 'groupScore': return tr('punten samen op dit onderdeel', 'points together on this item');
+    case 'miniCompleted': return tr('spelers speelden dit spel uit', 'players completed this game');
+    default: return '';
+  }
+}
 export function TeamScores({ rows }: { rows: TeamStanding[] | null }) {
   if (!rows?.length) return null;
   return <section className="team-scores">
@@ -48,7 +63,7 @@ export function EveningOverview({ stats, highlights }: { stats: EveningStats; hi
       <summary>{tr('Hoogtepunten', 'Highlights')}</summary>
       <ul className="eve-highlights">{highlights.map(item => <li key={item.key}>
         <span className="eve-count">{item.count}{item.key === 'unanimous' || item.key === 'controversial' ? '%' : ''}</span>
-        <div><strong>{highlightLabel(item.key)}</strong><p>{item.value}</p></div>
+        <div><strong>{highlightLabel(item.key)}</strong><p>{item.value}</p><small>{highlightExplanation(item)}</small></div>
       </li>)}</ul>
     </details>}
   </section>;

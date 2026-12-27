@@ -13,6 +13,12 @@ promo rebuild) and were followed by a UX review; wave 4 is not.
 
 ## Available now
 
+- **Discuss answers together:** the host selects any revealed question for the
+  TV or linked scoreboard, pages through its aggregate answers and returns to
+  the game without changing scores. Highlights wait for the host and include
+  question distributions, group points and completed mini-games. Individual
+  mini-game attempts are not retained for shared review.
+
 - **Lobby music:** an original 16-second Roundmates loop, custom direct HTTPS
   audio or silence. Quizmasters save a choice in the editor or override it for
   the current lobby under More options. Only host/TV devices offer playback,
