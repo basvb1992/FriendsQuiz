@@ -82,7 +82,7 @@ promo rebuild) and were followed by a UX review; wave 4 is not.
 | --- | --- | --- |
 | P0 | Device and connection rehearsal | The ten-window run covers scoring, privacy and reconnect. Next, repeat a complete evening with iPhone Safari, Android Chrome and a physical TV; verify video start, scrubbing, background/resume and QR readability from the farthest seat. Then rehearse 25 and 50 browser clients before broader promotion. |
 | P1 | Separate participant and host guides, not separate sites | **Built:** stable shareable `/` links jump to the participant and host guides. They cover joining, voting, reconnect, event rehearsal, recovery, TV safety and ending a session. Sharing omits room codes and access credentials; automated tests verify the URL. `/ontdek/` remains the public overview. |
-| P2 | Quiz-level style presets with live previews | Add opinionated presets, for example Late Night, Huisfeest and Retro TV. Preview both phone and TV before applying. Retain contrast, reduced motion and administrator defaults; no arbitrary CSS. |
+| P2 | Quiz-level style presets with live previews | **Built:** Late night, Huisfeest and Retro TV bundle existing quiz themes, answer displays and reveal animations. Preview both phone and TV before applying. Per-question overrides, high contrast, reduced motion and administrator appearance are retained; no arbitrary CSS. |
 | P3 | Small group-themed game pack | Prototype **Prijsgevoel** (guess the price of an absurd item), **Bliksemrangschikking** (sort three clues before time runs out, with button controls), and **Dezelfde Golflengte** (predict which answer your table will pick). Target 45–90 seconds, no mandatory audio or drag, and test each game's scoring, repeat submissions and recovery. Ship two that feel different from existing games; do not expand the catalog just for its size. |
 | P4 | Privacy controls and a shareable finale | Let a host suppress named callouts on individual questions. Explore an opt-in result card that shares neither room credentials nor identifiable votes. |
 
@@ -99,6 +99,10 @@ promo rebuild) and were followed by a UX review; wave 4 is not.
   override and an in-editor preview. The animation is client-side decoration
   with a skip button; scoring, privacy and the written result are unchanged,
   and reduced-motion devices skip it.
+- Quiz-level presets (**Late night**, **Huisfeest**, **Retro TV**) apply existing
+  theme, answer and reveal settings together. Quizmasters can preview the phone
+  and TV layouts before applying; this leaves question overrides, administrator
+  appearance, contrast options and reduced-motion behavior intact.
 
 - A dedicated administrator console (`/?host=admin`) approves or declines
   quizmaster requests, switches requests on or off, and shows aggregate usage

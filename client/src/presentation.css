@@ -140,3 +140,60 @@
   .race-runner { left: calc((100% - 3.4rem) * var(--p)); }
   .answer-grid .answer, .answer-wanted .answer { transition: none; }
 }
+
+.style-presets { display: grid; gap: .75rem; margin-top: 1.25rem; }
+.style-presets > h3 { margin: 0; font-size: 1.125rem; }
+.style-preset-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; }
+.style-preset-option { display: grid; align-content: start; gap: .25rem; min-width: 0; min-height: 4.5rem; padding: .75rem;
+  border: 2px solid var(--cp-border); border-radius: var(--app-radius); background: var(--panel); color: var(--cp-text); text-align: left; font: inherit; cursor: pointer; }
+.style-preset-option[aria-pressed=true] { border-color: var(--cp-accent); background: var(--cp-accent-soft); box-shadow: inset 0 0 0 1px var(--cp-accent); }
+.style-preset-option:focus-visible { outline: 3px solid var(--cp-you); outline-offset: 3px; }
+.style-preset-option span { color: var(--muted); font-size: .875rem; font-weight: 400; line-height: 1.35; }
+.preset-preview { display: grid; gap: .6rem; }
+.preset-preview-heading h3 { margin: 0; font-size: 1rem; }
+.preset-preview-heading p { margin: .15rem 0 0; font-size: .875rem; }
+.preset-preview-pair { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.35fr); align-items: start; gap: .75rem; }
+.preset-device.appearance-preview { width: 100%; min-width: 0; margin: 0; padding: .65rem; overflow: hidden; border: 1px solid var(--cp-border-strong); border-radius: var(--app-radius);
+  background: var(--cp-bg); color: var(--cp-text); }
+.preset-device[data-device=phone] { aspect-ratio: 9 / 16; }
+.preset-device.appearance-preview.screen { width: 100%; --tv-question-size: initial; }
+.preset-device[data-device=tv] { aspect-ratio: 16 / 9; }
+.preset-device-label { display: block; color: var(--cp-accent); font: 700 .6rem/1.2 var(--font-mono); letter-spacing: .06em; }
+.preset-device-question { display: -webkit-box; margin: .35rem 0 0; overflow: hidden; color: var(--cp-text); font: 800 clamp(.7rem, 2vw, 1rem)/1.1 var(--font-display);
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.preset-device .answer-grid { gap: .35rem; margin: .45rem 0 0; padding: 0; }
+.preset-device .answer { min-width: 0; min-height: 0; gap: .3rem; padding: .3rem .4rem; border-radius: calc(var(--app-radius) * .7); font-size: .68rem; line-height: 1.15; }
+.preset-device .answer-glyph { min-width: 1.15rem; height: 1.15rem; border-width: 1px; font-size: .62rem; }
+.preset-device .avatar { width: 1rem; height: 1rem; }
+.preset-device .avatar > svg, .preset-device .avatar > img { width: 100%; height: 100%; }
+.preset-device .answer-gameshow .answer { gap: .2rem; padding: .35rem; border-radius: var(--app-radius); }
+.preset-device[data-device=phone] .answer-gameshow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.preset-device[data-device=phone] .answer-bubbles .answer { inline-size: calc(50% - .35rem); flex-basis: calc(50% - .35rem); gap: .15rem; padding: .3rem; font-size: .58rem; }
+.preset-device[data-device=phone] .answer-wanted .answer { min-height: 3rem; padding: .35rem; font-size: .68rem; }
+.preset-device[data-device=phone] .answer-wanted .answer-tag { padding: .05rem .2rem; font-size: .48rem; }
+.preset-device[data-device=phone] .answer-arcade .answer { min-height: 0; gap: .25rem; font-size: .58rem; }
+.preset-device[data-device=tv] .answer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.preset-device[data-device=tv] .answer-bubbles .answer { inline-size: 4rem; font-size: .62rem; }
+.preset-device[data-device=tv] .answer-wanted .answer { min-height: 3rem; padding: .35rem; font-size: .68rem; }
+.preset-device[data-device=tv] .answer-wanted .answer-tag { padding: .05rem .2rem; font-size: .48rem; }
+.preset-device[data-device=tv] .answer-arcade .answer { min-height: 0; gap: .25rem; font-size: .6rem; }
+.preset-note { margin: 0; font-size: .875rem; }
+@media (max-width: 36rem) {
+  .preset-preview-pair { grid-template-columns: minmax(0, 1fr); }
+  .preset-device[data-device=phone] { width: min(100%, 14rem); }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-custom]) .preset-device[data-device=phone][data-theme=party] {
+    color-scheme: dark; --cp-bg: #2A1230; --cp-surface: #3A1D44; --cp-text: #FBF3E4; --cp-text-muted: #C9B8D6;
+    --cp-accent: #FF7A98; --cp-accent-fg: #2A1230; --cp-border: #4F3059; --cp-border-strong: #A58BB0;
+    --cp-you: #9AA5FF; --cp-ok: #5BD39A; --cp-bad: #FF9A6B; --cp-runner: #7E6E8C; --ctl-border: #A58BB0;
+    --press-shadow: none; --press-active: scale(.98); --card-shadow: none;
+  }
+}
+:root:not([data-custom]) .preset-device[data-device=tv][data-theme=party] {
+  color-scheme: dark; --cp-bg: #2A1230; --cp-surface: #3A1D44; --cp-text: #FBF3E4; --cp-text-muted: #C9B8D6;
+  --cp-accent: #FF7A98; --cp-accent-fg: #2A1230; --cp-border: #4F3059; --cp-border-strong: #A58BB0;
+  --cp-you: #9AA5FF; --cp-ok: #5BD39A; --cp-bad: #FF9A6B; --cp-runner: #7E6E8C; --ctl-border: #A58BB0;
+  --press-shadow: none; --press-active: scale(.98); --card-shadow: none; --mark-b: #9AA5FF; --mark-key: #2A1230;
+}

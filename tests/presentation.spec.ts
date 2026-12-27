@@ -264,6 +264,16 @@ test('quizmasters pick, preview and save presentation styles per quiz and per qu
   await page.getByRole('button', { name: 'Aanmelden als beheerder' }).click();
   await page.getByRole('button', { name: 'Nieuwe quiz' }).click();
   await page.getByLabel('Quiztitel').fill(title);
+  const pageBackground = await page.locator('body').evaluate(element => getComputedStyle(element).backgroundColor);
+  await page.getByRole('button', { name: /^Late night/ }).click();
+  await expect(page.locator('body')).toHaveCSS('background-color', pageBackground);
+  const presetPreview = page.getByRole('region', { name: 'Voorbeeld op telefoon en tv' });
+  await expect(presetPreview.locator('.preset-device[data-device=phone][data-theme=neon] .answer-arcade')).toBeVisible();
+  await expect(presetPreview.locator('.preset-device[data-device=tv][data-theme=neon] .answer-arcade')).toBeVisible();
+  await page.getByRole('button', { name: 'Pas stijl toe op deze quiz' }).click();
+  await expect(page.locator('.editor-basics select')).toHaveValue('neon');
+  await expect(page.getByLabel('Antwoordweergave').first()).toHaveValue('arcade');
+  await expect(page.getByLabel('Onthulanimatie').first()).toHaveValue('slots');
   await pickStyles(page, 'gameshow', 'podium');
   await expect(page.locator('ul.answer-static.answer-gameshow li.answer')).toHaveCount(4);
   await page.getByRole('button', { name: 'Speel onthulling af' }).click();
@@ -278,12 +288,21 @@ test('quizmasters pick, preview and save presentation styles per quiz and per qu
   await page.getByText('Weergave en onthulling van deze vraag').click();
   await expect(page.getByLabel('Antwoordweergave').nth(1)).toHaveValue('');
   await page.getByLabel('Antwoordweergave').nth(1).selectOption('wanted');
+  await page.getByRole('button', { name: /^Huisfeest/ }).click();
+  await expect(presetPreview.locator('.preset-device[data-device=phone][data-theme=party] .answer-bubbles')).toBeVisible();
+  await expect(presetPreview.locator('.preset-device[data-device=tv][data-theme=party] .answer-bubbles')).toBeVisible();
+  await page.getByRole('button', { name: 'Pas stijl toe op deze quiz' }).click();
+  await expect(page.locator('.editor-basics select')).toHaveValue('party');
+  await expect(page.getByLabel('Antwoordweergave').first()).toHaveValue('bubbles');
+  await expect(page.getByLabel('Onthulanimatie').first()).toHaveValue('drumroll');
+  await expect(page.getByLabel('Antwoordweergave').nth(1)).toHaveValue('wanted');
+  await pickStyles(page, 'gameshow', 'podium');
   await page.getByRole('button', { name: 'Concept opslaan' }).click();
   await expect(page.getByText('Concept opgeslagen.')).toBeVisible();
   const quizzes: SavedQuiz[] = await (await page.request.get('/api/host/quizzes')).json();
   const stored = quizzes.find(item => item.quiz.title === title);
   try {
-    expect(stored?.quiz).toMatchObject({ answerStyle: 'gameshow', revealStyle: 'podium' });
+    expect(stored?.quiz).toMatchObject({ theme: 'party', answerStyle: 'gameshow', revealStyle: 'podium' });
     expect(stored?.quiz.rounds[0].questions[0]).toMatchObject({ answerStyle: 'wanted' });
     expect(stored?.quiz.rounds[0].questions[0].revealStyle ?? null).toBeNull();
   } finally {
