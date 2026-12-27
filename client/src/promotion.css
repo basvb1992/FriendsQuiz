@@ -242,6 +242,8 @@ html[data-theme="dark"] .promo {
 .promo-video video { width: 100%; background: #2A1230; border-radius: var(--p-card-r); box-shadow: var(--p-card-shadow); }
 .promo-video-text h3 { margin-bottom: .4rem; }
 .promo-video-text p { max-width: 40rem; color: var(--cp-text-muted); }
+.promo-video-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-block-start: .75rem; }
+.promo-video-actions a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: underline; }
 .promo-video-phone video { max-width: 17rem; }
 .promo-video-wide { max-width: 64rem; }
 @media (min-width: 48rem) {

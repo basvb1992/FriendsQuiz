@@ -426,6 +426,10 @@ const scenarios = {
 async function main() {
   const names = only ?? Object.keys(scenarios);
   for (const name of names) if (!scenarios[name]) throw new Error(`Unknown video "${name}". Choose from: ${Object.keys(scenarios).join(', ')}`);
+  const ffmpeg = process.env.FFMPEG_PATH || 'ffmpeg';
+  if (!dry && spawnSync(ffmpeg, ['-version']).status !== 0) {
+    throw new Error('FFmpeg is required for MP4 encoding. Install it or set FFMPEG_PATH to its executable.');
+  }
   launch(process.execPath, [path.join(root, 'node_modules', 'azurite', 'dist', 'src', 'table', 'main.js'),
     '--silent', '--inMemoryPersistence', '--tablePort', String(storagePort)], { AZURITE_ACCOUNTS: `quizdemo:${storageKey}` });
   await waitFor(() => reachable(storagePort), 'Azurite');
@@ -454,6 +458,11 @@ async function main() {
       const size = (await stat(path.join(out, `${name}.webm`))).size;
       if (size < 20_000) throw new Error(`${name}.webm is unexpectedly small (${size} bytes).`);
       console.log(`${name}.webm: ${(size / 1024).toFixed(0)} KB`);
+      const encoded = spawnSync(ffmpeg, ['-nostdin', '-loglevel', 'error', '-y',
+        '-i', path.join(out, `${name}.webm`), '-an', '-vf', 'fps=24', '-c:v', 'libx264',
+        '-profile:v', 'baseline', '-pix_fmt', 'yuv420p', '-crf', '24', '-movflags', '+faststart',
+        path.join(out, `${name}.mp4`)], { stdio: 'inherit' });
+      if (encoded.status !== 0) throw new Error(`FFmpeg could not encode ${name}.mp4`, { cause: encoded.error });
     }
   } finally { await browser.close(); }
 }

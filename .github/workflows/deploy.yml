@@ -58,3 +58,8 @@ jobs:
           curl --fail --silent --show-error "$base/manifest.webmanifest" |
             jq -e '.start_url == "/" and .display == "standalone"' >/dev/null
           curl --fail --silent --show-error "$base/app-icon.svg" | grep -q '<svg '
+          for demo in join-and-vote minigames reveal-and-recap reveal-styles editor admin; do
+            media=$(curl --max-time 15 --fail --silent --show-error --range 0-1023 \
+              --output /dev/null --write-out '%{http_code} %{content_type} %{size_download}' "$base/promo/$demo.mp4")
+            [[ "$media" == '206 video/mp4 1024' ]] || { echo "$demo.mp4 range check failed: $media"; exit 1; }
+          done

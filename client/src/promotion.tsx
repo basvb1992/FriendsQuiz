@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Mate, MateSprite, playerFills } from './Mates';
 import { Wordmark } from './Mark';
@@ -51,15 +51,41 @@ function useActionBarHidden() {
 
 function VideoCard({ id, layout }: { id: VideoId; layout: 'phone' | 'wide' }) {
   const video = videos[id];
+  const player = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const mp4 = `/promo/${id}.mp4`;
+
+  function togglePlayback() {
+    const element = player.current;
+    if (!element) return;
+    if (playing) {
+      element.pause();
+      return;
+    }
+    if (failed) element.load();
+    setFailed(false);
+    void element.play().catch(() => setFailed(true));
+  }
+
   return (
     <article className={`promo-video promo-video-${layout}`}>
-      <video controls playsInline preload="none" poster={`/promo/${id}.jpg`} style={{ aspectRatio: video.ratio }} aria-label={video.label} aria-describedby={`demo-${id}-text`}>
-        <source src={`/promo/${id}.webm`} type="video/webm" />
-        <a href={`/promo/${id}.webm`}>{tr('Download de video', 'Download the video')}</a>
+      <video ref={player} controls playsInline preload="none" poster={`/promo/${id}.jpg`} style={{ aspectRatio: video.ratio }} aria-label={video.label} aria-describedby={`demo-${id}-text`}
+        onPlaying={() => { setPlaying(true); setFailed(false); }} onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)} onError={() => { setPlaying(false); setFailed(true); }}>
+        <source src={mp4} type="video/mp4" />
+        <source src={`/promo/${id}.webm`} type="video/webm" onError={() => setFailed(true)} />
       </video>
       <div className="promo-video-text">
         <h3>{video.title}</h3>
         <p id={`demo-${id}-text`}>{video.text}</p>
+        <div className="promo-video-actions">
+          <button type="button" className="promo-button promo-button-small" onClick={togglePlayback}>
+            {playing ? tr('Pauzeer video', 'Pause video') : tr('Speel video af', 'Play video')}
+          </button>
+          <a href={mp4} target="_blank" rel="noopener">{tr('Open MP4 apart', 'Open MP4 separately')}</a>
+        </div>
+        {failed && <p role="alert">{tr('Afspelen op deze pagina is niet gelukt. Open de MP4 in een apart tabblad.', 'Playback on this page failed. Open the MP4 in a separate tab.')}</p>}
       </div>
     </article>
   );

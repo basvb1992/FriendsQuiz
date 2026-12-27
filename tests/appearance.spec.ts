@@ -168,13 +168,21 @@ test('mobile onepager links to real login, shares no room credentials and plays 
     expect(poster).toMatch(/^\/promo\/[a-z-]+\.jpg$/);
     expect((await page.request.get(poster!)).headers()['content-type']).toBe('image/jpeg');
     expect(await video.evaluate((element: HTMLVideoElement) => element.autoplay || !element.paused)).toBe(false);
-    const duration = await video.evaluate(async (element: HTMLVideoElement) => {
-      await element.play();
-      element.pause();
-      return element.duration;
-    });
+    const card = video.locator('..');
+    const direct = card.getByRole('link', { name: 'Open MP4 apart' });
+    const mp4 = (await direct.getAttribute('href'))!;
+    const range = await page.request.get(mp4, { headers: { Range: 'bytes=0-1023' } });
+    expect(range.status()).toBe(206);
+    expect(range.headers()['content-type']).toBe('video/mp4');
+    expect((await range.body()).length).toBe(1024);
+    await card.getByRole('button', { name: 'Speel video af' }).click();
+    await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0.25);
+    expect(await video.evaluate((element: HTMLVideoElement) => element.currentSrc)).toMatch(/\.mp4$/);
+    const duration = await video.evaluate((element: HTMLVideoElement) => element.duration);
     expect(duration).toBeGreaterThan(5);
     expect(duration).toBeLessThan(60);
+    await card.getByRole('button', { name: 'Pauzeer video' }).click();
+    await expect(card.getByRole('button', { name: 'Speel video af' })).toBeVisible();
   }
   await expect(page.locator('.promo-game-list li')).toHaveCount(10);
   await expect(page.locator('.promo-limits li')).toHaveCount(6);
@@ -183,4 +191,18 @@ test('mobile onepager links to real login, shares no room credentials and plays 
   await page.getByRole('link', { name: 'Inloggen', exact: false }).first().click();
   await expect(page).toHaveURL(/\?host=dashboard/);
   await expect(page.getByRole('heading', { name: 'Quizbibliotheek' })).toBeVisible();
+});
+
+test('promo falls back to WebM and explains when neither format can load', async ({ page }) => {
+  await page.route('**/promo/*.mp4', route => route.abort());
+  await page.route('**/promo/minigames.webm', route => route.abort());
+  await page.goto('/ontdek/');
+  const fallback = page.getByLabel('Demo: meedoen en stemmen', { exact: true });
+  await fallback.locator('..').getByRole('button', { name: 'Speel video af' }).click();
+  await expect.poll(() => fallback.evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(0);
+  expect(await fallback.evaluate((video: HTMLVideoElement) => video.currentSrc)).toMatch(/\.webm$/);
+  const broken = page.getByLabel('Demo: minigames', { exact: true }).locator('..');
+  await broken.getByRole('button', { name: 'Speel video af' }).click();
+  await expect(broken.getByRole('alert')).toContainText('Afspelen op deze pagina is niet gelukt');
+  await expect(broken.getByRole('link', { name: 'Open MP4 apart' })).toHaveAttribute('href', '/promo/minigames.mp4');
 });
