@@ -119,6 +119,8 @@ html[data-theme="dark"] .promo {
 .promo-header .promo-nav-cta { display: none; }
 @media (min-width: 40rem) { .promo-header .promo-nav-cta { display: inline-flex; } }
 @media (min-width: 64rem) { .promo-nav-detail { display: inline-flex; } .promo-header nav { gap: .75rem; } }
+@media (min-width: 64rem) { .promo-nav-guide { display: none; } }
+@media (min-width: 80rem) { .promo-nav-guide { display: inline-flex; } }
 
 /* Buttons: the sticker style of the app */
 .promo-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: .5rem 1.25rem; border: var(--p-ctl-w) solid var(--p-ctl); border-radius: var(--p-pill); background: var(--cp-surface); color: var(--cp-text); font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none; box-shadow: var(--p-press); transition: background-color var(--t-tick, 120ms) var(--ease-out, ease-out), transform var(--t-tick, 120ms) var(--ease-out, ease-out), box-shadow var(--t-tick, 120ms) var(--ease-out, ease-out); }
@@ -411,6 +413,11 @@ html[data-theme="dark"] .promo {
 .promo-checklist h3 { margin-bottom: .75rem; }
 .promo-checklist li { position: relative; padding: .5rem 0 .5rem 2rem; }
 .promo-checklist li::before { content: ""; position: absolute; left: .15rem; top: .95rem; width: .9rem; height: .5rem; border-left: 3px solid var(--cp-accent); border-bottom: 3px solid var(--cp-accent); transform: rotate(-45deg); }
+.promo-guide-steps { display: grid; gap: 1rem; margin-block: 1.5rem; }
+.promo-guide-steps li { display: grid; gap: .25rem; padding: 1rem 1.1rem; border-left: 3px solid var(--cp-accent); background: var(--p-tint); border-radius: 0 var(--p-radius) var(--p-radius) 0; }
+.promo-guide-steps strong { font-family: var(--font-display); font-size: 1.125rem; }
+.promo-guide-steps span { color: var(--cp-text-muted); }
+.promo-guide .promo-small { margin-top: 1rem; }
 @media (min-width: 48rem) { .promo-guide { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 4rem; } }
 
 /* Final call to action */

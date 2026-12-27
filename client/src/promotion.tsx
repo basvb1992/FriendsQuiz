@@ -91,32 +91,40 @@ function VideoCard({ id, layout }: { id: VideoId; layout: 'phone' | 'wide' }) {
   );
 }
 
+function GuideShareButton({ anchor, label, message }: { anchor: string; label: string; message: string }) {
+  const [status, setStatus] = useState('');
+  const [failed, setFailed] = useState(false);
+
+  async function share() {
+    setStatus('');
+    setFailed(false);
+    const url = new URL(`/#${anchor}`, location.origin).href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Roundmates', text: message, url });
+        setStatus(tr('De deelactie is afgerond.', 'Sharing is complete.'));
+      } else {
+        await navigator.clipboard.writeText(url);
+        setStatus(tr('Link gekopieerd. Plak hem in jullie groepschat.', 'Link copied. Paste it into your group chat.'));
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setFailed(true);
+      setStatus(tr('Delen is niet gelukt. Kopieer het adres uit je browser.', 'Sharing failed. Copy the address from your browser.'));
+    }
+  }
+
+  return <>
+    <button type="button" className="promo-button promo-primary" onClick={() => void share()}>{label}</button>
+    {status && <p className={failed ? 'promo-share-error' : 'promo-share-status'} role={failed ? 'alert' : 'status'}>{status}</p>}
+  </>;
+}
+
 const tile = (fill: string) => ({ '--tile': fill }) as CSSProperties;
 
 export function Promotion() {
   usePageHead();
   const barHidden = useActionBarHidden();
-  const [shareStatus, setShareStatus] = useState('');
-  const [shareError, setShareError] = useState(false);
-
-  async function share() {
-    setShareStatus('');
-    setShareError(false);
-    const url = new URL('/', location.origin).href;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: 'Roundmates', text: tr('Zo werkt de quiz waar we mee gaan spelen, en wat je nodig hebt.', 'How the quiz we are going to play works, and what you need.'), url });
-        setShareStatus(tr('De deelactie is afgerond.', 'Sharing is complete.'));
-      } else {
-        await navigator.clipboard.writeText(url);
-        setShareStatus(tr('Link gekopieerd. Plak hem in jullie groepschat.', 'Link copied. Paste it into your group chat.'));
-      }
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      setShareError(true);
-      setShareStatus(tr('Delen is niet gelukt. Kopieer het adres uit je browser.', 'Sharing failed. Copy the address from your browser.'));
-    }
-  }
 
   return <div className="promo">
     <MateSprite />
@@ -129,6 +137,8 @@ export function Promotion() {
           <a className="promo-nav-detail" href="#wat-zit-erin">{tr('Wat zit erin', 'What’s inside')}</a>
           <a className="promo-nav-detail" href="#spelregels">{tr('Spelregels', 'Rules')}</a>
           <a className="promo-nav-detail" href="#vragen">{tr('Vragen', 'Questions')}</a>
+          <a className="promo-nav-detail promo-nav-guide" href="/#deelnemers">{tr('Deelnemersgids', 'Player guide')}</a>
+          <a className="promo-nav-detail promo-nav-guide" href="/#quizmastergids">{tr('Quizmastergids', 'Host guide')}</a>
           <button type="button" className="promo-language" onClick={switchLanguage} aria-label={tr('Switch to English', 'Naar Nederlands')}>{english ? 'NL' : 'EN'}</button>
           <a className="promo-login" href={loginPath}>{tr('Inloggen', 'Sign in')}</a>
           <a className="promo-button promo-primary promo-button-small promo-nav-cta" href="#organiseer">{tr('Organiseer een avond', 'Host a night')}</a>
@@ -314,13 +324,48 @@ export function Promotion() {
             <p className="promo-section-lead">{tr('Deel deze pagina vooraf in de groepschat, zodat iedereen weet wat er nodig is.', 'Share this page in the group chat beforehand so everyone knows what is needed.')}</p>
             <p>{tr('In de lobby kun je eerst een proefrondje doen zonder punten. Meld je daarna gerust klaar; dat is optioneel en de quizmaster bepaalt wanneer de avond begint. Je klaar-melding is geen verbindingstest.',
               'In the lobby you can try a practice round with no points. Then mark yourself ready if you like; it is optional and the host decides when the night starts. Your ready signal is not a connection test.')}</p>
-            <button type="button" className="promo-button promo-primary" onClick={() => void share()}>{tr('Deel de deelnemersgids', 'Share the player guide')}</button>
-            {shareStatus && <p className={shareError ? 'promo-share-error' : 'promo-share-status'} role={shareError ? 'alert' : 'status'}>{shareStatus}</p>}
+            <ol className="promo-guide-steps">
+              <li><strong>{tr('Aanschuiven', 'Take a seat')}</strong><span>{tr('Scan de QR-code van de tv of open de link van de quizmaster. Zonder camera? Ga naar Meedoen en vul de kamercode in. Kies een bijnaam en gezicht; een account of app is niet nodig.', 'Scan the TV’s QR code or open the host’s link. No camera? Choose Join and enter the room code. Pick a nickname and avatar; no account or app is needed.')}</span></li>
+              <li><strong>{tr('Klaar voor de start', 'Before the start')}</strong><span>{tr('Probeer desgewenst het lokale proefrondje. Je mag je klaar melden, maar dat is optioneel. Houd de quiz open; je eerste geaccepteerde stem per vraag telt.', 'Try the local practice round if you like. You can mark yourself ready, but it is optional. Keep the quiz open; your first accepted vote per question counts.')}</span></li>
+              <li><strong>{tr('Stem en kijk mee', 'Vote and follow along')}</strong><span>{tr('Kies op je eigen telefoon voordat de tijd om is. Bij open antwoorden stuurt iedereen eerst een idee in; de quizmaster beoordeelt die voordat de groep stemt. Stemmen zijn na de uitslag zichtbaar of anoniem, afhankelijk van de quiz.', 'Choose on your own phone before time runs out. With open answers, everyone submits an idea first; the host reviews them before the group votes. Votes are shown after the reveal or kept anonymous, depending on the quiz.')}</span></li>
+              <li><strong>{tr('Even geen verbinding?', 'Lost connection?')}</strong><span>{tr('Open dezelfde kamer opnieuw in dezelfde browser. Je naam en plek keren terug. Een ander toestel of privévenster heeft je spelerstoegang niet; vraag de quizmaster om hulp.', 'Reopen the same room in the same browser. Your name and seat return. Another device or private window does not have your player access; ask the host for help.')}</span></li>
+            </ol>
+            <GuideShareButton anchor="deelnemers" label={tr('Deel de deelnemersgids', 'Share the player guide')}
+              message={tr('Zo schuif je aan bij Roundmates en zo werkt stemmen.', 'How to join Roundmates and how voting works.')} />
           </div>
           <div className="promo-checklist">
             <h3>{tr('Dit neem je mee', 'What to bring')}</h3>
             <ul>{checklist.map(item => <li key={item}>{item}</li>)}</ul>
           </div>
+        </div>
+      </section>
+
+      <section className="promo-section" id="quizmastergids" aria-labelledby="host-guide-title">
+        <div className="promo-wrap promo-guide">
+          <div>
+            <h2 id="host-guide-title">{tr('Quizmastergids.', 'Host guide.')}</h2>
+            <p className="promo-section-lead">{tr('Een korte voorbereiding en een rustig plan voor als er iets misgaat.', 'A short setup and a calm plan for when something goes wrong.')}</p>
+            <ol className="promo-guide-steps">
+              <li><strong>{tr('Maak een speelklare quiz', 'Prepare the quiz')}</strong><span>{tr('Meld je aan, kies een voorbeeld of maak een kopie, controleer antwoorden en puntentelling en publiceer. Start een oefensessie met een quizkopie als je alles zelf wilt doorlopen.', 'Sign in, choose an example or make a copy, check answers and scoring, then publish. Start a practice session from a copy if you want to rehearse the whole flow.')}</span></li>
+              <li><strong>{tr('Test de plek en schermen', 'Check the room and screens')}</strong><span>{tr('Controleer wifi, QR-code vanaf de achterste stoel en media op het apparaat dat ze afspeelt. Open het tv-scherm apart en houd de privé-tv-link voor het vertrouwde scherm; deel met spelers alleen de QR-code of kamercode. Chromecast is nog niet op echte hardware getest.', 'Check Wi-Fi, the QR code from the back of the room, and media on the device that will play it. Open the TV view separately and keep its private link on the trusted screen; share only the player QR or room code. Chromecast has not been tested on physical hardware.')}</span></li>
+              <li><strong>{tr('Verzamel en begeleid', 'Gather and guide')}</strong><span>{tr('Wacht op minstens twee spelers. Klaar-meldingen zijn vrijwillig en geen bewijs van verbinding. Leg uit of stemmen na de uitslag zichtbaar zijn. Pauzeer voor overleg; gebruik desgewenst een gespreksstarter. De checklist en komende-vragenlijst staan in Meer opties.', 'Wait for at least two players. Ready signals are optional and do not prove connectivity. Explain whether votes are visible after the reveal. Pause for a discussion; add a conversation starter if you like. The checklist and question run sheet are under More options.')}</span></li>
+              <li><strong>{tr('Herstel of rond af', 'Recover or wrap up')}</strong><span>{tr('Na een host-verbinding weggevallen: open dezelfde sessie opnieuw in dezelfde browser. Wissel je van apparaat, open de sessie vanuit je quizgeschiedenis; host- en tv-toegang moeten opnieuw worden gekoppeld. Rond af met het podium. Download eventueel templates of exporteer scores die je wilt bewaren; sessies worden automatisch opgeruimd volgens het bewaarbeleid.', 'If the host disconnects, reopen the same session in the same browser. On another device, reopen it from quiz history; host and TV access need pairing again. Finish with the podium. Download templates or export scores you need to keep; sessions are automatically cleaned up under the retention policy.')}</span></li>
+            </ol>
+            <a className="promo-button promo-primary" href={`${loginPath}&request=1`}>{tr('Naar de quizmasteraanmelding', 'Go to host sign-in')}</a>
+            <GuideShareButton anchor="quizmastergids" label={tr('Deel de quizmastergids', 'Share the host guide')}
+              message={tr('Voorbereiden en een Roundmates-quizavond begeleiden.', 'How to prepare and host a Roundmates quiz night.')} />
+          </div>
+          <aside className="promo-checklist">
+            <h3>{tr('De laatste controle', 'Final checks')}</h3>
+            <ul>
+              <li>{tr('Twee telefoons doen mee en keren terug in dezelfde browser.', 'Two phones can join and return in the same browser.')}</li>
+              <li>{tr('Tv-tekst en QR-code zijn vanaf de verste plek leesbaar.', 'TV text and QR code are readable from the farthest seat.')}</li>
+              <li>{tr('Video en audio starten op het juiste apparaat.', 'Video and audio start on the intended device.')}</li>
+              <li>{tr('Stemprivacy, jokers, teams en eventuele extra’s zijn uitgelegd.', 'Vote privacy, jokers, teams and optional extras are explained.')}</li>
+              <li>{tr('Een oefensessie is apart van de echte quiz.', 'The practice session is separate from the real quiz.')}</li>
+            </ul>
+            <p className="promo-small">{tr('Alleen met echte telefoons, het eigen netwerk en de eigen tv kun je de locatie volledig testen.', 'Only real phones, the actual network and the actual TV can fully test the venue.')}</p>
+          </aside>
         </div>
       </section>
 
@@ -349,7 +394,9 @@ export function Promotion() {
           <p className="promo-small">{tr('De demo’s en schermen op deze pagina bevatten fictieve spelers.', 'The demos and screens on this page use fictional players.')}</p>
         </div>
         <nav aria-label={tr('Voettekst', 'Footer')}>
-          <a href="#deelnemers">{tr('Uitleg & privacy', 'Guide & privacy')}</a>
+          <a href="/#deelnemers">{tr('Deelnemersgids', 'Player guide')}</a>
+          <a href="/#quizmastergids">{tr('Quizmastergids', 'Host guide')}</a>
+          <a href="/#vragen">{tr('Vragen & privacy', 'FAQ & privacy')}</a>
           <a href="/?host=admin&tab=quizmasters">{tr('Quizmaster uitnodigen', 'Invite a quizmaster')}</a>
           <a href={`${loginPath}&request=1`}>{tr('Quizmaster worden', 'Become a quizmaster')}</a>
           <a href={joinPath}>{tr('Meedoen', 'Join')}</a>

@@ -101,7 +101,7 @@ test('quiz themes retain readable outer screens with a light global appearance',
 });
 
 test('promo page is one honest page: own title, landmarks, a single h1, a code field that joins and no horizontal overflow', async ({ page }) => {
-  for (const width of [320, 390, 1440]) {
+  for (const width of [320, 390, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/ontdek/');
     await expect(page.getByRole('heading', { level: 1, name: 'Wie kent jullie écht?' })).toBeVisible();
@@ -145,6 +145,18 @@ test('promo animation is a still picture for people who prefer reduced motion', 
   await expect(lone).toHaveCSS('animation-name', 'none');
 });
 
+test('the participant and host guides have stable English links on the public page', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('friendsquiz:language', 'en'));
+  await page.goto('/#deelnemers');
+  await expect(page.getByRole('heading', { level: 2, name: 'Player guide.' })).toBeVisible();
+  await expect(page.locator('.promo-header').getByRole('link', { name: 'Host guide' })).toHaveAttribute('href', '/#quizmastergids');
+  await page.goto('/#quizmastergids');
+  await expect(page.getByRole('heading', { level: 2, name: 'Host guide.' })).toBeVisible();
+  await expect(page.locator('.promo-header').getByRole('link', { name: 'Player guide' })).toHaveAttribute('href', '/#deelnemers');
+  await expect(page.getByRole('button', { name: 'Share the host guide' })).toBeVisible();
+  await expect(page).toHaveURL(/\/#quizmastergids$/);
+});
+
 test('mobile onepager links to real login, shares no room credentials and plays its demonstrations', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.setViewportSize({ width: 320, height: 760 });
@@ -156,10 +168,23 @@ test('mobile onepager links to real login, shares no room credentials and plays 
   await page.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }));
   await page.getByRole('button', { name: 'Deel de deelnemersgids' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Link gekopieerd' })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL('/', page.url()).href);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL('/#deelnemers', page.url()).href);
   await page.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async () => { throw new Error('Denied'); } }));
   await page.getByRole('button', { name: 'Deel de deelnemersgids' }).click();
   await expect(page.getByRole('alert')).toContainText('Delen is niet gelukt.');
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async ({ url }: ShareData) => sessionStorage.setItem('shared-guide-url', url ?? ''),
+    });
+  });
+  await page.getByRole('button', { name: 'Deel de quizmastergids' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'De deelactie is afgerond' })).toBeVisible();
+  const sharedHostUrl = await page.evaluate(() => sessionStorage.getItem('shared-guide-url')!);
+  expect(new URL(sharedHostUrl).origin).toBe(new URL(page.url()).origin);
+  expect(new URL(sharedHostUrl).pathname).toBe('/');
+  expect(new URL(sharedHostUrl).search).toBe('');
+  expect(new URL(sharedHostUrl).hash).toBe('#quizmastergids');
   for (const label of ['Demo: meedoen en stemmen', 'Demo: minigames', 'Demo: onthulling en hoogtepunten', 'Demo: antwoordstijlen en onthullingen', 'Demo: een quiz samenstellen', 'Demo: beheerderspagina']) {
     const video = page.getByLabel(label, { exact: true });
     await video.scrollIntoViewIfNeeded();
