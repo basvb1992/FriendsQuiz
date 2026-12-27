@@ -56,11 +56,11 @@ async function expectTvFits(page: Page, name: string) {
       main: main.scrollHeight <= main.clientHeight + 1,
       corner: corner.scrollHeight <= corner.clientHeight + 1,
       stage: stage.scrollWidth <= stage.clientWidth + 1,
-      visibleControls: [...document.querySelectorAll('button, details, summary, a[href]')]
-        .filter(element => (element as HTMLElement).offsetParent !== null).length,
+      visibleControlsOutsideMusic: [...document.querySelectorAll('button, details, summary, a[href]')]
+        .filter(element => (element as HTMLElement).offsetParent !== null && !element.closest('.lobby-music')).length,
     };
   });
-  expect(fit).toEqual({ page: true, main: true, corner: true, stage: true, visibleControls: 0 });
+  expect(fit).toEqual({ page: true, main: true, corner: true, stage: true, visibleControlsOutsideMusic: 0 });
 }
 
 test('the join page is one calm screen with a sticky Meedoen button', async ({ browser }) => {

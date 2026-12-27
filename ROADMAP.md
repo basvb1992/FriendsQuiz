@@ -13,6 +13,14 @@ promo rebuild) and were followed by a UX review; wave 4 is not.
 
 ## Available now
 
+- **Lobby music:** an original 16-second Roundmates loop, custom direct HTTPS
+  audio or silence. Quizmasters save a choice in the editor or override it for
+  the current lobby under More options. Only host/TV devices offer playback,
+  started by an explicit click, with separate pause and volume controls.
+  Starting the quiz, changing tracks or hiding/leaving the page stops playback.
+  Participant phones never start music; no streaming service integration,
+  uploads or synchronized multi-device playback.
+
 - A **hosting and joining pack** adds a private host checklist and prepared-quiz
   run sheet, persisted joining lock, optional player ready signals, a local
   no-score practice round and eight optional conversation starters for phones

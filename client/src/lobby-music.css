@@ -1,0 +1,14 @@
+.lobby-music { display: grid; gap: .65rem; margin-top: 1rem; padding: 1rem; border: 2px solid var(--cp-border-strong);
+  border-radius: var(--r-card); background: var(--cp-surface-soft); }
+.lobby-music p { margin: 0; }
+.lobby-music input[type="range"] { width: 100%; min-height: 44px; padding: 0; }
+.lobby-music-settings form { display: grid; gap: .75rem; margin-top: .75rem; }
+.tv-corner:has(.lobby-music) { gap: .7vh; }
+.tv-corner:has(.lobby-music) .tv-hint { margin-top: 0; }
+.tv-corner .lobby-music { font-size: .8rem; padding: .65rem; gap: .4rem; margin-top: 0; text-align: left; }
+.tv-corner .lobby-music .button { font-size: .85rem; }
+.tv-stage[data-phase="Lobby"]:has(.lobby-music) { --qr: 32vh; }
+.tv-stage[data-phase="Lobby"]:has(.lobby-music .error) { --qr: 24vh; }
+@media (min-height: 900px) {
+  .tv-stage[data-phase="Lobby"]:has(.lobby-music) { --qr: 42vh; }
+}

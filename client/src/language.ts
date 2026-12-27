@@ -28,6 +28,8 @@ const errors: Record<string, string> = {
   'Kies een geldig antwoord.': 'Choose a valid answer.',
   'Kies een geldige antwoordweergave.': 'Choose a valid answer display.',
   'Kies een geldige onthulanimatie.': 'Choose a valid reveal animation.',
+  'Kies geldige wachtmuziek.': 'Choose valid lobby music.',
+  'Gebruik een directe openbare HTTPS-audiolink voor de wachtmuziek.': 'Use a direct public HTTPS audio link for lobby music.',
   'De tv-code is onjuist, verlopen of al gebruikt.': 'The TV code is incorrect, expired, or already used.',
   'Het tv-verzoek is ongeldig of verlopen. Maak een nieuwe QR-code op de tv.': 'The TV request is invalid or expired. Generate a fresh QR code on the TV.',
   'Alleen spelers kunnen een team kiezen.': 'Only players can choose a team.',

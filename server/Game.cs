@@ -79,6 +79,7 @@ internal sealed record GameView(
     public HostQuestion[]? HostOutline { get; init; }
     public ConversationPrompt[]? ConversationPrompts { get; init; }
     public ConversationPrompt? Conversation { get; init; }
+    public LobbyMusic? LobbyMusic { get; init; }
 }
 
 internal sealed class Game(string question, int seconds, bool doublePoints, bool unanimityBonus,
@@ -133,6 +134,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public bool JoiningLocked { get; set; }
     public HashSet<Guid> ReadyPlayers { get; set; } = [];
     public string? ConversationId { get; set; }
+    public LobbyMusic? LobbyMusic { get; set; }
 
     [JsonIgnore] public string Title => Quiz?.Title ?? Question;
     [JsonIgnore] public int TotalQuestions => Quiz?.Rounds.Sum(round => round.Questions.Length) ?? 1;
@@ -220,6 +222,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             SpeedBonus = CurrentQuestion.SpeedBonus,
             QuestionSeconds = CurrentQuestion.Seconds,
             SocialMode = Quiz?.SocialMode ?? false,
+            LobbyMusic = phase == Phase.Lobby && viewer.Audience is Audience.Host or Audience.Screen
+                ? LobbyMusic ?? Quiz?.LobbyMusic ?? new("default") : null,
             AnonymousResults = Quiz?.Anonymous != false || CurrentQuestion.AnonymousResults,
             Mascot = Quiz?.Mascot ?? false,
             Reactions = Quiz?.Reactions ?? false,
@@ -377,6 +381,15 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         var phase = CurrentPhase(now);
         switch (action)
         {
+            case "musicDefault" when phase == Phase.Lobby:
+                LobbyMusic = new("default");
+                break;
+            case "musicOff" when phase == Phase.Lobby:
+                LobbyMusic = new("off");
+                break;
+            case "musicCustom" when phase == Phase.Lobby:
+                LobbyMusic = QuizRules.ValidateLobbyMusic(new("custom", name));
+                break;
             case "lockJoining" when phase is not (Phase.GameFinished or Phase.Highlights or Phase.BonusFinale):
                 JoiningLocked = true;
                 break;

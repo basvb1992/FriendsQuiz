@@ -5,7 +5,10 @@ namespace FriendsQuiz;
 internal sealed record Quiz(string Title, string Theme, bool Draft, bool Anonymous, bool HostVotes,
     bool DoubleFinale, QuizRound[] Rounds, string[]? Teams = null, bool Jokers = false,
     string? AnswerStyle = null, string? RevealStyle = null, bool SocialMode = false,
-    BonusFinale? BonusFinale = null, bool Mascot = false, bool Reactions = false, bool ComebackSpotlight = false);
+    BonusFinale? BonusFinale = null, bool Mascot = false, bool Reactions = false, bool ComebackSpotlight = false,
+    LobbyMusic? LobbyMusic = null);
+
+internal sealed record LobbyMusic(string Mode, string? Url = null);
 
 internal sealed record BonusFinale(string Prompt, int PointsCap);
 
@@ -98,7 +101,22 @@ internal static class QuizRules
             AnswerStyle = Style(quiz.AnswerStyle, AnswerStyles, "Kies een geldige antwoordweergave.", inherit: false),
             RevealStyle = Style(quiz.RevealStyle, RevealStyles, "Kies een geldige onthulanimatie.", inherit: false),
             BonusFinale = ValidateBonusFinale(quiz.BonusFinale),
+            LobbyMusic = ValidateLobbyMusic(quiz.LobbyMusic, quiz.Draft),
         };
+    }
+
+    public static LobbyMusic ValidateLobbyMusic(LobbyMusic? music, bool draft = false)
+    {
+        if (music is null) return new("default");
+        if (music.Mode is "default" or "off") return new(music.Mode);
+        if (music.Mode != "custom") throw new GameError(400, "Kies geldige wachtmuziek.");
+        const string error = "Gebruik een directe openbare HTTPS-audiolink voor de wachtmuziek.";
+        var link = Text(music.Url, 512, error, optional: draft);
+        if (link.Length > 0 && (!Uri.TryCreate(link, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps || uri.HostNameType != UriHostNameType.Dns ||
+            !uri.Host.Contains('.') || uri.IsLoopback || uri.UserInfo.Length != 0))
+            throw new GameError(400, error);
+        return new("custom", link);
     }
 
     private static BonusFinale? ValidateBonusFinale(BonusFinale? finale)

@@ -6,6 +6,7 @@ import { english, tr } from './language';
 import { quizTemplates, quizTemplateTopics } from './quizTemplates';
 import { BorrelRules } from './BorrelRules';
 import { BonusFinaleEditor } from './BonusFinale';
+import { LobbyMusicFields } from './LobbyMusic';
 import { AnswerHistory } from './AnswerHistory';
 import { MemoryPhoto } from './MemoryPhoto';
 import { QuestionPresentation, QuizPresentation } from './PresentationEditor';
@@ -56,6 +57,18 @@ function publishIssues(quiz: Quiz, miniGames: MiniGameDefinition[]): Issue[] {
   const issues: Issue[] = [];
   const add = (field: string, nl: string, en: string) => issues.push({ field, text: tr(nl, en) });
   if (!quiz.title.trim()) add('title', 'Geef de quiz een titel.', 'Give the quiz a title.');
+  if (quiz.lobbyMusic?.mode === 'custom') {
+    const link = quiz.lobbyMusic.url?.trim() ?? '';
+    if (!validUrl(link) || !link.startsWith('https://'))
+      add('lobby-music-url', 'Gebruik een directe openbare HTTPS-audiolink voor de wachtmuziek.',
+        'Use a direct public HTTPS audio link for lobby music.');
+    else {
+      const url = new URL(link);
+      if (!url.hostname.includes('.') || url.username || url.password)
+        add('lobby-music-url', 'Gebruik een directe openbare HTTPS-audiolink voor de wachtmuziek.',
+          'Use a direct public HTTPS audio link for lobby music.');
+    }
+  }
   const teams = (quiz.teams ?? []).map(team => team.trim().toLowerCase());
   if (teams.length === 1) add('teams', 'Gebruik minstens twee teams, of laat de teams leeg.', 'Use at least two teams, or leave the teams empty.');
   else if (teams.length > 6) add('teams', 'Gebruik maximaal zes teams.', 'Use at most six teams.');
@@ -760,6 +773,14 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
         <div className="bonus-finale-block" data-field="bonus-finale" tabIndex={-1}>
           <BonusFinaleEditor value={quiz.bonusFinale} onChange={bonusFinale => setQuiz({ ...quiz, bonusFinale })} />
         </div>
+        <fieldset className="editor-block">
+          <legend>{tr('Muziek tijdens het wachten', 'Music while waiting')}</legend>
+          <LobbyMusicFields value={quiz.lobbyMusic ?? { mode: 'default' }}
+            onChange={lobbyMusic => setQuiz({ ...quiz, lobbyMusic })} disabled={busy} invalid={invalid('lobby-music-url')} />
+          <p className="muted">{tr(
+            'Start op één apparaat: de tv of de quizmaster. Niet op de telefoons van deelnemers. De muziek stopt zodra de quiz begint.',
+            'Start on one device: the TV or the quizmaster. Not on players’ phones. Music stops as soon as the quiz starts.')}</p>
+        </fieldset>
         <label>{tr('Teams (optioneel, één naam per regel)', 'Teams (optional, one name per line)')}
           <textarea rows={3} maxLength={160} defaultValue={quiz.teams?.join('\n') ?? ''} data-field="teams" aria-invalid={invalid('teams')}
             onChange={event => setQuiz({ ...quiz, teams: event.target.value.split('\n').map(team => team.trim()).filter(Boolean) })} />

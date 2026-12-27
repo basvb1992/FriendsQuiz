@@ -18,6 +18,7 @@ import { MiniGameRound } from './MiniGameRound';
 import { DuckEasterEgg } from './DuckEasterEgg';
 import { BonusFinalePanel } from './BonusFinale';
 import { ConversationControls, ConversationStage, HostBackstage, PlayerWarmup } from './Facilitation';
+import { LobbyMusicPlayer, LobbyMusicSettings } from './LobbyMusic';
 import { ReactionBar, ReactionDisplay, isReactionPhase } from './Reactions';
 import { ScoreboardPage } from './ScoreboardPage';
 import { Wordmark } from './Mark';
@@ -336,6 +337,8 @@ function Room({ role, code }: { role: Role; code: string }) {
   const roomBar = inRoom ? <>
     <span className="room-code" aria-label={tr('Kamercode', 'Room code')}>{code}</span>{stats}
   </> : undefined;
+  const lobbyMusic = game?.lobbyMusic ?? { mode: 'default' as const };
+  const musicKey = `${code}:${lobbyMusic.mode}:${lobbyMusic.url ?? ''}`;
 
   const phaseView = !game ? null
     : game.conversation && !host ? <ConversationStage game={game} />
@@ -399,6 +402,8 @@ function Room({ role, code }: { role: Role; code: string }) {
           <span>S {sound.enabled ? tr('Geluid aan', 'Sound on') : tr('Geluid uit', 'Sound off')}</span>
           <span>L {lightStage ? tr('donker', 'dark') : tr('licht', 'light')}</span>
         </p>
+        {!error && game?.phase === 'Lobby' && lobbyMusic.mode !== 'off' &&
+          <LobbyMusicPlayer key={musicKey} music={lobbyMusic} compact />}
       </aside>
     </div>
   </Shell>;
@@ -407,6 +412,8 @@ function Room({ role, code }: { role: Role; code: string }) {
     {statusBlocks}
     {game && <>
       {phaseView}
+      {host && !error && game.phase === 'Lobby' && lobbyMusic.mode !== 'off' &&
+        <LobbyMusicPlayer key={musicKey} music={lobbyMusic} />}
       {game.phase === 'Lobby' && game.myPlayerId && <PlayerWarmup game={game} busy={busy || Boolean(error)}
         onReady={ready => void act(() => setPlayerReady(code, token, ready))} />}
       <ReactionDisplay event={reaction} enabled={Boolean(game.reactions && isReactionPhase(game.phase))} />
@@ -450,6 +457,8 @@ function Room({ role, code }: { role: Role; code: string }) {
         {sheetError}
         {host ? <div className="sheet-list">
           <HostBackstage game={game} />
+          {game.phase === 'Lobby' && <LobbyMusicSettings key={musicKey} music={lobbyMusic} busy={busy || Boolean(error)}
+            onControl={(action, name) => void act(() => controlRoom(code, token, action, undefined, name))} />}
           {!gameEnded && game.phase !== 'BonusFinale' && <button className="button" type="button" disabled={busy}
             aria-pressed={game.joiningLocked} onClick={() => void act(() => controlRoom(code, token, game.joiningLocked ? 'unlockJoining' : 'lockJoining'))}>
             {game.joiningLocked ? tr('Nieuwe deelnemers toelaten', 'Allow new participants') : tr('Nieuwe deelnemers blokkeren', 'Block new participants')}

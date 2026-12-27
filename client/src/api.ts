@@ -5,7 +5,7 @@ export type Phase = 'Lobby' | 'QuestionActive' | 'Paused' | 'VotingClosed' | 'Re
 export type Control = 'start' | 'pause' | 'resume' | 'close' | 'reveal' | 'open' | 'next' |
   'leaderboard' | 'finish' | 'highlights' | 'nextHighlight' | 'podium' | 'joinHost' | 'exclude' | 'remove' | 'rename' |
   'review' | 'removeSuggestion' | 'addSuggestion' | 'editSuggestion' | 'bonusFinale' |
-  'lockJoining' | 'unlockJoining' | 'conversation' | 'clearConversation';
+  'lockJoining' | 'unlockJoining' | 'conversation' | 'clearConversation' | 'musicDefault' | 'musicOff' | 'musicCustom';
 export type Role = 'host' | 'player' | 'screen';
 
 export type Player = { id: string; name: string; avatar: string; team?: string | null };
@@ -19,6 +19,7 @@ export type BonusFinaleConfig = { prompt: string; pointsCap: number };
 export type BonusAward = { playerId: string; name: string; points: number | null };
 export type BonusFinaleView = BonusFinaleConfig & { awards: BonusAward[] | null };
 export type ConversationPrompt = { id: string; dutch: string; english: string; kind?: 'conversation' | 'social' };
+export type LobbyMusic = { mode: 'default' | 'custom' | 'off'; url?: string | null };
 export type HostQuestion = { number: number; roundNumber: number; round: string; text: string;
   mode: QuestionMode; seconds: number; miniGame: string | null; mediaKind: string | null };
 export type QuestionMode = 'majority' | 'poll' | 'trivia' | 'open' | 'ranking' | 'minigame';
@@ -125,6 +126,7 @@ export type Game = {
   hostOutline: HostQuestion[] | null;
   conversationPrompts: ConversationPrompt[] | null;
   conversation: ConversationPrompt | null;
+  lobbyMusic?: LobbyMusic | null;
 };
 
 export type ConcreteAnswerStyle = 'classic' | 'gameshow' | 'bubbles' | 'wanted' | 'arcade';
@@ -140,7 +142,8 @@ export type QuizRound = { name: string; description: string; multiplier: number;
 export type Quiz = { title: string; theme: Theme; draft: boolean; anonymous: boolean; hostVotes: boolean;
   doubleFinale: boolean; rounds: QuizRound[]; teams?: string[]; jokers?: boolean;
   answerStyle?: AnswerStyle; revealStyle?: RevealStyle; socialMode?: boolean;
-  mascot?: boolean; reactions?: boolean; comebackSpotlight?: boolean; bonusFinale?: BonusFinaleConfig | null };
+  mascot?: boolean; reactions?: boolean; comebackSpotlight?: boolean; bonusFinale?: BonusFinaleConfig | null;
+  lobbyMusic?: LobbyMusic | null };
 export type SavedQuiz = { id: string; quiz: Quiz; updatedUtc: string; version: string; sharedWithMe: boolean };
 export type QuizCollaborator = { name: string; sharedUtc: string };
 export type FeedbackItem = { id: string; owner: string; category: 'idea' | 'bug' | 'other'; title: string; details: string;

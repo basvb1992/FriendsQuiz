@@ -1,4 +1,6 @@
 import { expect, test, type APIRequestContext, type BrowserContext } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { Game, Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
@@ -17,11 +19,11 @@ const quiz: Quiz = {
   ],
 };
 
-async function setup(request: APIRequestContext) {
+async function setup(request: APIRequestContext, content: Quiz = quiz) {
   expect((await request.post('/api/host/login', {
     headers: csrf, data: { key: process.env.FRIENDSQUIZ_E2E_HOST_KEY },
   })).status()).toBe(204);
-  const saved: SavedQuiz = await (await request.post('/api/host/quizzes', { headers: csrf, data: quiz })).json();
+  const saved: SavedQuiz = await (await request.post('/api/host/quizzes', { headers: csrf, data: content })).json();
   const room: RoomAccess = await (await request.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf })).json();
   const url = `/api/rooms/${room.code}`;
   const join = async (name: string) => {
@@ -32,11 +34,191 @@ async function setup(request: APIRequestContext) {
   const read = async (token: string): Promise<Game> => (await request.get(url, { headers: headers(token) })).json();
   const control = (action: string, token = room.hostToken, name?: string) =>
     request.post(`${url}/control`, { headers: headers(token), data: { action, name } });
-  return { room, url, join, read, control, cleanup: async () => {
+  return { room, saved, url, join, read, control, cleanup: async () => {
     await request.delete(`/api/host/sessions/${room.code}`, { headers: csrf });
     await request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf });
   } };
 }
+
+test('lobby music is validated, persisted and controlled only by the host before starting', async ({ request }) => {
+  const first = await setup(request);
+  const second = await setup(request, { ...quiz, lobbyMusic: { mode: 'off' } });
+  try {
+    expect(first.saved.quiz.lobbyMusic).toEqual({ mode: 'default', url: null });
+    expect((await second.read(second.room.screenToken)).lobbyMusic?.mode).toBe('off');
+    const player = await first.join('Anna');
+    await first.join('Bo');
+    for (const music of [{ mode: 'unknown' }, { mode: 'custom' }, { mode: 'custom', url: 'http://audio.example.com/a.mp3' },
+      { mode: 'custom', url: 'https://127.0.0.1/a.mp3' }, { mode: 'custom', url: 'https://localhost/a.mp3' },
+      { mode: 'custom', url: 'https://user:password@audio.example.com/a.mp3' }, { mode: 'custom', url: 'javascript:alert(1)' }]) {
+      expect((await request.post('/api/host/quizzes', { headers: csrf, data: { ...quiz, lobbyMusic: music } })).status()).toBe(400);
+    }
+    expect((await first.control('musicOff', player)).status()).toBe(403);
+    expect((await first.control('musicOff', first.room.screenToken)).status()).toBe(403);
+    expect((await first.control('musicCustom', first.room.hostToken, 'http://audio.example.com/a.mp3')).status()).toBe(400);
+    expect((await first.control('musicCustom', first.room.hostToken, ' https://audio.example.com/a.mp3 ')).status()).toBe(204);
+    expect((await first.read(first.room.screenToken)).lobbyMusic).toEqual({ mode: 'custom', url: 'https://audio.example.com/a.mp3' });
+    expect((await first.read(player)).lobbyMusic).toBeNull();
+    expect((await second.read(second.room.hostToken)).lobbyMusic?.mode).toBe('off');
+    const copy: SavedQuiz = await (await request.post('/api/host/quizzes', {
+      headers: csrf, data: { ...quiz, lobbyMusic: { mode: 'custom', url: ' https://audio.example.com/a.mp3 ' } },
+    })).json();
+    try {
+      expect(copy.quiz.lobbyMusic).toEqual({ mode: 'custom', url: 'https://audio.example.com/a.mp3' });
+      const saved: SavedQuiz[] = await (await request.get('/api/host/quizzes')).json();
+      expect(saved.find(item => item.id === copy.id)?.quiz.lobbyMusic).toEqual(copy.quiz.lobbyMusic);
+    } finally {
+      await request.delete(`/api/host/quizzes/${copy.id}`, { headers: csrf });
+    }
+    expect((await first.control('musicDefault')).status()).toBe(204);
+    expect((await first.read(first.room.screenToken)).lobbyMusic).toEqual({ mode: 'default', url: null });
+    expect((await first.control('start')).status()).toBe(204);
+    expect((await first.read(first.room.hostToken)).lobbyMusic).toBeNull();
+    for (const action of ['musicOff', 'musicDefault', 'musicCustom'])
+      expect((await first.control(action, first.room.hostToken, 'https://audio.example.com/a.mp3')).status()).toBe(409);
+    expect((await first.read(player)).voteCount).toBe(0);
+  } finally {
+    await first.cleanup(); await second.cleanup();
+  }
+});
+
+for (const lang of ['nl', 'en'] as const) {
+  test(`lobby music plays, loops and stops on host and TV without player autoplay in ${lang}`, async ({ page, context, browser, baseURL }) => {
+    const t = (nl: string, en: string) => lang === 'nl' ? nl : en;
+    const game = await setup(page.request);
+    const tvContext = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
+    const playerContext = await browser.newContext({ baseURL, viewport: { width: 320, height: 568 } });
+    const wav = readFileSync(path.join('client', 'public', 'music', 'at-the-table.wav'));
+    let customRequests = 0;
+    try {
+      await context.addInitScript(language => localStorage.setItem('friendsquiz:language', language), lang);
+      await context.addInitScript(({ code, token }) => localStorage.setItem(`friendsquiz:host:${code}`, token),
+        { code: game.room.code, token: game.room.hostToken });
+      await tvContext.addInitScript(language => localStorage.setItem('friendsquiz:language', language), lang);
+      await page.setViewportSize({ width: 390, height: 844 });
+      const [token] = await Promise.all([game.join('Anna'), game.join('Bo')]);
+      const screen = await tvContext.newPage();
+      const phone = await playerContext.newPage();
+      await phone.goto('/?join=1');
+      await phone.evaluate(({ code, token }) => localStorage.setItem(`friendsquiz:player:${code}`, token), { code: game.room.code, token });
+      await phone.goto(`/?room=${game.room.code}`);
+      await page.goto(`/?host=${game.room.code}`);
+      await screen.goto(`/?screen=${game.room.code}#${game.room.screenToken}`);
+      await expect(phone.locator('.lobby-music')).toHaveCount(0);
+      await expect(page.locator('.lobby-music')).toBeVisible();
+      await expect(screen.locator('.lobby-music')).toBeVisible();
+      for (const view of [page, screen])
+        expect(await view.locator('.lobby-music audio').getAttribute('src')).toBeNull();
+      const audio = page.locator('.lobby-music audio');
+      await page.getByRole('button', { name: t('Speel wachtmuziek', 'Play lobby music'), exact: true }).click();
+      await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBeGreaterThan(.25);
+      expect(await audio.evaluate((element: HTMLAudioElement) => ({ paused: element.paused, volume: element.volume, loop: element.loop, duration: element.duration })))
+        .toEqual({ paused: false, volume: .25, loop: true, duration: 16 });
+      const power = Array.from({ length: Math.floor((wav.length - 44) / 256) }, (_, index) => (wav.readInt16LE(44 + index * 256) / 32768) ** 2);
+      expect(Math.sqrt(power.reduce((sum, value) => sum + value, 0) / power.length)).toBeGreaterThan(.01);
+      await audio.evaluate((element: HTMLAudioElement) => { element.currentTime = 15.8; });
+      await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBeLessThan(2);
+      await page.getByLabel(t('Muziekvolume', 'Music volume'), { exact: false }).press('End');
+      expect(await audio.evaluate((element: HTMLAudioElement) => element.volume)).toBe(1);
+      await page.getByRole('button', { name: t('Pauzeer wachtmuziek', 'Pause lobby music'), exact: true }).click();
+      const pausedAt = await audio.evaluate((element: HTMLAudioElement) => element.currentTime);
+      await page.getByRole('button', { name: t('Speel wachtmuziek', 'Play lobby music'), exact: true }).click();
+      await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBeGreaterThan(pausedAt + .1);
+      expect(await screen.locator('.lobby-music audio').getAttribute('src')).toBeNull();
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await expect(page.getByRole('button', { name: t('Speel wachtmuziek', 'Play lobby music'), exact: true })).toBeVisible();
+      await page.evaluate(() => Object.defineProperty(document, 'hidden', { configurable: true, value: false }));
+      const custom = 'https://audio.example.test/lobby.wav';
+      await context.route(custom, route => { customRequests++; return route.fulfill({ contentType: 'audio/wav', body: wav }); });
+      await page.getByRole('button', { name: t('Meer opties', 'More options'), exact: true }).click();
+      await page.getByText(t('Wachtmuziek instellen', 'Configure lobby music'), { exact: true }).click();
+      await page.getByRole('combobox', { name: t('Wachtmuziek', 'Lobby music'), exact: true }).selectOption('custom', { timeout: 5_000 });
+      await page.getByLabel(t('Audiolink voor de lobby', 'Lobby audio link'), { exact: true }).fill(custom);
+      await page.getByRole('button', { name: t('Wachtmuziek toepassen', 'Apply lobby music'), exact: true }).click();
+      await page.getByRole('button', { name: t('Sluiten', 'Close'), exact: true }).click();
+      await expect(page.locator('.lobby-music')).toContainText(t('Eigen lobbymuziek', 'Custom lobby music'));
+      await expect(screen.locator('.lobby-music')).toContainText(t('Eigen lobbymuziek', 'Custom lobby music'));
+      expect(customRequests).toBe(0);
+      await page.getByRole('button', { name: t('Speel wachtmuziek', 'Play lobby music'), exact: true }).click();
+      await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBeGreaterThan(.25);
+      expect(customRequests).toBeGreaterThan(0);
+      await page.reload();
+      await expect(page.locator('.lobby-music')).toContainText(t('Eigen lobbymuziek', 'Custom lobby music'));
+      expect(await audio.getAttribute('src')).toBeNull();
+      expect((await game.control('musicOff')).status()).toBe(204);
+      await expect(page.locator('.lobby-music')).toHaveCount(0);
+      await expect(screen.locator('.lobby-music')).toHaveCount(0);
+      expect((await game.control('musicDefault')).status()).toBe(204);
+      await screen.getByRole('button', { name: t('Speel wachtmuziek', 'Play lobby music'), exact: true }).click();
+      await expect.poll(() => screen.locator('.lobby-music audio').evaluate((element: HTMLAudioElement) => element.currentTime)).toBeGreaterThan(.25);
+      expect(await screen.locator('.tv-main').evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+      const layout = await screen.locator('.tv-corner').evaluate(element => ({
+        bottom: element.getBoundingClientRect().bottom, height: innerHeight,
+        children: [...element.children].map(child => ({
+          className: child.className, height: child.getBoundingClientRect().height,
+        })),
+      }));
+      expect(layout.bottom, JSON.stringify(layout)).toBeLessThanOrEqual(layout.height);
+      await screen.setViewportSize({ width: 1920, height: 1080 });
+      expect((await screen.locator('.tv-qr svg').boundingBox())!.height).toBeGreaterThanOrEqual(432);
+      expect(await screen.locator('.tv-corner').evaluate(element => element.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
+      const playingAudio = await screen.locator('.lobby-music audio').elementHandle();
+      if (!playingAudio) throw new Error('The playing TV audio element is missing.');
+      expect((await game.control('start')).status()).toBe(204);
+      await expect(screen.locator('.lobby-music')).toHaveCount(0);
+      expect(await playingAudio.evaluate((element: HTMLAudioElement) => ({ paused: element.paused, src: element.getAttribute('src') })))
+        .toEqual({ paused: true, src: null });
+      await playingAudio.dispose();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    } finally {
+      await tvContext.close(); await playerContext.close(); await game.cleanup();
+    }
+  });
+}
+
+test('the quiz editor saves custom lobby music and a failed track can be replaced without blocking play', async ({ page, browser, baseURL }) => {
+  const game = await setup(page.request, { ...quiz, lobbyMusic: { mode: 'custom', url: 'https://audio.example.test/missing.mp3' } });
+  try {
+    await page.goto('/?host=dashboard');
+    await page.getByRole('button', { name: 'Nieuwe quiz', exact: true }).click();
+    await expect(page.getByRole('combobox', { name: 'Wachtmuziek', exact: true })).toHaveValue('default');
+    await page.getByLabel('Quiztitel', { exact: true }).fill('Music editor rehearsal');
+    await page.getByRole('combobox', { name: 'Wachtmuziek', exact: true }).selectOption('custom', { timeout: 5_000 });
+    await page.getByLabel('Audiolink voor de lobby', { exact: true }).fill('https://audio.example.test/song.mp3');
+    await page.getByRole('button', { name: 'Concept opslaan', exact: true }).click();
+    await expect(page.getByText('Concept opgeslagen.', { exact: true })).toBeVisible();
+    const library: SavedQuiz[] = await (await page.request.get('/api/host/quizzes')).json();
+    const saved = library.find(item => item.quiz.title === 'Music editor rehearsal')!;
+    expect(saved.quiz.lobbyMusic).toEqual({ mode: 'custom', url: 'https://audio.example.test/song.mp3' });
+    await page.request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf });
+    const screenContext = await browser.newContext({ baseURL });
+    try {
+      const screen = await screenContext.newPage();
+      let failedRequests = 0;
+      await screenContext.route('https://audio.example.test/missing.mp3', route => { failedRequests++; return route.abort(); });
+      await screen.goto(`/?screen=${game.room.code}#${game.room.screenToken}`);
+      expect(failedRequests).toBe(0);
+      await screen.getByRole('button', { name: 'Speel wachtmuziek', exact: true }).click();
+      await expect(screen.getByRole('alert')).toContainText('De wachtmuziek kon niet starten.');
+      expect(failedRequests).toBeGreaterThan(0);
+      expect(await screen.locator('.tv-corner').evaluate(element => element.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
+      await screen.setViewportSize({ width: 1920, height: 1080 });
+      await expect(screen.getByRole('alert')).toBeVisible();
+      expect(await screen.locator('.tv-corner').evaluate(element => element.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
+      expect((await game.control('musicDefault')).status()).toBe(204);
+      await expect(screen.getByRole('alert')).toHaveCount(0);
+      await screen.getByRole('button', { name: 'Speel wachtmuziek', exact: true }).click();
+      await expect.poll(() => screen.locator('.lobby-music audio').evaluate((element: HTMLAudioElement) => element.currentTime)).toBeGreaterThan(.25);
+    } finally {
+      await screenContext.close();
+    }
+  } finally {
+    await game.cleanup();
+  }
+});
 
 test('ready signals, locked joining and conversation starters are scoped and score-free', async ({ request, playwright, baseURL }) => {
   const game = await setup(request);

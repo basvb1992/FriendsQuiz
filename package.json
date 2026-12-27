@@ -12,7 +12,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "playwright test",
     "promo:videos": "node scripts/record-promo-videos.mjs",
-    "brand:assets": "node scripts/render-brand-assets.mjs"
+    "brand:assets": "node scripts/render-brand-assets.mjs",
+    "music:assets": "node scripts/render-lobby-music.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",

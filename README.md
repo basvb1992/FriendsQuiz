@@ -104,6 +104,34 @@ The **Borrelspel (18+)** checkbox is independent of **Thema → Lounge**. It add
 
 For experience prompts, predict the group's answer rather than disclose a personal fact. Players may let questions expire without losing existing points; the quizmaster can pause, close a question or stop the evening. Agree on boundaries and do not pressure anyone. See the [research and organizer guide](docs/borrelquiz.md). Run `npx playwright test tests/borrel.spec.ts` for the twelve-question, ten-player rehearsal.
 
+## Lobby music
+
+Every lobby offers the original **Aan tafel / At the table** Roundmates melody,
+a quiet 16-second instrumental loop. No third-party recording or streaming
+subscription is needed. In the quiz editor under **Muziek tijdens het wachten**,
+the quizmaster chooses the default, a custom direct public HTTPS audio link,
+or no music. Saving, duplication and template exports preserve that choice.
+Under **Meer opties > Wachtmuziek instellen**, the host can override it for the
+current room while the lobby is open; this does not edit the saved quiz.
+
+Select **Speel wachtmuziek** on either the TV or the quizmaster's device, not
+both. Participant phones never start music. Browsers require a deliberate click:
+neither selecting a track nor a remote host action starts sound on the TV.
+Playback has its own pause and volume controls and is separate from quiz sound
+effects. It stops at quiz start, after a track change, on reload, on leaving the
+page, or when the page becomes hidden. Returning requires another click.
+
+Custom tracks are fetched directly by the selected browser only after clicking
+play, not by the server. Use audio you have permission to play and a format your
+device supports (MP3 or PCM WAV are common choices). Spotify/YouTube page links
+are not audio files. Playback failures are shown explicitly; replace the link,
+choose the default or continue in silence. No uploads or synchronized playback
+across devices are implemented.
+
+Regenerate the original audio with `npm run music:assets`; the source composition
+and synthesizer are in `scripts/render-lobby-music.mjs`. Focused browser tests:
+`npm test -- tests/hosting.spec.ts -g "lobby music|failed track"`.
+
 ## Mini-game library
 
 In each editor round, open **Minigame toevoegen**, choose a game and insert it before the first question, after any question, or at the end. Use the existing up/down buttons or drag handle to reorder it. A slot's **Vraagtype → Minigame** also converts an existing question. Mini-games survive saving, duplication and version-1 JSON template exports/imports; the 60-slot quiz limit includes them. Authorizing a quizmaster does not require giving them administrator-only account or appearance privileges.
