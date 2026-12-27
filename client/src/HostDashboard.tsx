@@ -94,7 +94,7 @@ function publishIssues(quiz: Quiz, miniGames: MiniGameDefinition[]): Issue[] {
   return issues;
 }
 
-function focusField(form: HTMLFormElement | null, field: string) {
+function focusField(form: HTMLElement | null, field: string) {
   const target = form?.querySelector<HTMLElement>(`[data-field="${field}"]`);
   if (!target) return;
   for (let parent = target.closest('details'); parent; parent = parent.parentElement?.closest('details') ?? null) parent.open = true;
@@ -630,7 +630,7 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
   conflict?: { reload: () => void; copy: () => void };
 }) {
   const { quiz } = editing;
-  const form = useRef<HTMLFormElement>(null);
+  const form = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState(false);
   const [moving, setMoving] = useState<Move | null>(null);
   const [attempted, setAttempted] = useState(false);
@@ -638,14 +638,19 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
   const photos = quiz.rounds.reduce((sum, round) => sum + round.questions.filter(question => question.media?.kind === 'memory').length, 0);
   const issues = publishIssues(quiz, miniGames);
   const invalid = (field: string) => attempted && issues.some(issue => issue.field === field) ? true : undefined;
-  function submit(event: FormEvent) {
-    event.preventDefault();
+  function publish() {
     if (issues.length > 0) {
       setAttempted(true);
       focusField(form.current, issues[0].field);
       return;
     }
     save(false);
+  }
+  function saveDraft() {
+    if (!quiz.draft && !window.confirm(tr(
+      'Terugzetten naar concept? De quiz kan niet meer worden gestart totdat je deze opnieuw publiceert. Lopende avonden blijven werken.',
+      'Return to draft? The quiz cannot be started until you publish it again. Ongoing quiz nights keep working.'))) return;
+    save(true);
   }
   function changeRound(index: number, round: QuizRound) {
     setQuiz({ ...quiz, rounds: quiz.rounds.map((existing, i) => i === index ? round : existing) });
@@ -679,7 +684,7 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
       <h2 id="editor-title" tabIndex={-1}>{editing.id ? tr('Quiz bewerken', 'Edit quiz') : tr('Nieuwe quiz', 'New quiz')}</h2>
       <p className="muted editor-count">{roundsLabel(quiz.rounds.length)} · {questionsLabel(total)}</p>
     </div>
-    <form className="editor-form" ref={form} noValidate onSubmit={submit}>
+    <div className="editor-form" ref={form}>
       <div className="editor-body">
         <div className="editor-basics">
           <label className="title-field">{tr('Quiztitel', 'Quiz title')}<input value={quiz.title} maxLength={70} data-field="title" aria-invalid={invalid('title')}
@@ -946,10 +951,13 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
           <span>{issues.length === 0 ? tr('Klaar om te publiceren.', 'Ready to publish.')
             : <><span className="sr-only">{tr('Nog te doen', 'Still to do')}: </span>{issues[0].text}{issues.length > 1 ? ` (+${issues.length - 1})` : ''}</>}</span>
         </p>
-        <button type="button" className="button pb-save" disabled={busy || !!conflict} onClick={() => save(true)}>{tr('Concept opslaan', 'Save draft')}</button>
-        <button className="button primary pb-publish" disabled={busy || !!conflict} aria-describedby="publish-reason">{tr('Publiceren', 'Publish')}</button>
+        <button type="button" className="button pb-save" disabled={busy || !!conflict} onClick={saveDraft}>
+          {quiz.draft ? tr('Concept opslaan', 'Save draft') : tr('Terugzetten naar concept', 'Return to draft')}
+        </button>
+        <button type="button" className="button primary pb-publish" disabled={busy || !!conflict} aria-describedby="publish-reason"
+          onClick={publish}>{tr('Publiceren', 'Publish')}</button>
       </div>
-    </form>
+    </div>
   </section>;
 }
 

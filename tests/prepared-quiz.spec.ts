@@ -14,11 +14,12 @@ test.beforeAll(async ({ playwright, baseURL }) => {
   } finally { await editor.dispose(); }
 });
 
-test('ten independent players verify scores, private history, full recap and profile photos', async ({ page, browser, baseURL }) => {
+test('ten independent windows verify scores, reconnect, TV, private history, full recap and profile photos', async ({ page, browser, baseURL }) => {
   test.setTimeout(120_000);
   await page.context().addCookies(editorSession.cookies);
   const contexts = await Promise.all(Array.from({ length: 10 }, () =>
     browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })));
+  const tvContext = await browser.newContext({ baseURL, viewport: { width: 1920, height: 1080 } });
   let room: RoomAccess | undefined;
   let saved: SavedQuiz | undefined;
   try {
@@ -40,6 +41,14 @@ test('ten independent players verify scores, private history, full recap and pro
     room = await (await page.request.post(`/api/host/quizzes/${saved!.id}/play`, { headers: csrf })).json();
     const code = room!.code, url = `/api/rooms/${code}`;
     const players = await Promise.all(contexts.map(context => context.newPage()));
+    const tv = await tvContext.newPage();
+    const windowIds = await Promise.all([...players, page, tv].map(async window => {
+      const session = await window.context().newCDPSession(window);
+      try { return (await session.send('Browser.getWindowForTarget')).windowId; }
+      finally { await session.detach(); }
+    }));
+    expect(new Set(windowIds).size).toBe(12);
+    await tv.goto(`/?screen=${code}#${room!.screenToken}`);
     await players[0].goto(`/?room=${code}`);
     const png = await players[0].evaluate(() => {
       const canvas = document.createElement('canvas');
@@ -70,6 +79,7 @@ test('ten independent players verify scores, private history, full recap and pro
       { timeout: 15_000 }).toBe('lobby');
     }));
     expect(joined.filter(result => result.status === 'rejected').map(result => String(result.reason))).toEqual([]);
+    await expect(tv.getByText('10 spelers in de lobby')).toBeVisible();
     const tokens = await Promise.all(players.map(player =>
       player.evaluate(code => localStorage.getItem(`friendsquiz:player:${code}`)!, code)));
     const read = async (token: string): Promise<Game> =>
@@ -122,10 +132,22 @@ test('ten independent players verify scores, private history, full recap and pro
         }
       }));
       await expect.poll(async () => (await read(room!.hostToken)).voteCount).toBe(10);
+      if (index === 0) {
+        await expect(tv.getByText('10 van 10 stemmen binnen')).toBeVisible();
+        await contexts[9].setOffline(true);
+      }
       expect((await read(room!.hostToken)).answerHistory).toHaveLength(index);
       expect((await read(tokens[0])).answerHistory).toBeNull();
       await command('close');
       await command('reveal');
+      if (index === 0) {
+        await expect(tv.getByLabel('Stemverdeling')).toBeVisible();
+        expect((await read(room!.screenToken)).result!.individualVotes).toBeNull();
+        await contexts[9].setOffline(false);
+        await players[9].reload();
+        await expect(players[9].getByLabel('Stemverdeling')).toBeVisible();
+        expect(await players[9].evaluate(code => localStorage.getItem(`friendsquiz:player:${code}`), code)).toBe(tokens[9]);
+      }
       const snapshots = await Promise.all(tokens.map(read));
       snapshots.forEach((game, i) => {
         expect(game.myPoints, `question ${index + 1}, player ${i}`).toBe(expected[index][i]);
@@ -142,6 +164,7 @@ test('ten independent players verify scores, private history, full recap and pro
     await page.getByText('1. Kies A of B', { exact: true }).click();
     await expect(page.getByText('1. Kies A of B', { exact: true }).locator('..').getByLabel('Stemverdeling')).toContainText('A');
     await command('finish');
+    await expect(tv.getByRole('heading', { name: 'Jullie podium', exact: true })).toBeVisible();
     expect(totals).toEqual([14, 3, 7, 9, 7, 3, 12, 2, 6, 8]);
     const final = await read(tokens[0]);
     expect(final.evening!.points).toBe(71);
@@ -157,7 +180,7 @@ test('ten independent players verify scores, private history, full recap and pro
     expect(detail.questions[0].distribution.map((answer: { votes: number }) => answer.votes)).toEqual([6, 4]);
     expect(detail.questions.every((question: { individualVotes: unknown }) => question.individualVotes === null)).toBe(true);
   } finally {
-    await Promise.all(contexts.map(context => context.close()));
+    await Promise.all([...contexts, tvContext].map(context => context.close()));
     if (room) expect((await page.request.delete(`/api/host/sessions/${room.code}`, { headers: csrf })).status()).toBe(204);
     if (saved) expect((await page.request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf })).status()).toBe(204);
   }
@@ -230,10 +253,22 @@ test('a quizmaster can save a draft, prepare and reorder questions, and publish'
   await page.getByLabel('Vraagtype').nth(1).selectOption('trivia');
   await page.getByLabel('Trivia-antwoorden (één per regel)').fill('Ja\nNee');
   await page.getByLabel('Juiste antwoord').selectOption({ label: 'Ja' });
+  await page.getByLabel('Quiztitel').press('Enter');
+  await expect(page.getByLabel('Quiztitel')).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Spelen', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Voorbeeld', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Quizvoorbeeld' }).getByRole('listitem').first()).toContainText('Wie komt altijd te laat?');
   await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
   await expect(page.getByText('Quiz gepubliceerd.')).toBeVisible();
+  const unpublish = page.getByRole('button', { name: 'Terugzetten naar concept' });
+  page.once('dialog', dialog => dialog.dismiss());
+  await unpublish.click();
+  await expect(page.getByRole('button', { name: 'Spelen', exact: true })).toBeEnabled();
+  page.once('dialog', dialog => dialog.accept());
+  await unpublish.click();
+  await expect(page.getByRole('button', { name: 'Spelen', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Spelen', exact: true })).toBeEnabled();
   await page.reload();
   await expect(page.getByText('1 ronde · 2 vragen · Gepubliceerd')).toBeVisible();
   await page.getByRole('button', { name: 'Spelen', exact: true }).click();

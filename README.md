@@ -14,7 +14,7 @@ The root `/` is the mobile-first promotional onepager; `/ontdek/` serves the sam
 
 ### Demo videos
 
-The page embeds six recordings (`client/public/promo/*.webm`, each under a minute, no sound, with a `.jpg` poster so nothing downloads until a visitor presses play): joining and voting and the mini-games on a phone, and the TV reveal and highlights, the answer styles and reveals, the quiz editor and the administrator console on a computer. They are made by a script that drives the real app against a local emulator with fictional participants, so they show real behaviour and no production data. Regenerate them after changing the UI:
+The page embeds six silent recordings under a minute: joining and voting and the mini-games on a phone, and the TV reveal and highlights, the answer styles and reveals, the quiz editor and the administrator console on a computer. Each has a JPG poster and starts only on request. **Speel video af** uses the inline player, with H.264 MP4 first and WebM as an alternative; **Open MP4 apart** opens the file in its own tab. All files live in `client/public/promo/`. The recorder drives the real app against a local emulator with fictional participants, never production data. Install FFmpeg with `libx264` on your PATH (or set `FFMPEG_PATH` to its executable) to regenerate both formats:
 
 ```powershell
 npm run promo:videos                          # record all six videos and posters
@@ -24,6 +24,8 @@ $env:PROMO_SHOTS = 'C:\temp\shots'            # optional: also save a screenshot
 ```
 
 Scenarios are `join-and-vote`, `minigames`, `reveal-and-recap`, `reveal-styles`, `editor` and `admin`; `PROMO_OUT` changes the output folder. The recorder uses its own ports (10202, 15273, 15275), so do not run it at the same time as `npm test`. Check each video after re-recording: the end-to-end tests assert that each one plays and lasts between 5 and 60 seconds.
+
+To rerun the ten-player browser rehearsal in isolation, run `npx playwright test tests/prepared-quiz.spec.ts -g "ten independent windows"`. It exercises five questions in 12 isolated Chromium windows (ten players, host and TV), including a player returning after going offline. It checks points per question, final scores, vote privacy, the answer recap and a profile photo. It does not replace a real-device rehearsal.
 
 ## Project documents
 

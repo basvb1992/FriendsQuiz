@@ -703,9 +703,9 @@ real devices.
 - "Straks" shows only the round name, because the game view has no next-question preview.
 - The answer review and the history have no "your pick vs the group" and no avatars: the
   recap does not carry a per-player vote.
-- The editor: Enter in any text field triggers **Publiceren**, and **Concept opslaan** on a
-  published quiz turns it into a draft that cannot be played until it is published again.
-  The answer-style and reveal-style pickers are still native selects.
+- The answer-style and reveal-style pickers are still native selects. The later editor
+  safety pass made publishing an explicit button action and added confirmation before
+  returning a published quiz to draft.
 - The TV setup form (`?tv=1`) is sized for a desktop, not for reading from a sofa.
 - Some summaries (`.mini-help`, `.eve-more`, the scoring "?") show no disclosure triangle.
 - Klassiek is only partly re-expressed; the share card is not built.
