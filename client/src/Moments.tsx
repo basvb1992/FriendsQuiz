@@ -14,8 +14,8 @@ function RankMove({ entry }: { entry: Standing }) {
   return <span className="rank-move" data-direction={up ? 'up' : 'down'}>
     <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M6 2 11 9H1Z" /></svg>
     <span aria-hidden="true">{places}</span>
-    <span className="sr-only">{up ? tr(`${places} ${places === 1 ? 'plaats' : 'plaatsen'} omhoog`, `up ${places}`)
-      : tr(`${places} ${places === 1 ? 'plaats' : 'plaatsen'} omlaag`, `down ${places}`)}</span>
+    <span className="sr-only">{up ? tr(`${places} ${places === 1 ? 'plaats' : 'plaatsen'} omhoog`, `up ${places}`, `sube ${places}`)
+      : tr(`${places} ${places === 1 ? 'plaats' : 'plaatsen'} omlaag`, `down ${places}`, `baja ${places}`)}</span>
   </span>;
 }
 
@@ -34,8 +34,8 @@ export function Scoreboard({ rows, all = rows, you, crowns = true }: { rows: Sta
     return <li key={entry.playerId} data-rank={entry.rank} data-leader={leader || undefined} data-you={me || undefined}>
       <span className="rank">{entry.rank}</span>
       <span className="who">
-        <span className="who-name">{entry.name}{crowns && wearsCrown(entry, all) && <Crown />}{me && <em className="you-tag">{tr('Jij', 'You')}</em>}</span>
-        {tied && <small className="tie-note">{tr(`gedeeld ${entry.rank}e`, `tied for ${entry.rank}`)}</small>}
+        <span className="who-name">{entry.name}{crowns && wearsCrown(entry, all) && <Crown />}{me && <em className="you-tag">{tr('Jij', 'You', "Tú")}</em>}</span>
+        {tied && <small className="tie-note">{tr(`gedeeld ${entry.rank}e`, `tied for ${entry.rank}`, `empate en el puesto ${entry.rank}`)}</small>}
       </span>
       <span className="points"><RankMove entry={entry} /><strong>{entry.score} pt</strong></span>
     </li>;
@@ -75,11 +75,11 @@ export function LonePickCallout({ game, result, tv }: { game: Game; result: Resu
   const mine = lone.mine;
   const lead = lone.player !== null
     ? mine && !tv
-      ? tr(`Eigenwijs! Jij koos als enige ${lone.answer}.`, `Bold! You alone chose ${lone.answer}.`)
-      : tr(`Eigenwijs! ${lone.player} koos als enige ${lone.answer}.`, `Bold! Only ${lone.player} chose ${lone.answer}.`)
-    : tr(`Eén van jullie koos ${lone.answer}.`, `One of you chose ${lone.answer}.`);
+      ? tr(`Eigenwijs! Jij koos als enige ${lone.answer}.`, `Bold! You alone chose ${lone.answer}.`, `¡Qué valentía! Solo tú elegiste ${lone.answer}.`)
+      : tr(`Eigenwijs! ${lone.player} koos als enige ${lone.answer}.`, `Bold! Only ${lone.player} chose ${lone.answer}.`, `¡Qué valentía! Solo ${lone.player} eligió ${lone.answer}.`)
+    : tr(`Eén van jullie koos ${lone.answer}.`, `One of you chose ${lone.answer}.`, `Uno de vosotros eligió ${lone.answer}.`);
   return <p className="callout" role="status"><EyeIcon /><span>{lead}
-    {lone.player === null && mine && !tv && <strong> {tr('Dat was jij.', 'That was you.')}</strong>}</span></p>;
+    {lone.player === null && mine && !tv && <strong> {tr('Dat was jij.', 'That was you.', "Fuiste tú.")}</strong>}</span></p>;
 }
 
 // Phone only: how my own pick landed against the room.
@@ -90,13 +90,13 @@ export function VersusGroup({ game, result }: { game: Game; result: Result }) {
   if (!mine) return null;
   const total = result.distribution.reduce((sum, entry) => sum + entry.votes, 0);
   const trivia = game.questionMode === 'trivia';
-  const label = trivia ? (mine.winner ? tr('Goed', 'Correct') : tr('Helaas', 'Not quite'))
-    : mine.winner ? tr('Met de groep', 'With the group') : tr('Eigenwijs', 'Bold');
+  const label = trivia ? (mine.winner ? tr('Goed', 'Correct', "Correcto") : tr('Helaas', 'Not quite', "No del todo"))
+    : mine.winner ? tr('Met de groep', 'With the group', "Con el grupo") : tr('Eigenwijs', 'Bold', "Valiente");
   const detail = trivia
-    ? mine.winner ? tr(`${mine.name} was juist.`, `${mine.name} was right.`)
+    ? mine.winner ? tr(`${mine.name} was juist.`, `${mine.name} was right.`, `${mine.name} era correcto.`)
       : tr(`Het goede antwoord was ${result.distribution.filter(entry => entry.winner).map(entry => entry.name).join(' & ')}.`,
-        `The right answer was ${result.distribution.filter(entry => entry.winner).map(entry => entry.name).join(' & ')}.`)
-    : tr(`${mine.votes} van ${total} stemmen gingen naar ${mine.name}.`, `${mine.votes} of ${total} votes went to ${mine.name}.`);
+        `The right answer was ${result.distribution.filter(entry => entry.winner).map(entry => entry.name).join(' & ')}.`, `La respuesta correcta era ${result.distribution.filter(entry => entry.winner).map(entry => entry.name).join(' & ')}.`)
+    : tr(`${mine.votes} van ${total} stemmen gingen naar ${mine.name}.`, `${mine.votes} of ${total} votes went to ${mine.name}.`, `${mine.votes} de ${total} votos fueron para ${mine.name}.`);
   return <p className="versus" data-good={mine.winner || undefined}>
     <span className="versus-badge">
       <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
@@ -125,7 +125,7 @@ export function podiumSteps(rows: Standing[]): Step[] {
 export function Podium({ rows, players, limit }: { rows: Standing[]; players: Player[]; limit: number }) {
   const steps = podiumSteps(rows);
   const height = (rank: number) => rank === 1 ? 1 : rank === 2 ? .72 : .52;
-  return <ol className="podium-stage" aria-label={tr('Podium', 'Podium')}>{steps.map(step => <li key={step.rank} data-rank={step.rank}
+  return <ol className="podium-stage" aria-label={tr('Podium', 'Podium', "Podio")}>{steps.map(step => <li key={step.rank} data-rank={step.rank}
     style={{ '--step': height(step.rank) } as CSSProperties}>
     <span className="podium-people">{step.people.slice(0, limit).map(person => {
       const player = players.find(entry => entry.id === person.playerId);
@@ -134,9 +134,9 @@ export function Podium({ rows, players, limit }: { rows: Standing[]; players: Pl
         {player && <AvatarIcon avatar={player.avatar} seed={player.id} size={56} />}
         <span className="podium-name">{person.name}</span>
       </span>;
-    })}{step.people.length > limit && <span className="podium-more">{tr(`en nog ${step.people.length - limit}`, `and ${step.people.length - limit} more`)}</span>}</span>
+    })}{step.people.length > limit && <span className="podium-more">{tr(`en nog ${step.people.length - limit}`, `and ${step.people.length - limit} more`, `y ${step.people.length - limit} más`)}</span>}</span>
     <span className="podium-step"><strong>{step.rank}</strong><span>{step.score} pt</span>
-      {step.people.length > 1 && step.score > 0 && <small>{tr('gedeeld', 'shared')}</small>}</span>
+      {step.people.length > 1 && step.score > 0 && <small>{tr('gedeeld', 'shared', "compartido")}</small>}</span>
   </li>)}</ol>;
 }
 
@@ -146,13 +146,13 @@ export function podiumShown(rows: Standing[], limit: number) {
 
 export function MyNight({ night, players }: { night: NonNullable<Game['myNight']>; players: number }) {
   const withGroup = night.voted >= 3 ? Math.round(100 * night.withGroup / night.voted) : null;
-  return <section className="my-night" aria-label={tr('Jouw avond', 'Your night')}>
-    <h2>{tr('Jouw avond', 'Your night')}</h2>
+  return <section className="my-night" aria-label={tr('Jouw avond', 'Your night', "Tu noche")}>
+    <h2>{tr('Jouw avond', 'Your night', "Tu noche")}</h2>
     <dl>
-      <div><dt>{tr('Plek', 'Place')}</dt><dd>{night.rank}<small>/{players}</small></dd></div>
-      <div><dt>{tr('Punten', 'Points')}</dt><dd>{night.score}</dd></div>
-      {withGroup !== null && <div><dt>{tr('Met de groep', 'With the group')}</dt><dd>{withGroup}<small>%</small></dd></div>}
-      {withGroup !== null && <div><dt>{tr('Eigenwijs', 'Bold')}</dt><dd>{night.voted - night.withGroup}<small>×</small></dd></div>}
+      <div><dt>{tr('Plek', 'Place', "Puesto")}</dt><dd>{night.rank}<small>/{players}</small></dd></div>
+      <div><dt>{tr('Punten', 'Points', "Puntos")}</dt><dd>{night.score}</dd></div>
+      {withGroup !== null && <div><dt>{tr('Met de groep', 'With the group', "Con el grupo")}</dt><dd>{withGroup}<small>%</small></dd></div>}
+      {withGroup !== null && <div><dt>{tr('Eigenwijs', 'Bold', "Valiente")}</dt><dd>{night.voted - night.withGroup}<small>×</small></dd></div>}
     </dl>
   </section>;
 }

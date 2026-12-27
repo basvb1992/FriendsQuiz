@@ -33,47 +33,67 @@ internal sealed class InvitationEmail
         value is { Length: > 0 and <= 254 } && value.All(ch => ch > ' ' && ch < 127) &&
         MailAddress.TryCreate(value, out var parsed) && parsed.Address == value && parsed.Host.Contains('.');
 
-    public async Task Send(HostInvite invite, string recipient, bool english, ILogger logger, CancellationToken ct)
+    internal static EmailContent CreateContent(HostInvite invite, Uri activation, string language)
     {
-        if (_client is null) throw new GameError(503, "Verzenden via Azure is nog niet ingesteld.");
         var expires = invite.ExpiresUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
-        var subject = (invite.Reset, english) switch
+        var subject = (invite.Reset, language) switch
         {
-            (true, true) => "Reset your Roundmates quizmaster password",
-            (true, false) => "Herstel het wachtwoord van je Roundmates-quizmasteraccount",
-            (false, true) => "Set up your Roundmates quizmaster account",
+            (true, "es") => "Restablece tu contraseña de anfitrión de Roundmates",
+            (false, "es") => "Configura tu cuenta de anfitrión de Roundmates",
+            (true, "en") => "Reset your Roundmates quizmaster password",
+            (true, _) => "Herstel het wachtwoord van je Roundmates-quizmasteraccount",
+            (false, "en") => "Set up your Roundmates quizmaster account",
             _ => "Stel je Roundmates-quizmasteraccount in"
         };
-        var content = new EmailContent(subject)
+        return new EmailContent(subject)
         {
-            PlainText = (invite.Reset, english) switch
+            PlainText = (invite.Reset, language) switch
             {
-                (true, true) => $"""
+                (true, "es") => $"""
+                    Se ha restablecido tu acceso de anfitrión de Roundmates.
+                    Nombre de anfitrión: {invite.Name}
+                    Código de restablecimiento de un solo uso: {invite.Code}
+                    Caduca: {expires}
+
+                    Abre {activation}, introduce el código y elige una nueva contraseña de al menos 12 caracteres.
+                    Después inicia sesión con tu nombre de anfitrión y tu nueva contraseña. No necesitas una cuenta de Microsoft.
+                    No compartas el código.
+                    """,
+                (false, "es") => $"""
+                    Tu nombre de anfitrión: {invite.Name}
+                    Código de un solo uso: {invite.Code}
+                    Caduca: {expires}
+
+                    Abre {activation}, introduce el código y elige una contraseña de al menos 12 caracteres.
+                    Después inicia sesión con tu nombre de anfitrión y tu nueva contraseña. No necesitas una cuenta de Microsoft.
+                    No compartas el código.
+                    """,
+                (true, "en") => $"""
                     Your Roundmates quizmaster access has been reset.
                     Quizmaster name: {invite.Name}
                     One-time reset code: {invite.Code}
                     Expires: {expires}
 
-                    Open {_activation}, enter the reset code and choose a new password of at least 12 characters.
+                    Open {activation}, enter the reset code and choose a new password of at least 12 characters.
                     Then sign in with your quizmaster name and new password. You do not need a Microsoft account.
                     Do not share the code.
                     """,
-                (true, false) => $"""
+                (true, _) => $"""
                     Je Roundmates-quizmastertoegang is hersteld.
                     Quizmasternaam: {invite.Name}
                     Eenmalige herstelcode: {invite.Code}
                     Geldig tot: {expires}
 
-                    Open {_activation}, vul de herstelcode in en kies een nieuw wachtwoord van minimaal 12 tekens.
+                    Open {activation}, vul de herstelcode in en kies een nieuw wachtwoord van minimaal 12 tekens.
                     Meld je daarna aan met je quizmasternaam en nieuwe wachtwoord. Je hebt geen Microsoft-account nodig.
                     Deel de code niet met anderen.
                     """,
-                (false, true) => $"""
+                (false, "en") => $"""
                 Your quizmaster name: {invite.Name}
                 One-time code: {invite.Code}
                 Expires: {expires}
 
-                Open {_activation}, enter the code and choose a password of at least 12 characters.
+                Open {activation}, enter the code and choose a password of at least 12 characters.
                 Then sign in with your quizmaster name and new password. You do not need a Microsoft account.
                 Do not share the code.
                 """,
@@ -82,12 +102,18 @@ internal sealed class InvitationEmail
                 Eenmalige code: {invite.Code}
                 Geldig tot: {expires}
 
-                Open {_activation}, vul de code in en kies een wachtwoord van minimaal 12 tekens.
+                Open {activation}, vul de code in en kies een wachtwoord van minimaal 12 tekens.
                 Meld je daarna aan met je quizmasternaam en nieuwe wachtwoord. Je hebt geen Microsoft-account nodig.
                 Deel de code niet met anderen.
                 """
             },
         };
+    }
+
+    public async Task Send(HostInvite invite, string recipient, string language, ILogger logger, CancellationToken ct)
+    {
+        if (_client is null) throw new GameError(503, "Verzenden via Azure is nog niet ingesteld.");
+        var content = CreateContent(invite, _activation!, language);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(25));
         try

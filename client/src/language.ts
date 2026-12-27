@@ -1,8 +1,16 @@
-export const english = localStorage.getItem('friendsquiz:language') === 'en';
-export const tr = (dutch: string, translated: string) => english ? translated : dutch;
+import { spanishErrors } from './spanishErrors';
 
-export function switchLanguage() {
-  localStorage.setItem('friendsquiz:language', english ? 'nl' : 'en');
+export type Language = 'nl' | 'en' | 'es';
+const savedLanguage = typeof window === 'undefined' ? null : localStorage.getItem('friendsquiz:language');
+export const language: Language = savedLanguage === 'en' || savedLanguage === 'es' ? savedLanguage : 'nl';
+export const english = language === 'en';
+export const spanish = language === 'es';
+export const locale = language === 'es' ? 'es-ES' : language === 'en' ? 'en-GB' : 'nl-NL';
+export const tr = (dutch: string, translated: string, spanishTranslation: string) =>
+  spanish ? spanishTranslation : english ? translated : dutch;
+
+export function switchLanguage(next: Language = language === 'nl' ? 'en' : language === 'en' ? 'es' : 'nl') {
+  localStorage.setItem('friendsquiz:language', next);
   location.reload();
 }
 
@@ -11,6 +19,7 @@ export const avatars: Record<string, string> = {
 };
 
 const errors: Record<string, string> = {
+  'Kies een geldige taal.': 'Choose a valid language.',
   'Die toegangscode klopt niet. Vraag een nieuwe aan.': 'That access code is not right. Ask for a new one.',
   'Meld je aan als quizmaster.': 'Sign in as the quizmaster.',
   'Kamer niet gevonden.': 'Room not found.',
@@ -139,6 +148,6 @@ const errors: Record<string, string> = {
   'Keur de aanvraag goed of wijs hem af voordat je hem verwijdert.': 'Approve or decline the request before deleting it.',
 };
 
-export function localizeError(message: string) {
-  return english ? errors[message] ?? message : message;
+export function localizeError(message: string, locale: Language = language) {
+  return locale === 'es' ? spanishErrors[message] ?? message : locale === 'en' ? errors[message] ?? message : message;
 }

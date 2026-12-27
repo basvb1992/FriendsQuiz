@@ -12,6 +12,8 @@
 .button.danger { border-color: var(--cp-bad); color: var(--cp-text); }
 label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
 .locale-toggle { min-height: 2.75rem; display: inline-flex; align-items: center; background: transparent; color: var(--cp-text); border-color: var(--cp-border-strong); font-size: .875rem; }
+.locale-toggle { max-width: 100%; }
+.locale-toggle option { color: var(--cp-text); background: var(--cp-surface); }
 .brand-guide { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: .5rem; color: var(--cp-text); font-size: .9375rem; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
 
 /* Header on a phone */

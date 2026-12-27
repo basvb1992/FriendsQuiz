@@ -99,6 +99,19 @@ test('the new game pack has English controls, private feedback and an anonymous 
   }
 });
 
+test('the mini-game catalogue exposes Spanish descriptions', async ({ page }) => {
+  await signIn(page);
+  const response = await page.request.get('/api/host/minigames');
+  expect(response.ok()).toBe(true);
+  const catalog: MiniGameDefinition[] = await response.json();
+  expect(catalog).toHaveLength(12);
+  for (const game of catalog) {
+    expect(game.spanishName?.trim()).toBeTruthy();
+    expect(game.spanishDescription?.trim()).toBeTruthy();
+  }
+  expect(catalog.find(game => game.id === 'banana')?.spanishName).toBe('Reflejos de plátano');
+});
+
 test('all twelve mini-games are playable on mobile and combine with questions, teams and jokers',async ({ page,browser,baseURL },testInfo) => {
   test.setTimeout(180_000);
   await signIn(page);

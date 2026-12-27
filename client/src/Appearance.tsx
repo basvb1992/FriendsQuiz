@@ -83,7 +83,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     void hostApi.appearance(controller.signal).then(next => {
       if (!controller.signal.aborted) update(next);
     }).catch(reason => {
-      if (!controller.signal.aborted) setError(tr('Huisstijl laden is niet gelukt: ', 'Could not load appearance: ') + errorMessage(reason));
+      if (!controller.signal.aborted) setError(tr('Huisstijl laden is niet gelukt: ', 'Could not load appearance: ', "No se pudo cargar la apariencia: ") + errorMessage(reason));
     });
     return () => controller.abort();
   }, []);
@@ -115,57 +115,57 @@ export function AppearanceEditor() {
     try {
       const next = await hostApi.saveAppearance(settings, saved.version);
       update(next); setDraft(null); setConflict(false);
-      setMessage(tr('Huisstijl opgeslagen. Nieuwe pagina’s gebruiken deze stijl.', 'Appearance saved. Newly opened pages use this style.'));
+      setMessage(tr('Huisstijl opgeslagen. Nieuwe pagina’s gebruiken deze stijl.', 'Appearance saved. Newly opened pages use this style.', "Apariencia guardada. Las páginas que se abran usarán este estilo."));
     } catch (reason) {
       setError(errorMessage(reason));
       if (reason instanceof Error && 'status' in reason && reason.status === 409) setConflict(true);
     } finally { setBusy(false); }
   }
   async function reload() {
-    if (dirty && !window.confirm(tr('Niet-opgeslagen huisstijl weggooien en de nieuwste versie laden?', 'Discard unsaved appearance and load the latest version?'))) return;
+    if (dirty && !window.confirm(tr('Niet-opgeslagen huisstijl weggooien en de nieuwste versie laden?', 'Discard unsaved appearance and load the latest version?', "¿Descartar la apariencia sin guardar y cargar la última versión?"))) return;
     setBusy(true); setError('');
     try { update(await hostApi.appearance()); setDraft(null); setConflict(false); setMessage(''); }
     catch (reason) { setError(errorMessage(reason)); }
     finally { setBusy(false); }
   }
   const fields: Array<[keyof Pick<Appearance, 'background' | 'surface' | 'text' | 'muted' | 'accent' | 'accentText' | 'border'>, string]> = [
-    ['background', tr('Achtergrond', 'Background')], ['surface', tr('Panelen', 'Surfaces')], ['text', tr('Tekstkleur', 'Text')],
-    ['muted', tr('Secundaire tekst', 'Secondary text')], ['accent', tr('Accentkleur', 'Accent')], ['accentText', tr('Tekst op accent', 'Text on accent')],
-    ['border', tr('Randen', 'Borders')],
+    ['background', tr('Achtergrond', 'Background', "Fondo")], ['surface', tr('Panelen', 'Surfaces', "Superficies")], ['text', tr('Tekstkleur', 'Text', "Texto")],
+    ['muted', tr('Secundaire tekst', 'Secondary text', "Texto secundario")], ['accent', tr('Accentkleur', 'Accent', "Color de acento")], ['accentText', tr('Tekst op accent', 'Text on accent', "Texto sobre el acento")],
+    ['border', tr('Randen', 'Borders', "Bordes")],
   ];
   return <section className="panel mt-5" id="appearance">
-    <details><summary>{tr('Huisstijl aanpassen', 'Customize appearance')}</summary>
-      <h2 className="mt-4">{tr('Jullie uitstraling, overal in de app', 'Your look, throughout the app')}</h2>
+    <details><summary>{tr('Huisstijl aanpassen', 'Customize appearance', "Personalizar apariencia")}</summary>
+      <h2 className="mt-4">{tr('Jullie uitstraling, overal in de app', 'Your look, throughout the app', "Tu estilo en toda la aplicación")}</h2>
       <p className="muted mt-2">{tr('Alleen administrators kunnen de algemene stijl opslaan. Het voorbeeld is lokaal; bezoekers zien niets totdat je opslaat. Spelthema’s en hoog contrast behouden hun eigen accenten.',
-        'Only administrators can save the global style. The preview is local; visitors see no changes until you save. Game themes and high contrast keep their own accents.')}</p>
-      {!saved && <p role="status">{tr('Huisstijl nog niet geladen. Gebruik Vernieuwen om opnieuw te proberen.', 'Appearance is not loaded yet. Use Refresh to retry.')}</p>}
+        'Only administrators can save the global style. The preview is local; visitors see no changes until you save. Game themes and high contrast keep their own accents.', "Solo los administradores pueden guardar el estilo global. La vista previa es local; los visitantes no ven cambios hasta que guardes. Los temas de juego y el alto contraste mantienen sus propios acentos.")}</p>
+      {!saved && <p role="status">{tr('Huisstijl nog niet geladen. Gebruik Vernieuwen om opnieuw te proberen.', 'Appearance is not loaded yet. Use Refresh to retry.', "La apariencia aún no se ha cargado. Usa Actualizar para reintentarlo.")}</p>}
       <fieldset disabled={busy || !saved} className="appearance-form">
-        <legend>{tr('Instellingen', 'Settings')}</legend>
-        <label>{tr('Start met een stijl', 'Start with a preset')}<select value="" onChange={event => {
+        <legend>{tr('Instellingen', 'Settings', "Configuración")}</legend>
+        <label>{tr('Start met een stijl', 'Start with a preset', "Empezar con un ajuste predefinido")}<select value="" onChange={event => {
           if (event.target.value === 'paper') change({ ...defaultAppearance });
           if (event.target.value === 'night') change({ ...defaultAppearance, background: '#242424', surface: '#292929', text: '#f7f4ef',
             muted: '#b0b0b0', accent: '#fd8ea1', accentText: '#1a1a1a', border: '#5f5f5f' });
           if (event.target.value === 'mono') change({ ...defaultAppearance, accent: '#242424', radius: 2 });
-        }}><option value="">{tr('Kies een basis', 'Choose a starting point')}</option><option value="paper">{tr('Feest (huisstijl)', 'Feest (house style)')}</option><option value="night">{tr('Avond', 'Night')}</option><option value="mono">{tr('Zwart op wit', 'Black on white')}</option></select></label>
+        }}><option value="">{tr('Kies een basis', 'Choose a starting point', "Elige un punto de partida")}</option><option value="paper">{tr('Feest (huisstijl)', 'Feest (house style)', "Fiesta (estilo de la casa)")}</option><option value="night">{tr('Avond', 'Night', "Noche")}</option><option value="mono">{tr('Zwart op wit', 'Black on white', "Negro sobre blanco")}</option></select></label>
         <div className="editor-grid">{fields.map(([field, label]) => <label key={field}>{label}<input type="color" value={settings[field]} onChange={event => change({ ...settings, [field]: event.target.value })} /></label>)}
-          <label>{tr('Lettertype', 'Font')}<select value={settings.font} onChange={event => change({ ...settings, font: event.target.value as Appearance['font'] })}><option value="sans">{tr('Huisstijl (Bricolage Grotesque)', 'House style (Bricolage Grotesque)')}</option><option value="serif">Georgia</option><option value="rounded">Trebuchet MS</option></select></label>
-          <label>{tr('Afronding (px)', 'Corner radius (px)')}<input type="number" min={0} max={24} value={settings.radius} onChange={event => change({ ...settings, radius: Number(event.target.value) })} /></label>
-          <label>{tr('Weergavedichtheid', 'Density')}<select value={settings.density} onChange={event => change({ ...settings, density: event.target.value as Appearance['density'] })}><option value="comfortable">{tr('Ruim', 'Comfortable')}</option><option value="compact">{tr('Compact', 'Compact')}</option></select></label>
+          <label>{tr('Lettertype', 'Font', "Tipografía")}<select value={settings.font} onChange={event => change({ ...settings, font: event.target.value as Appearance['font'] })}><option value="sans">{tr('Huisstijl (Bricolage Grotesque)', 'House style (Bricolage Grotesque)', "Estilo de la casa (Bricolage Grotesque)")}</option><option value="serif">Georgia</option><option value="rounded">Trebuchet MS</option></select></label>
+          <label>{tr('Afronding (px)', 'Corner radius (px)', "Radio de las esquinas (px)")}<input type="number" min={0} max={24} value={settings.radius} onChange={event => change({ ...settings, radius: Number(event.target.value) })} /></label>
+          <label>{tr('Weergavedichtheid', 'Density', "Densidad")}<select value={settings.density} onChange={event => change({ ...settings, density: event.target.value as Appearance['density'] })}><option value="comfortable">{tr('Ruim', 'Comfortable', "Cómoda")}</option><option value="compact">{tr('Compact', 'Compact', "Compacta")}</option></select></label>
         </div>
       </fieldset>
-      <div className="appearance-preview" style={appearanceStyle(settings)} aria-label={tr('Huisstijlvoorbeeld', 'Appearance preview')}>
-        <p className="eyebrow">Roundmates</p><h3>{tr('Wie kent jullie het best?', 'Who knows you best?')}</h3>
-        <p className="muted">{tr('Zo zien tekst, panelen en knoppen eruit.', 'This is how text, panels and buttons look.')}</p>
-        <div className="actions"><button type="button" className="button primary">{tr('Voorbeeldknop', 'Example button')}</button><span className="button">{tr('Tweede keuze', 'Second choice')}</span></div>
+      <div className="appearance-preview" style={appearanceStyle(settings)} aria-label={tr('Huisstijlvoorbeeld', 'Appearance preview', "Vista previa de apariencia")}>
+        <p className="eyebrow">Roundmates</p><h3>{tr('Wie kent jullie het best?', 'Who knows you best?', "¿Quién te conoce mejor?")}</h3>
+        <p className="muted">{tr('Zo zien tekst, panelen en knoppen eruit.', 'This is how text, panels and buttons look.', "Así se ven los textos, paneles y botones.")}</p>
+        <div className="actions"><button type="button" className="button primary">{tr('Voorbeeldknop', 'Example button', "Botón de ejemplo")}</button><span className="button">{tr('Tweede keuze', 'Second choice', "Segunda opción")}</span></div>
       </div>
-      {!valid && <p className="error" role="alert">{tr('Onvoldoende contrast. Tekst vereist 4,5:1; accent tegen de achtergrond 3:1.', 'Insufficient contrast. Text requires 4.5:1; accent against background 3:1.')}</p>}
+      {!valid && <p className="error" role="alert">{tr('Onvoldoende contrast. Tekst vereist 4,5:1; accent tegen de achtergrond 3:1.', 'Insufficient contrast. Text requires 4.5:1; accent against background 3:1.', "Contraste insuficiente. El texto requiere 4,5:1; el acento respecto al fondo, 3:1.")}</p>}
       {error && <p className="error" role="alert">{error}</p>}{message && <p className="notice" role="status">{message}</p>}
       <div className="actions">
-        <button type="button" className="button primary" disabled={busy || !saved || !valid || conflict || !dirty} onClick={() => void save()}>{tr('Huisstijl opslaan', 'Save appearance')}</button>
-        <button type="button" className="button" disabled={busy || !saved} onClick={() => change({ ...defaultAppearance })}>{tr('Standaard herstellen', 'Restore defaults')}</button>
-        <button type="button" className="button" disabled={busy} onClick={() => void reload()}>{tr('Huisstijl vernieuwen', 'Refresh appearance')}</button>
+        <button type="button" className="button primary" disabled={busy || !saved || !valid || conflict || !dirty} onClick={() => void save()}>{tr('Huisstijl opslaan', 'Save appearance', "Guardar apariencia")}</button>
+        <button type="button" className="button" disabled={busy || !saved} onClick={() => change({ ...defaultAppearance })}>{tr('Standaard herstellen', 'Restore defaults', "Restaurar valores predeterminados")}</button>
+        <button type="button" className="button" disabled={busy} onClick={() => void reload()}>{tr('Huisstijl vernieuwen', 'Refresh appearance', "Actualizar apariencia")}</button>
       </div>
-      <p className="muted mt-2">{tr('Geen vrije CSS, scripts of externe lettertypen: zo blijven login, leesbaarheid en privacy beschermd.', 'No arbitrary CSS, scripts or external fonts: sign-in, readability and privacy remain protected.')}</p>
+      <p className="muted mt-2">{tr('Geen vrije CSS, scripts of externe lettertypen: zo blijven login, leesbaarheid en privacy beschermd.', 'No arbitrary CSS, scripts or external fonts: sign-in, readability and privacy remain protected.', "Sin CSS arbitrario, scripts ni fuentes externas: se mantienen protegidos el inicio de sesión, la legibilidad y la privacidad.")}</p>
     </details>
   </section>;
 }

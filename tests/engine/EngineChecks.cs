@@ -32,6 +32,32 @@ void Reject(int status, Action action)
     throw new InvalidOperationException($"Expected rejection {status}.");
 }
 
+Check(MiniGames.Library.All(game => !string.IsNullOrWhiteSpace(game.SpanishName) &&
+    !string.IsNullOrWhiteSpace(game.SpanishDescription)), "Every mini-game must provide Spanish catalogue text.");
+var prompts = Facilitation.Available(true);
+Check(prompts.Length == 14 && prompts.All(prompt => !string.IsNullOrWhiteSpace(prompt.Spanish)) &&
+    prompts.Count(prompt => prompt.Kind == "social") == 6, "All conversation prompts must provide Spanish text and retain their kind.");
+var serializedPrompt = JsonSerializer.Serialize(Facilitation.Prompts[0], new JsonSerializerOptions(JsonSerializerDefaults.Web));
+Check(JsonSerializer.Deserialize<JsonElement>(serializedPrompt).GetProperty("spanish").GetString() ==
+    "Si esta mesa tuviera una canción de entrada, ¿cuál sería?", "Spanish prompts must be present in the API JSON.");
+
+for (var index = 0; index < 4; index++)
+{
+    var clueAttempt = MiniGames.Start("price", now);
+    clueAttempt.Decorations = [index];
+    Check(!string.IsNullOrWhiteSpace(MiniGames.View("price", clueAttempt, now, true).Clues![0].Spanish),
+        "Each price clue must provide Spanish text.");
+}
+var timeline = MiniGames.Start("blitz", now);
+timeline.Board = Enumerable.Range(0, 8).ToArray();
+timeline.Solutions = Enumerable.Range(0, 8).Reverse().ToArray();
+var timelineBefore = MiniGames.View("blitz", timeline, now, true);
+var timelineAfter = MiniGames.View("blitz", timeline, now, true, true);
+Check(timelineBefore.CorrectOrder is null && timelineBefore.Clues!.All(clue => !string.IsNullOrWhiteSpace(clue.Spanish)),
+    "Timeline clues must provide Spanish text without revealing the solution.");
+Check(timelineAfter.CorrectOrder!.All(clue => !string.IsNullOrWhiteSpace(clue.Spanish)),
+    "Revealed timeline clues must retain their Spanish text.");
+
 var lobby = new Game("Practice", 30, false, false, "host", "screen");
 var readyPlayer = Guid.NewGuid();
 lobby.Join(new(readyPlayer, "Ready", Tokens.Hash("ready")));
@@ -80,6 +106,18 @@ Check(priceCopy.MiniAttempts.Count == 0, "Raw attempts are discarded at reveal."
 var feedbackCopy = JsonSerializer.Deserialize<Game>(JsonSerializer.Serialize(priceCopy))!;
 Check(feedbackCopy.View("ABCDEF", priceRoom.Player, now.AddSeconds(13)).MiniGame!.Target == priceAttempt.Solutions[0],
     "Private revealed feedback survives a snapshot reload.");
+var legacyFeedback = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(priceCopy))!.AsObject();
+var legacyMini = legacyFeedback["MiniFeedback"]![priceRoom.Player.PlayerId.Value.ToString()]!.AsObject();
+legacyMini["Definition"]!.AsObject().Remove("SpanishName");
+legacyMini["Definition"]!.AsObject().Remove("SpanishDescription");
+foreach (var clue in legacyMini["Clues"]!.AsArray()) clue!.AsObject().Remove("Spanish");
+var legacyFeedbackCopy = JsonSerializer.Deserialize<Game>(legacyFeedback.ToJsonString())!;
+var legacyMiniView = legacyFeedbackCopy.View("ABCDEF", priceRoom.Player, now.AddSeconds(13)).MiniGame!;
+Check(legacyMiniView.Target == priceAttempt.Solutions[0] &&
+    !string.IsNullOrWhiteSpace(legacyMiniView.Definition.EnglishName) &&
+    !string.IsNullOrWhiteSpace(legacyMiniView.Definition.SpanishName) &&
+    !string.IsNullOrWhiteSpace(legacyMiniView.Clues![0].Spanish),
+    "Feedback snapshots without Spanish fields must recover translations while retaining the scored target.");
 feedbackCopy.Control(host, "finish", now.AddSeconds(14));
 Check(feedbackCopy.MiniFeedback.Count == 0, "Finishing clears private feedback.");
 

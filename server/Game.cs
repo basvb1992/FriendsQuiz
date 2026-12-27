@@ -268,7 +268,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             ReviewPage = ReviewPage,
             HighlightIndex = HighlightIndex,
             MiniGame = phase == Phase.ResultsRevealed && viewer.PlayerId is { } feedbackPlayer &&
-                MiniFeedback.TryGetValue(feedbackPlayer, out var feedback) ? feedback :
+                MiniFeedback.TryGetValue(feedbackPlayer, out var feedback) ? MiniGames.WithTranslations(feedback) :
                 CurrentQuestion.Mode == "minigame" && questionVisible ? MiniGames.View(CurrentQuestion.MiniGame!,
                 viewer.PlayerId is { } miniPlayer ? MiniAttempts.GetValueOrDefault(miniPlayer) : null,
                 MiniPausedUtc ?? now, viewer.PlayerId is { } participant && mayVote &&

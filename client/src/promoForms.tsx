@@ -26,7 +26,7 @@ export function JoinCodeForm({ id, label }: { id: string; label: string }) {
           autoCapitalize="characters"
           spellCheck={false}
         />
-        <button type="submit" className="promo-button">{tr('Ik doe mee', 'Join')}</button>
+        <button type="submit" className="promo-button">{tr('Ik doe mee', 'Join', "Entrar")}</button>
       </div>
     </form>
   );
@@ -52,7 +52,7 @@ export function RequestForm() {
     const password = String(data.get('password'));
     setError('');
     if (password !== String(data.get('confirm'))) {
-      setError(tr('De wachtwoorden komen niet overeen.', 'The passwords do not match.'));
+      setError(tr('De wachtwoorden komen niet overeen.', 'The passwords do not match.', "Las contraseñas no coinciden."));
       return;
     }
     setBusy(true);
@@ -64,7 +64,7 @@ export function RequestForm() {
       form.reset();
       setSent(true);
     } catch (failure) {
-      setError(failure instanceof ApiError || failure instanceof Error ? errorMessage(failure) : tr('Versturen is niet gelukt.', 'Sending failed.'));
+      setError(failure instanceof ApiError || failure instanceof Error ? errorMessage(failure) : tr('Versturen is niet gelukt.', 'Sending failed.', "No se ha podido enviar."));
     } finally {
       setBusy(false);
     }
@@ -73,10 +73,10 @@ export function RequestForm() {
   if (!open) {
     return (
       <div className="promo-request">
-        <h3>{tr('Organiseer een avond', 'Host a night')}</h3>
+        <h3>{tr('Organiseer een avond', 'Host a night', "Organiza una velada")}</h3>
         <p>{tr('Aanvragen staan op dit moment dicht. Heb je een uitnodigingscode van de beheerder? Open Inloggen en kies Uitnodigingscode gebruiken.',
-          'Requests are closed right now. Do you have an invitation code from the administrator? Open Sign in and choose Redeem an invitation code.')}</p>
-        <a className="promo-button" href={login}>{tr('Inloggen', 'Sign in')}</a>
+          'Requests are closed right now. Do you have an invitation code from the administrator? Open Sign in and choose Redeem an invitation code.', "Ahora mismo no se aceptan solicitudes. ¿Tienes un código de invitación del administrador? Abre Iniciar sesión y elige Usar un código de invitación.")}</p>
+        <a className="promo-button" href={login}>{tr('Inloggen', 'Sign in', "Iniciar sesión")}</a>
       </div>
     );
   }
@@ -84,43 +84,43 @@ export function RequestForm() {
   if (sent) {
     return (
       <div className="promo-request" role="status">
-        <h3>{tr('Aanvraag verstuurd.', 'Request sent.')}</h3>
+        <h3>{tr('Aanvraag verstuurd.', 'Request sent.', "Solicitud enviada.")}</h3>
         <p>{tr('De beheerder beslist. Je krijgt geen e-mail: probeer het later gewoon via Inloggen met je quizmasternaam en wachtwoord. Speel intussen gerust mee met een kamercode.',
-          'The administrator decides. You will not get an email: just try Sign in later with your quizmaster name and password. In the meantime, feel free to join a game with a room code.')}</p>
-        <a className="promo-button" href={login}>{tr('Naar inloggen', 'Go to sign in')}</a>
+          'The administrator decides. You will not get an email: just try Sign in later with your quizmaster name and password. In the meantime, feel free to join a game with a room code.', "El administrador decide. No recibirás un correo: intenta iniciar sesión más tarde con tu nombre de anfitrión y tu contraseña. Mientras tanto, puedes unirte a una partida con un código de sala.")}</p>
+        <a className="promo-button" href={login}>{tr('Naar inloggen', 'Go to sign in', "Ir al inicio de sesión")}</a>
       </div>
     );
   }
 
   return (
     <form className="promo-request" onSubmit={event => void submit(event)}>
-      <h3>{tr('Organiseer een avond', 'Host a night')}</h3>
+      <h3>{tr('Organiseer een avond', 'Host a night', "Organiza una velada")}</h3>
       <p className="promo-request-intro">{tr('Kies een naam en wachtwoord en vertel kort waarom je quizzen wilt organiseren. De beheerder leest elke aanvraag zelf.',
-        'Choose a name and password and briefly say why you want to host quizzes. The administrator reads every request personally.')}</p>
+        'Choose a name and password and briefly say why you want to host quizzes. The administrator reads every request personally.', "Elige un nombre y una contraseña y explica brevemente por qué quieres organizar concursos. El administrador lee cada solicitud personalmente.")}</p>
       <div className="promo-field">
-        <label htmlFor="promo-name">{tr('Gewenste quizmasternaam', 'Preferred quizmaster name')}</label>
+        <label htmlFor="promo-name">{tr('Gewenste quizmasternaam', 'Preferred quizmaster name', "Nombre de anfitrión que prefieres")}</label>
         <input id="promo-name" name="name" required maxLength={32} pattern={hostNamePattern} autoComplete="username" aria-describedby="promo-name-hint" />
         <small id="promo-name-hint">{hostNameHint}</small>
       </div>
       <div className="promo-field">
-        <label htmlFor="promo-password">{tr('Kies een wachtwoord', 'Choose a password')}</label>
+        <label htmlFor="promo-password">{tr('Kies een wachtwoord', 'Choose a password', "Elige una contraseña")}</label>
         <input id="promo-password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256} />
       </div>
       <div className="promo-field">
-        <label htmlFor="promo-confirm">{tr('Herhaal je wachtwoord', 'Repeat your password')}</label>
+        <label htmlFor="promo-confirm">{tr('Herhaal je wachtwoord', 'Repeat your password', "Repite la contraseña")}</label>
         <input id="promo-confirm" name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={256} />
       </div>
       <div className="promo-field">
-        <label htmlFor="promo-message">{tr('Waarom wil je quizzen organiseren?', 'Why do you want to host quizzes?')}</label>
+        <label htmlFor="promo-message">{tr('Waarom wil je quizzen organiseren?', 'Why do you want to host quizzes?', "¿Por qué quieres organizar concursos?")}</label>
         <textarea id="promo-message" name="message" required minLength={10} maxLength={300} rows={3} />
       </div>
       <div className="promo-field">
-        <label htmlFor="promo-contact">{tr('Contact (optioneel, alleen zichtbaar voor de beheerder)', 'Contact (optional, only visible to the administrator)')}</label>
+        <label htmlFor="promo-contact">{tr('Contact (optioneel, alleen zichtbaar voor de beheerder)', 'Contact (optional, only visible to the administrator)', "Contacto (opcional, solo visible para el administrador)")}</label>
         <input id="promo-contact" name="contact" maxLength={120} autoComplete="off" />
       </div>
-      <div className="promo-trap" aria-hidden="true"><label htmlFor="promo-leave-empty">Leave this empty</label><input id="promo-leave-empty" name="leave_empty" tabIndex={-1} autoComplete="off" /></div>
+      <div className="promo-trap" aria-hidden="true"><label htmlFor="promo-leave-empty">{tr('Laat dit leeg', 'Leave this empty', 'Deja este campo vacío')}</label><input id="promo-leave-empty" name="leave_empty" tabIndex={-1} autoComplete="off" /></div>
       {error && <p className="promo-error" role="alert">{error}</p>}
-      <button type="submit" className="promo-button promo-primary" disabled={busy}>{tr('Aanvraag versturen', 'Send request')}</button>
+      <button type="submit" className="promo-button promo-primary" disabled={busy}>{tr('Aanvraag versturen', 'Send request', "Enviar solicitud")}</button>
     </form>
   );
 }

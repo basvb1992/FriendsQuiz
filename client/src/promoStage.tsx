@@ -22,7 +22,7 @@ function Crown() {
   );
 }
 
-const question = () => tr('Wie boekt als eerste een wereldreis?', 'Who would book a round-the-world trip first?');
+const question = () => tr('Wie boekt als eerste een wereldreis?', 'Who would book a round-the-world trip first?', "¿Quién reservaría primero un viaje alrededor del mundo?");
 const letters = ['A', 'B', 'C', 'D'];
 
 function Face({ index, size }: { index: number; size?: string }) {
@@ -93,13 +93,13 @@ export function StageMock() {
         role="img"
         aria-label={tr(
           'Voorbeeld met demo-gegevens: op de tv staat een vraag met vier antwoorden en elf gezichten, op de telefoon kiest een speler een antwoord.',
-          'Example with demo data: the TV shows a question with four answers and eleven faces, a phone shows a player choosing an answer.')}
+          'Example with demo data: the TV shows a question with four answers and eleven faces, a phone shows a player choosing an answer.', "Ejemplo con datos ficticios: la tele muestra una pregunta con cuatro respuestas y once avatares; en el móvil, un participante elige una respuesta.")}
       >
         <div className="promo-tv" aria-hidden="true">
           <div className="promo-tv-screen">
             <div className="promo-tv-top">
               <Mark title="" className="promo-tv-mark" />
-              <span>{tr('Vraag 3 van 12', 'Question 3 of 12')}</span>
+              <span>{tr('Vraag 3 van 12', 'Question 3 of 12', "Pregunta 3 de 12")}</span>
               <span className="promo-tv-time">0:14</span>
             </div>
             <div className="promo-tv-timer"><i /></div>
@@ -121,7 +121,7 @@ export function StageMock() {
                   </li>
                 ))}
               </ul>
-              <span>{tr('8 van 11 hebben gestemd', '8 of 11 have voted')}</span>
+              <span>{tr('8 van 11 hebben gestemd', '8 of 11 have voted', "Han votado 8 de 11")}</span>
             </div>
           </div>
         </div>
@@ -129,10 +129,10 @@ export function StageMock() {
           <div className="promo-phone-top"><Mark title="" className="promo-phone-mark" /><span>0:14</span></div>
           <p className="promo-phone-q">{question()}</p>
           <PhoneAnswers chosen={0} />
-          <p className="promo-phone-note">{tr('Jouw keuze: Noor', 'Your pick: Noor')}</p>
+          <p className="promo-phone-note">{tr('Jouw keuze: Noor', 'Your pick: Noor', "Tu elección: Noor")}</p>
         </Phone>
       </div>
-      <figcaption>{tr('Demo-gegevens. De tv toont de vraag, iedereen kiest op de eigen telefoon.', 'Demo data. The TV shows the question, everyone picks on their own phone.')}</figcaption>
+      <figcaption>{tr('Demo-gegevens. De tv toont de vraag, iedereen kiest op de eigen telefoon.', 'Demo data. The TV shows the question, everyone picks on their own phone.', "Datos ficticios. La tele muestra la pregunta y cada persona elige en su móvil.")}</figcaption>
     </figure>
   );
 }
@@ -146,7 +146,7 @@ export function LobbyScreen() {
           <span className="promo-code">QX7K4M</span>
         </div>
         <div className="promo-lobby-seats">
-          <p>{tr('Wie zit er al aan tafel?', 'Who is already at the table?')}</p>
+          <p>{tr('Wie zit er al aan tafel?', 'Who is already at the table?', "¿Quién se ha unido ya?")}</p>
           <ul>{cast.slice(0, 6).map((player, index) => <li key={player.id} style={var_({ '--i': index })}><Face index={index} /></li>)}</ul>
         </div>
       </div>
@@ -157,14 +157,14 @@ export function LobbyScreen() {
 export function JoinScreen() {
   return (
     <Phone className="promo-phone-mini">
-      <p className="promo-phone-title">{tr('Schuif aan.', 'Take a seat.')}</p>
-      <div className="promo-phone-field"><small>{tr('Je naam', 'Your name')}</small><span>Noor</span></div>
+      <p className="promo-phone-title">{tr('Schuif aan.', 'Take a seat.', "Únete.")}</p>
+      <div className="promo-phone-field"><small>{tr('Je naam', 'Your name', "Tu nombre")}</small><span>Noor</span></div>
       <ul className="promo-phone-faces">
         {cast.slice(0, 6).map((player, index) => (
           <li key={player.id} className={index === 0 ? 'is-mine' : undefined}><Face index={index} /></li>
         ))}
       </ul>
-      <span className="promo-phone-button">{tr('Meedoen', 'Join')}</span>
+      <span className="promo-phone-button">{tr('Meedoen', 'Join', "Entrar")}</span>
     </Phone>
   );
 }
@@ -175,16 +175,16 @@ export function VoteScreen() {
       <div className="promo-phone-top"><Mark title="" className="promo-phone-mark" /><span>0:14</span></div>
       <p className="promo-phone-q">{question()}</p>
       <PhoneAnswers chosen={1} />
-      <p className="promo-phone-note">{tr('Jouw keuze: Sam', 'Your pick: Sam')}</p>
+      <p className="promo-phone-note">{tr('Jouw keuze: Sam', 'Your pick: Sam', "Tu elección: Sam")}</p>
     </Phone>
   );
 }
 
 const loopColumns = [
-  { label: tr('Pizza', 'Pizza'), faces: [0, 1, 3, 4] },
-  { label: tr('Friet', 'Fries'), faces: [5, 6] },
-  { label: tr('Sushi', 'Sushi'), faces: [2], lone: true },
-  { label: tr('Tapas', 'Tapas'), faces: [] as number[] },
+  { label: tr('Pizza', 'Pizza', "Pizza"), faces: [0, 1, 3, 4] },
+  { label: tr('Friet', 'Fries', "Patatas fritas"), faces: [5, 6] },
+  { label: tr('Sushi', 'Sushi', "Sushi"), faces: [2], lone: true },
+  { label: tr('Tapas', 'Tapas', "Tapas"), faces: [] as number[] },
 ];
 
 /**
@@ -197,7 +197,7 @@ export function LoneFaceLoop() {
   return (
     <figure className="promo-loop" data-paused={paused || undefined}>
       <div className="promo-loop-stage promo-tv-screen" aria-hidden="true">
-        <p className="promo-loop-question">{tr('Wat bestellen we vanavond?', 'What do we order tonight?')}</p>
+        <p className="promo-loop-question">{tr('Wat bestellen we vanavond?', 'What do we order tonight?', "¿Qué pedimos esta noche?")}</p>
         <ul className="promo-loop-columns">
           {loopColumns.map(column => (
             <li key={column.label} className={column.lone ? 'is-lone' : undefined}>
@@ -210,13 +210,13 @@ export function LoneFaceLoop() {
             </li>
           ))}
         </ul>
-        <p className="promo-loop-caption"><Crown />{tr('Eigenwijs! Jip koos als enige Sushi.', 'Maverick! Jip was the only one to pick Sushi.')}</p>
+        <p className="promo-loop-caption"><Crown />{tr('Eigenwijs! Jip koos als enige Sushi.', 'Maverick! Jip was the only one to pick Sushi.', "¡Una elección diferente! Jip fue la única persona que eligió sushi.")}</p>
       </div>
       <figcaption>
         {tr('Illustratie van het idee, geen opname van de app. Zeven gezichten kiezen, één staat helemaal alleen.',
-          'An illustration of the idea, not a recording of the app. Seven faces choose; one stands all alone.')}
+          'An illustration of the idea, not a recording of the app. Seven faces choose; one stands all alone.', "Ilustración de la idea, no una grabación de la app. Siete avatares eligen; uno queda solo.")}
         <button type="button" className="promo-loop-pause" aria-pressed={paused} onClick={() => setPaused(value => !value)}>
-          {paused ? tr('Speel de animatie af', 'Play the animation') : tr('Pauzeer de animatie', 'Pause the animation')}
+          {paused ? tr('Speel de animatie af', 'Play the animation', "Reproducir la animación") : tr('Pauzeer de animatie', 'Pause the animation', "Pausar la animación")}
         </button>
       </figcaption>
     </figure>
@@ -258,7 +258,7 @@ export function MiniGameArt({ id }: { id: string }) {
     case 'colour':
       art = (<>
         <rect x="14" y="16" width="92" height="40" rx="8" fill={cream} {...line} />
-        <text x="60" y="46" textAnchor="middle" fontSize="26" fontWeight="800" fill="#3036B5" style={{ fontFamily: 'var(--font-display)' }}>ROOD</text>
+        <text x="60" y="46" textAnchor="middle" fontSize="26" fontWeight="800" fill="#3036B5" style={{ fontFamily: 'var(--font-display)' }}>{tr('ROOD', 'RED', 'ROJO')}</text>
       </>);
       break;
     case 'duck':

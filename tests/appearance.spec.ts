@@ -210,7 +210,7 @@ test('mobile onepager links to real login, shares no room credentials and plays 
     await expect(card.getByRole('button', { name: 'Speel video af' })).toBeVisible();
   }
   await expect(page.locator('.promo-game-list li')).toHaveCount(12);
-  await expect(page.locator('.promo-limits li')).toHaveCount(6);
+  await expect(page.locator('.promo-limits li')).toHaveCount(7);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.evaluate(() => scrollTo(0, 0));
   await page.getByRole('link', { name: 'Inloggen', exact: false }).first().click();

@@ -59,10 +59,10 @@ export function ScoreboardPage({ code }: { code: string }) {
               terminal = true;
               setData(null);
               sessionStorage.removeItem(screenKey(code));
-              setError(tr('Geen toegang tot deze kamer. Open een geldige scorebordlink.', 'No access to this room. Open a valid scoreboard link.'));
+              setError(tr('Geen toegang tot deze kamer. Open een geldige scorebordlink.', 'No access to this room. Open a valid scoreboard link.', "No tienes acceso a esta sala. Abre un enlace de marcador válido."));
             } else {
               failures++;
-              setError(tr('Scorebord tijdelijk niet beschikbaar. Opnieuw proberen…', 'Scoreboard temporarily unavailable. Retrying…'));
+              setError(tr('Scorebord tijdelijk niet beschikbaar. Opnieuw proberen…', 'Scoreboard temporarily unavailable. Retrying…', "El marcador no está disponible temporalmente. Reintentando…"));
             }
           } else {
             const next = await response.json() as Scoreboard;
@@ -73,8 +73,8 @@ export function ScoreboardPage({ code }: { code: string }) {
               if (previous && (signature !== previous || reviewSignature !== previousReview)) {
                 changes++;
                 setAnnouncement(signature !== previous
-                  ? tr(`De stand is bijgewerkt. Wijziging ${changes}.`, `The standings have been updated. Change ${changes}.`)
-                  : tr(`De terugblik is bijgewerkt. Wijziging ${changes}.`, `The review has been updated. Change ${changes}.`));
+                  ? tr(`De stand is bijgewerkt. Wijziging ${changes}.`, `The standings have been updated. Change ${changes}.`, `La clasificación se ha actualizado. Cambio ${changes}.`)
+                  : tr(`De terugblik is bijgewerkt. Wijziging ${changes}.`, `The review has been updated. Change ${changes}.`, `La revisión se ha actualizado. Cambio ${changes}.`));
               }
               previous = signature;
               previousReview = reviewSignature;
@@ -85,7 +85,7 @@ export function ScoreboardPage({ code }: { code: string }) {
         } catch {
           if (active) {
             failures++;
-            setError(tr('Verbinding verbroken. Opnieuw proberen…', 'Connection lost. Retrying…'));
+            setError(tr('Verbinding verbroken. Opnieuw proberen…', 'Connection lost. Retrying…', "Conexión perdida. Reintentando…"));
           }
         } finally {
           if (active) setLoading(false);
@@ -110,19 +110,19 @@ export function ScoreboardPage({ code }: { code: string }) {
     };
   }, [code, token]);
 
-  const noToken = tr('Open een scorebordlink met een geldige schermsleutel.', 'Open a scoreboard link with a valid screen key.');
+  const noToken = tr('Open een scorebordlink met een geldige schermsleutel.', 'Open a scoreboard link with a valid screen key.', "Abre un enlace de marcador con una clave de pantalla válida.");
   return <main className="shell screen scoreboard-page" data-theme={data?.theme ?? 'party'}>
     <header><p className="scoreboard-eyebrow">Roundmates · {code}</p>
-      <h1>{tr('Scorebord', 'Scoreboard')}</h1></header>
-    <p className="scoreboard-status" role="status" aria-live="polite">{!token ? noToken : error || (loading ? tr('Laden…', 'Loading…') : tr('Wordt automatisch bijgewerkt', 'Updates automatically'))}</p>
+      <h1>{tr('Scorebord', 'Scoreboard', "Marcador")}</h1></header>
+    <p className="scoreboard-status" role="status" aria-live="polite">{!token ? noToken : error || (loading ? tr('Laden…', 'Loading…', "Cargando…") : tr('Wordt automatisch bijgewerkt', 'Updates automatically', "Se actualiza automáticamente"))}</p>
     <p className="sr-only" role="status">{announcement}</p>
     {data && <>
-      {!data.lastResult ? <section className="scoreboard-panel"><h2>{tr('Nog geen scores', 'No scores yet')}</h2>
-        <p>{tr('De standen verschijnen na de eerste onthulling.', 'Standings appear after the first reveal.')}</p></section> : <>
+      {!data.lastResult ? <section className="scoreboard-panel"><h2>{tr('Nog geen scores', 'No scores yet', "Aún no hay puntuaciones")}</h2>
+        <p>{tr('De standen verschijnen na de eerste onthulling.', 'Standings appear after the first reveal.', "La clasificación aparece después de revelar los primeros resultados.")}</p></section> : <>
         <ScoreboardResultPanel result={data.reviewResult ?? data.lastResult} reviewing={data.reviewResult !== null} reviewPage={data.reviewPage} />
         <div className="scoreboard-grid">
-          <Standings title={tr('Individuele stand', 'Individual standings')} rows={data.individuals} />
-          {data.teams.length > 0 && <Standings title={tr('Teamstand', 'Team standings')} rows={data.teams} />}
+          <Standings title={tr('Individuele stand', 'Individual standings', "Clasificación individual")} rows={data.individuals} />
+          {data.teams.length > 0 && <Standings title={tr('Teamstand', 'Team standings', "Clasificación por equipos")} rows={data.teams} />}
         </div>
       </>}
     </>}
@@ -131,11 +131,11 @@ export function ScoreboardPage({ code }: { code: string }) {
 
 function ScoreboardResultPanel({ result, reviewing, reviewPage }: { result: ScoreboardResult; reviewing: boolean; reviewPage: number }) {
   return <section className="scoreboard-panel" aria-labelledby="scoreboard-result">
-    <h2 id="scoreboard-result">{reviewing ? tr('Samen terugkijken', 'Review together') : tr('Laatst onthuld', 'Last revealed')} · {result.number}</h2>
+    <h2 id="scoreboard-result">{reviewing ? tr('Samen terugkijken', 'Review together', "Revisar juntos") : tr('Laatst onthuld', 'Last revealed', "Últimos resultados revelados")} · {result.number}</h2>
     <p className="scoreboard-question">{result.question}</p>
     {!result.miniGame && !result.correctOrder && <p>{result.winners.length
-      ? `${result.mode === 'trivia' ? tr('Juist antwoord', 'Correct answer') : tr('Winnende antwoorden', 'Winning answers')}: ${result.winners.join(', ')}`
-      : tr('Geen winnend antwoord onthuld.', 'No winning answer revealed.')}</p>}
+      ? `${result.mode === 'trivia' ? tr('Juist antwoord', 'Correct answer', "Respuesta correcta") : tr('Winnende antwoorden', 'Winning answers', "Respuestas ganadoras")}: ${result.winners.join(', ')}`
+      : tr('Geen winnend antwoord onthuld.', 'No winning answer revealed.', "No se ha revelado ninguna respuesta ganadora.")}</p>}
     <ScoreboardAnswers key={`${reviewing ? 'review' : 'last'}-${result.number}`}
       result={result} fixedPage={reviewing ? reviewPage : undefined} />
   </section>;
@@ -151,17 +151,17 @@ function ScoreboardAnswers({ result, fixedPage }: { result: ScoreboardResult; fi
   return <div key={result.number}>
     <AnswerSummary answer={answer} page={current} />
     {pages > 1 && fixedPage === undefined && <div className="actions">
-      <button type="button" className="button" disabled={current === 0} onClick={() => setPage(current - 1)}>{tr('Vorige antwoorden', 'Previous answers')}</button>
+      <button type="button" className="button" disabled={current === 0} onClick={() => setPage(current - 1)}>{tr('Vorige antwoorden', 'Previous answers', "Respuestas anteriores")}</button>
       <span>{current + 1}/{pages}</span>
-      <button type="button" className="button" disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}>{tr('Volgende antwoorden', 'Next answers')}</button>
+      <button type="button" className="button" disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}>{tr('Volgende antwoorden', 'Next answers', "Siguientes respuestas")}</button>
     </div>}
   </div>;
 }
 
 function Standings({ title, rows }: { title: string; rows: Standing[] }) {
   return <section className="scoreboard-panel"><h2>{title}</h2>
-    {rows.length ? <table><thead><tr><th scope="col">{tr('Plaats', 'Rank')}</th><th scope="col">{tr('Naam', 'Name')}</th><th scope="col">{tr('Punten', 'Points')}</th></tr></thead>
+    {rows.length ? <table><thead><tr><th scope="col">{tr('Plaats', 'Rank', "Puesto")}</th><th scope="col">{tr('Naam', 'Name', "Nombre")}</th><th scope="col">{tr('Punten', 'Points', "Puntos")}</th></tr></thead>
       <tbody>{rows.map((row, i) => <tr key={`${row.name}-${i}`}><td>{row.rank}</td><th scope="row">{row.name}</th><td>{row.score}</td></tr>)}</tbody></table> :
-      <p>{tr('Nog geen spelers.', 'No players yet.')}</p>}
+      <p>{tr('Nog geen spelers.', 'No players yet.', "Aún no hay participantes.")}</p>}
   </section>;
 }

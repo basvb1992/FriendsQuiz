@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { tr } from './language';
 
 /** The eight player colours, handed out by join order. Ink on any of them is at least 6.9:1. */
 export const playerFills = [
@@ -6,8 +7,10 @@ export const playerFills = [
 ] as const;
 
 export const mateNames = [
-  'Bolle', 'Knipoog', 'Slaapkop', 'Brildrager', 'Snor', 'Stekel',
-  'Pet', 'Hapje', 'Verbaasd', 'Koel', 'Giechel', 'Diva',
+  tr('Bolle', 'Bolle', 'Redondito'), tr('Knipoog', 'Knipoog', 'Guiño'), tr('Slaapkop', 'Slaapkop', 'Dormilón'),
+  tr('Brildrager', 'Brildrager', 'Gafas'), tr('Snor', 'Snor', 'Bigote'), tr('Stekel', 'Stekel', 'Púas'),
+  tr('Pet', 'Pet', 'Gorra'), tr('Hapje', 'Hapje', 'Bocadito'), tr('Verbaasd', 'Verbaasd', 'Asombro'),
+  tr('Koel', 'Koel', 'Sereno'), tr('Giechel', 'Giechel', 'Risitas'), tr('Diva', 'Diva', 'Diva'),
 ] as const;
 
 const ink = 'var(--mate-ink, #2A1230)';

@@ -92,7 +92,7 @@ html[data-theme="dark"] .promo {
 .promo :where(a) { color: inherit; }
 .promo :where(button) { font: inherit; color: inherit; cursor: pointer; }
 .promo :where(h1, h2, h3, h4) { font-family: var(--font-display); }
-.promo :where(a, button, input, textarea, summary, video):focus-visible { outline: 3px solid var(--p-focus); outline-offset: 3px; }
+.promo :where(a, button, select, input, textarea, summary, video):focus-visible { outline: 3px solid var(--p-focus); outline-offset: 3px; }
 .promo-wrap { width: min(100% - 2.5rem, 72rem); margin-inline: auto; }
 
 .promo h1 { font-size: clamp(2.5rem, 1.2rem + 4.8vw, 4.75rem); line-height: 1.02; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: break-word; }
@@ -110,12 +110,13 @@ html[data-theme="dark"] .promo {
 .promo-header-inner { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 4rem; }
 .promo-logo { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: none; color: var(--cp-text); }
 .promo-logo .wordmark { --wordmark-size: 1.375rem; }
-.promo-header nav { display: flex; align-items: center; gap: .5rem; }
+.promo-header nav { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .5rem; min-width: 0; }
 .promo-nav-detail, .promo-login { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: .5rem; font-weight: 600; font-size: .9375rem; text-decoration: none; }
 .promo-nav-detail { display: none; }
 .promo-nav-detail:hover, .promo-login:hover, .promo-footer a:hover { color: var(--cp-accent); text-decoration: underline; text-underline-offset: .2em; }
-.promo-language { display: inline-grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0 .5rem; background: transparent; border: var(--p-ctl-w) solid transparent; border-radius: var(--p-pill); font-weight: 700; font-size: .875rem; }
-.promo-language:hover { border-color: var(--p-ctl); }
+.promo .promo-language { min-width: 2.75rem; min-height: 2.75rem; padding: 0 .5rem; background: var(--cp-surface); color: var(--cp-text); border: var(--p-ctl-w) solid transparent; border-radius: var(--p-pill); font-family: var(--font-body); font-weight: 700; font-size: .875rem; cursor: pointer; }
+.promo .promo-language:hover { border-color: var(--p-ctl); }
+@media (max-width: 39.999rem) { .promo-header-inner { flex-wrap: wrap; padding-block: .5rem; } }
 .promo-header .promo-nav-cta { display: none; }
 @media (min-width: 40rem) { .promo-header .promo-nav-cta { display: inline-flex; } }
 @media (min-width: 64rem) { .promo-nav-detail { display: inline-flex; } .promo-header nav { gap: .75rem; } }

@@ -113,8 +113,9 @@ internal static class HostEndpoints
         {
             access.RequireAdministrator(http);
             if (!InvitationEmail.IsAddress(request.Recipient)) throw new GameError(400, "Vul één geldig e-mailadres in.");
+            if (request.Language is not (null or "nl" or "en" or "es")) throw new GameError(400, "Kies een geldige taal.");
             var invite = await accounts.GetPendingInvite(request.Code, ct);
-            await email.Send(invite, request.Recipient!, request.English, logger, ct);
+            await email.Send(invite, request.Recipient!, request.Language ?? (request.English ? "en" : "nl"), logger, ct);
             return Results.NoContent();
         }).RequireRateLimiting("inviteemail");
         host.MapDelete("/accounts/{name}", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
@@ -291,7 +292,7 @@ internal static class HostEndpoints
     private sealed record AccountRedeem(string? Code, string? Password);
     private sealed record AccountRequest(string? Name, string? Password, string? Message, string? Contact, string? LeaveEmpty);
     private sealed record AccessUpdate(bool RequestsOpen);
-    private sealed record InviteEmailRequest(string? Code, string? Recipient, bool English);
+    private sealed record InviteEmailRequest(string? Code, string? Recipient, bool English = false, string? Language = null);
     private sealed record AccountCreate(string? Name);
     private sealed record ShareQuizRequest(string? Name);
     private sealed record FeedbackRequest(string? Category, string? Title, string? Details);

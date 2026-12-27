@@ -6,10 +6,10 @@ import './reactions.css';
 export type ReactionKind = 'clap' | 'cheer' | 'wow' | 'heart';
 export type ReactionEvent = { kind: ReactionKind; sequence: number };
 const reactions: { kind: ReactionKind; emoji: string; label: string }[] = [
-  { kind: 'clap', emoji: '👏', label: tr('Applaus', 'Applause') },
-  { kind: 'cheer', emoji: '🎉', label: tr('Feest', 'Celebrate') },
-  { kind: 'wow', emoji: '😮', label: tr('Verrast', 'Surprised') },
-  { kind: 'heart', emoji: '💛', label: tr('Hartje', 'Heart') },
+  { kind: 'clap', emoji: '👏', label: tr('Applaus', 'Applause', 'Aplauso') },
+  { kind: 'cheer', emoji: '🎉', label: tr('Feest', 'Celebrate', 'Celebrar') },
+  { kind: 'wow', emoji: '😮', label: tr('Verrast', 'Surprised', 'Sorpresa') },
+  { kind: 'heart', emoji: '💛', label: tr('Hartje', 'Heart', 'Corazón') },
 ];
 const allowed: Phase[] = ['RoundIntroduction', 'ResultsRevealed', 'Leaderboard', 'GameFinished', 'Highlights'];
 export const isReactionKind = (kind: unknown): kind is ReactionKind => reactions.some(item => item.kind === kind);
@@ -31,22 +31,22 @@ export function ReactionBar({ code, token, phase, live }: { code: string; token:
         body: JSON.stringify({ kind }),
       });
       if (!response.ok) throw new Error(response.status === 429
-        ? tr('Even rustig aan: probeer straks opnieuw.', 'Slow down a little and try again shortly.')
-        : tr('Reactie niet verzonden. Probeer opnieuw.', 'Reaction not sent. Please try again.'));
+        ? tr('Even rustig aan: probeer straks opnieuw.', 'Slow down a little and try again shortly.', 'Ve más despacio y vuelve a intentarlo en un momento.')
+        : tr('Reactie niet verzonden. Probeer opnieuw.', 'Reaction not sent. Please try again.', 'No se ha enviado la reacción. Vuelve a intentarlo.'));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : tr('Reactie niet verzonden.', 'Reaction not sent.'));
+      setError(reason instanceof Error ? reason.message : tr('Reactie niet verzonden.', 'Reaction not sent.', 'No se ha enviado la reacción.'));
     } finally {
       setBusy(false);
     }
   }
 
-  return <section className="reaction-bar" aria-label={tr('Stuur een reactie', 'Send a reaction')}>
-    <p>{tr('Laat van je horen', 'Show how you feel')}</p>
+  return <section className="reaction-bar" aria-label={tr('Stuur een reactie', 'Send a reaction', 'Enviar una reacción')}>
+    <p>{tr('Laat van je horen', 'Show how you feel', 'Exprésate')}</p>
     <div>{reactions.map(item => <button type="button" className="reaction-button" key={item.kind}
       aria-label={item.label} title={item.label} disabled={busy || !live} onClick={() => void send(item.kind)}>
       <span aria-hidden="true">{item.emoji}</span>
     </button>)}</div>
-    {!live && <p role="status">{tr('Reacties zijn beschikbaar zodra je weer verbonden bent.', 'Reactions are available when you reconnect.')}</p>}
+    {!live && <p role="status">{tr('Reacties zijn beschikbaar zodra je weer verbonden bent.', 'Reactions are available when you reconnect.', 'Las reacciones estarán disponibles cuando vuelvas a conectarte.')}</p>}
     {error && <p className="error" role="alert">{error}</p>}
   </section>;
 }

@@ -31,7 +31,7 @@ export function RevealStage({ style, entries, trivia, onDone }: {
 }) {
   const ranked = useMemo(() => [...entries].sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name)).slice(0, 8), [entries]);
   const winners = entries.filter(entry => entry.winner).map(entry => entry.name).join(' & ');
-  const label = trivia ? tr('Het juiste antwoord is…', 'The correct answer is…') : tr('De winnaar is…', 'And the winner is…');
+  const label = trivia ? tr('Het juiste antwoord is…', 'The correct answer is…', 'La respuesta correcta es…') : tr('De winnaar is…', 'And the winner is…', 'El ganador es…');
   const stage = { entries: ranked, onDone };
   return <div className={`reveal-stage reveal-${style}`} aria-hidden="true">
     {style === 'drumroll' && <Drumroll label={label} winners={winners} onDone={onDone} />}
@@ -59,7 +59,7 @@ function Slots({ label, names, winners, onDone }: { label: string; names: string
   useTimeout(landed ? null : slotDelays[step], () => setStep(current => current + 1), step);
   useTimeout(landed ? 900 : null, onDone);
   return <div className="slot-machine">
-    <p>{landed ? label : tr('Aan het draaien…', 'Spinning…')}</p>
+    <p>{landed ? label : tr('Aan het draaien…', 'Spinning…', 'Girando…')}</p>
     <div className={`slot-window ${landed ? 'landed' : ''}`}>
       <span key={step} className="slot-name">{landed ? winners : names[step % names.length]}</span>
     </div>

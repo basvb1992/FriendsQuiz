@@ -22,11 +22,11 @@ type Choice = Pick<Player, 'id' | 'name' | 'avatar'>;
 function Content({ style, choice, index, picked }: { style: ConcreteAnswerStyle; choice: Choice; index: number; picked?: boolean }) {
   const glyph = answerGlyph(style, index);
   return <>
-    {style === 'wanted' && <span className="answer-tag" aria-hidden="true">{tr('Gezocht', 'Wanted')}</span>}
+    {style === 'wanted' && <span className="answer-tag" aria-hidden="true">{tr('Gezocht', 'Wanted', 'Se busca')}</span>}
     {glyph && <span className="answer-glyph" aria-hidden="true">{glyph}</span>}
     <AvatarIcon avatar={choice.avatar} seed={choice.id} />
     <span className="answer-name">{choice.name}</span>
-    {picked && <span className="answer-picked"><span aria-hidden="true">✓ </span>{tr('Jouw keuze', 'Your pick')}</span>}
+    {picked && <span className="answer-picked"><span aria-hidden="true">✓ </span>{tr('Jouw keuze', 'Your pick', 'Tu elección')}</span>}
   </>;
 }
 
@@ -44,7 +44,7 @@ export function AnswerChoices({ style, answers, busy, chosenId, onPick }: {
 
 // Read-only version for the TV and for previews: the same look without something to tap.
 export function AnswerDisplay({ style, answers }: { style: ConcreteAnswerStyle; answers: Choice[] }) {
-  return <ul className={`answer-grid answer-static answer-${style}`} aria-label={tr('Antwoorden', 'Answers')}>
+  return <ul className={`answer-grid answer-static answer-${style}`} aria-label={tr('Antwoorden', 'Answers', 'Respuestas')}>
     {answers.map((answer, index) => <li key={answer.id} className="answer" style={{ '--i': index } as CSSProperties}>
       <Content style={style} choice={answer} index={index} /></li>)}
   </ul>;

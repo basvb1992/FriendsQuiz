@@ -19,13 +19,14 @@ export type Highlight = { key: string; value: string; count: number; questionNum
 export type BonusFinaleConfig = { prompt: string; pointsCap: number };
 export type BonusAward = { playerId: string; name: string; points: number | null };
 export type BonusFinaleView = BonusFinaleConfig & { awards: BonusAward[] | null };
-export type ConversationPrompt = { id: string; dutch: string; english: string; kind?: 'conversation' | 'social' };
+export type ConversationPrompt = { id: string; dutch: string; english: string; spanish?: string | null; kind?: 'conversation' | 'social' };
 export type LobbyMusic = { mode: 'default' | 'custom' | 'off'; url?: string | null };
 export type HostQuestion = { number: number; roundNumber: number; round: string; text: string;
   mode: QuestionMode; seconds: number; miniGame: string | null; mediaKind: string | null };
 export type QuestionMode = 'majority' | 'poll' | 'trivia' | 'open' | 'ranking' | 'minigame';
 export type MiniGameDefinition = {
-  id: string; name: string; englishName: string; description: string; englishDescription: string;
+  id: string; name: string; englishName: string; spanishName?: string | null;
+  description: string; englishDescription: string; spanishDescription?: string | null;
   seconds: number; difficulty: 'easy' | 'medium' | 'hard'; goal: number; minimumSeconds: number;
 };
 export type MiniGameResult = { participants: number; completed: number; points: number };
@@ -38,9 +39,9 @@ export type MiniGameView = {
   step: number; progress: number; correct: number; tiles: number[] | null; sequence: number[] | null;
   cue: number | null; ink: number | null; signalUtc: string | null; matched: number[] | null;
   position: number; moves: number;
-  clues?: { dutch: string; english: string }[] | null;
+  clues?: { dutch: string; english: string; spanish?: string | null }[] | null;
   target?: number | null; estimate?: number | null;
-  correctOrder?: { dutch: string; english: string }[] | null;
+  correctOrder?: { dutch: string; english: string; spanish?: string | null }[] | null;
 };
 export type QuestionMedia = { kind: 'image' | 'audio' | 'video' | 'youtube' | 'memory'; url: string; description: string };
 export type AnswerRecap = {
@@ -190,12 +191,12 @@ async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
   });
   if (!response.ok) {
     if (response.status === 429)
-      throw new ApiError(429, tr('Te veel verzoeken. Wacht even en probeer het opnieuw.', 'Too many requests. Wait a moment and try again.'));
+      throw new ApiError(429, tr('Te veel verzoeken. Wacht even en probeer het opnieuw.', 'Too many requests. Wait a moment and try again.', 'Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.'));
     if (response.headers.get('content-type')?.includes('application/problem+json')) {
       const problem: { title?: string } = await response.json();
       if (problem.title) throw new ApiError(response.status, localizeBonusError(problem.title));
     }
-    throw new ApiError(response.status, tr(`Het verzoek is mislukt (${response.status}).`, `The request failed (${response.status}).`));
+    throw new ApiError(response.status, tr(`Het verzoek is mislukt (${response.status}).`, `The request failed (${response.status}).`, `La solicitud ha fallado (${response.status}).`));
   }
   return response;
 }
@@ -264,7 +265,7 @@ export async function approveScreen(code: string, token: string, approval: strin
 }
 
 export function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : tr('Er ging iets mis. Probeer het opnieuw.', 'Something went wrong. Try again.');
+  return error instanceof Error ? error.message : tr('Er ging iets mis. Probeer het opnieuw.', 'Something went wrong. Try again.', 'Algo ha salido mal. Vuelve a intentarlo.');
 }
 
 async function hostJson<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
@@ -292,8 +293,8 @@ export const hostApi = {
   accounts: () => hostJson<HostAccount[]>('/accounts'),
   accountAudit: () => hostJson<HostAudit[]>('/accounts/audit'),
   createAccount: (name: string) => hostJson<HostInvite>('/accounts', 'POST', { name }),
-  sendInvite: async (code: string, recipient: string, english: boolean) => {
-    await request('/host/accounts/email', 'POST', undefined, { code, recipient, english });
+  sendInvite: async (code: string, recipient: string, language: import('./language').Language) => {
+    await request('/host/accounts/email', 'POST', undefined, { code, recipient, language });
   },
   reissueInvite: (name: string) => hostJson<HostInvite>(`/accounts/${encodeURIComponent(name)}/invite`, 'POST'),
   resetAccount: (name: string) => hostJson<HostInvite>(`/accounts/${encodeURIComponent(name)}/reset`, 'POST'),
@@ -328,7 +329,7 @@ export function enterHostRoom(room: RoomAccess) {
   localStorage.setItem(`friendsquiz:display:${room.code}`, room.screenToken);
   location.assign(`/?host=${room.code}`);
 }
-import { localizeError, tr } from './language';
+import { english, localizeError, tr } from './language';
 
 function localizeBonusError(message: string) {
   const errors: Record<string, string> = {
@@ -341,5 +342,5 @@ function localizeBonusError(message: string) {
     'Kies een geldig aantal bonuspunten.': 'Choose a valid number of bonus points.',
     'De bonuspunten voor deze speler zijn al bevestigd.': 'This player’s bonus points have already been confirmed.',
   };
-  return errors[message] ? tr(message, errors[message]) : localizeError(message);
+  return english && errors[message] ? errors[message] : localizeError(message);
 }

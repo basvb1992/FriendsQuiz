@@ -44,6 +44,7 @@ for (const lang of ['nl', 'en'] as const) {
       await page.getByText(lang === 'nl' ? 'Borrelrituelen (18+)' : 'Social rituals (18+)', { exact: true }).click();
       const prompts = (await read(room.hostToken)).conversationPrompts!.filter(prompt => prompt.kind === 'social');
       expect(prompts).toHaveLength(6);
+      expect(prompts.every(prompt => prompt.spanish?.trim())).toBe(true);
       expect((await control('conversation', prompts[0].id, tokens[0])).status()).toBe(403);
       for (const prompt of prompts) {
         await page.getByLabel(lang === 'nl' ? 'Kies een borrelritueel' : 'Choose a social ritual').selectOption(prompt.id);
@@ -53,6 +54,7 @@ for (const lang of ['nl', 'en'] as const) {
         }
         expect(await tv.locator('.tv-main').evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
         const state = await read(tokens[0]);
+        expect(state.conversation?.spanish).toBe(prompt.spanish);
         expect(state.conversationPrompts).toBeNull();
         expect(state.voteCount).toBe(0);
         expect(state.myPoints).toBe(0);

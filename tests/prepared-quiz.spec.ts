@@ -411,7 +411,10 @@ test('open answers are reviewed privately before players vote', async ({ page, b
   }
 });
 
-test('direct invitation email requires an explicit send and reports send outcomes', async ({ page }) => {
+for (const language of ['nl', 'es'] as const) {
+test(`direct invitation email requires an explicit send and reports send outcomes in ${language}`, async ({ page }) => {
+  const spanish = language === 'es';
+  await page.addInitScript(value => localStorage.setItem('friendsquiz:language', value), language);
   const recipient = 'quiz+test@example.test';
   const invite = { name: 'email-ui-host', code: 'x'.repeat(43), expiresUtc: new Date(Date.now() + 86400000).toISOString() };
   await page.context().addCookies(editorSession.cookies);
@@ -425,7 +428,7 @@ test('direct invitation email requires an explicit send and reports send outcome
     : route.continue());
   let submissions = 0;
   await page.route('**/api/host/accounts/email', async route => {
-    expect(route.request().postDataJSON()).toEqual({ code: invite.code, recipient, english: false });
+    expect(route.request().postDataJSON()).toEqual({ code: invite.code, recipient, language });
     submissions++;
     if (submissions === 1) {
       await route.fulfill({ status: 502, contentType: 'application/problem+json',
@@ -435,20 +438,22 @@ test('direct invitation email requires an explicit send and reports send outcome
     }
   });
   await page.goto('/?host=admin&tab=quizmasters');
-  await page.getByLabel('Nieuwe quizmasternaam').fill(invite.name);
-  await page.getByRole('button', { name: 'Uitnodiging maken' }).click();
-  const send = page.getByRole('button', { name: 'Verstuur uitnodiging' });
+  await page.getByLabel(spanish ? 'Nombre del nuevo anfitrión' : 'Nieuwe quizmasternaam').fill(invite.name);
+  await page.getByRole('button', { name: spanish ? 'Crear invitación' : 'Uitnodiging maken' }).click();
+  const send = page.getByRole('button', { name: spanish ? 'Enviar invitación' : 'Verstuur uitnodiging' });
   await expect(send).toBeVisible();
   expect(submissions).toBe(0);
-  await page.getByLabel('E-mailadres van de ontvanger').fill(recipient);
+  await page.getByLabel(spanish ? 'Correo electrónico del destinatario' : 'E-mailadres van de ontvanger').fill(recipient);
   await send.click();
-  await expect(page.getByRole('alert')).toHaveText('Het verzenden van de uitnodigingsmail is niet bevestigd.');
-  await expect(page.getByRole('link', { name: 'Open uitnodigingsmail' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText(spanish ? 'No se pudo confirmar el envío del correo de invitación.'
+    : 'Het verzenden van de uitnodigingsmail is niet bevestigd.');
+  await expect(page.getByRole('link', { name: spanish ? 'Abrir correo de invitación' : 'Open uitnodigingsmail' })).toBeVisible();
   await send.click();
-  await expect(page.getByRole('status')).toContainText('Bezorging is nog niet bevestigd.');
+  await expect(page.getByRole('status')).toContainText(spanish ? 'La entrega aún no está confirmada.' : 'Bezorging is nog niet bevestigd.');
   await expect(send).toBeDisabled();
   expect(submissions).toBe(2);
 });
+}
 
 test('a quizmaster can invite another host through the dashboard', async ({ page, browser, baseURL }) => {
   await page.context().addCookies(editorSession.cookies);
@@ -1078,7 +1083,7 @@ test('the public home introduces the game and links to joining and quizmaster to
   const login = await page.getByRole('link', { name: 'Aanmelden met Microsoft' }).getAttribute('href');
   expect(new URL(login!, page.url()).searchParams.get('post_login_redirect_uri')).toBe('/?host=dashboard&invite=1');
   await page.goto('/');
-  await page.getByRole('button', { name: 'Switch to English' }).click();
+  await page.getByRole('combobox', { name: 'Taal', exact: true }).selectOption('en');
   await expect(page.getByRole('heading', { level: 1, name: 'How well do you really know each other?' })).toBeVisible();
   await page.getByText('How do I become a quizmaster?').click();
   await expect(page.getByText('There are two routes', { exact: false })).toBeVisible();
@@ -1109,6 +1114,10 @@ test('invited quizmasters run isolated sessions and revocation removes access', 
     expect(stale.status()).toBe(400);
     expect(await stale.json()).toMatchObject({ title: 'Deze uitnodiging is niet meer beschikbaar.' });
     expect((await request.post(emailRoute, { headers: csrf, data: email })).status()).toBe(503);
+    const invalidLanguage = await request.post(emailRoute, { headers: csrf, data: { ...email, language: 'xx' } });
+    expect(invalidLanguage.status()).toBe(400);
+    expect(await invalidLanguage.json()).toMatchObject({ title: 'Kies een geldige taal.' });
+    expect((await request.post(emailRoute, { headers: csrf, data: { ...email, language: 'es' } })).status()).toBe(503);
     expect(await (await request.get('/api/host/auth')).json()).toMatchObject({ invitationEmail: false });
     const password = 'a sufficiently long test password';
     const redeem = (code: string) => guest.post('/api/host/account/redeem', { headers: csrf, data: { code, password } });

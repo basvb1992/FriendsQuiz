@@ -6,10 +6,10 @@ import type { CastConfig } from './protocol';
 import { castSender, fetchCastConfig, isCastCapableBrowser, type CastFailure } from './sender';
 
 const failureText: Record<CastFailure, () => string> = {
-  unavailable: () => tr('Chromecast is niet beschikbaar in deze browser.', 'Chromecast is not available in this browser.'),
-  nodevice: () => tr('Geen Chromecast gevonden op dit netwerk.', 'No Chromecast found on this network.'),
-  receiver: () => tr('Roundmates kon niet starten op de Chromecast. Probeer het opnieuw.', 'Roundmates could not start on the Chromecast. Try again.'),
-  pairing: () => tr('De tv kon niet worden gekoppeld. Probeer het opnieuw.', 'The TV could not be paired. Try again.'),
+  unavailable: () => tr('Chromecast is niet beschikbaar in deze browser.', 'Chromecast is not available in this browser.', 'Chromecast no está disponible en este navegador.'),
+  nodevice: () => tr('Geen Chromecast gevonden op dit netwerk.', 'No Chromecast found on this network.', 'No se ha encontrado ningún Chromecast en esta red.'),
+  receiver: () => tr('Roundmates kon niet starten op de Chromecast. Probeer het opnieuw.', 'Roundmates could not start on the Chromecast. Try again.', 'Roundmates no pudo iniciarse en el Chromecast. Vuelve a intentarlo.'),
+  pairing: () => tr('De tv kon niet worden gekoppeld. Probeer het opnieuw.', 'The TV could not be paired. Try again.', 'No se pudo vincular la TV. Vuelve a intentarlo.'),
 };
 
 function CastIcon() {
@@ -41,10 +41,10 @@ export function CastButton({ code, token, label }: { code: string; token: string
 
   return <div className="cast-control">
     {state.kind === 'connected' ? <>
-      <p className="cast-status" role="status">{tr(`Verbonden met ${state.device}`, `Connected to ${state.device}`)}</p>
-      <button type="button" className="button" onClick={() => castSender.stop()}><CastIcon />{tr('Stop casten', 'Stop casting')}</button>
+      <p className="cast-status" role="status">{tr(`Verbonden met ${state.device}`, `Connected to ${state.device}`, `Conectado a ${state.device}`)}</p>
+      <button type="button" className="button" onClick={() => castSender.stop()}><CastIcon />{tr('Stop casten', 'Stop casting', 'Dejar de transmitir')}</button>
     </> : <button type="button" className="button" disabled={state.kind === 'connecting'} onClick={start}>
-      <CastIcon />{state.kind === 'connecting' ? tr('Verbinden…', 'Connecting…') : label ?? tr('Cast naar tv', 'Cast to TV')}
+      <CastIcon />{state.kind === 'connecting' ? tr('Verbinden…', 'Connecting…', 'Conectando…') : label ?? tr('Cast naar tv', 'Cast to TV', 'Enviar a TV')}
     </button>}
     {state.kind === 'error' && <p className="error" role="alert">{failureText[state.reason]()}</p>}
   </div>;

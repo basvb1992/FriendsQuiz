@@ -1,7 +1,7 @@
 import { lazy, StrictMode, Suspense, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CastReceiver, type ReceiverView } from './cast/receiver';
-import { english, tr } from './language';
+import { language, tr } from './language';
 import './fonts';
 import './styles.css';
 import './presentation.css';
@@ -15,15 +15,15 @@ receiver.start();
 
 function Waiting({ view }: { view: ReceiverView }) {
   const text = view.kind === 'unavailable'
-    ? { title: tr('Dit is de Chromecast-ontvanger van Roundmates', 'This is the Roundmates Chromecast receiver'),
+    ? { title: tr('Dit is de Chromecast-ontvanger van Roundmates', 'This is the Roundmates Chromecast receiver', "Este es el receptor de Chromecast de Roundmates"),
       detail: tr('Open Roundmates als quizmaster en kies Cast naar tv in Chrome of Edge. Deze pagina werkt alleen op een Chromecast.',
-        'Open Roundmates as the quizmaster and choose Cast to TV in Chrome or Edge. This page only works on a Chromecast.') }
+        'Open Roundmates as the quizmaster and choose Cast to TV in Chrome or Edge. This page only works on a Chromecast.', "Abre Roundmates como anfitrión y elige Enviar a TV en Chrome o Edge. Esta página solo funciona en un Chromecast.") }
     : view.kind === 'waiting' && view.failed
-      ? { title: tr('Koppelen mislukt', 'Pairing failed'),
-        detail: tr('De quizmaster kan het opnieuw proberen via Cast naar tv.', 'The quizmaster can try again with Cast to TV.') }
+      ? { title: tr('Koppelen mislukt', 'Pairing failed', "No se pudo vincular"),
+        detail: tr('De quizmaster kan het opnieuw proberen via Cast naar tv.', 'The quizmaster can try again with Cast to TV.', "El anfitrión puede volver a intentarlo con Enviar a TV.") }
       : view.kind === 'pairing'
-        ? { title: tr('Verbinden…', 'Connecting…'), detail: '' }
-        : { title: tr('Wacht op de quizmaster…', 'Waiting for the quizmaster…'), detail: '' };
+        ? { title: tr('Verbinden…', 'Connecting…', "Conectando…"), detail: '' }
+        : { title: tr('Wacht op de quizmaster…', 'Waiting for the quizmaster…', "Esperando al anfitrión…"), detail: '' };
   return <main className="cast-wait" role="status" aria-busy={view.kind === 'loading'}>
     {view.kind !== 'loading' && <div className="cast-drift">
       <p className="cast-brand">ROUND<span>MATES</span></p>
@@ -41,5 +41,5 @@ function Receiver() {
   </div>;
 }
 
-document.documentElement.lang = english ? 'en' : 'nl';
+document.documentElement.lang = language;
 createRoot(document.getElementById('root')!).render(<StrictMode><Receiver /></StrictMode>);

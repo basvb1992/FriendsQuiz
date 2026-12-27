@@ -20,7 +20,7 @@ export function MenuSheet({ open, onClose, title, children }: {
     {open && <div className="sheet-body">
       <div className="sheet-head">
         <h2 className="sheet-title">{title}</h2>
-        <button type="button" className="icon-button" onClick={onClose} aria-label={tr('Sluiten', 'Close')}>✕</button>
+        <button type="button" className="icon-button" onClick={onClose} aria-label={tr('Sluiten', 'Close', 'Cerrar')}>✕</button>
       </div>
       {children}
     </div>}

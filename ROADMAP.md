@@ -259,7 +259,7 @@ Goal: grow only with evidence from Phase A.
 | Decide audience, access model and price from pilot results | S, **Owner** | One written strategy; no tracking added without a lawful basis and transparency. |
 | Shareable end-of-night recap (image or page) with opt-in sharing | M | Players can share a recap without exposing individual votes. |
 | Bring-your-own-quiz library: community or curated template packs | L | Templates import cleanly; moderation exists first (Phase D). |
-| More languages beyond Dutch and English | M | Translated UI and templates reviewed by native speakers. |
+| Spanish language support and further languages | M | NL/EN/ES interface, website, invitations, mini-games, 25 templates and the 50-question sample are implemented. Native-speaker and real-device review remain open; custom quiz content is not automatically translated. |
 
 ### Phase F — Game depth
 
