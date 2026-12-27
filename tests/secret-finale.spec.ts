@@ -65,6 +65,12 @@ for (const language of ['nl', 'en'] as const) {
       await page.getByText(en ? 'Secret finale with clues' : 'Geheime finale met aanwijzingen', { exact: true }).click();
       const section = page.getByRole('region', { name: en ? 'Optional: The last round' : 'Optioneel: Het laatste rondje', exact: true });
       const add = section.getByRole('button', { name: en ? 'Add finale to editor' : 'Finale toevoegen aan editor' });
+      if (en) {
+        await expect(section).toContainText('Finale-aanwijzing');
+        await section.getByLabel('Secret word (A–Z)').fill('X');
+        await expect(section.getByRole('alert')).toContainText('Use 2 to 50 letters');
+        await section.getByLabel('Secret word (A–Z)').fill('ROND');
+      }
       await expect(add).toBeDisabled();
       await expect(section).toContainText(en ? 'current last question' : 'huidige laatste vraag');
       await section.getByRole('checkbox').check();

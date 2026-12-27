@@ -54,6 +54,7 @@ export type AnswerRecap = {
 };
 export type Game = {
   code: string;
+  quizLanguage: import('./language').Language;
   phase: Phase;
   question: string | null;
   players: Player[];
@@ -148,7 +149,7 @@ export type Quiz = { title: string; theme: Theme; draft: boolean; anonymous: boo
   doubleFinale: boolean; rounds: QuizRound[]; teams?: string[]; jokers?: boolean;
   answerStyle?: AnswerStyle; revealStyle?: RevealStyle; socialMode?: boolean;
   mascot?: boolean; reactions?: boolean; comebackSpotlight?: boolean; bonusFinale?: BonusFinaleConfig | null;
-  lobbyMusic?: LobbyMusic | null };
+  lobbyMusic?: LobbyMusic | null; language?: import('./language').Language | null };
 export type SavedQuiz = { id: string; quiz: Quiz; updatedUtc: string; version: string; sharedWithMe: boolean };
 export type QuizCollaborator = { name: string; sharedUtc: string };
 export type FeedbackItem = { id: string; owner: string; category: 'idea' | 'bug' | 'other'; title: string; details: string;

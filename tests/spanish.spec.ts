@@ -135,7 +135,7 @@ test('ten Spanish player windows, host, TV and scoreboard share trivia, mini-gam
     data: { key: process.env.FRIENDSQUIZ_E2E_HOST_KEY } })).status()).toBe(204);
   const question = (text: string, mode: 'trivia' | 'minigame' | 'ranking', answers: string[]) =>
     ({ text, mode, answers, seconds: 120, doublePoints: false, unanimityBonus: false, excludedNames: [] });
-  const quiz: Quiz = { title: 'Noche española', theme: 'party', draft: false, anonymous: true, hostVotes: false,
+  const quiz: Quiz = { title: 'Noche española', theme: 'party', language: 'es', draft: false, anonymous: true, hostVotes: false,
     doubleFinale: false, socialMode: true, jokers: true, mascot: true, reactions: true, teams: ['Sol', 'Luna'],
     rounds: [{ name: 'Nuestra mesa', description: 'Jugamos juntos.', multiplier: 1, questions: [
       { ...question('Elige la paella', 'trivia', ['Paella', 'Tortilla']), correctAnswer: 'Paella' },

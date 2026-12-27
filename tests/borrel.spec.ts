@@ -15,7 +15,7 @@ for (const lang of ['nl', 'en'] as const) {
   test(`six optional social rituals reach phone and TV without votes in ${lang}`, async ({ page, browser, baseURL }) => {
     await login(page.request);
     const saved: SavedQuiz = await (await page.request.post('/api/host/quizzes', {
-      headers: csrf, data: { ...template(), draft: false },
+      headers: csrf, data: { ...template(), language: lang, draft: false },
     })).json();
     const room: RoomAccess = await (await page.request.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf })).json();
     const playerContext = await browser.newContext({ baseURL, viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });

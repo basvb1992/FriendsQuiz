@@ -44,7 +44,7 @@ internal static class ScoreboardEndpoints
                     game.Result!.Distribution.Where(entry => entry.Winner).Select(entry => entry.Name).ToArray(), null,
                     game.Result.Distribution.Select(entry => new ScoreboardAnswer(entry.Name, entry.Votes, entry.Winner)).ToArray(),
                     game.Result.CorrectOrder, game.Result.CorrectCount, game.Result.MiniGame) : null,
-                review is null ? null : ToResult(review), game.ReviewPage));
+                review is null ? null : ToResult(review), game.ReviewPage, game.Quiz?.Language ?? "nl"));
         });
     }
 
@@ -80,4 +80,4 @@ internal sealed record ScoreboardAnswer(string Name, int Votes, bool Winner);
 internal sealed record ScoreboardResult(int Number, string Question, string[] Winners, string? Mode,
     ScoreboardAnswer[]? Distribution, string[]? CorrectOrder, int? CorrectCount, MiniGameResult? MiniGame);
 internal sealed record ScoreboardView(string Theme, ScoreboardStanding[] Individuals, ScoreboardStanding[] Teams, ScoreboardResult? LastResult,
-    ScoreboardResult? ReviewResult, int ReviewPage);
+    ScoreboardResult? ReviewResult, int ReviewPage, string QuizLanguage);

@@ -70,6 +70,7 @@ const spanishRounds = [
 export function sampleQuiz(): Quiz {
   return {
     title: spanish ? '¿Quién de vosotros? — Edición de fiesta' : 'Wie van jullie? — Feesteditie',
+    language: spanish ? 'es' : 'nl',
     theme: 'party', draft: true, anonymous: false, hostVotes: false, doubleFinale: true,
     rounds: (spanish ? spanishRounds : rounds).map(([name, questions]) => ({
       name, description: '', multiplier: 1,

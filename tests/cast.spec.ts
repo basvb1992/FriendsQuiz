@@ -23,8 +23,8 @@ async function login(request: APIRequestContext) {
 }
 
 // Creates a prepared quiz and an open room with one player named "Mila".
-async function createRoom(request: APIRequestContext, anonymous: APIRequestContext) {
-  const created = await request.post('/api/host/quizzes', { headers: csrf, data: quiz });
+async function createRoom(request: APIRequestContext, anonymous: APIRequestContext, content: Quiz = quiz) {
+  const created = await request.post('/api/host/quizzes', { headers: csrf, data: content });
   expect(created.status()).toBe(200);
   const saved: SavedQuiz = await created.json();
   const room: RoomAccess = await (await request.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf })).json();
@@ -210,7 +210,7 @@ test('the receiver pairs through the single-use code, keeps the screen token in 
 test('the receiver registers the pairing namespace, ignores anything but a pair message and returns to waiting after the last sender leaves', async ({ page, request, playwright, baseURL }) => {
   await login(request);
   const anonymous = await playwright.request.newContext({ baseURL });
-  const { saved, room } = await createRoom(request, anonymous);
+  const { saved, room } = await createRoom(request, anonymous, { ...quiz, language: 'es' });
   try {
     const urls: string[] = [];
     page.on('request', item => urls.push(item.url()));
@@ -238,6 +238,7 @@ test('the receiver registers the pairing namespace, ignores anything but a pair 
 
     await fake('fake.message(values[0], "host-1", values[1]);', namespace, { type: 'pair', room: room.code.toLowerCase(), code: code.toLowerCase(), extra: 'ignored' });
     await expect(page.locator('.room-code')).toHaveText(room.code);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect(page.getByText('Mila')).toBeVisible();
     expect((await fake<{ data: unknown }[]>('return fake.sent;')).at(-1)!.data).toEqual({ type: 'status', state: 'paired' });
     expect(urls.filter(url => url.includes('/pair-screen'))).toHaveLength(1);
@@ -259,6 +260,7 @@ test('the receiver registers the pairing namespace, ignores anything but a pair 
     await fake('fake.disconnect("host-3");');
     await page.clock.fastForward('00:31');
     await expect(page.getByRole('heading', { name: 'Wacht op de quizmaster…' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
     await expect(page.locator('.room-code')).toHaveCount(0);
     expect(await realSessionStorage(page)).toBe('[]');
     expect(await page.evaluate(() => JSON.stringify(Object.entries(sessionStorage)))).toBe('[]');

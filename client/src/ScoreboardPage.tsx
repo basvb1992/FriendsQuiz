@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { tr } from './language';
+import { setScreenLanguage, tr, type Language } from './language';
 import { AnswerSummary } from './AnswerReview';
 import type { AnswerRecap } from './api';
 import './scoreboard.css';
@@ -9,7 +9,7 @@ type ScoreboardResult = { number: number; question: string; winners: string[]; m
   distribution: { name: string; votes: number; winner: boolean }[] | null; correctOrder: string[] | null;
   correctCount: number | null; miniGame: AnswerRecap['miniGame'] };
 type Scoreboard = { theme: string; individuals: Standing[]; teams: Standing[]; lastResult: ScoreboardResult | null;
-  reviewResult: ScoreboardResult | null; reviewPage: number };
+  reviewResult: ScoreboardResult | null; reviewPage: number; quizLanguage?: Language };
 
 function screenKey(code: string) { return `friendsquiz:screen:${code}`; }
 function initialToken(code: string) {
@@ -67,6 +67,7 @@ export function ScoreboardPage({ code }: { code: string }) {
           } else {
             const next = await response.json() as Scoreboard;
             if (active) {
+              setScreenLanguage(next.quizLanguage ?? 'nl');
               failures = 0;
               const signature = JSON.stringify([next.lastResult, next.individuals, next.teams]);
               const reviewSignature = JSON.stringify([next.reviewResult, next.reviewPage]);
@@ -107,6 +108,7 @@ export function ScoreboardPage({ code }: { code: string }) {
       window.clearTimeout(timer);
       window.removeEventListener('focus', read);
       document.removeEventListener('visibilitychange', visible);
+      setScreenLanguage();
     };
   }, [code, token]);
 

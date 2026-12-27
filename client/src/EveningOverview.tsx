@@ -4,7 +4,7 @@ import { Crown } from './Icons';
 import { tr } from './language';
 import './recap.css';
 
-const labels: Record<string, string> = {
+const labels = (): Record<string, string> => ({
   unanimous: tr('Meeste overeenstemming', 'Most agreement', "Mayor acuerdo"),
   controversial: tr('Meeste verdeeldheid', 'Most divided', "Mayor división"),
   closest: tr('Kleinste verschil', 'Closest result', "Resultado más ajustado"),
@@ -15,10 +15,10 @@ const labels: Record<string, string> = {
   bigScore: tr('Grootste puntensprong', 'Biggest points haul', "Mayor puntuación individual"),
   groupScore: tr('Meeste punten samen', 'Most points together', "Más puntos en grupo"),
   miniCompleted: tr('Een veel uitgespeeld spel', 'A frequently completed game', "Un juego con muchos participantes que lo terminaron"),
-};
+});
 
 export function highlightLabel(key: string) {
-  return labels[key] ?? key;
+  return labels()[key] ?? key;
 }
 
 export function highlightExplanation(item: Highlight) {

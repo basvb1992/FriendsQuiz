@@ -33,7 +33,7 @@ const mediaLabels = {
 const countQuestions = (quiz: Quiz) => quiz.rounds.reduce((sum, round) => sum + round.questions.length, 0);
 const blankQuestion = (): QuizQuestion => ({ text: '', seconds: 30, doublePoints: false, unanimityBonus: false, answers: [], excludedNames: [] });
 const blankRound = (): QuizRound => ({ name: '', description: '', multiplier: 1, questions: [blankQuestion()] });
-const blankQuiz = (): Quiz => ({ title: '', theme: 'party', draft: true, anonymous: false, hostVotes: false, doubleFinale: false, rounds: [blankRound()] });
+const blankQuiz = (): Quiz => ({ title: '', theme: 'party', language, draft: true, anonymous: false, hostVotes: false, doubleFinale: false, rounds: [blankRound()] });
 const questionModes = {
   majority: tr('Wie van jullie? (spelersnamen)', 'Who among you? (player names)', '¿Quién de vosotros? (nombres de participantes)'),
   poll: tr('Meerderheidspeiling (eigen antwoorden)', 'Majority poll (custom answers)', 'Encuesta por mayoría (respuestas propias)'),
@@ -737,6 +737,17 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
           <label className="title-field">{tr('Quiztitel', 'Quiz title', 'Título del concurso')}<input value={quiz.title} maxLength={70} data-field="title" aria-invalid={invalid('title')}
             placeholder={tr('Bijvoorbeeld: Vrijdagavondquiz', 'For example: Friday night quiz', 'Por ejemplo: Concurso del viernes por la noche')}
             onChange={event => setQuiz({ ...quiz, title: event.target.value })} /></label>
+          <label>{tr('Quiztaal voor tv en scorebord', 'Quiz language for TV and scoreboard', 'Idioma del concurso para TV y marcador')}
+            <select value={quiz.language ?? 'nl'} onChange={event => {
+              const next = event.target.value;
+              if (next === 'nl' || next === 'en' || next === 'es') setQuiz({ ...quiz, language: next });
+            }}>
+              <option value="nl">Nederlands</option><option value="en">English</option><option value="es">Español</option>
+            </select>
+            <small>{tr('Spelers kiezen hun eigen schermtaal. Eigen vragen en antwoorden worden niet automatisch vertaald.',
+              'Players choose their own interface language. Custom questions and answers are not translated automatically.',
+              'Los participantes eligen el idioma de su interfaz. Las preguntas y respuestas propias no se traducen automáticamente.')}</small>
+          </label>
           <label>{tr('Thema', 'Theme', 'Estilo visual')}
             <select value={quiz.theme} onChange={event => setQuiz({ ...quiz, theme: event.target.value as Theme })}>
               <option value="party">{tr('Feest', 'Party', 'Fiesta')}</option><option value="neon">{tr('Nacht', 'Night', 'Noche')}</option><option value="classic">{tr('Klassiek', 'Classic', 'Clásico')}</option>
@@ -800,7 +811,7 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
         </label>
         <details className="editor-block">
           <summary>{tr('Geheime finale met aanwijzingen', 'Secret finale with clues', 'Final secreta con pistas')}</summary>
-          <SecretFinale quiz={quiz} onChange={setQuiz} language={language} />
+          <SecretFinale quiz={quiz} onChange={setQuiz} language={quiz.language ?? 'nl'} uiLanguage={language} />
         </details>
         {quiz.rounds.map((round, ri) => <fieldset className="editor-round" key={ri}
           onDragOver={event => { if (moving?.question === undefined) event.preventDefault(); }}

@@ -85,7 +85,7 @@ test('lobby music is validated, persisted and controlled only by the host before
 for (const lang of ['nl', 'en'] as const) {
   test(`lobby music plays, loops and stops on host and TV without player autoplay in ${lang}`, async ({ page, context, browser, baseURL }) => {
     const t = (nl: string, en: string) => lang === 'nl' ? nl : en;
-    const game = await setup(page.request);
+    const game = await setup(page.request, { ...quiz, language: lang });
     const tvContext = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
     const playerContext = await browser.newContext({ baseURL, viewport: { width: 320, height: 568 } });
     const wav = readFileSync(path.join('client', 'public', 'music', 'at-the-table.wav'));
@@ -297,7 +297,7 @@ test('ready signals, locked joining and conversation starters are scoped and sco
 
 for (const lang of ['nl', 'en'] as const) {
   test(`host setup and player practice work in ${lang} on phone and TV`, async ({ page, browser, baseURL }, testInfo) => {
-    const game = await setup(page.request);
+    const game = await setup(page.request, { ...quiz, language: lang });
     const en = lang === 'en';
     const tokens = await Promise.all([game.join('Anna'), game.join('Bo')]);
     const playerContext = await browser.newContext({ baseURL, viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });

@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { Quiz, QuizRound } from './api';
 
-export type SecretFinaleOptions = { word: string; distractors: string[]; language: 'nl' | 'en' | 'es' };
+export type SecretFinaleOptions = { word: string; distractors: string[]; language: 'nl' | 'en' | 'es'; errorLanguage?: 'nl' | 'en' | 'es' };
 export type SecretFinaleResult = { quiz: Quiz; changedRounds: { index: number; before: string; after: string }[] };
 
 const marker = /(?:Finale-aanwijzing|Finale clue|Pista de la final) \d/i;
@@ -14,7 +14,10 @@ export function buildSecretFinale(quiz: Quiz, options: SecretFinaleOptions): Sec
   const en = options.language === 'en';
   const es = options.language === 'es';
   const tr = (nl: string, english: string, spanish: string) => es ? spanish : en ? english : nl;
-  const fail = (nl: string, english: string, spanish: string): never => { throw new Error(tr(nl, english, spanish)); };
+  const fail = (nl: string, english: string, spanish: string): never => {
+    const errorLanguage = options.errorLanguage ?? options.language;
+    throw new Error(errorLanguage === 'es' ? spanish : errorLanguage === 'en' ? english : nl);
+  };
   if (badText(quiz.title, 70)) fail('De quiz heeft een titel van maximaal 70 tekens nodig.', 'The quiz needs a title of at most 70 characters.', 'El concurso necesita un título de hasta 70 caracteres.');
   if (quiz.rounds.length < 2 || quiz.rounds.length >= 12)
     fail('Gebruik 2 tot 11 bestaande rondes; de finale voegt een ronde toe.', 'Use 2 to 11 existing rounds; the finale adds one round.', 'Usa de 2 a 11 rondas existentes; la final añade una ronda.');
@@ -78,10 +81,11 @@ export type SecretFinaleProps = {
   quiz: Quiz;
   onChange: (quiz: Quiz) => void | Promise<void>;
   language?: 'nl' | 'en' | 'es';
+  uiLanguage?: 'nl' | 'en' | 'es';
 };
 
 /** Optional opt-in editor. onChange receives a new Quiz, not an automatically persisted update. */
-export function SecretFinale({ quiz, onChange, language = 'nl' }: SecretFinaleProps) {
+export function SecretFinale({ quiz, onChange, language = 'nl', uiLanguage = language }: SecretFinaleProps) {
   const id = useId();
   const [word, setWord] = useState(language === 'es' ? 'RISA' : 'ROND');
   const [distractors, setDistractors] = useState(language === 'es' ? 'ROSA\nRAMA\nRIMA' : 'RAND\nRUND\nREND');
@@ -89,12 +93,12 @@ export function SecretFinale({ quiz, onChange, language = 'nl' }: SecretFinalePr
   const [error, setError] = useState('');
   const [applied, setApplied] = useState(false);
   const [busy, setBusy] = useState(false);
-  const tr = (nl: string, en: string, es: string) => language === 'es' ? es : language === 'en' ? en : nl;
+  const tr = (nl: string, en: string, es: string) => uiLanguage === 'es' ? es : uiLanguage === 'en' ? en : nl;
   const key = JSON.stringify([quiz, word, distractors, language]);
   useEffect(() => { setConfirmed(''); }, [key]);
   let result: SecretFinaleResult | undefined;
   let problem = '';
-  try { result = buildSecretFinale(quiz, { word, distractors: distractors.split('\n'), language }); }
+  try { result = buildSecretFinale(quiz, { word, distractors: distractors.split('\n'), language, errorLanguage: uiLanguage }); }
   catch (reason) { problem = reason instanceof Error ? reason.message : String(reason); }
 
   async function apply() {

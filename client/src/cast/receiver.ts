@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { pairScreen } from '../api';
+import { setScreenLanguage } from '../language';
 import { CAST_NAMESPACE, parsePairMessage, type ReceiverState } from './protocol';
 
 export const CAST_RECEIVER_SDK_URL = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
@@ -200,6 +201,7 @@ export class CastReceiver {
     this.cancelTimers();
     this.graceTimer = window.setTimeout(() => {
       this.forget();
+      setScreenLanguage();
       this.set({ kind: 'waiting', failed: false });
       this.idleTimer = window.setTimeout(() => {
         try { this.context?.stop(); } catch { /* the app keeps showing the waiting screen */ }

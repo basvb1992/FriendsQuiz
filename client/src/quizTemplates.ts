@@ -14,7 +14,7 @@ function round(name: string, description: string, ...questions: QuizQuestion[]):
 }
 
 function quiz(title: string, theme: Theme, ...rounds: QuizRound[]): Quiz {
-  return { title, theme, draft: true, anonymous: true, hostVotes: false, doubleFinale: false, rounds };
+  return { title, theme, language: 'nl', draft: true, anonymous: true, hostVotes: false, doubleFinale: false, rounds };
 }
 
 // Friend quizzes default to open voting; trivia stays anonymous.
@@ -990,6 +990,7 @@ const spanishTemplates: SpanishTemplate[] = [
 function localizeBuiltInQuiz(value: Quiz, translation: SpanishTemplate): Quiz {
   return {
     ...value,
+    language: 'es',
     title: translation.title,
     rounds: value.rounds.map((sourceRound, roundIndex) => {
       const [name, description, ...questions] = translation.rounds[roundIndex];

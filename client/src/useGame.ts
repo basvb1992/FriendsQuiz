@@ -2,10 +2,11 @@ import { HubConnectionBuilder, HubConnectionState } from '@microsoft/signalr';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, errorMessage, readRoom, type Game } from './api';
 import { isReactionKind, type ReactionEvent } from './Reactions';
+import { setScreenLanguage } from './language';
 
 export type Snapshot = { game: Game; observedAt: number };
 
-export function useGame(code: string, token: string) {
+export function useGame(code: string, token: string, screen = false) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState('');
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
@@ -39,6 +40,7 @@ export function useGame(code: string, token: string) {
           try {
             const game = await readRoom(code, token, controller.signal);
             if (active) {
+              if (screen) setScreenLanguage(game.quizLanguage ?? 'nl');
               setSnapshot({ game, observedAt: performance.now() });
               setError('');
               setErrorStatus(null);
@@ -118,8 +120,9 @@ export function useGame(code: string, token: string) {
       window.clearInterval(recovery);
       refresh.current = async () => {};
       void connection.stop();
+      if (screen) setScreenLanguage();
     };
-  }, [code, token]);
+  }, [code, token, screen]);
 
   return { snapshot, error, errorStatus, live, refresh, reaction };
 }

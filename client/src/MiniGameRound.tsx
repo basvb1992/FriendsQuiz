@@ -13,7 +13,6 @@ const objects = [
   ['👑', 'Kroon', 'Crown', 'Corona'], ['🚀', 'Raket', 'Rocket', 'Cohete'], ['🐸', 'Kikker', 'Frog', 'Rana'],
   ['🍞', 'Brood', 'Bread', 'Pan'], ['🧀', 'Kaas', 'Cheese', 'Queso'], ['🥒', 'Augurk', 'Pickle', 'Pepinillo'],
 ] as const;
-const colors = [tr('Rood', 'Red', "Rojo"), tr('Blauw', 'Blue', "Azul"), tr('Groen', 'Green', "Verde"), tr('Paars', 'Purple', "Morado")];
 const objectName = (value: number) => {
   const object = objects[value];
   return object ? tr(object[1], object[2], object[3]) : tr('Leeg vakje', 'Empty hole', "Agujero vacío");
@@ -57,6 +56,7 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
   const [pendingStep, setPendingStep] = useState<number | null>(null);
   const [now, setNow] = useState(() => performance.now());
   const view = game.miniGame;
+  const colors = [tr('Rood', 'Red', "Rojo"), tr('Blauw', 'Blue', "Azul"), tr('Groen', 'Green', "Verde"), tr('Paars', 'Purple', "Morado")];
   const signal = view?.signalUtc;
   const serverTime = Date.parse(game.serverNow) + Math.max(0, now - observedAt);
   const signaled = Boolean(signal && serverTime >= Date.parse(signal));

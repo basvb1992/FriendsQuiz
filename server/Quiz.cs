@@ -6,7 +6,7 @@ internal sealed record Quiz(string Title, string Theme, bool Draft, bool Anonymo
     bool DoubleFinale, QuizRound[] Rounds, string[]? Teams = null, bool Jokers = false,
     string? AnswerStyle = null, string? RevealStyle = null, bool SocialMode = false,
     BonusFinale? BonusFinale = null, bool Mascot = false, bool Reactions = false, bool ComebackSpotlight = false,
-    LobbyMusic? LobbyMusic = null);
+    LobbyMusic? LobbyMusic = null, string? Language = null);
 
 internal sealed record LobbyMusic(string Mode, string? Url = null);
 
@@ -88,6 +88,7 @@ internal static class QuizRules
             round.Questions is not { Length: >= 1 }) || quiz.Rounds.Sum(round => (long)round.Questions.Length) > 60)
             throw new GameError(400, "Een quiz heeft 1 tot 12 rondes en 1 tot 60 vragen nodig.");
         if (quiz.Theme is not ("party" or "neon" or "classic" or "contrast" or "lounge")) throw new GameError(400, "Kies een geldig thema.");
+        if (quiz.Language is not (null or "nl" or "en" or "es")) throw new GameError(400, "Kies een geldige taal.");
         if (quiz.Rounds.SelectMany(round => round.Questions).Count(question => question?.Media?.Kind == "memory") > 6)
             throw new GameError(400, "Voeg maximaal zes herinneringsfoto’s toe per quiz.");
         var teams = quiz.Teams?.Select(team => Text(team, 24, "Gebruik teamnamen van 1 tot 24 tekens.")).ToArray() ?? [];
@@ -102,6 +103,7 @@ internal static class QuizRules
             RevealStyle = Style(quiz.RevealStyle, RevealStyles, "Kies een geldige onthulanimatie.", inherit: false),
             BonusFinale = ValidateBonusFinale(quiz.BonusFinale),
             LobbyMusic = ValidateLobbyMusic(quiz.LobbyMusic, quiz.Draft),
+            Language = quiz.Language ?? "nl",
         };
     }
 

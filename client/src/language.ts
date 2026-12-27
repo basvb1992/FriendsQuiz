@@ -2,12 +2,21 @@ import { spanishErrors } from './spanishErrors';
 
 export type Language = 'nl' | 'en' | 'es';
 const savedLanguage = typeof window === 'undefined' ? null : localStorage.getItem('friendsquiz:language');
-export const language: Language = savedLanguage === 'en' || savedLanguage === 'es' ? savedLanguage : 'nl';
-export const english = language === 'en';
-export const spanish = language === 'es';
-export const locale = language === 'es' ? 'es-ES' : language === 'en' ? 'en-GB' : 'nl-NL';
+const personalLanguage: Language = savedLanguage === 'en' || savedLanguage === 'es' ? savedLanguage : 'nl';
+export let language: Language = personalLanguage;
+export let english = language === 'en';
+export let spanish = language === 'es';
+export let locale = language === 'es' ? 'es-ES' : language === 'en' ? 'en-GB' : 'nl-NL';
 export const tr = (dutch: string, translated: string, spanishTranslation: string) =>
   spanish ? spanishTranslation : english ? translated : dutch;
+
+export function setScreenLanguage(value?: Language | null) {
+  language = value === 'en' || value === 'es' || value === 'nl' ? value : personalLanguage;
+  english = language === 'en';
+  spanish = language === 'es';
+  locale = spanish ? 'es-ES' : english ? 'en-GB' : 'nl-NL';
+  document.documentElement.lang = language;
+}
 
 export function switchLanguage(next: Language = language === 'nl' ? 'en' : language === 'en' ? 'es' : 'nl') {
   localStorage.setItem('friendsquiz:language', next);

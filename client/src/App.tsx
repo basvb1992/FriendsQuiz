@@ -218,7 +218,7 @@ function Room({ role, code }: { role: Role; code: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [primarySlot, setPrimarySlot] = useState<HTMLElement | null>(null);
   const [lightStage, setLightStage] = useState(() => new URLSearchParams(location.search).get('stage') === 'light');
-  const { snapshot, error, errorStatus, live, refresh, reaction } = useGame(code, token);
+  const { snapshot, error, errorStatus, live, refresh, reaction } = useGame(code, token, screen);
   const reload = useCallback(() => { void refresh.current(); }, [refresh]);
   const remaining = useCountdown(snapshot, reload);
   const game = snapshot?.game;

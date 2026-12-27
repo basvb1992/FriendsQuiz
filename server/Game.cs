@@ -87,6 +87,7 @@ internal sealed record GameView(
     public AnswerRecap? ReviewAnswer { get; init; }
     public int ReviewPage { get; init; }
     public int HighlightIndex { get; init; }
+    public string QuizLanguage { get; init; } = "nl";
 }
 
 internal sealed class Game(string question, int seconds, bool doublePoints, bool unanimityBonus,
@@ -223,6 +224,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             phase == Phase.Highlights ? HighlightsStartedUtc : null)
         {
             QuestionMode = CurrentQuestion.Mode,
+            QuizLanguage = Quiz?.Language ?? "nl",
             AnswerStyle = QuizRules.EffectiveStyle(CurrentQuestion.AnswerStyle, Quiz?.AnswerStyle, QuizRules.AnswerStyles, Number),
             RevealStyle = QuizRules.EffectiveStyle(CurrentQuestion.RevealStyle, Quiz?.RevealStyle, QuizRules.RevealStyles, Number),
             Suggestions = viewer.Audience == Audience.Host && phase == Phase.ReviewingAnswers ? [.. Suggestions] : null,

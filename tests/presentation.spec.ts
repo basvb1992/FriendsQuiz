@@ -271,7 +271,7 @@ test('quizmasters pick, preview and save presentation styles per quiz and per qu
   await expect(presetPreview.locator('.preset-device[data-device=phone][data-theme=neon] .answer-arcade')).toBeVisible();
   await expect(presetPreview.locator('.preset-device[data-device=tv][data-theme=neon] .answer-arcade')).toBeVisible();
   await page.getByRole('button', { name: 'Pas stijl toe op deze quiz' }).click();
-  await expect(page.locator('.editor-basics select')).toHaveValue('neon');
+  await expect(page.getByLabel(/^Thema/)).toHaveValue('neon');
   await expect(page.getByLabel('Antwoordweergave').first()).toHaveValue('arcade');
   await expect(page.getByLabel('Onthulanimatie').first()).toHaveValue('slots');
   await pickStyles(page, 'gameshow', 'podium');
@@ -293,7 +293,7 @@ test('quizmasters pick, preview and save presentation styles per quiz and per qu
   await expect(presetPreview.locator('.preset-device[data-device=phone][data-theme=party] .answer-bubbles')).toBeVisible();
   await expect(presetPreview.locator('.preset-device[data-device=tv][data-theme=party] .answer-bubbles')).toBeVisible();
   await page.getByRole('button', { name: 'Pas stijl toe op deze quiz' }).click();
-  await expect(page.locator('.editor-basics select')).toHaveValue('party');
+  await expect(page.getByLabel(/^Thema/)).toHaveValue('party');
   await expect(page.getByLabel('Antwoordweergave').first()).toHaveValue('bubbles');
   await expect(page.getByLabel('Onthulanimatie').first()).toHaveValue('drumroll');
   await expect(page.getByLabel('Antwoordweergave').nth(1)).toHaveValue('wanted');
