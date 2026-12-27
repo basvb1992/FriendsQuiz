@@ -4,11 +4,18 @@
 .panel.mini-round > * { margin: 0; }
 .mini-round .mini-head .timer-bar { margin-top: .5rem; }
 .mini-round .mini-head h1 { margin: .35rem 0 0; }
+.mini-round .mini-title { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.mini-round .mini-title h1 { min-width: 0; }
+.mini-round .mini-mark { flex: none; width: 3.25rem; height: 3.25rem; padding: .35rem; border: 2px solid var(--cp-border-strong);
+  border-radius: 50%; background: var(--cp-surface-soft); color: var(--cp-text); }
+.mini-round .mini-stage-art { display: none; }
 .mini-round h2 { margin: 0; }
 .mini-round h3 { margin: 0 0 .5rem; font-size: 1.125rem; }
 
 /* One rule line, points at a glance, who is done */
 .mini-round .mini-rule { font-size: 1.125rem; font-weight: 600; line-height: 1.35; }
+.mini-round .mini-hint { padding: .55rem .8rem; border-left: 3px solid var(--cp-accent); border-radius: 0 var(--app-radius) var(--app-radius) 0;
+  background: var(--cp-surface-soft); font-weight: 700; line-height: 1.3; }
 .mini-round .mini-note, .mini-round .mini-summary { color: var(--cp-text-muted); }
 .mini-round .mini-chips > :first-child { background: var(--cp-lamp); color: var(--cp-lamp-fg); font-weight: 800; }
 .mini-round .mini-turnout { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; }
@@ -45,8 +52,10 @@
 /* Banana and clock */
 .mini-round .mini-reaction { display: grid; place-items: center; width: 100%; min-height: clamp(13rem, 38dvh, 20rem); padding: 1rem;
   border: calc(var(--ctl-width) + 1px) dashed var(--ctl-border); border-radius: var(--r-card); background: var(--cp-surface-soft); color: var(--cp-text);
-  font: 800 clamp(1.75rem, 8vw, 2.5rem)/1.1 var(--font-display); text-align: center; cursor: pointer; }
+  font: 800 clamp(1.75rem, 8vw, 2.5rem)/1.1 var(--font-display); text-align: center; cursor: pointer;
+  outline: 1px solid var(--cp-border-strong); outline-offset: -.65rem; }
 .mini-round .mini-reaction.go { border-style: solid; background: var(--cp-accent); color: var(--cp-accent-fg); box-shadow: var(--press-shadow); }
+.mini-round .mini-reaction:focus-visible { outline: 3px solid var(--cp-you); outline-offset: 3px; }
 .mini-round .mini-reaction.go:active:enabled { transform: var(--press-active); box-shadow: none; }
 .mini-round .mini-reaction:disabled { opacity: .6; cursor: not-allowed; box-shadow: none; }
 @media (prefers-reduced-motion: no-preference) {
@@ -75,11 +84,13 @@
 .mini-round .ink-3 { color: #7e22ce; }
 
 /* Tile grids: at least 56 px high, three across (four for socks, two for four tiles) */
-.mini-round .mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
-.mini-round .mini-grid.pairs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mini-round .mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; padding: .5rem;
+  border: 1px solid var(--cp-border-strong); border-radius: var(--r-card); background: var(--cp-surface-soft); }
+.mini-round .mini-grid.pairs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
+.mini-round .mini-grid.catalog { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .mini-round .mini-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mini-round .mini-tile { position: relative; display: grid; place-items: center; align-content: center; gap: .1rem; min-height: 4.5rem; aspect-ratio: 1.1; padding: .4rem;
-  border: var(--ctl-width) solid var(--ctl-border); border-radius: calc(var(--app-radius) * 1.2); background: var(--cp-surface-soft); color: var(--cp-text);
+  border: var(--ctl-width) solid var(--ctl-border); border-radius: calc(var(--app-radius) * 1.2); background: var(--cp-surface); color: var(--cp-text);
   font: inherit; line-height: 1.1; cursor: pointer; box-shadow: var(--press-shadow);
   transition: background-color var(--t-tick) var(--ease-out), transform var(--t-tick) var(--ease-out), box-shadow var(--t-tick) var(--ease-out); }
 @media (hover: hover) {
@@ -89,6 +100,13 @@
 .mini-round .mini-tile:disabled { cursor: default; opacity: .55; box-shadow: none; }
 .mini-round .mini-tile[data-wait]:disabled, .mini-round .mini-tile[data-matched]:disabled { opacity: 1; }
 .mini-round .mini-tile[data-matched] { border-color: var(--cp-ok); background: var(--cp-accent-soft); }
+.mini-round[data-game=socks] .mini-tile:not([data-matched]) { background: var(--cp-accent-soft); }
+.mini-round[data-game=mole] .mini-tile { border-radius: 50%; }
+.mini-round[data-game=mole] .mini-grid { border-radius: var(--r-card); }
+.mini-round .mini-grid.pairs .mini-tile { min-width: 0; min-height: 3rem; aspect-ratio: 1; }
+.mini-round .mini-grid.catalog .mini-tile { min-width: 0; min-height: 3.5rem; padding: .2rem; aspect-ratio: auto; }
+.mini-round .mini-grid.catalog .mini-glyph { font-size: 1.65rem; }
+.mini-round .mini-grid.catalog .mini-tile small { font-size: .7rem; white-space: nowrap; }
 .mini-round .mini-tile > .icon { position: absolute; top: .25rem; right: .25rem; width: 1.1rem; height: 1.1rem; color: var(--cp-ok); }
 .mini-round .mini-glyph { font-size: 2rem; }
 .mini-round .mini-word { font-size: 1.125rem; font-weight: 800; }
@@ -98,7 +116,7 @@
 .mini-round .mini-board { display: grid; justify-items: center; gap: .75rem; }
 .mini-round .mini-board > * { margin: 0; }
 .mini-round .mini-maze { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: min(100%, 22rem); padding: 4px;
-  border-radius: var(--r-card); background: var(--cp-surface-soft); }
+  border-radius: var(--app-radius); background: var(--cp-surface-soft); box-shadow: 0 0 0 3px var(--cp-border-strong); }
 .mini-round .mini-maze span { display: grid; place-items: center; aspect-ratio: 1; border: 0 solid var(--cp-text); font-size: 1.5rem; line-height: 1; }
 .mini-round .mini-maze span[data-goal] { background: var(--cp-lamp); color: var(--cp-lamp-fg); }
 .mini-round .mini-maze span[data-me] { background: var(--cp-accent-soft); }
@@ -112,12 +130,18 @@
 .mini-round .mini-directions [data-direction=right] { grid-area: right; }
 .mini-round .mini-directions [data-direction=down] { grid-area: down; }
 .mini-round .mini-directions [data-direction=left] { grid-area: left; }
+@media (max-width: 24rem) {
+  .mini-round .mini-title h1.question { font-size: 1.5rem; }
+  .mini-round .mini-mark { width: 2.75rem; height: 2.75rem; }
+  .mini-round .mini-grid.catalog { gap: .5rem; }
+  .mini-round .mini-directions .button { gap: .2rem; padding-inline: .2rem; font-size: .875rem; white-space: nowrap; }
+}
 
 /* Luggage */
 .mini-round .mini-board:has(.mini-luggage) { justify-items: stretch; }
 .mini-round .mini-luggage { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .mini-round .mini-luggage li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) 3rem 3rem; align-items: center; gap: .5rem; padding: .35rem .5rem;
-  border: 2px solid var(--cp-border-strong); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
+  border: 2px solid var(--cp-border-strong); border-left: .5rem solid var(--cp-accent); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
 .mini-round .mini-slot { color: var(--cp-text-muted); font: 800 .875rem var(--font-mono); text-align: center; }
 .mini-round .mini-weight { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .mini-round .mini-weight b { font-family: var(--font-display); font-size: 1.75rem; font-weight: 800; }
@@ -141,6 +165,13 @@
 
 /* TV: no chrome, sized by screen height, nothing that scrolls */
 .tv-stage .panel.mini-round { gap: 2vh; }
+.tv-stage .mini-round[data-stage=watch] { grid-template-columns: minmax(0, 1fr) min(26vw, 34vh); }
+.tv-stage .mini-round[data-stage=watch] > :is(.mini-head, .mini-rule, .mini-chips, .mini-note) { grid-column: 1 / -1; }
+.tv-stage .mini-round[data-stage=watch] > .mini-stage-art { display: block; grid-column: 2; grid-row: 4 / span 2;
+  align-self: center; width: 100%; padding: 2.5vh; color: var(--cp-text); border: .4vh solid var(--cp-border-strong);
+  border-radius: 50%; background: var(--cp-surface-soft); }
+.tv-stage .mini-round[data-stage=watch] > :is(.mini-turnout, .notice) { grid-column: 1; }
+.tv-stage .mini-round .mini-mark { display: none; }
 .tv-stage .mini-round .mini-head h1 { margin: .5vh 0 0; }
 .tv-stage .mini-round h3 { margin: 0 0 1vh; font-size: 3.4vh; }
 .tv-stage .mini-round .mini-rule { max-width: none; font-size: 4.2vh; }

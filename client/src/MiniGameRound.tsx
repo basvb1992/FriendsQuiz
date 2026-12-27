@@ -5,6 +5,7 @@ import { TeamScores } from './EveningOverview';
 import { AvatarIcon } from './AnswerChoices';
 import { Check, Chevron, Crown } from './Icons';
 import { wearsCrown } from './Moments';
+import { MiniGameArt } from './MiniGameArt';
 import './minigame.css';
 
 const objects = [
@@ -14,6 +15,18 @@ const objects = [
 ] as const;
 const colors = [tr('Rood', 'Red'), tr('Blauw', 'Blue'), tr('Groen', 'Green'), tr('Paars', 'Purple')];
 const objectName = (value: number) => objects[value]?.[english ? 2 : 1] ?? tr('Leeg vakje', 'Empty hole');
+const playingHints: Record<string, [string, string]> = {
+  banana: ['Tik zodra de banaan verschijnt.', 'Tap as soon as the banana appears.'],
+  clock: ['Tel in je hoofd en tik na zeven seconden.', 'Count in your head and tap after seven seconds.'],
+  parade: ['Onthoud de optocht en tik daarna de voorwerpen op volgorde.', 'Remember the parade, then tap the objects in order.'],
+  color: ['Kies de kleur van de inkt, niet het woord.', 'Choose the ink color, not the word.'],
+  odd: ['Tik het voorwerp dat anders is.', 'Tap the object that is different.'],
+  mole: ['Tik op de eend, niet op een leeg gat.', 'Tap the duck, not an empty hole.'],
+  socks: ['Draai twee kaartjes om en vind de paren.', 'Turn over two cards and find the pairs.'],
+  maze: ['Vind de weg naar het feest rechtsonder.', 'Find your way to the party at the bottom right.'],
+  luggage: ['Zet de koffers van licht naar zwaar.', 'Arrange the suitcases from lightest to heaviest.'],
+  sandwich: ['Volg het recept en tik het volgende ingrediënt.', 'Follow the recipe and tap the next ingredient.'],
+};
 
 // One rule line (two when the first is very short) stays visible; the rest of the description folds away.
 function splitRules(text: string) {
@@ -83,7 +96,10 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
         {showTimer && <span className="countdown" aria-label={tr(`${timer} seconden over`, `${timer} seconds left`)}>{timer}s</span>}
       </div>
       {showTimer && <div className="timer-bar" aria-hidden="true"><i style={{ transform: `scaleX(${fill})` }} /></div>}
-      <h1 className="question" data-length={title.length > 90 ? 'long' : title.length > 50 ? 'medium' : 'short'}>{title}</h1>
+      <div className="mini-title">
+        <h1 className="question" data-length={title.length > 90 ? 'long' : title.length > 50 ? 'medium' : 'short'}>{title}</h1>
+        <MiniGameArt id={definition.id} className="mini-mark" />
+      </div>
     </header>
     {results ? <>
       <h2>{tr('Speluitslag', 'Game results')}</h2>
@@ -111,6 +127,7 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
       <TeamScores rows={game.teamLeaderboard} />
     </> : <>
       {!playing && stage !== 'done' && <p className="mini-rule">{rule}</p>}
+      {playing && playingHints[definition.id] && <p className="mini-hint">{tr(...playingHints[definition.id])}</p>}
       <div className="chips mini-chips" aria-label={tr('Puntentelling', 'Scoring')}>
         <span><strong>{tr(`Tot ${maxPoints} punten`, `Up to ${maxPoints} points`)}</strong></span>
         {game.multiplier > 1 && <span>{tr('Ronde', 'Round')} ×{game.multiplier}</span>}
@@ -119,6 +136,7 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
         {!game.myJokerPlayed && stage === 'ready' && joker && <span>{tr('Joker: dubbel', 'Joker: double')}</span>}
       </div>
       {hiddenClock && <p className="mini-note">{tr('De klok blijft verborgen. Iedereen start op de eigen telefoon.', 'The clock stays hidden. Everyone starts on their own phone.')}</p>}
+      {stage === 'watch' && <MiniGameArt id={definition.id} className="mini-stage-art" />}
       {!playing && <Turnout game={game} />}
       {game.phase === 'Paused' ? <p className="notice">{tr('De quizmaster heeft gepauzeerd. Je poging blijft bewaard. Na vijf minuten sluit de ronde altijd.',
         'The quizmaster paused the game. Your attempt is saved. The round always closes after five minutes.')}</p>
@@ -169,7 +187,7 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
                           </p>}
                           {wait && <p className="mini-cover" role="status">{tr('Onthoud ze… de kaartjes gaan weer dicht.', 'Remember them… the cards will turn over.')}
                             {switchIn !== null && <span aria-hidden="true"> {tr(`Nog ${switchIn} s`, `${switchIn} s left`)}</span>}</p>}
-                          <div className={`mini-grid ${definition.id === 'socks' ? 'pairs' : ''}`}
+                          {!(definition.id === 'parade' && stage === 'memorize') && <div className={`mini-grid ${definition.id === 'socks' ? 'pairs' : ''} ${definition.id === 'parade' || definition.id === 'sandwich' ? 'catalog' : ''}`}
                             aria-label={tr('Spelbord', 'Game board')}>
                             {view.tiles?.map((value, index) => {
                               const matched = Boolean(view.matched?.includes(index));
@@ -186,7 +204,7 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
                                 {matched && <Check />}
                               </button>;
                             })}
-                          </div>
+                          </div>}
                         </>}
                 <div className="mini-foot">
                   <Turnout game={game} />

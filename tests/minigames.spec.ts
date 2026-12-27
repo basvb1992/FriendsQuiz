@@ -19,7 +19,7 @@ async function signIn(page: Page) {
   })).status()).toBe(204);
 }
 
-test('all ten mini-games are playable on mobile and combine with questions, teams and jokers',async ({ page,browser,baseURL }) => {
+test('all ten mini-games are playable on mobile and combine with questions, teams and jokers',async ({ page,browser,baseURL },testInfo) => {
   test.setTimeout(180_000);
   await signIn(page);
   const catalogResponse=await page.request.get('/api/host/minigames');
@@ -44,11 +44,16 @@ test('all ten mini-games are playable on mobile and combine with questions, team
   expect(savedResponse.ok()).toBe(true);
   const saved: SavedQuiz=await savedResponse.json();
   const room: RoomAccess=await (await page.request.post(`/api/host/quizzes/${saved.id}/play`,{ headers: csrf })).json();
-  const contexts=await Promise.all(Array.from({ length: 2 },() => browser.newContext({
-    baseURL,viewport: { width: 390,height: 844 },isMobile: true,hasTouch: true,
+  const contexts=await Promise.all(Array.from({ length: 2 },(_,index) => browser.newContext({
+    baseURL,viewport: { width: index === 0 ? 320 : 390,height: index === 0 ? 568 : 844 },isMobile: true,hasTouch: true,
   })));
+  const tvContext=await browser.newContext({
+    baseURL,viewport: { width: 1920,height: 1080 },reducedMotion: 'reduce',
+  });
   try {
     const players=await Promise.all(contexts.map(context => context.newPage()));
+    const tvPage=await tvContext.newPage();
+    await tvPage.goto(`/?screen=${room.code}#${room.screenToken}`);
     const tokens: string[] = [];
     for(const [index,player] of players.entries()) {
       const response=await player.request.post(`/api/rooms/${room.code}/join`,{ data: { name: index? 'Bram':'Anna' } });
@@ -83,6 +88,44 @@ test('all ten mini-games are playable on mobile and combine with questions, team
       if(index===0) await players[0].getByRole('checkbox',{ name: /Zet mijn joker in/ }).check();
       await players[0].getByRole('button',{ name: 'Start mijn spel',exact: true }).click();
       await expect.poll(async () => (await read(tokens[0])).miniGame!.step).toBe(1);
+      await expect(tvPage.locator('.mini-round')).toHaveAttribute('data-game',definition.id);
+      await expect(players[0].locator('.mini-hint')).toBeVisible();
+      await expect(tvPage.locator('.mini-stage-art')).toBeVisible();
+      await expect(tvPage.locator('.mini-grid')).toHaveCount(0);
+      expect(await tvPage.locator('.tv-main').evaluate(main => main.scrollHeight <= main.clientHeight + 1),definition.id).toBe(true);
+      expect(await players[0].evaluate(() => {
+        const header=document.querySelector('.brand')!.getBoundingClientRect();
+        const panel=document.querySelector('.mini-round')!.getBoundingClientRect();
+        return header.bottom <= panel.top;
+      }),definition.id).toBe(true);
+      const tiles=players[0].locator('.mini-tile');
+      if(await tiles.count()) {
+        const bounds=await tiles.evaluateAll(elements => elements.map(element => {
+          const box=element.getBoundingClientRect();
+          const board=element.closest('.mini-grid')!.getBoundingClientRect();
+          return { width: box.width,height: box.height,left: box.left,right: box.right,boardLeft: board.left,boardRight: board.right };
+        }));
+        for(const box of bounds) {
+          expect(box.width,definition.id).toBeGreaterThanOrEqual(44);
+          expect(box.height,definition.id).toBeGreaterThanOrEqual(44);
+          expect(box.left,definition.id).toBeGreaterThanOrEqual(box.boardLeft - 1);
+          expect(box.right,definition.id).toBeLessThanOrEqual(box.boardRight + 1);
+        }
+      }
+      if(definition.id==='sandwich') {
+        expect(await tiles.evaluateAll(elements => {
+          const firstRow=elements.slice(0,4).map(element => element.getBoundingClientRect());
+          return firstRow.slice(1).every((box,index) => box.left-firstRow[index].right >= 4)
+            && elements.every(element => {
+              const label=element.querySelector('small')!;
+              return label.getBoundingClientRect().right <= element.getBoundingClientRect().right;
+            });
+        })).toBe(true);
+      }
+      if(process.env.MINIGAME_VISUAL_CAPTURE) {
+        await players[0].screenshot({ path: testInfo.outputPath(`${definition.id}-phone.png`),fullPage: true });
+        await tvPage.screenshot({ path: testInfo.outputPath(`${definition.id}-tv.png`) });
+      }
       expect((await read(tokens[1])).miniGame).toMatchObject({ stage: 'ready',tiles: null,sequence: null });
       await players[1].getByRole('button',{ name: 'Start mijn spel',exact: true }).click();
       await expect.poll(async () => (await read(tokens[1])).miniGame!.step).toBe(1);
@@ -109,6 +152,14 @@ test('all ten mini-games are playable on mobile and combine with questions, team
         expect(sequence).toHaveLength(6);
         await players[0].waitForTimeout(Math.max(0,Date.parse(initial.signalUtc!)-Date.now())+50);
         expect((await read(tokens[0])).miniGame!.sequence).toBeNull();
+        await expect(players[0].locator('.mini-grid .mini-tile')).toHaveCount(10);
+        expect(await players[0].locator('.mini-grid').evaluate(board => {
+          const bounds=board.getBoundingClientRect();
+          return board.scrollWidth <= board.clientWidth+1 && [...board.querySelectorAll('.mini-tile')].every(tile => {
+            const rect=tile.getBoundingClientRect();
+            return rect.width >= 44 && rect.height >= 44 && rect.left >= bounds.left && rect.right <= bounds.right;
+          });
+        })).toBe(true);
         for(const value of sequence) await choose(value);
       } else if(definition.id==='color') {
         for(let step=0;step<definition.goal;step++) await choose((await read(tokens[0])).miniGame!.ink!);
@@ -135,6 +186,8 @@ test('all ten mini-games are playable on mobile and combine with questions, team
           if(!state.matched!.includes(first)) { await choose(first); await choose(second); }
         }
       } else if(definition.id==='maze') {
+        expect(await players[0].locator('.mini-directions .button').evaluateAll(buttons =>
+          buttons.every(button => button.scrollWidth <= button.clientWidth + 1))).toBe(true);
         const directions=mazeRoute(initial.tiles!);
         for(const direction of directions) {
           const step=(await read(tokens[0])).miniGame!.step;
@@ -154,7 +207,7 @@ test('all ten mini-games are playable on mobile and combine with questions, team
       expect((await page.request.post(`${url}/minigame`,{
         headers: headers(tokens[0]),data: { questionNumber: index+1,step: 1,action: 'finish' },
       })).status()).toBe(409);
-      expect(await players[0].evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      expect(await players[0].evaluate(() => document.documentElement.scrollWidth)).toBe(320);
       expect((await read(room.hostToken)).voteCount).toBe(2);
       await command('close'); await command('reveal');
       const game=await read(tokens[0]);
@@ -183,6 +236,7 @@ test('all ten mini-games are playable on mobile and combine with questions, team
     await expect(players[0].getByText('1. Banaanreflex',{ exact: true }).locator('..')).toContainText('12 punten verdiend');
   } finally {
     await Promise.all(contexts.map(context => context.close()));
+    await tvContext.close();
     expect((await page.request.delete(`/api/host/sessions/${room.code}`,{ headers: csrf })).status()).toBe(204);
     expect((await page.request.delete(`/api/host/quizzes/${saved.id}`,{ headers: csrf })).status()).toBe(204);
   }
@@ -203,6 +257,76 @@ function mazeRoute(walls: number[]): number[] {
   }
   throw new Error('Maze has no exit');
 }
+
+test('game instructions remain readable and card controls fit across all quiz themes',async ({ page,browser,baseURL }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  for(const theme of ['party','neon','classic','contrast','lounge'] as const) {
+    const quiz: Quiz={ title: `Mini visual ${theme}`,theme,draft: false,anonymous: true,hostVotes: false,doubleFinale: false,
+      rounds: [{ name: 'Spelen',description: '',multiplier: 1,questions: [{
+        text: 'Sokkenchaos',mode: 'minigame',miniGame: 'socks',seconds: 120,doublePoints: false,
+        unanimityBonus: false,answers: [],excludedNames: [],
+      }] }] };
+    const savedResponse=await page.request.post('/api/host/quizzes',{ headers: csrf,data: quiz });
+    expect(savedResponse.status()).toBe(200);
+    const saved: SavedQuiz=await savedResponse.json();
+    const room: RoomAccess=await (await page.request.post(`/api/host/quizzes/${saved.id}/play`,{ headers: csrf })).json();
+    const en=theme==='contrast';
+    const context=await browser.newContext({ baseURL,viewport: { width: 320,height: 568 },isMobile: true,hasTouch: true,reducedMotion: 'reduce' });
+    try {
+      const player=await context.newPage();
+      const join=async (name: string) => {
+        const response=await player.request.post(`/api/rooms/${room.code}/join`,{ data: { name } });
+        expect(response.status()).toBe(200);
+        return response.json();
+      };
+      const { token }=await join('Robin');
+      await join('Sam');
+      const control=async (action: string) => expect((await page.request.post(`/api/rooms/${room.code}/control`,{
+        headers: headers(room.hostToken),data: { action },
+      })).status()).toBe(204);
+      await control('start'); await control('open');
+      await player.goto('/?join=1');
+      await player.evaluate(({ code,token,en }) => {
+        localStorage.setItem(`friendsquiz:player:${code}`,token);
+        if(en) localStorage.setItem('friendsquiz:language','en');
+      },{ code: room.code,token,en });
+      await player.goto(`/?room=${room.code}`);
+      await player.getByRole('button',{ name: en ? 'Start my game' : 'Start mijn spel',exact: true }).click();
+      const hint=player.locator('.mini-hint');
+      await expect(hint).toHaveText(en ? 'Turn over two cards and find the pairs.' : 'Draai twee kaartjes om en vind de paren.');
+      const ratio=await hint.evaluate(element => {
+        const canvas=document.createElement('canvas');
+        canvas.width=1; canvas.height=1;
+        const context=canvas.getContext('2d')!;
+        const rgb=(color: string) => {
+          context.clearRect(0,0,1,1); context.fillStyle=color; context.fillRect(0,0,1,1);
+          return [...context.getImageData(0,0,1,1).data].slice(0,3).map(value => {
+            const v=value/255;
+            return v<=.04045 ? v/12.92 : ((v+.055)/1.055)**2.4;
+          }).reduce((sum,value,index) => sum+value*[.2126,.7152,.0722][index],0);
+        };
+        const style=getComputedStyle(element), a=rgb(style.color), b=rgb(style.backgroundColor);
+        return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+      });
+      expect(ratio,theme).toBeGreaterThanOrEqual(4.5);
+      const board=player.locator('.mini-grid');
+      await expect(board.locator('.mini-tile')).toHaveCount(12);
+      expect(await board.evaluate(element => element.scrollWidth <= element.clientWidth+1),theme).toBe(true);
+      expect(await player.evaluate(() => document.documentElement.scrollWidth <= innerWidth),theme).toBe(true);
+      const first=board.locator('.mini-tile').first();
+      await expect(first).toHaveAttribute('aria-label',en ? 'Card 1' : 'Kaart 1');
+      await first.focus();
+      await expect(first).toBeFocused();
+      await first.press('Enter');
+      await expect(first).toHaveAttribute('aria-label',en ? /^Card 1: / : /^Kaart 1: /);
+    } finally {
+      await context.close();
+      expect((await page.request.delete(`/api/host/sessions/${room.code}`,{ headers: csrf })).status()).toBe(204);
+      expect((await page.request.delete(`/api/host/quizzes/${saved.id}`,{ headers: csrf })).status()).toBe(204);
+    }
+  }
+});
 
 test('hosts insert and reorder all ten games, and stored templates preserve placement',async ({ page }) => {
   await signIn(page);

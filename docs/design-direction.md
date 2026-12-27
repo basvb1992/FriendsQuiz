@@ -755,3 +755,19 @@ components and the README.
 as contradicting the hero promise. That label comes from my own capture fixture
 (`tests\zz-review.spec.ts`), not from the product, so it is not a real finding. The related
 copy pair was removed from section 14.
+
+## 22. Mini-game visual review
+
+The ten active mini-games were reviewed in local Playwright sessions on a 320 px
+phone viewport and a 1920 × 1080 TV viewport. Repeated tile layouts made the games
+hard to distinguish, and the instructions disappeared during play. Each game now
+has a decorative illustration and a persistent short instruction; memory cards,
+duck holes, the maze and luggage have more distinctive boards. The TV displays
+public progress with the illustration, never a player's private board. The
+parade hides its choices while the sequence is being memorized.
+
+At narrow widths the room header now grows when it wraps, and game titles, maze
+buttons and four-column boards have been adjusted to fit. Automated checks also
+exercise the instruction contrast and keyboard interaction in all five themes
+with reduced motion. These are browser emulations, not tests with real devices
+or participants; longer boards still require vertical scrolling.
