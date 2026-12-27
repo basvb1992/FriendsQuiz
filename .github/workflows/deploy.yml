@@ -46,20 +46,26 @@ jobs:
           [[ "$AZURE_WEBAPP_URL" == https://* ]] || { echo "Set AZURE_WEBAPP_URL to the Bicep appUrl output"; exit 1; }
           base="${AZURE_WEBAPP_URL%/}"
           ready=''
+          media=''
           deadline=$((SECONDS + 180))
+          media_range() {
+            curl --max-time 10 --silent --show-error --range 0-1023 \
+              --output /dev/null --write-out '%{http_code} %{content_type} %{size_download}' "$base/promo/$1.mp4"
+          }
           while (( SECONDS < deadline )); do
-            if ready=$(curl --max-time 10 --fail --silent --show-error "$base/health/ready") && [[ "$ready" == Ready ]]; then
+            if ready=$(curl --max-time 10 --fail --silent --show-error "$base/health/ready") && [[ "$ready" == Ready ]] &&
+              media=$(media_range join-and-vote) && [[ "$media" == '206 video/mp4 1024' ]]; then
               break
             fi
             sleep 5
           done
           [[ "$ready" == Ready ]] || { echo "Room storage readiness did not pass"; exit 1; }
+          [[ "$media" == '206 video/mp4 1024' ]] || { echo "New release media did not become ready: $media"; exit 1; }
           curl --fail --silent --show-error "$base/" | grep -q 'href="/manifest.webmanifest"'
           curl --fail --silent --show-error "$base/manifest.webmanifest" |
             jq -e '.start_url == "/" and .display == "standalone"' >/dev/null
           curl --fail --silent --show-error "$base/app-icon.svg" | grep -q '<svg '
           for demo in join-and-vote minigames reveal-and-recap reveal-styles editor admin; do
-            media=$(curl --max-time 15 --fail --silent --show-error --range 0-1023 \
-              --output /dev/null --write-out '%{http_code} %{content_type} %{size_download}' "$base/promo/$demo.mp4")
+            media=$(media_range "$demo")
             [[ "$media" == '206 video/mp4 1024' ]] || { echo "$demo.mp4 range check failed: $media"; exit 1; }
           done
