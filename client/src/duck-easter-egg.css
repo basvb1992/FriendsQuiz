@@ -1,0 +1,99 @@
+.duck-egg {
+  color: #302417;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .5rem;
+  max-width: 100%;
+  font-size: .875rem;
+}
+
+.duck-egg button {
+  cursor: pointer;
+  font: inherit;
+}
+
+.duck-egg button:focus-visible {
+  outline: 3px solid #185c8a;
+  outline-offset: 3px;
+}
+
+.duck-egg__trigger {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 2px;
+  border: 1px solid #997532;
+  border-radius: 50%;
+  background: #fff7dd;
+}
+
+.duck-egg__art {
+  width: 40px;
+  height: 40px;
+}
+
+.duck-egg__card {
+  box-sizing: border-box;
+  width: min(16rem, 100%);
+  padding: .75rem;
+  border: 1px solid #997532;
+  border-radius: .75rem;
+  background: #fffaf0;
+  box-shadow: 0 3px 12px #30241720;
+}
+
+.duck-egg__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.duck-egg__close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -.5rem -.5rem -.5rem 0;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
+  color: #302417;
+  font-size: 1.5rem !important;
+}
+
+.duck-egg__message { margin: .5rem 0; }
+
+.duck-egg__action {
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 1px solid #573a11;
+  border-radius: .5rem;
+  background: #ffd45c;
+  color: #302417;
+  font-weight: 700 !important;
+}
+
+.duck-egg__badge {
+  display: inline-block;
+  margin: .65rem 0 0;
+  padding: .2rem .5rem;
+  border: 1px solid #806121;
+  border-radius: 1rem;
+  background: #fff0bb;
+  color: #49320b;
+  font-weight: 700;
+}
+
+.duck-egg__note {
+  margin: .5rem 0 0;
+  color: #584a39;
+  font-size: .75rem;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .duck-egg__trigger { transition: transform 150ms ease; }
+  .duck-egg__trigger:hover { transform: rotate(-8deg); }
+}

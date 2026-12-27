@@ -238,3 +238,29 @@ test('the sign-in screen invites visitors to organise an evening', async ({ page
   await expect(page.getByText('Ik wil een avond organiseren', { exact: true })).toBeVisible();
   await expect(page.getByText('Quizmaster worden? Vraag toegang aan')).toHaveCount(0);
 });
+
+test('the editor offers an optional bonus finale that must be complete before publishing and is saved with the quiz', async ({ page }) => {
+  await page.context().addCookies(adminSession.cookies);
+  await page.goto('/?host=dashboard');
+  await page.getByRole('button', { name: 'Nieuwe quiz', exact: true }).click();
+  const title = unique('Bonusavond');
+  await page.getByLabel('Quiztitel').fill(title);
+  const task = page.getByLabel('Opdracht', { exact: true });
+  await expect(task).toBeHidden();
+
+  await page.getByLabel('Bonusfinale inschakelen').check();
+  await expect(task).toBeVisible();
+  await expect(page.locator('#publish-reason')).toContainText('Schrijf een bonusopdracht van 1 tot 160 tekens.');
+  await task.fill('Teken de eend van het jaar');
+  await page.getByLabel('Maximum punten per speler (1–10)').fill('5');
+  await expect(page.locator('#publish-reason')).not.toContainText('bonus');
+
+  await page.getByRole('button', { name: 'Concept opslaan' }).click();
+  await expect(page.getByText('Concept opgeslagen.')).toBeVisible();
+  const saved = (await (await page.request.get('/api/host/quizzes')).json() as SavedQuiz[]).find(item => item.quiz.title === title);
+  try {
+    expect(saved?.quiz.bonusFinale).toEqual({ prompt: 'Teken de eend van het jaar', pointsCap: 5 });
+  } finally {
+    if (saved) expect((await page.request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf })).status()).toBe(204);
+  }
+});

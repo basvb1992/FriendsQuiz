@@ -1,0 +1,12 @@
+.scoreboard-page { width: min(100% - 2rem, 80rem); min-height: 100dvh; }
+.scoreboard-page header { padding-top: 1rem; }
+.scoreboard-eyebrow { color: var(--cp-accent); font-weight: 700; }
+.scoreboard-status { min-height: 1.5em; color: var(--cp-text-muted); }
+.scoreboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
+.scoreboard-panel { min-width: 0; margin: 1rem 0; padding: clamp(1rem, 3vw, 2rem); background: var(--cp-surface); border: 2px solid var(--cp-border-strong); border-radius: var(--r-card); overflow-wrap: anywhere; }
+.scoreboard-panel h2 { margin: 0 0 1rem; }
+.scoreboard-question { font-size: clamp(1.25rem, 3vw, 2rem); font-weight: 700; }
+.scoreboard-panel table { width: 100%; border-collapse: collapse; font-size: clamp(1rem, 2vw, 1.5rem); font-variant-numeric: tabular-nums; }
+.scoreboard-panel th, .scoreboard-panel td { padding: .5rem; border-bottom: 1px solid var(--cp-border); text-align: left; }
+.scoreboard-panel th:last-child, .scoreboard-panel td:last-child { text-align: right; }
+.scoreboard-panel th:first-child, .scoreboard-panel td:first-child { width: 1%; }

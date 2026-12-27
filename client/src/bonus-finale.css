@@ -1,0 +1,15 @@
+.bonus-finale { display: grid; align-content: start; gap: 1rem; }
+.bonus-finale > * { margin: 0; }
+.bonus-finale .bonus-prompt { font: 800 clamp(1.4rem, 5vw, 2.5rem)/1.15 var(--font-display); overflow-wrap: anywhere; }
+.bonus-finale .bonus-cap { justify-self: start; padding: .5rem 1rem; border-radius: var(--r-pill); background: var(--cp-lamp); color: var(--cp-lamp-fg); font-weight: 800; }
+.bonus-awards { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.bonus-award { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; padding: .75rem; border: 1px solid var(--cp-border-strong); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
+.bonus-award label { min-width: 10rem; flex: 1; }
+.bonus-award p { flex-basis: 100%; margin: 0; }
+.tv-stage .bonus-finale { gap: 3vh; }
+.tv-stage .bonus-finale h1 { font-size: 7vh; }
+.tv-stage .bonus-finale .bonus-prompt { font-size: 5vh; }
+.tv-stage .bonus-finale p { font-size: 3.2vh; }
+@media (max-width: 480px) {
+  .bonus-award label, .bonus-award .button { flex: 1 1 100%; }
+}

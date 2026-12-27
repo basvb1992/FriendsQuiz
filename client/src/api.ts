@@ -1,10 +1,10 @@
 import type { Appearance, SavedAppearance } from './Appearance';
 
 export type Phase = 'Lobby' | 'QuestionActive' | 'Paused' | 'VotingClosed' | 'ResultsRevealed' |
-  'RoundIntroduction' | 'QuestionReady' | 'Leaderboard' | 'GameFinished' | 'Highlights' | 'CollectingAnswers' | 'ReviewingAnswers';
+  'RoundIntroduction' | 'QuestionReady' | 'Leaderboard' | 'GameFinished' | 'Highlights' | 'CollectingAnswers' | 'ReviewingAnswers' | 'BonusFinale';
 export type Control = 'start' | 'pause' | 'resume' | 'close' | 'reveal' | 'open' | 'next' |
   'leaderboard' | 'finish' | 'highlights' | 'nextHighlight' | 'podium' | 'joinHost' | 'exclude' | 'remove' | 'rename' |
-  'review' | 'removeSuggestion' | 'addSuggestion' | 'editSuggestion';
+  'review' | 'removeSuggestion' | 'addSuggestion' | 'editSuggestion' | 'bonusFinale';
 export type Role = 'host' | 'player' | 'screen';
 
 export type Player = { id: string; name: string; avatar: string; team?: string | null };
@@ -14,6 +14,9 @@ export type EveningStats = { players: number; questions: number; votes: number; 
 export type PlayerNight = { rank: number; score: number; voted: number; withGroup: number };
 export type LonePick = { answerId: string; answer: string; player: string | null; mine: boolean };
 export type Highlight = { key: string; value: string; count: number };
+export type BonusFinaleConfig = { prompt: string; pointsCap: number };
+export type BonusAward = { playerId: string; name: string; points: number | null };
+export type BonusFinaleView = BonusFinaleConfig & { awards: BonusAward[] | null };
 export type QuestionMode = 'majority' | 'poll' | 'trivia' | 'open' | 'ranking' | 'minigame';
 export type MiniGameDefinition = {
   id: string; name: string; englishName: string; description: string; englishDescription: string;
@@ -37,6 +40,7 @@ export type AnswerRecap = {
   individualVotes: { player: string; answer: string }[] | null;
   correctOrder: string[] | null; correctCount: number | null;
   miniGame?: MiniGameResult | null;
+  bonusAwards?: BonusAward[] | null;
 };
 export type Game = {
   code: string;
@@ -104,6 +108,10 @@ export type Game = {
   revealStyle: ConcreteRevealStyle;
   questionSeconds: number;
   socialMode?: boolean;
+  mascot?: boolean;
+  reactions?: boolean;
+  comebackSpotlight?: boolean;
+  bonusFinale?: BonusFinaleView | null;
 };
 
 export type ConcreteAnswerStyle = 'classic' | 'gameshow' | 'bubbles' | 'wanted' | 'arcade';
@@ -118,7 +126,8 @@ export type QuizQuestion = { text: string; seconds: number; doublePoints: boolea
 export type QuizRound = { name: string; description: string; multiplier: number; questions: QuizQuestion[] };
 export type Quiz = { title: string; theme: Theme; draft: boolean; anonymous: boolean; hostVotes: boolean;
   doubleFinale: boolean; rounds: QuizRound[]; teams?: string[]; jokers?: boolean;
-  answerStyle?: AnswerStyle; revealStyle?: RevealStyle; socialMode?: boolean };
+  answerStyle?: AnswerStyle; revealStyle?: RevealStyle; socialMode?: boolean;
+  mascot?: boolean; reactions?: boolean; comebackSpotlight?: boolean; bonusFinale?: BonusFinaleConfig | null };
 export type SavedQuiz = { id: string; quiz: Quiz; updatedUtc: string; version: string; sharedWithMe: boolean };
 export type QuizCollaborator = { name: string; sharedUtc: string };
 export type FeedbackItem = { id: string; owner: string; category: 'idea' | 'bug' | 'other'; title: string; details: string;
@@ -164,7 +173,7 @@ async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
       throw new ApiError(429, tr('Te veel verzoeken. Wacht even en probeer het opnieuw.', 'Too many requests. Wait a moment and try again.'));
     if (response.headers.get('content-type')?.includes('application/problem+json')) {
       const problem: { title?: string } = await response.json();
-      if (problem.title) throw new ApiError(response.status, localizeError(problem.title));
+      if (problem.title) throw new ApiError(response.status, localizeBonusError(problem.title));
     }
     throw new ApiError(response.status, tr(`Het verzoek is mislukt (${response.status}).`, `The request failed (${response.status}).`));
   }
@@ -187,6 +196,10 @@ export async function readRoom(code: string, token: string, signal?: AbortSignal
 
 export async function controlRoom(code: string, token: string, action: Control, target?: string, name?: string) {
   await request(`/rooms/${encodeURIComponent(code)}/control`, 'POST', token, { action, target, name });
+}
+
+export async function awardBonus(code: string, token: string, playerId: string, points: number) {
+  await request(`/rooms/${encodeURIComponent(code)}/bonus-award`, 'POST', token, { playerId, points });
 }
 
 export async function voteInRoom(code: string, token: string, choice: string | string[], joker: boolean) {
@@ -292,3 +305,17 @@ export function enterHostRoom(room: RoomAccess) {
   location.assign(`/?host=${room.code}`);
 }
 import { localizeError, tr } from './language';
+
+function localizeBonusError(message: string) {
+  const errors: Record<string, string> = {
+    'Kies voor de bonusfinale een maximum van 1 tot 10 punten.': 'Choose a bonus finale limit from 1 to 10 points.',
+    'Gebruik een bonusopdracht van 1 tot 160 tekens.': 'Use a bonus task of 1 to 160 characters.',
+    'Bevestig voor iedere speler de bonuspunten, ook nul punten.': 'Confirm the bonus points for every player, including zero.',
+    'Er zijn geen spelers voor de bonusfinale.': 'No players are eligible for the bonus finale.',
+    'De bonusfinale is niet actief.': 'The bonus finale is not active.',
+    'Kies een speler die meedoet aan de bonusfinale.': 'Choose a player eligible for the bonus finale.',
+    'Kies een geldig aantal bonuspunten.': 'Choose a valid number of bonus points.',
+    'De bonuspunten voor deze speler zijn al bevestigd.': 'This player’s bonus points have already been confirmed.',
+  };
+  return errors[message] ? tr(message, errors[message]) : localizeError(message);
+}

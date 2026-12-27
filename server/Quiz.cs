@@ -4,7 +4,10 @@ namespace FriendsQuiz;
 
 internal sealed record Quiz(string Title, string Theme, bool Draft, bool Anonymous, bool HostVotes,
     bool DoubleFinale, QuizRound[] Rounds, string[]? Teams = null, bool Jokers = false,
-    string? AnswerStyle = null, string? RevealStyle = null, bool SocialMode = false);
+    string? AnswerStyle = null, string? RevealStyle = null, bool SocialMode = false,
+    BonusFinale? BonusFinale = null, bool Mascot = false, bool Reactions = false, bool ComebackSpotlight = false);
+
+internal sealed record BonusFinale(string Prompt, int PointsCap);
 
 internal sealed record QuizRound(string Name, string Description, int Multiplier, QuizQuestion[] Questions);
 
@@ -94,7 +97,16 @@ internal static class QuizRules
             Teams = teams,
             AnswerStyle = Style(quiz.AnswerStyle, AnswerStyles, "Kies een geldige antwoordweergave.", inherit: false),
             RevealStyle = Style(quiz.RevealStyle, RevealStyles, "Kies een geldige onthulanimatie.", inherit: false),
+            BonusFinale = ValidateBonusFinale(quiz.BonusFinale),
         };
+    }
+
+    private static BonusFinale? ValidateBonusFinale(BonusFinale? finale)
+    {
+        if (finale is null) return null;
+        if (finale.PointsCap is < 1 or > 10)
+            throw new GameError(400, "Kies voor de bonusfinale een maximum van 1 tot 10 punten.");
+        return finale with { Prompt = Text(finale.Prompt, 160, "Gebruik een bonusopdracht van 1 tot 160 tekens.") };
     }
 
     private static QuizRound ValidateRound(QuizRound round, bool draft)

@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace FriendsQuiz;
 
-internal enum Phase { Lobby, QuestionActive, Paused, VotingClosed, ResultsRevealed, RoundIntroduction, QuestionReady, Leaderboard, GameFinished, Highlights, CollectingAnswers, ReviewingAnswers }
+internal enum Phase { Lobby, QuestionActive, Paused, VotingClosed, ResultsRevealed, RoundIntroduction, QuestionReady, Leaderboard, GameFinished, Highlights, CollectingAnswers, ReviewingAnswers, BonusFinale }
 internal enum Audience { Host, Screen, Player }
 
 internal sealed record Member(Guid Id, string Name, string TokenHash, string Avatar = "star", int EligibleFrom = 0, bool Removed = false, bool IsHost = false, string? Team = null);
@@ -16,7 +16,10 @@ internal sealed record AnswerRecap(int Number, string Question, int Total, strin
     Tally[]? Distribution, NamedVote[]? IndividualVotes, string[]? CorrectOrder, int? CorrectCount)
 {
     public MiniGameResult? MiniGame { get; init; }
+    public BonusAward[]? BonusAwards { get; init; }
 }
+internal sealed record BonusAward(Guid PlayerId, string Name, int? Points);
+internal sealed record BonusFinaleView(string Prompt, int PointsCap, BonusAward[]? Awards);
 // VoterId is persisted with the game but never sent to a client; View() turns it into the viewer's own Mine flag.
 internal sealed record LonePick(Guid AnswerId, string Answer, string? Player, Guid? VoterId = null, bool Mine = false);
 internal sealed record RoundResult(Tally[] Distribution, Standing[] Leaderboard, bool Unanimous, NamedVote[]? IndividualVotes = null,
@@ -66,6 +69,10 @@ internal sealed record GameView(
     public string RevealStyle { get; init; } = "bars";
     public int QuestionSeconds { get; init; }
     public bool SocialMode { get; init; }
+    public bool Mascot { get; init; }
+    public bool Reactions { get; init; }
+    public bool ComebackSpotlight { get; init; }
+    public BonusFinaleView? BonusFinale { get; init; }
 }
 
 internal sealed class Game(string question, int seconds, bool doublePoints, bool unanimityBonus,
@@ -113,6 +120,9 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public Dictionary<Guid, MiniGameAttempt> MiniAttempts { get; set; } = [];
     public DateTimeOffset? MiniStartedUtc { get; set; }
     public DateTimeOffset? MiniPausedUtc { get; set; }
+    public List<Guid> BonusEligible { get; set; } = [];
+    public Dictionary<Guid, int> BonusAwards { get; set; } = [];
+    public bool BonusStarted { get; set; }
 
     [JsonIgnore] public string Title => Quiz?.Title ?? Question;
     [JsonIgnore] public int TotalQuestions => Quiz?.Rounds.Sum(round => round.Questions.Length) ?? 1;
@@ -200,6 +210,13 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             SpeedBonus = CurrentQuestion.SpeedBonus,
             QuestionSeconds = CurrentQuestion.Seconds,
             SocialMode = Quiz?.SocialMode ?? false,
+            Mascot = Quiz?.Mascot ?? false,
+            Reactions = Quiz?.Reactions ?? false,
+            ComebackSpotlight = Quiz?.ComebackSpotlight ?? false,
+            BonusFinale = Quiz?.BonusFinale is { } finale &&
+                (viewer.Audience == Audience.Host || phase == Phase.BonusFinale || (final && BonusStarted))
+                ? new(finale.Prompt, finale.PointsCap,
+                    BonusStarted && (viewer.Audience == Audience.Host || final) ? BonusAwardList() : null) : null,
             Media = questionVisible && phase is (Phase.QuestionActive or Phase.Paused or Phase.VotingClosed or
                 Phase.ResultsRevealed or Phase.CollectingAnswers or Phase.ReviewingAnswers) ? CurrentQuestion.Media : null,
             Teams = Quiz?.Teams ?? [],
@@ -220,7 +237,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
 
     public void Join(Member member)
     {
-        if ((Quiz is null && Stage != Phase.Lobby) || Stage is Phase.GameFinished or Phase.Highlights)
+        if ((Quiz is null && Stage != Phase.Lobby) || Stage is Phase.GameFinished or Phase.Highlights or Phase.BonusFinale)
             throw new GameError(409, "Net te laat voor deze vraag. Vanaf de volgende doe je mee!");
         if (Players.Count >= 50) throw new GameError(409, "Deze kamer is vol.");
         RequireUniqueName(member.Name);
@@ -374,7 +391,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             case "joinHost" when phase == Phase.Lobby && Quiz?.HostVotes == true && !ActivePlayers.Any(player => player.IsHost):
                 Join(new(Guid.NewGuid(), QuizRules.PlayerName(name), "", "crown", IsHost: true));
                 break;
-            case "rename" when phase is not (Phase.ResultsRevealed or Phase.GameFinished or Phase.Highlights):
+            case "rename" when phase is not (Phase.ResultsRevealed or Phase.GameFinished or Phase.Highlights or Phase.BonusFinale):
                 RenamePlayer(target, name);
                 break;
             case "exclude" when (phase is Phase.RoundIntroduction or Phase.QuestionReady) &&
@@ -437,7 +454,16 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 Stage = startsRound ? Phase.RoundIntroduction : Phase.QuestionReady;
                 ClearQuestion();
                 break;
+            case "bonusFinale" when Quiz?.BonusFinale is not null && !BonusStarted &&
+                Number + 1 == TotalQuestions && phase is (Phase.ResultsRevealed or Phase.Leaderboard):
+                BonusEligible = ActivePlayers.Where(player => Eligible.Contains(player.Id)).Select(player => player.Id).ToList();
+                if (BonusEligible.Count == 0) throw new GameError(409, "Er zijn geen spelers voor de bonusfinale.");
+                BonusStarted = true;
+                Stage = Phase.BonusFinale;
+                break;
             case "finish" when Quiz is not null && phase is not (Phase.GameFinished or Phase.Highlights):
+                if (phase == Phase.BonusFinale && BonusEligible.Any(id => !BonusAwards.ContainsKey(id)))
+                    throw new GameError(409, "Bevestig voor iedere speler de bonuspunten, ook nul punten.");
                 MiniAttempts.Clear();
                 MiniPausedUtc = null;
                 FinishedUtc = now;
@@ -464,6 +490,24 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 throw new GameError(409, "Deze actie is nu niet mogelijk.");
         }
     }
+
+    public void AwardBonus(Viewer viewer, Guid? playerId, int? points)
+    {
+        if (viewer.Audience != Audience.Host) throw new GameError(403, "Alleen de quizmaster kan dit doen.");
+        if (Stage != Phase.BonusFinale || !BonusStarted || Quiz?.BonusFinale is not { } finale)
+            throw new GameError(409, "De bonusfinale is niet actief.");
+        if (playerId is not { } id || !BonusEligible.Contains(id))
+            throw new GameError(400, "Kies een speler die meedoet aan de bonusfinale.");
+        if (points is null || points < 0 || points > finale.PointsCap)
+            throw new GameError(400, "Kies een geldig aantal bonuspunten.");
+        if (!BonusAwards.TryAdd(id, points.Value))
+            throw new GameError(409, "De bonuspunten voor deze speler zijn al bevestigd.");
+        Scores[id] = Scores.GetValueOrDefault(id) + points.Value;
+    }
+
+    private BonusAward[] BonusAwardList() => BonusEligible.Select(id =>
+        new BonusAward(id, Players.First(player => player.Id == id).Name,
+            BonusAwards.TryGetValue(id, out var points) ? points : null)).ToArray();
 
     private RoundResult Score()
     {
@@ -594,7 +638,11 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
 
     public AnswerRecap[] AnswerHistory() => History.Select(question => question.Answers ??
         new AnswerRecap(question.Number + 1, question.Question, question.Total, question.Winners,
-            question.Ranked ? "ranking" : "", null, null, question.Ranked ? question.Winners : null, null)).ToArray();
+            question.Ranked ? "ranking" : "", null, null, question.Ranked ? question.Winners : null, null))
+        .Concat(BonusStarted && Quiz?.BonusFinale is { } finale
+            ? [new AnswerRecap(TotalQuestions + 1, finale.Prompt, BonusAwards.Count, [], "bonusFinale", null, null, null, null)
+                { BonusAwards = BonusAwardList() }]
+            : Array.Empty<AnswerRecap>()).ToArray();
 
     public Highlight[] Recap()
     {
@@ -616,7 +664,11 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         AddPlayer("nominated", player => nominations.GetValueOrDefault(player.Id));
         AddPlayer("streak", player => BestStreaks.GetValueOrDefault(player.Id));
         var finalRanks = Leaderboard().ToDictionary(entry => entry.PlayerId, entry => entry.Rank);
-        AddPlayer("comeback", player => WorstRanks.GetValueOrDefault(player.Id) - finalRanks.GetValueOrDefault(player.Id, int.MaxValue));
+        var comebacks = Players.Select(player => (player.Name,
+            Count: WorstRanks.GetValueOrDefault(player.Id) - finalRanks.GetValueOrDefault(player.Id, int.MaxValue))).ToArray();
+        var biggestComeback = comebacks.Length == 0 ? 0 : comebacks.Max(entry => entry.Count);
+        if (biggestComeback > 0)
+            result.Add(new("comeback", string.Join(", ", comebacks.Where(entry => entry.Count == biggestComeback).Select(entry => entry.Name)), biggestComeback));
         if (History.Where(question => question.Points.Count > 0).MaxBy(question => question.Points.Values.Max()) is { } bigScore)
             result.Add(new("bigScore", bigScore.Question, bigScore.Points.Values.Max()));
         return [.. result];

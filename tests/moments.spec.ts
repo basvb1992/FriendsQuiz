@@ -15,11 +15,12 @@ async function phone(browser: Browser, baseURL: string, code: string, token: str
   return { page, context };
 }
 
-async function setup(playwright: Playwright, baseURL: string, names: string[], anonymous: boolean, rounds: [string, number][]) {
+async function setup(playwright: Playwright, baseURL: string, names: string[], anonymous: boolean, rounds: [string, number][],
+  comebackSpotlight = false) {
   const editor = await playwright.request.newContext({ baseURL });
   expect((await editor.post('/api/host/login', { headers: csrf, data: { key } })).status()).toBe(204);
   const quiz: Quiz = { title: 'Momenten', theme: 'party', draft: false, anonymous, hostVotes: false, doubleFinale: false,
-    revealStyle: 'bars',
+    revealStyle: 'bars', comebackSpotlight,
     rounds: rounds.map(([name, count]) => ({ name, description: '', multiplier: 1, questions: Array.from({ length: count }, (_, index) =>
       ({ text: `${name} ${index + 1}`, seconds: 120, doublePoints: false, unanimityBonus: false, answers: ['Strand', 'Bos'], excludedNames: [] })) })) };
   const saved: SavedQuiz = await (await editor.post('/api/host/quizzes', { headers: csrf, data: quiz })).json();
@@ -51,6 +52,44 @@ async function setup(playwright: Playwright, baseURL: string, names: string[], a
     await players.dispose();
   } };
 }
+
+test('a tied comeback includes every player with the largest rise', async ({ browser, playwright, baseURL }) => {
+  const game = await setup(playwright, baseURL!, ['Anna', 'Bram', 'Cato', 'Daan', 'Eva'], true, [['Ronde', 3]], true);
+  const player = await phone(browser, baseURL!, game.room.code, game.tokens[3]);
+  try {
+    await game.ask([0, 0, 0, 0, 0], true);
+    await game.ask([0, 0, 0, 1, 1]);
+    await game.ask([0, 0, 1, 0, 0]);
+    await game.command('finish');
+    await expect(player.page.locator('.comeback-spotlight')).toContainText('Daan, Eva');
+    await expect(player.page.locator('.comeback-spotlight')).toContainText('1 plaats gestegen');
+  } finally {
+    await player.context.close();
+    await game.dispose();
+  }
+});
+
+test('the optional comeback spotlight celebrates the largest rise on the final podium', async ({ browser, playwright, baseURL }) => {
+  const game = await setup(playwright, baseURL!, ['Anna', 'Bram', 'Cato'], true, [['Ronde', 3]], true);
+  const player = await phone(browser, baseURL!, game.room.code, game.tokens[2]);
+  const tv = await browser.newContext({ baseURL, viewport: { width: 1920, height: 1080 } });
+  const screen = await tv.newPage();
+  try {
+    await screen.goto(`/?screen=${game.room.code}#${game.room.screenToken}`);
+    await game.ask([0, 0, 1], true);
+    await game.ask([1, 0, 0]);
+    await game.ask([0, 1, 0]);
+    await game.command('finish');
+    await expect(player.page.locator('.comeback-spotlight')).toContainText('Cato');
+    await expect(player.page.locator('.comeback-spotlight')).toContainText('2 plaatsen gestegen');
+    await expect(screen.locator('.comeback-spotlight')).toContainText('Cato');
+    expect(await screen.locator('.tv-main').evaluate(main => main.scrollHeight <= main.clientHeight + 1)).toBe(true);
+  } finally {
+    await player.context.close();
+    await tv.close();
+    await game.dispose();
+  }
+});
 
 test('one voter against the room is called out, named at most twice, and never in an anonymous room', async ({ browser, playwright, baseURL }) => {
   test.setTimeout(120_000);

@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { type AnswerRecap } from './api';
 import { Check, Crown } from './Icons';
 import { tr } from './language';
+import { BonusFinaleHistory } from './BonusFinale';
 import './recap.css';
 
 function meta(question: AnswerRecap) {
@@ -16,6 +17,7 @@ function meta(question: AnswerRecap) {
 }
 
 export function AnswerHistory({ questions, finished = false }: { questions: AnswerRecap[]; finished?: boolean }) {
+  questions = questions.filter(question => finished || question.mode !== 'bonusFinale');
   if (!questions.length) return null;
   return <details className="panel mt-4 history">
     <summary data-count={questions.length}>{finished ? tr('Alle antwoorden terugkijken', 'Review all answers') : tr('Eerdere uitslagen', 'Previous results')}</summary>
@@ -23,7 +25,7 @@ export function AnswerHistory({ questions, finished = false }: { questions: Answ
       'Only revealed results. Anonymous votes stay anonymous.')}</p>
     <ul className="history-list">{questions.map(question => {
       const total = question.distribution?.reduce((sum, answer) => sum + answer.votes, 0) ?? 0;
-      return <li key={question.number}><details className="history-q">
+      return <li key={question.number}>{question.mode === 'bonusFinale' ? <BonusFinaleHistory recap={question} /> : <details className="history-q">
         <summary data-meta={meta(question)}>{question.number}. {question.question}</summary>
         <div className="history-body">
           {question.miniGame ? <p>{tr(`${question.miniGame.completed} van ${question.miniGame.participants} spelers hebben het spel uitgespeeld`,
@@ -55,7 +57,7 @@ export function AnswerHistory({ questions, finished = false }: { questions: Answ
             {question.individualVotes.map((vote, index) => <li key={index}><b>{vote.player}</b> → {vote.answer}</li>)}
           </ul>}
         </div>
-      </details></li>;
+      </details>}</li>;
     })}</ul>
   </details>;
 }

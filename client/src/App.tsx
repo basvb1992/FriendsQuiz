@@ -15,6 +15,10 @@ import { AnswerHistory } from './AnswerHistory';
 import { ProfilePhoto } from './ProfilePhoto';
 import { Promotion } from './promotion';
 import { MiniGameRound } from './MiniGameRound';
+import { DuckEasterEgg } from './DuckEasterEgg';
+import { BonusFinalePanel } from './BonusFinale';
+import { ReactionBar, ReactionDisplay, isReactionPhase } from './Reactions';
+import { ScoreboardPage } from './ScoreboardPage';
 import { Wordmark } from './Mark';
 import { Mate, MateSprite, mateNames, playerFills } from './Mates';
 import { MenuSheet } from './MenuSheet';
@@ -28,8 +32,10 @@ const awakeKey = 'roundmates:awake';
 export function App() {
   const route = new URLSearchParams(location.search);
   const screen = route.get('screen')?.toUpperCase();
+  const scoreboard = route.get('scoreboard')?.toUpperCase();
   const host = route.get('host');
   const room = route.get('room')?.toUpperCase();
+  if (scoreboard) return <ScoreboardPage code={scoreboard} />;
   if (screen) return <Room role="screen" code={screen} />;
   if (route.get('tv') === '1') return <Shell><TvSetup /></Shell>;
   if (route.get('tv') === 'check') return <Shell screen><TvCheck /></Shell>;
@@ -209,12 +215,12 @@ function Room({ role, code }: { role: Role; code: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [primarySlot, setPrimarySlot] = useState<HTMLElement | null>(null);
   const [lightStage, setLightStage] = useState(() => new URLSearchParams(location.search).get('stage') === 'light');
-  const { snapshot, error, errorStatus, live, refresh } = useGame(code, token);
+  const { snapshot, error, errorStatus, live, refresh, reaction } = useGame(code, token);
   const reload = useCallback(() => { void refresh.current(); }, [refresh]);
   const remaining = useCountdown(snapshot, reload);
   const game = snapshot?.game;
   const gameEnded = game?.phase === 'GameFinished' || game?.phase === 'Highlights';
-  const canRename = !gameEnded && game?.phase !== 'ResultsRevealed';
+  const canRename = !gameEnded && game?.phase !== 'ResultsRevealed' && game?.phase !== 'BonusFinale';
   const [fullscreen, setFullscreen] = useState(Boolean(document.fullscreenElement));
   const sound = useRoomSound(game);
   const wakeLock = useKeepScreenAwake();
@@ -296,19 +302,28 @@ function Room({ role, code }: { role: Role; code: string }) {
     : game.phase === 'VotingClosed' ? { action: 'reveal', label: tr('Onthul de uitslag', 'Reveal results') }
     : game.phase === 'ResultsRevealed' && game.prepared ? { action: 'leaderboard', label: tr('Toon scorebord', 'Show leaderboard') }
     : game.phase === 'Leaderboard'
-      ? lastQuestion ? { action: 'finish', label: tr('Naar de finale', 'To the finale') } : { action: 'next', label: tr('Volgende vraag', 'Next question') }
+      ? lastQuestion ? game.bonusFinale
+        ? { action: 'bonusFinale', label: tr('Start bonusfinale', 'Start bonus finale') }
+        : { action: 'finish', label: tr('Naar de finale', 'To the finale') }
+        : { action: 'next', label: tr('Volgende vraag', 'Next question') }
+    : game.phase === 'BonusFinale' ? { action: 'finish', label: tr('Toon het eindpodium', 'Show final podium') }
     : game.phase === 'GameFinished' ? { action: 'highlights', label: tr('Toon hoogtepunten', 'Show highlights') }
     : game.phase === 'Highlights' ? { action: 'nextHighlight', label: tr('Volgend hoogtepunt', 'Next highlight') }
     : null;
-  const secondary: Step | null = game?.phase === 'Paused' ? { action: 'close', label: tr('Stemmen sluiten', 'Close voting') }
+  const secondary: Step | null = game?.phase === 'Leaderboard' && lastQuestion && game.bonusFinale
+    ? { action: 'finish', label: tr('Bonus overslaan', 'Skip bonus') }
+    : game?.phase === 'Paused' ? { action: 'close', label: tr('Stemmen sluiten', 'Close voting') }
     : game?.phase === 'Highlights' ? { action: 'podium', label: tr('Naar het podium', 'To the podium') } : null;
   const canPause = game?.phase === 'QuestionActive' && remaining !== 0;
   const needsPlayers = game !== undefined && (game.phase === 'Lobby' || primary?.action === 'open') && game.players.length < 2;
+  const needsBonusScoring = game?.phase === 'BonusFinale' && Boolean(game.bonusFinale?.awards?.some(award => award.points === null));
   const runStep = (step: Step) => {
     if (!game) return;
     if (step.action === 'review' && game.suggestionCount < game.eligibleCount &&
       !window.confirm(tr('Nog niet iedereen heeft een antwoord ingestuurd. Inzenden nu sluiten?',
         'Not everyone has submitted an answer. Close submissions now?'))) return;
+    if (step.action === 'finish' && game.phase === 'Leaderboard' && game.bonusFinale &&
+      !window.confirm(tr('De bonusfinale overslaan en het eindpodium tonen?', 'Skip the bonus finale and show the final podium?'))) return;
     void act(() => controlRoom(code, token, step.action));
   };
   const closeMenu = () => setMenuOpen(false);
@@ -335,6 +350,7 @@ function Room({ role, code }: { role: Role; code: string }) {
             onEdit={(id, text) => act(() => controlRoom(code, token, 'editSuggestion', id, text))}
             onOpen={() => void act(() => controlRoom(code, token, 'open'))}
             onClearError={() => setActionError('')} />
+        : game.phase === 'BonusFinale' ? <BonusFinalePanel game={game} role={role} token={host ? token : undefined} onChanged={reload} />
         : game.phase === 'Highlights' ? <Recap game={game} observedAt={snapshot?.observedAt ?? 0} />
           : game.phase === 'GameFinished' || game.phase === 'Leaderboard' ? <FinalStandings game={game} tv={screen} />
             : game.questionMode === 'minigame' ? <MiniGameRound key={game.questionNumber} game={game}
@@ -365,6 +381,7 @@ function Room({ role, code }: { role: Role; code: string }) {
 
   if (screen) return <Shell screen bare theme={game?.theme} stage={lightStage ? 'light' : undefined}>
     <div className="tv-stage" data-phase={game?.phase}>
+      <ReactionDisplay event={reaction} enabled={Boolean(game?.reactions && isReactionPhase(game.phase))} />
       <div className="tv-main">
         {statusBlocks}
         {phaseView}
@@ -388,6 +405,9 @@ function Room({ role, code }: { role: Role; code: string }) {
     {statusBlocks}
     {game && <>
       {phaseView}
+      <ReactionDisplay event={reaction} enabled={Boolean(game.reactions && isReactionPhase(game.phase))} />
+      {game.reactions && game.myPlayerId && <ReactionBar code={code} token={token} phase={game.phase} live={live} />}
+      {game.mascot && game.myPlayerId && <DuckEasterEgg roomCode={code} phase={game.phase} />}
       {game.answerHistory && <AnswerHistory questions={game.answerHistory} finished={gameEnded} />}
       {host && pairing && <div className="notice mt-4" role="status">
         <p>{tr('Open op de tv', 'On the TV, open')} <a className="underline" href="/?tv=1" target="_blank" rel="noreferrer">{location.origin}/?tv=1</a>.</p>
@@ -408,13 +428,14 @@ function Room({ role, code }: { role: Role; code: string }) {
       {host && <div className="cockpit">
         {needsPlayers && <p className="cockpit-hint" role="status">{tr(`Nog ${2 - game.players.length} ${2 - game.players.length === 1 ? 'speler' : 'spelers'} nodig`,
           `${2 - game.players.length} more ${2 - game.players.length === 1 ? 'player' : 'players'} needed`)}</p>}
+        {needsBonusScoring && <p className="cockpit-hint" role="status">{tr('Bevestig voor iedere speler punten, ook nul.', 'Confirm points for every player, including zero.')}</p>}
         {!needsPlayers && allVoted && primary?.action === 'close' && <p className="cockpit-hint" role="status">{tr('Iedereen heeft gestemd.', 'Everyone has voted.')}</p>}
         <div className="cockpit-row">
           {canPause && <button type="button" className="icon-button" aria-label={tr('Pauzeren', 'Pause')} disabled={busy || Boolean(error)}
             onClick={() => void act(() => controlRoom(code, token, 'pause'))}><span aria-hidden="true">❚❚</span></button>}
           {game.phase === 'ReviewingAnswers'
             ? <div className="cockpit-slot" ref={setPrimarySlot} />
-            : primary && <button type="button" className="button primary" disabled={busy || Boolean(error) || needsPlayers}
+            : primary && <button type="button" className="button primary" disabled={busy || Boolean(error) || needsPlayers || needsBonusScoring}
               onClick={() => runStep(primary)}>{primary.label}</button>}
           {secondary && <button type="button" className="button" disabled={busy || Boolean(error)} onClick={() => runStep(secondary)}>{secondary.label}</button>}
           <button type="button" className="icon-button" aria-label={tr('Meer opties', 'More options')} onClick={() => setMenuOpen(true)}><span aria-hidden="true">⋯</span></button>
@@ -427,6 +448,11 @@ function Room({ role, code }: { role: Role; code: string }) {
           {screenToken && <a className="button" href={`/?screen=${code}#${screenToken}`} target="_blank" rel="noreferrer" onClick={closeMenu}>
             {tr('Open tv-scherm', 'Open TV screen')}
           </a>}
+          {screenToken && <a className="button" href={`/?scoreboard=${code}#${screenToken}`} target="_blank" rel="noreferrer" onClick={closeMenu}>
+            {tr('Open privé-scorebord', 'Open private scoreboard')}
+          </a>}
+          {screenToken && <p className="muted">{tr('De scorebordlink bevat een schermsleutel. Deel hem alleen met vertrouwde personen.',
+            'The scoreboard link contains a screen key. Share it only with trusted people.')}</p>}
           {screenToken && <button type="button" className="button" onClick={() => {
             const link = new URL(`/?screen=${code}#${screenToken}`, location.origin).href;
             setCopyStatus('');
@@ -508,6 +534,7 @@ function Room({ role, code }: { role: Role; code: string }) {
               }
             }}>{tr('Stop spel', 'Stop game')}</button>}
         </div> : <div className="sheet-list">
+          <a className="button" href={`/?scoreboard=${code}`} target="_blank" rel="noreferrer">{tr('Open scorebord', 'Open scoreboard')}</a>
           <a className="button" href="/#deelnemers">{tr('Uitleg voor deelnemers', 'Player guide')}</a>
           <button className="button" type="button" aria-pressed={wakeLock.enabled} onClick={() => void wakeLock.toggle()}>
             {wakeLock.enabled
@@ -999,12 +1026,16 @@ function FinalStandings({ game, tv }: { game: Game; tv: boolean }) {
   const beyond = final ? rows.filter(entry => entry.rank > 3) : rows;
   const tvRows = tv ? beyond.slice(0, final ? 4 : 7) : beyond;
   const unseen = tv ? rows.length - tvRows.length - (final ? podiumShown(rows, limit) : 0) : 0;
+  const comeback = final && game.comebackSpotlight ? game.highlights?.find(item => item.key === 'comeback') : null;
   return <section className={`panel ${final ? 'stage final-stage' : ''}`}>
     <p className="eyebrow">{game.title}</p>
     <h1>{final ? tr('Jullie podium', 'Your podium') : tr('Zo staat het ervoor', 'How it stands')}</h1>
     {!final && game.nextRoundName && <p className="next-up"><span>{tr('Straks', 'Up next')}</span>{game.nextRoundName}</p>}
     {final && !tv && game.myNight && <MyNight night={game.myNight} players={rows.length} />}
     {final && rows.length > 0 && <Podium rows={rows} players={game.players} limit={limit} />}
+    {comeback && <p className="notice comeback-spotlight"><strong>{tr('Comeback van de avond', 'Comeback of the night')}</strong>
+      {' · '}{comeback.value} · {tr(`${comeback.count} ${comeback.count === 1 ? 'plaats' : 'plaatsen'} gestegen`,
+        `up ${comeback.count} ${comeback.count === 1 ? 'place' : 'places'}`)}</p>}
     {final && rows.length > 0 && <div className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, index) =>
       <i key={index} style={{ left: `${7 * index}%`, animationDelay: `${(index % 5) * 90}ms` }} />)}</div>}
     <Scoreboard rows={tv ? tvRows : rows} all={rows} you={game.myPlayerId} crowns={!final} />

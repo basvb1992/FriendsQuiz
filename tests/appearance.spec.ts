@@ -114,7 +114,7 @@ test('promo page is one honest page: own title, landmarks, a single h1, a code f
   await expect(page.getByRole('banner')).toHaveCount(1);
   await expect(page.getByRole('main')).toHaveCount(1);
   await expect(page.getByRole('contentinfo')).toHaveCount(1);
-  await expect(page.getByText('Binnenkort', { exact: true })).toBeVisible();
+  await expect(page.getByText('Na de uitslag', { exact: true })).toBeVisible();
   await expect(page.locator('.promo-stage-art')).toBeVisible();
   await page.keyboard.press('Tab');
   const skip = page.getByRole('link', { name: 'Naar de inhoud' });

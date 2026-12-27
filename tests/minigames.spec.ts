@@ -196,9 +196,13 @@ test('all ten mini-games are playable on mobile and combine with questions, team
         }
       } else if(definition.id==='luggage') {
         const sorted=[...initial.tiles!].sort((a,b) => a-b);
-        for(const [position,weight] of sorted.entries())
-          while(!(await players[0].locator('.mini-luggage li').nth(position).innerText()).includes(`${weight} kg`))
+        for(const [position,weight] of sorted.entries()) {
+          const expected = players[0].locator('.mini-luggage li').nth(position)
+            .getByRole('button',{ name: `Koffer ${weight} omhoog`,exact: true });
+          for(let moves=0; moves<initial.tiles!.length && await expected.count()===0; moves++)
             await players[0].getByRole('button',{ name: `Koffer ${weight} omhoog`,exact: true }).click();
+          await expect(expected).toHaveCount(1);
+        }
         await players[0].getByRole('button',{ name: 'Koffers insturen',exact: true }).click();
       } else if(definition.id==='sandwich') {
         for(const value of initial.sequence!) await choose(value);

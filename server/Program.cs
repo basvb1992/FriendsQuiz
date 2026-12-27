@@ -64,6 +64,15 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("feedback", context => Limit(context, 6, development));
     options.AddPolicy("screenpair", context => Limit(context, 12, development));
     options.AddPolicy("vote", context => Limit(context, 240, development));
+    options.AddPolicy("reactions", context =>
+    {
+        var token = context.Request.Headers["X-FriendsQuiz-Room"].ToString();
+        var key = token is { Length: > 0 and <= 256 } ? Tokens.Hash(token) : context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 6, Window = TimeSpan.FromSeconds(10), QueueLimit = 0,
+        });
+    });
     options.AddPolicy("minigame", context =>
     {
         var token = context.Request.Headers["X-FriendsQuiz-Room"].ToString();
@@ -117,6 +126,8 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 app.MapHub<GameHub>("/live");
 HostEndpoints.Map(app);
 CastConfig.Map(app);
+ScoreboardEndpoints.Map(app);
+ReactionEndpoints.Map(app);
 app.MapGet("/api/appearance", async (AppearanceStore store, CancellationToken ct) => Results.Ok(await store.Read(ct)));
 
 app.MapPost("/api/rooms", async (CreateRequest request, HttpContext context, GameStore store, HostAccess access, CancellationToken ct) =>
@@ -280,6 +291,22 @@ app.MapPost("/api/rooms/{code}/approve-screen", async (string code, ScreenApprov
     return Results.NoContent();
 }).RequireRateLimiting("screenpair");
 
+app.MapPost("/api/rooms/{code}/bonus-award", async (string code, BonusAwardRequest request, HttpContext context,
+    GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
+{
+    code = GameStore.NormalizeCode(code);
+    var token = RoomToken(context, access);
+    await store.Change(code, game =>
+    {
+        var viewer = game.Authorize(token);
+        if (viewer.Audience == Audience.Host && (game.Quiz is not null || !access.Development))
+            HostEndpoints.RequireRoomOwner(context, access, game);
+        game.AwardBonus(viewer, request.PlayerId, request.Points);
+    }, ct);
+    await Notify(hub, code);
+    return Results.NoContent();
+}).RequireRateLimiting("vote");
+
 app.MapPost("/api/rooms/{code}/control", async (string code, ControlRequest request, HttpContext context,
     GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
 {
@@ -340,6 +367,7 @@ internal sealed record SuggestionRequest(string? Text);
 internal sealed record PairScreenRequest(string? PairingCode);
 internal sealed record ScreenApprovalRequest(string? Approval);
 internal sealed record ControlRequest(string? Action, Guid? Target, string? Name);
+internal sealed record BonusAwardRequest(Guid? PlayerId, int? Points);
 
 internal sealed class GameHub(GameStore store, RoomPresence presence) : Hub
 {

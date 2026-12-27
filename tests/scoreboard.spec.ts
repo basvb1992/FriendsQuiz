@@ -1,0 +1,110 @@
+import { expect, test, type APIRequestContext } from '@playwright/test';
+import type { Quiz } from '../client/src/api';
+
+const csrf = { 'X-FriendsQuiz-Request': '1' };
+const roomHeaders = (token: string) => ({ ...csrf, 'X-FriendsQuiz-Room': token });
+const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
+
+test('scoreboard requires room credentials and exposes only revealed scores across reconnects', async ({ request, page }) => {
+  expect((await request.post('/api/host/login', { headers: csrf, data: { key } })).status()).toBe(204);
+  const question = (text: string) => ({ text, mode: 'trivia' as const, answers: ['Correct', 'Wrong'],
+    correctAnswer: 'Correct', seconds: 120, doublePoints: false, unanimityBonus: false, excludedNames: [] });
+  const quiz: Quiz = { title: 'Scoreboard', theme: 'neon', draft: false, anonymous: true, hostVotes: false,
+    doubleFinale: false, jokers: false, bonusFinale: { prompt: 'Bonus', pointsCap: 3 },
+    teams: ['Red', 'Blue'], rounds: [{ name: 'Round', description: '', multiplier: 1,
+      questions: [question('First public question'), question('SECRET second question')] }] };
+  const savedResponse = await request.post('/api/host/quizzes', { headers: csrf, data: quiz });
+  expect(savedResponse.status()).toBe(200);
+  const saved = await savedResponse.json();
+  const created = await request.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf });
+  expect(created.status()).toBe(200);
+  const room = await created.json();
+  const base = `/api/rooms/${room.code}`;
+  const endpoint = `${base}/scoreboard`;
+  const join = async (name: string) => (await (await request.post(`${base}/join`, { data: { name } })).json()).token as string;
+  const alice = await join('Alice');
+  const bob = await join('Bob');
+  for (const [token, name] of [[alice, 'Red'], [bob, 'Blue']])
+    expect((await request.post(`${base}/team`, { headers: roomHeaders(token), data: { name } })).status()).toBe(204);
+  const read = (token: string, context: APIRequestContext = request) => context.get(endpoint, { headers: roomHeaders(token) });
+  const command = async (action: string) => expect((await request.post(`${base}/control`, {
+    headers: roomHeaders(room.hostToken), data: { action },
+  })).status()).toBe(204);
+  expect((await request.get(endpoint)).status()).toBe(401);
+  expect((await request.get(`${endpoint}?token=${room.screenToken}`)).status()).toBe(401);
+  expect((await read('x'.repeat(43))).status()).toBe(401);
+  const before = await read(room.screenToken);
+  expect(before.headers()['cache-control']).toContain('no-store');
+  expect(await before.json()).toMatchObject({ individuals: [], teams: [], lastResult: null });
+  await page.goto(`/?scoreboard=${room.code}#${room.screenToken}`);
+  await expect(page.getByRole('heading', { name: 'Nog geen scores' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('');
+  await command('start');
+  await command('open');
+  const game = await (await request.get(base, { headers: roomHeaders(alice) })).json();
+  const correct = game.answers.find((answer: { name: string }) => answer.name === 'Correct').id;
+  expect((await request.post(`${base}/vote`, { headers: roomHeaders(alice), data: { answerId: correct } })).status()).toBe(204);
+  expect(JSON.stringify(await (await read(room.screenToken)).json())).not.toContain('Correct');
+  await command('close');
+  expect((await (await read(room.screenToken)).json()).lastResult).toBeNull();
+  await command('reveal');
+  await expect(page.getByRole('heading', { name: 'Individuele stand' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Teamstand' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Alice/ })).toContainText('1');
+  await expect(page.locator('.scoreboard-page .sr-only')).toContainText('De stand is bijgewerkt.');
+  await page.context().setOffline(true);
+  try {
+    await expect(page.locator('.scoreboard-status')).toContainText('Verbinding verbroken', { timeout: 10000 });
+  } finally {
+    await page.context().setOffline(false);
+  }
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('.scoreboard-status')).toContainText('Wordt automatisch bijgewerkt');
+  const first = await (await read(room.screenToken)).json();
+  expect(first).toMatchObject({ lastResult: { question: 'First public question', winners: ['Correct'] },
+    individuals: expect.arrayContaining([expect.objectContaining({ name: 'Alice', score: 1 })]),
+    teams: expect.arrayContaining([expect.objectContaining({ name: 'Red', score: 1 })]) });
+  expect(JSON.stringify(first)).not.toMatch(/individualVotes|playerId|token|SECRET/);
+  await command('next');
+  await command('open');
+  const during = await (await read(room.screenToken)).json();
+  expect(during).toEqual(first);
+  await page.reload();
+  await expect(page.getByText('First public question')).toBeVisible();
+  await expect(page.getByText('SECRET second question')).toHaveCount(0);
+  await command('close');
+  await command('reveal');
+  await expect(page.getByText('SECRET second question')).toBeVisible();
+  await expect(page.getByRole('table')).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await command('bonusFinale');
+  const award = async (name: string, points: number) => {
+    const playerId = game.players.find((player: { name: string }) => player.name === name).id;
+    expect((await request.post(`${base}/bonus-award`, {
+      headers: roomHeaders(room.hostToken), data: { playerId, points },
+    })).status()).toBe(204);
+  };
+  await award('Alice', 3);
+  const pending = await (await read(room.screenToken)).json();
+  expect(pending.individuals.find((row: { name: string }) => row.name === 'Alice').score).toBe(1);
+  expect(pending.teams.find((row: { name: string }) => row.name === 'Red').score).toBe(1);
+  await award('Bob', 0);
+  await command('finish');
+  const final = await (await read(room.screenToken)).json();
+  expect(final.individuals.find((row: { name: string }) => row.name === 'Alice').score).toBe(4);
+  expect(final.teams.find((row: { name: string }) => row.name === 'Red').score).toBe(4);
+  expect((await request.delete(`/api/host/sessions/${room.code}`, { headers: csrf })).status()).toBe(204);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('.scoreboard-status')).toContainText('Geen toegang');
+  await expect(page.getByRole('table')).toHaveCount(0);
+});
+
+test('scoreboard reports missing access without controls and supports English on a narrow screen', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('friendsquiz:language', 'en'));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/?scoreboard=ABCDEF');
+  await expect(page.getByRole('heading', { name: 'Scoreboard' })).toBeVisible();
+  await expect(page.locator('.scoreboard-status')).toContainText('valid screen key');
+  await expect(page.getByRole('button')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});

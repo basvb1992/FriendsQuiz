@@ -1,0 +1,11 @@
+.reaction-bar { margin: 1rem 0; padding: 1rem; border: 1px solid var(--cp-border-strong); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
+.reaction-bar p { margin: 0 0 .5rem; font-weight: 700; }
+.reaction-bar > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.reaction-bar .reaction-button { display: grid; place-items: center; min-width: 3rem; min-height: 3rem; padding: .3rem; border: 2px solid var(--cp-border-strong); border-radius: var(--app-radius); background: var(--cp-surface); font-size: 1.5rem; cursor: pointer; }
+.reaction-bar .reaction-button:disabled { opacity: .5; cursor: not-allowed; }
+.reaction-bar .reaction-button:focus-visible { outline: 3px solid var(--cp-you); outline-offset: 3px; }
+.reaction-display { position: fixed; right: 2rem; bottom: 2rem; z-index: 20; display: grid; place-items: center; width: 5rem; height: 5rem; border: 2px solid var(--cp-border-strong); border-radius: 50%; background: var(--cp-surface); font-size: 3rem; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .reaction-display { animation: reaction-pop .4s ease-out; }
+  @keyframes reaction-pop { from { opacity: 0; transform: translateY(1rem) scale(.8); } }
+}

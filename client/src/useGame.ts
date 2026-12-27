@@ -1,6 +1,7 @@
 import { HubConnectionBuilder, HubConnectionState } from '@microsoft/signalr';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, errorMessage, readRoom, type Game } from './api';
+import { isReactionKind, type ReactionEvent } from './Reactions';
 
 export type Snapshot = { game: Game; observedAt: number };
 
@@ -9,6 +10,8 @@ export function useGame(code: string, token: string) {
   const [error, setError] = useState('');
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [live, setLive] = useState(false);
+  const [reaction, setReaction] = useState<ReactionEvent | null>(null);
+  const reactionSequence = useRef(0);
   const refresh = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
@@ -91,6 +94,9 @@ export function useGame(code: string, token: string) {
 
     refresh.current = read;
     connection.on('GameChanged', read);
+    connection.on('Reaction', (kind: unknown) => {
+      if (active && isReactionKind(kind)) setReaction({ kind, sequence: ++reactionSequence.current });
+    });
     connection.onreconnecting(disconnected);
     connection.onclose(disconnected);
     connection.onreconnected(subscribe);
@@ -115,7 +121,7 @@ export function useGame(code: string, token: string) {
     };
   }, [code, token]);
 
-  return { snapshot, error, errorStatus, live, refresh };
+  return { snapshot, error, errorStatus, live, refresh, reaction };
 }
 
 export function useCountdown(snapshot: Snapshot | null, refresh: () => void) {

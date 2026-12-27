@@ -5,9 +5,11 @@ import { ApiError, enterHostRoom, errorMessage, hostApi, type Quiz, type QuizQue
 import { english, tr } from './language';
 import { quizTemplates, quizTemplateTopics } from './quizTemplates';
 import { BorrelRules } from './BorrelRules';
+import { BonusFinaleEditor } from './BonusFinale';
 import { AnswerHistory } from './AnswerHistory';
 import { MemoryPhoto } from './MemoryPhoto';
 import { QuestionPresentation, QuizPresentation } from './PresentationEditor';
+import { SecretFinale } from './SecretFinale';
 import { EveningOverview, TeamScores } from './EveningOverview';
 import { sampleQuiz } from './sample';
 import { hostNameHint, hostNamePattern } from './hostNames';
@@ -58,6 +60,12 @@ function publishIssues(quiz: Quiz, miniGames: MiniGameDefinition[]): Issue[] {
   if (teams.length === 1) add('teams', 'Gebruik minstens twee teams, of laat de teams leeg.', 'Use at least two teams, or leave the teams empty.');
   else if (teams.length > 6) add('teams', 'Gebruik maximaal zes teams.', 'Use at most six teams.');
   else if (new Set(teams).size !== teams.length) add('teams', 'Geef elk team een eigen naam.', 'Give every team its own name.');
+  if (quiz.bonusFinale) {
+    const prompt = quiz.bonusFinale.prompt.trim();
+    if (prompt.length < 1 || prompt.length > 160) add('bonus-finale', 'Schrijf een bonusopdracht van 1 tot 160 tekens.', 'Write a bonus task of 1 to 160 characters.');
+    else if (!Number.isInteger(quiz.bonusFinale.pointsCap) || quiz.bonusFinale.pointsCap < 1 || quiz.bonusFinale.pointsCap > 10)
+      add('bonus-finale', 'Kies voor de bonusfinale een maximum van 1 tot 10 punten.', 'Choose a bonus finale limit from 1 to 10 points.');
+  }
   quiz.rounds.forEach((round, ri) => {
     if (!round.name.trim()) add(`round-${ri}-name`, `Geef ronde ${ri + 1} een naam.`, `Name round ${ri + 1}.`);
     if (!Number.isInteger(round.multiplier) || round.multiplier < 1 || round.multiplier > 5)
@@ -735,10 +743,22 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
               <CheckRow id="jokers" label={tr('Eén joker per speler voor dubbele vraagpunten', 'One joker per player for double question points')} checked={quiz.jokers ?? false}
                 hint={tr('Elke speler mag één keer de punten van een vraag verdubbelen.', 'Every player may double the points of one question, once.')}
                 onChange={jokers => setQuiz({ ...quiz, jokers })} />
+              <CheckRow id="reactions" label={tr('Publieksreacties', 'Audience reactions')} checked={quiz.reactions ?? false}
+                hint={tr('Spelers kunnen tussen vragen een korte reactie sturen. Geen punten.', 'Players can send a short reaction between questions. No points.')}
+                onChange={reactions => setQuiz({ ...quiz, reactions })} />
+              <CheckRow id="mascot" label={tr('Verborgen eend', 'Hidden duck')} checked={quiz.mascot ?? false}
+                hint={tr('Een speelse verrassing zonder punten, buiten actieve vragen.', 'A playful surprise without points, outside active questions.')}
+                onChange={mascot => setQuiz({ ...quiz, mascot })} />
+              <CheckRow id="comeback" label={tr('Comeback op het podium', 'Comeback on the podium')} checked={quiz.comebackSpotlight ?? false}
+                hint={tr('Zet de grootste stijger aan het eind in het zonnetje, als er een comeback is.', 'Celebrate the biggest comeback at the end, when there is one.')}
+                onChange={comebackSpotlight => setQuiz({ ...quiz, comebackSpotlight })} />
             </div>
             {quiz.socialMode && <BorrelRules />}
           </fieldset>
           <QuizPresentation quiz={quiz} setQuiz={setQuiz} />
+        </div>
+        <div className="bonus-finale-block" data-field="bonus-finale" tabIndex={-1}>
+          <BonusFinaleEditor value={quiz.bonusFinale} onChange={bonusFinale => setQuiz({ ...quiz, bonusFinale })} />
         </div>
         <label>{tr('Teams (optioneel, één naam per regel)', 'Teams (optional, one name per line)')}
           <textarea rows={3} maxLength={160} defaultValue={quiz.teams?.join('\n') ?? ''} data-field="teams" aria-invalid={invalid('teams')}
@@ -746,6 +766,10 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
           <small className="muted">{tr('Laat leeg als iedereen voor zichzelf speelt. Kies twee tot zes teams van ongeveer gelijke grootte.',
             'Leave blank if everyone plays for themselves. Use two to six teams of roughly the same size.')}</small>
         </label>
+        <details className="editor-block">
+          <summary>{tr('Geheime finale met aanwijzingen', 'Secret finale with clues')}</summary>
+          <SecretFinale quiz={quiz} onChange={setQuiz} language={english ? 'en' : 'nl'} />
+        </details>
         {quiz.rounds.map((round, ri) => <fieldset className="editor-round" key={ri}
           onDragOver={event => { if (moving?.question === undefined) event.preventDefault(); }}
           onDrop={event => drop({ round: ri }, event)}>

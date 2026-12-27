@@ -179,13 +179,13 @@ export function Promotion() {
         <div className="promo-wrap">
           <div className="promo-band-grid">
             <div className="promo-band-copy">
-              <p className="promo-badge">{tr('Binnenkort', 'Coming soon')}</p>
+              <p className="promo-badge">{tr('Na de uitslag', 'After the reveal')}</p>
               <h2 id="groep-title">{tr('Jij tegen de groep.', 'You against the group.')}</h2>
               <p className="promo-lead">{tr('Wie koos als enige iets anders?', 'Who was the only one to choose differently?')}</p>
-              <p>{tr('Dat is het moment dat jullie nog maanden navertellen. We bouwen een onthulling voor precies die ene eigenwijze stem: één gezicht dat helemaal alleen bij een antwoord staat.',
-                'That is the moment you retell for months. We are building a reveal for exactly that one maverick vote: a single face standing all alone on an answer.')}</p>
-              <p>{tr('Dit is nog niet af. De animatie is een illustratie van het idee. Wat nu al werkt: bij open stemmen zien jullie na de uitslag wie wat koos.',
-                'This is not finished yet. The animation illustrates the idea. What already works: with open voting you see who picked what after the result.')}</p>
+              <p>{tr('Bij open stemmen zie je na de uitslag wie welk antwoord koos. Koos iemand als enige een antwoord, dan kan die speler als buitenbeentje worden uitgelicht.',
+                'With open voting, you can see who chose each answer after the reveal. Someone who chose an answer alone may be highlighted as the lone pick.')}</p>
+              <p>{tr('Dit gebeurt maximaal twee keer per speler per avond en niet bij anoniem stemmen. De animatie hiernaast is een illustratie, geen opname van de app.',
+                'This happens at most twice per player per evening and never with anonymous voting. The animation alongside is an illustration, not a recording of the app.')}</p>
             </div>
             <LoneFaceLoop />
           </div>
