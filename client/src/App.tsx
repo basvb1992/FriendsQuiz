@@ -1,5 +1,6 @@
 import { QRCodeSVG } from 'qrcode.react';
 import { type CSSProperties, type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { BorrelRules } from './BorrelRules';
 import { createPortal } from 'react-dom';
 import { ApiError, chooseTeam, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, joinRoom, playMiniGame, readRoom, suggestInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
 import { useCountdown, useGame } from './useGame';
@@ -160,6 +161,8 @@ function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
             })}</div>
           </fieldset>
           <ProfilePhoto photo={photo} update={setPhoto} processing={setPhotoBusy} />
+          <p className="join-note">{tr('Bij een borrelquiz (18+) is alcohol nooit verplicht en zijn er geen drinkstraffen. Je mag vragen laten verlopen of stoppen.',
+            'In a social quiz (18+), alcohol is never required and there are no drinking penalties. You may let questions expire or stop.')}</p>
           <p className="join-note">{tr('Jullie zien elkaars naam en score. Kies gerust een bijnaam. Stemmen zijn zichtbaar voor de groep of blijven anoniem; de quizmaster kiest.',
             'Everyone sees names and scores, so a nickname is fine. Votes are either visible to the group or stay anonymous; the quizmaster decides.')}</p>
           <details>
@@ -418,6 +421,7 @@ function Room({ role, code }: { role: Role; code: string }) {
         </div>
       </div>}
       <MenuSheet open={menuOpen} onClose={closeMenu} title="Menu">
+        {game.socialMode && <BorrelRules />}
         {sheetError}
         {host ? <div className="sheet-list">
           {screenToken && <a className="button" href={`/?screen=${code}#${screenToken}`} target="_blank" rel="noreferrer" onClick={closeMenu}>
@@ -756,6 +760,7 @@ function Lobby({ game, role, showCode, busy, onTeam }: { game: Game; role: Role;
     <div className={`lobby-grid ${showCode && !tv ? 'has-qr' : ''}`}>
       <div>
         {(game.question || game.prepared) && <p className="lead">{game.prepared ? game.title : game.question}</p>}
+        {game.socialMode && <BorrelRules compact={tv} />}
         <p className="mt-4" role="status">{tr(`${game.players.length} ${game.players.length === 1 ? 'speler' : 'spelers'} in de lobby`,
           `${game.players.length} ${game.players.length === 1 ? 'player' : 'players'} in the lobby`)}</p>
         {game.players.length > 0
@@ -815,6 +820,7 @@ function Round({ game, role, remaining, busy, onVote }: {
       {game.unanimityBonus && <span>{tr('Unanimiteitsbonus', 'Unanimity bonus')}</span>}
       {game.multiplier > 1 && <span>{game.multiplier}× {tr('rondepunten', 'round points')}</span>}
       {game.prepared && <span>{game.anonymous ? tr('Anoniem', 'Anonymous') : tr('Stemmen zichtbaar na de uitslag', 'Votes shown after reveal')}</span>}
+      {game.socialMode && <span>{tr('Borrelquiz · alcoholvrij kan', 'Social quiz · alcohol optional')}</span>}
     </div>
     {player && !game.result && <details className="scoring-help">
       <summary>{tr('Hoe werkt de puntentelling?', 'How does scoring work?')}</summary>

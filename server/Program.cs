@@ -78,7 +78,11 @@ var app = builder.Build();
 await Task.WhenAll(gamesTable.CreateIfNotExistsAsync(), quizzesTable.CreateIfNotExistsAsync(),
     quizSharesTable.CreateIfNotExistsAsync(), feedbackTable.CreateIfNotExistsAsync(), hostsTable.CreateIfNotExistsAsync(),
     settingsTable.CreateIfNotExistsAsync());
-app.UseExceptionHandler();
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = exception => exception is BadHttpRequestException request
+        ? request.StatusCode : StatusCodes.Status500InternalServerError,
+});
 app.UseRateLimiter();
 app.UseAuthentication();
 app.Use(async (context, next) =>

@@ -65,6 +65,7 @@ internal sealed record GameView(
     public string AnswerStyle { get; init; } = "classic";
     public string RevealStyle { get; init; } = "bars";
     public int QuestionSeconds { get; init; }
+    public bool SocialMode { get; init; }
 }
 
 internal sealed class Game(string question, int seconds, bool doublePoints, bool unanimityBonus,
@@ -198,6 +199,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             HasRanked = viewer.PlayerId is { } rankingPlayer && Rankings.ContainsKey(rankingPlayer),
             SpeedBonus = CurrentQuestion.SpeedBonus,
             QuestionSeconds = CurrentQuestion.Seconds,
+            SocialMode = Quiz?.SocialMode ?? false,
             Media = questionVisible && phase is (Phase.QuestionActive or Phase.Paused or Phase.VotingClosed or
                 Phase.ResultsRevealed or Phase.CollectingAnswers or Phase.ReviewingAnswers) ? CurrentQuestion.Media : null,
             Teams = Quiz?.Teams ?? [],

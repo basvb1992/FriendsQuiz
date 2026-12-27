@@ -33,11 +33,12 @@ To rerun the ten-player browser rehearsal in isolation, run `npx playwright test
 - [docs/design-direction.md](docs/design-direction.md): the design review and the visual identity "De Ronde Tafel". Waves 1–3 are built (tokens, fonts, mark, phone, TV stage, host cockpit, reveal and finale moments, mini-game screens, editor publish bar, sign-in and promo rebuild) and the UX review that followed is recorded in section 21; wave 4 is planned.
 - [docs/chromecast.md](docs/chromecast.md): the Google Cast receiver, its contract and the owner's setup steps.
 - [docs/tv-casting-research.md](docs/tv-casting-research.md): Chromecast and AirPlay research.
+- [docs/borrelquiz.md](docs/borrelquiz.md): social-game research, the Borrelavond (18+) template, house rules and browser rehearsal.
 - [BEOORDELING.md](BEOORDELING.md): the architecture and marketing assessment.
 
 ## Customize the appearance
 
-Administrators can open **Huisstijl aanpassen** in the quiz library. Choose a preset or set background, panel, text, secondary text, accent, accent-text and border colors; select Segoe UI, Georgia or Trebuchet MS, corners from 0 to 24 pixels and comfortable or compact spacing. The scoped preview does not change visitors' pages. **Huisstijl opslaan** persists the global settings in the `FriendsQuizSettings` Azure Table and applies them to newly opened introductory, player, host and TV pages. Existing open pages do not receive a live appearance update. Quiz-specific neon, classic and high-contrast themes preserve their own readable colors.
+Administrators can open **Huisstijl aanpassen** in the quiz library. Choose a preset or set background, panel, text, secondary text, accent, accent-text and border colors; select Segoe UI, Georgia or Trebuchet MS, corners from 0 to 24 pixels and comfortable or compact spacing. The scoped preview does not change visitors' pages. **Huisstijl opslaan** persists the global settings in the `FriendsQuizSettings` Azure Table and applies them to newly opened introductory, player, host and TV pages. Existing open pages do not receive a live appearance update. Quiz-specific neon, classic, high-contrast and Lounge themes preserve their own readable colors.
 
 Only administrators can write `/api/host/appearance`; same-origin checks and the current `If-Match` version are required. `/api/appearance` is public and not cached. A concurrent change requires refreshing before saving again. Invalid fonts/colors and insufficient contrast are rejected by the server: text requires at least 4.5:1, and the accent against the background and panels at least 3:1. **Standaard herstellen** prepares a reset that still requires saving. Arbitrary CSS, scripts and externally loaded fonts are not supported.
 
@@ -59,7 +60,7 @@ Install the .NET 10 SDK and Node.js 22.12+ (or Node.js 24+), then run `npm ci` i
    ```
 
 3. In a third terminal, run `npm run dev`. Open `http://localhost:5173/?host=dashboard` and sign in with that key.
-4. Choose **Nieuwe quiz**, load the example with 50 Dutch questions, or select **Kies een quizsjabloon** for **Vriendenavond**, **Wereldreis**, **Muziek & film**, or **Feestdagen**. Each built-in template opens as a separate, editable quiz with three rounds and nine Dutch questions; it isn't saved until you save or publish it. Then choose **Publiceren → Spelen**. In the lobby, choose **Open tv-scherm** and have players join.
+4. Choose **Nieuwe quiz**, load the example with 50 Dutch questions, or select **Kies een quizsjabloon** for **Vriendenavond**, **Wereldreis**, **Muziek & film**, **Feestdagen**, or **Borrelavond (18+)**. The first four have three rounds and nine Dutch questions; Borrelavond has three rounds and twelve. Each opens as an editable copy and isn't saved until you save or publish it. Then choose **Publiceren → Spelen**. In the lobby, choose **Open tv-scherm** and have players join.
 
 To try separate phones on a trusted local network, run `npm run dev -- --host 0.0.0.0` and open the host view at the computer's LAN IP instead of `localhost`. The QR code uses the host page's address. Do not expose the development preview publicly. Use separate browser profiles if testing multiple players on one computer.
 
@@ -76,6 +77,14 @@ To try separate phones on a trusted local network, run `npm run dev -- --host 0.
 - **Privacy:** room codes only allow joining. Scoped credentials distinguish the host, player, and read-only TV screen. Before reveal, only turnout and a player's own vote are returned; open-answer suggestions are visible only to the host during review and to everyone after the host opens voting. Suggestions carry no author name, but participants should avoid entering personal information and hosts must moderate before publishing. Anonymous sessions expose no individual vote attribution and discard that attribution after scoring. CSV contains final rankings, not votes. Hosts can delete complete sessions and participant data. Finished sessions expire after 90 days; abandoned sessions expire after seven inactive days.
 - **Storage and realtime:** the server stores versioned game snapshots, saved quizzes, quiz-share relationships, and feedback in separate Azure Tables. ETags protect score updates and quiz co-editing from stale writes. Segmented compressed payloads stay within Azure Table property limits. The clock comes from the stored server deadline; no in-memory timer is required to close voting after a restart. SignalR `GameChanged` notifications contain no votes or credentials; clients refresh their authorized snapshot, and TV highlight slides follow server timestamps.
 - **API:** `/api/host` manages owned and shared quizzes, collaboration, feedback, and game history. `/api/rooms/{code}` reads role-specific state; `/join`, `/suggestion`, `/vote` and `/control` are actions under that path. Room API authorization uses `X-FriendsQuiz-Room`. `/live` authorizes its `Subscribe(code, token)` method before joining a room group. Host mutations also require same-origin request headers and, for prepared quizzes, a signed-in owner; feedback triage and account management are administrator-only.
+
+## Borrelavond / social edition (18+)
+
+In **Kies een quizsjabloon**, select **Gebruik Borrelavond (18+)** for twelve editable questions: who fits the prompt, experience predictions, dilemmas and an invented toast. Alcohol-free participation works identically; the game never awards points for drinking or prescribes drinking penalties or quantities.
+
+The **Borrelspel (18+)** checkbox is independent of **Thema → Lounge**. It adds house rules to the editor, lobby and room menu without rewriting existing questions or changing scoring. Enabling it switches voting to anonymous; the host can deliberately choose open voting afterwards. Lounge adds a dark-blue, mint and cream palette to phone and TV views, even in a regular quiz. Settings survive saving, duplication and template import/export. The 18+ label describes the intended audience, not verified ages.
+
+For experience prompts, predict the group's answer rather than disclose a personal fact. Players may let questions expire without losing existing points; the quizmaster can pause, close a question or stop the evening. Agree on boundaries and do not pressure anyone. See the [research and organizer guide](docs/borrelquiz.md). Run `npx playwright test tests/borrel.spec.ts` for the twelve-question, ten-player rehearsal.
 
 ## Mini-game library
 

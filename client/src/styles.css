@@ -134,10 +134,16 @@ label.check { display: flex; align-items: center; gap: .65rem; min-height: 2.75r
 body:has(.shell[data-theme=neon]) { background: #1D0C24; }
 body:has(.shell[data-theme=classic]) { background: #4A0D26; }
 body:has(.shell[data-theme=contrast]) { background: #000; }
+body:has(.shell[data-theme=lounge]) { background: #142C35; }
 /* Dark tokens: Nacht, Klassiek and the TV stage. The press shadow gives way to a scale because ink on a dark card has no shadow to cast. */
 [data-theme=neon] { color-scheme: dark; --card-border: 1px solid var(--cp-border-strong); --cp-bg: #1D0C24; --cp-surface: #2F1738; --cp-text: #FBF3E4; --cp-text-muted: #C9B8D6; --cp-accent: #FF7A98; --cp-accent-fg: #2A1230; --cp-border: #4F3059; --cp-border-strong: #A58BB0; --cp-you: #9AA5FF; --cp-ok: #5BD39A; --cp-bad: #FF9A6B; --cp-runner: #7E6E8C; --ctl-border: #A58BB0; --press-shadow: none; --press-active: scale(.98); --card-shadow: none; --mark-b: #9AA5FF; --mark-key: #2A1230; }
 [data-theme=classic] { color-scheme: dark; --card-border: 1px solid var(--cp-border-strong); --cp-bg: #4A0D26; --cp-surface: #5E1A36; --cp-text: #FFF1DC; --cp-text-muted: #E8C9C9; --cp-accent: #FFC94D; --cp-accent-fg: #2A1230; --cp-border: #7A2F4A; --cp-border-strong: #C9A3B1; --cp-you: #FFC94D; --cp-ok: #7BDCB5; --cp-bad: #FF9A6B; --cp-runner: transparent; --ctl-border: #C9A3B1; --r-pill: var(--app-radius); --press-shadow: none; --press-active: scale(.98); --card-shadow: none; --mark-b: #9AA5FF; --mark-key: #2A1230; }
 [data-theme=contrast] { color-scheme: dark; --cp-bg: #000; --cp-surface: #000; --cp-text: #fff; --cp-text-muted: #fff; --cp-accent: #ffef64; --cp-accent-fg: #000; --cp-border: #ddd; --cp-border-strong: #ddd; --cp-you: #9ffaff; --cp-ok: #9ffaff; --cp-bad: #ffef64; --cp-runner: #ddd; --ctl-border: #fff; --ctl-width: 3px; --press-shadow: none; --press-active: scale(.98); --card-shadow: none; --mint: #9ffaff; --mark-b: #9ffaff; --mark-key: #000; }
+[data-theme=lounge] { color-scheme: dark; --card-border: 1px solid var(--cp-border-strong); --cp-bg: #142C35; --cp-surface: #203D47; --cp-text: #FFF5DE; --cp-text-muted: #C3D9D5; --cp-accent: #86E1C1; --cp-accent-fg: #142C35; --cp-border: #56787D; --cp-border-strong: #91B5B3; --cp-you: #FFCB85; --cp-ok: #86E1C1; --cp-bad: #FFA69E; --cp-runner: #54737D; --ctl-border: #91B5B3; --press-shadow: none; --press-active: scale(.98); --card-shadow: none; --mark-b: #FFCB85; --mark-key: #142C35; }
+.borrel-rules { margin-block: 1rem; }
+.borrel-rules p { margin-block-start: .4rem; }
+.tv-stage .notice.borrel-rules { font-size: 2.5vh; margin: .8vh 0; padding: 1vh 1.6vh; }
+.tv-stage .borrel-rules p { margin: .4vh 0 0; }
 [data-theme=contrast] .panel { border: 3px solid #fff; }
 [data-theme=contrast] :is(.answer, .chips > *, .notice, .error, .leaderboard li, .library-list > li, .editor-question) { background: #101010; }
 [data-theme=contrast] .button:not(.primary) { background: #101010; }

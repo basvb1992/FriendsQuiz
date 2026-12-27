@@ -103,13 +103,14 @@ export type Game = {
   answerStyle: ConcreteAnswerStyle;
   revealStyle: ConcreteRevealStyle;
   questionSeconds: number;
+  socialMode?: boolean;
 };
 
 export type ConcreteAnswerStyle = 'classic' | 'gameshow' | 'bubbles' | 'wanted' | 'arcade';
 export type ConcreteRevealStyle = 'bars' | 'drumroll' | 'race' | 'podium' | 'flip' | 'slots';
 export type AnswerStyle = ConcreteAnswerStyle | 'surprise';
 export type RevealStyle = ConcreteRevealStyle | 'surprise';
-export type Theme = 'party' | 'neon' | 'classic' | 'contrast';
+export type Theme = 'party' | 'neon' | 'classic' | 'contrast' | 'lounge';
 export type QuizQuestion = { text: string; seconds: number; doublePoints: boolean; unanimityBonus: boolean;
   answers: string[]; excludedNames: string[]; mode?: QuestionMode; correctAnswer?: string | null;
   speedBonus?: boolean; media?: QuestionMedia | null; miniGame?: string | null;
@@ -117,7 +118,7 @@ export type QuizQuestion = { text: string; seconds: number; doublePoints: boolea
 export type QuizRound = { name: string; description: string; multiplier: number; questions: QuizQuestion[] };
 export type Quiz = { title: string; theme: Theme; draft: boolean; anonymous: boolean; hostVotes: boolean;
   doubleFinale: boolean; rounds: QuizRound[]; teams?: string[]; jokers?: boolean;
-  answerStyle?: AnswerStyle; revealStyle?: RevealStyle };
+  answerStyle?: AnswerStyle; revealStyle?: RevealStyle; socialMode?: boolean };
 export type SavedQuiz = { id: string; quiz: Quiz; updatedUtc: string; version: string; sharedWithMe: boolean };
 export type QuizCollaborator = { name: string; sharedUtc: string };
 export type FeedbackItem = { id: string; owner: string; category: 'idea' | 'bug' | 'other'; title: string; details: string;

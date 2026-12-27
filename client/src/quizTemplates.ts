@@ -23,6 +23,31 @@ function friendsQuiz(title: string, theme: Theme, ...rounds: QuizRound[]): Quiz 
 
 export const quizTemplates = [
   {
+    description: 'Borrelquiz voor volwassenen, ook alcoholvrij. Groepsstemmen, ervaringsvoorspellingen en dilemma’s; geen drinkstraffen.',
+    descriptionEn: 'Social quiz for adults, also alcohol-free. Group votes, experience predictions and dilemmas; no drinking penalties.',
+    create: (): Quiz => ({
+      ...quiz('Borrelavond (18+)', 'lounge',
+        round('Wie van jullie?', 'Kies wie erbij past. Houd het luchtig; niemand hoeft iets uit te leggen.',
+          question('Wie zou van de woonkamer de beste mini-discotheek maken?', 'majority'),
+          question('Wie verzint het meest overtuigende verhaal bij een vergeten verjaardag?', 'majority'),
+          question('Wie zou de groep redden met een briljant plan B?', 'majority'),
+          question('Wie regelt de lekkerste snacks voor een spontane avond?', 'majority')),
+        round('Nog nooit?', 'Voorspel wat de meeste mensen zouden antwoorden. Dit is geen persoonlijke bekentenis.',
+          question('Voorspel de groep: ik heb nog nooit naar iemand gezwaaid die een ander bedoelde.', 'poll', ['Wel eens', 'Nog nooit']),
+          question('Voorspel de groep: ik heb nog nooit een bericht naar de verkeerde chat gestuurd.', 'poll', ['Wel eens', 'Nog nooit']),
+          question('Voorspel de groep: ik heb nog nooit een lied vol overtuiging verkeerd meegezongen.', 'poll', ['Wel eens', 'Nog nooit']),
+          question('Voorspel de groep: ik heb nog nooit iets gezocht dat ik al in mijn hand had.', 'poll', ['Wel eens', 'Nog nooit'])),
+        round('Kies je kant', 'Voorspel de meerderheid. Sluit af met een verzonnen toast; proeven of drinken hoeft niet.',
+          question('Wat kiest de groep: een jaar lang altijd karaoke of altijd een pubquiz?', 'poll', ['Altijd karaoke', 'Altijd pubquiz']),
+          question('Wat kiest de groep: alleen nog onverwachte uitjes of alles perfect gepland?', 'poll', ['Onverwachte uitjes', 'Perfect gepland']),
+          question('Wat kiest de groep: een eigen foodtruck of een eigen muziekpodium?', 'poll', ['Foodtruck', 'Muziekpodium']),
+          question('Bedenk een toast op onze groep, zonder iemand voor schut te zetten.', 'open', [], 45))),
+      socialMode: true,
+      answerStyle: 'classic',
+      revealStyle: 'flip',
+    }),
+  },
+  {
     description: 'Stem op vrienden, voorspel de meerderheid en bedenk samen de grappigste antwoorden.',
     descriptionEn: 'Vote for friends, predict the majority and come up with funny answers together.',
     create: () => friendsQuiz('Vriendenavond', 'party',

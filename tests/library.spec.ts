@@ -77,7 +77,7 @@ test.describe('a brand-new quizmaster', () => {
     await anonymous.check();
     await expect(hint('Stemmen blijven anoniem.')).toBeVisible();
     await anonymous.uncheck();
-    await expect(page.getByLabel('Thema').locator('option')).toHaveText(['Feest', 'Nacht', 'Klassiek', 'Hoog contrast']);
+    await expect(page.getByLabel('Thema').locator('option')).toHaveText(['Feest', 'Nacht', 'Klassiek', 'Hoog contrast', 'Lounge']);
     await saveDraft();
     await expect(page.getByRole('heading', { name: 'Nog geen quizzen.' })).toHaveCount(0);
     expect((await savedQuizzes()).find(saved => saved.quiz.title === 'Vriendenavond')?.quiz.anonymous).toBe(false);

@@ -13,6 +13,13 @@ promo rebuild) and were followed by a UX review; wave 4 is not.
 
 ## Available now
 
+- **Borrelavond (18+)**: a twelve-question social quiz template, plus independent
+  **Lounge** styling and a **Borrelspel (18+)** option. Group votes, experience
+  predictions, dilemmas and a creative toast use normal quiz points, with no
+  drinking penalties or alcohol rewards. Anonymous voting is the starting point.
+  [Research and house rules](docs/borrelquiz.md) explain the design and the
+  ten-player, twelve-window rehearsal.
+
 - Quizmasters can prepare, preview, publish, duplicate, and organize multi-round
   quizzes, up to 12 rounds and 60 questions. A 50-question Dutch sample is included.
 - Questions can use the joined players' names as answer choices, or the quizmaster

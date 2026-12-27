@@ -4,6 +4,7 @@ import { ApiError, enterHostRoom, errorMessage, hostApi, type Quiz, type QuizQue
   type FeedbackItem, type QuizCollaborator, type MiniGameDefinition } from './api';
 import { english, tr } from './language';
 import { quizTemplates } from './quizTemplates';
+import { BorrelRules } from './BorrelRules';
 import { AnswerHistory } from './AnswerHistory';
 import { MemoryPhoto } from './MemoryPhoto';
 import { QuestionPresentation, QuizPresentation } from './PresentationEditor';
@@ -463,6 +464,7 @@ export function HostDashboard() {
           <div className="min-w-0">
             <h2>{quiz.title}</h2>
               <p className="muted">{roundsLabel(quiz.rounds.length)} · {questionsLabel(countQuestions(quiz))} · {quiz.draft ? tr('Concept', 'Draft') : tr('Gepubliceerd', 'Published')}
+                {quiz.socialMode && <> · {tr('Borrelspel (18+)', 'Social edition (18+)')}</>}
                 {sharedWithMe && <> · <strong>{tr('Met mij gedeeld', 'Shared with me')}</strong></>}</p>
           </div>
           <div className="actions">
@@ -694,6 +696,7 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
             <select value={quiz.theme} onChange={event => setQuiz({ ...quiz, theme: event.target.value as Theme })}>
               <option value="party">{tr('Feest', 'Party')}</option><option value="neon">{tr('Nacht', 'Night')}</option><option value="classic">{tr('Klassiek', 'Classic')}</option>
               <option value="contrast">{tr('Hoog contrast', 'High contrast')}</option>
+              <option value="lounge">{tr('Lounge', 'Lounge')}</option>
             </select>
           </label>
         </div>
@@ -701,6 +704,10 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
           <fieldset className="editor-block">
             <legend>{tr('Spelregels', 'House rules')}</legend>
             <div className="check-grid">
+              <CheckRow id="social-mode" label={tr('Borrelspel (18+)', 'Social edition (18+)')} checked={quiz.socialMode ?? false}
+                hint={tr('Met of zonder alcohol; normale quizpunten, geen drinkstraffen. Inschakelen zet stemmen op anoniem. De optie staat los van het thema.',
+                  'With or without alcohol; normal quiz points, no drinking penalties. Enabling this sets voting to anonymous. Independent of the theme.')}
+                onChange={socialMode => setQuiz({ ...quiz, socialMode, ...(socialMode ? { anonymous: true } : {}) })} />
               <CheckRow id="vote-visibility" label={tr('Anoniem stemmen', 'Anonymous voting')} checked={quiz.anonymous}
                 hint={quiz.anonymous
                   ? tr('Stemmen blijven anoniem.', 'Votes stay anonymous.')
@@ -716,6 +723,7 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
                 hint={tr('Elke speler mag één keer de punten van een vraag verdubbelen.', 'Every player may double the points of one question, once.')}
                 onChange={jokers => setQuiz({ ...quiz, jokers })} />
             </div>
+            {quiz.socialMode && <BorrelRules />}
           </fieldset>
           <QuizPresentation quiz={quiz} setQuiz={setQuiz} />
         </div>
