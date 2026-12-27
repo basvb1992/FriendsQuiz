@@ -200,6 +200,22 @@ app.MapPost("/api/rooms/{code}/team", async (string code, TeamRequest request, H
     return Results.NoContent();
 }).RequireRateLimiting("vote");
 
+app.MapPost("/api/rooms/{code}/ready", async (string code, ReadyRequest request, HttpContext context,
+    GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
+{
+    HostEndpoints.RequireSameOriginRequest(context);
+    code = GameStore.NormalizeCode(code);
+    var token = RoomToken(context, access);
+    await store.Change(code, game =>
+    {
+        var viewer = game.Authorize(token);
+        if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
+        game.SetReady(viewer, request.Ready ?? throw new GameError(400, "Geef aan of je klaar bent."));
+    }, ct);
+    await Notify(hub, code);
+    return Results.NoContent();
+}).RequireRateLimiting("vote");
+
 app.MapPost("/api/rooms/{code}/minigame", async (string code, MiniGameRequest request, HttpContext context,
     GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
 {
@@ -363,6 +379,7 @@ internal sealed record CreateRequest(string? Question, int Seconds, bool DoubleP
 internal sealed record JoinRequest(string? Name, string? Avatar);
 internal sealed record VoteRequest(Guid? AnswerId, Guid[]? Order, bool Joker = false);
 internal sealed record TeamRequest(string? Name);
+internal sealed record ReadyRequest(bool? Ready);
 internal sealed record SuggestionRequest(string? Text);
 internal sealed record PairScreenRequest(string? PairingCode);
 internal sealed record ScreenApprovalRequest(string? Approval);

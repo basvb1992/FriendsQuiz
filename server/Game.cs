@@ -73,6 +73,11 @@ internal sealed record GameView(
     public bool Reactions { get; init; }
     public bool ComebackSpotlight { get; init; }
     public BonusFinaleView? BonusFinale { get; init; }
+    public bool JoiningLocked { get; init; }
+    public Guid[] ReadyPlayers { get; init; } = [];
+    public HostQuestion[]? HostOutline { get; init; }
+    public ConversationPrompt[]? ConversationPrompts { get; init; }
+    public ConversationPrompt? Conversation { get; init; }
 }
 
 internal sealed class Game(string question, int seconds, bool doublePoints, bool unanimityBonus,
@@ -123,6 +128,9 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public List<Guid> BonusEligible { get; set; } = [];
     public Dictionary<Guid, int> BonusAwards { get; set; } = [];
     public bool BonusStarted { get; set; }
+    public bool JoiningLocked { get; set; }
+    public HashSet<Guid> ReadyPlayers { get; set; } = [];
+    public string? ConversationId { get; set; }
 
     [JsonIgnore] public string Title => Quiz?.Title ?? Question;
     [JsonIgnore] public int TotalQuestions => Quiz?.Rounds.Sum(round => round.Questions.Length) ?? 1;
@@ -213,6 +221,15 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             Mascot = Quiz?.Mascot ?? false,
             Reactions = Quiz?.Reactions ?? false,
             ComebackSpotlight = Quiz?.ComebackSpotlight ?? false,
+            JoiningLocked = JoiningLocked,
+            ReadyPlayers = phase == Phase.Lobby ? ActivePlayers.Where(player => ReadyPlayers.Contains(player.Id)).Select(player => player.Id).ToArray() : [],
+            HostOutline = viewer.Audience == Audience.Host && Quiz is { } outlineQuiz
+                ? outlineQuiz.Rounds.SelectMany((round, roundIndex) => round.Questions.Select(item => (round, roundIndex, item)))
+                    .Select((entry, index) => new HostQuestion(index + 1, entry.roundIndex + 1, entry.round.Name,
+                        entry.item.Text, entry.item.Mode, entry.item.Seconds, entry.item.MiniGame, entry.item.Media?.Kind)).ToArray() : null,
+            ConversationPrompts = viewer.Audience == Audience.Host ? Facilitation.Prompts : null,
+            Conversation = Facilitation.BetweenQuestions(phase)
+                ? Facilitation.Prompts.FirstOrDefault(prompt => prompt.Id == ConversationId) : null,
             BonusFinale = Quiz?.BonusFinale is { } finale &&
                 (viewer.Audience == Audience.Host || phase == Phase.BonusFinale || (final && BonusStarted))
                 ? new(finale.Prompt, finale.PointsCap,
@@ -237,6 +254,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
 
     public void Join(Member member)
     {
+        if (JoiningLocked && !member.IsHost)
+            throw new GameError(409, "De quizmaster heeft nieuwe deelnemers tijdelijk geblokkeerd. Vraag om de kamer te openen.");
         if ((Quiz is null && Stage != Phase.Lobby) || Stage is Phase.GameFinished or Phase.Highlights or Phase.BonusFinale)
             throw new GameError(409, "Net te laat voor deze vraag. Vanaf de volgende doe je mee!");
         if (Players.Count >= 50) throw new GameError(409, "Deze kamer is vol.");
@@ -255,6 +274,15 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         var index = Players.FindIndex(player => player.Id == id && !player.Removed);
         if (index < 0) throw new GameError(403, "Alleen spelers kunnen een team kiezen.");
         Players[index] = Players[index] with { Team = team };
+    }
+
+    public void SetReady(Viewer viewer, bool ready)
+    {
+        if (viewer.PlayerId is not { } id || !ActivePlayers.Any(player => player.Id == id))
+            throw new GameError(403, "Alleen spelers kunnen aangeven dat ze klaar zijn.");
+        if (Stage != Phase.Lobby) throw new GameError(409, "Je kunt alleen in de lobby aangeven dat je klaar bent.");
+        if (ready) ReadyPlayers.Add(id);
+        else ReadyPlayers.Remove(id);
     }
 
     private void RenamePlayer(Guid? target, string? name)
@@ -344,6 +372,20 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         var phase = CurrentPhase(now);
         switch (action)
         {
+            case "lockJoining" when phase is not (Phase.GameFinished or Phase.Highlights or Phase.BonusFinale):
+                JoiningLocked = true;
+                break;
+            case "unlockJoining" when phase is not (Phase.GameFinished or Phase.Highlights or Phase.BonusFinale):
+                JoiningLocked = false;
+                break;
+            case "conversation" when Facilitation.BetweenQuestions(phase):
+                if (!Facilitation.Prompts.Any(prompt => prompt.Id == name))
+                    throw new GameError(400, "Kies een bestaande gespreksstarter.");
+                ConversationId = name;
+                break;
+            case "clearConversation" when Facilitation.BetweenQuestions(phase):
+                ConversationId = null;
+                break;
             case "start" when phase == Phase.Lobby:
                 RequirePlayers();
                 if (Quiz is null) OpenQuestion(now);
@@ -489,6 +531,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             default:
                 throw new GameError(409, "Deze actie is nu niet mogelijk.");
         }
+        if (!Facilitation.BetweenQuestions(Stage)) ConversationId = null;
     }
 
     public void AwardBonus(Viewer viewer, Guid? playerId, int? points)

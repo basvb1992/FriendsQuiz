@@ -32,6 +32,23 @@ void Reject(int status, Action action)
     throw new InvalidOperationException($"Expected rejection {status}.");
 }
 
+var lobby = new Game("Practice", 30, false, false, "host", "screen");
+var readyPlayer = Guid.NewGuid();
+lobby.Join(new(readyPlayer, "Ready", Tokens.Hash("ready")));
+lobby.Join(new(Guid.NewGuid(), "Other", Tokens.Hash("other")));
+lobby.SetReady(new(Audience.Player, readyPlayer), true);
+lobby.Control(host, "lockJoining", now);
+lobby.Control(host, "conversation", now, name: "mascot");
+var lobbyCopy = JsonSerializer.Deserialize<Game>(JsonSerializer.Serialize(lobby))!;
+Check(lobbyCopy.JoiningLocked && lobbyCopy.ReadyPlayers.SetEquals([readyPlayer]) &&
+    lobbyCopy.ConversationId == "mascot", "Lobby readiness, lock and conversation must survive serialization.");
+Check(lobbyCopy.Scores.Count == 0 && lobbyCopy.History.Count == 0, "Lobby tools must not award points.");
+var legacyLobby = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(lobby))!.AsObject();
+foreach (var field in new[] { "ReadyPlayers", "JoiningLocked", "ConversationId" }) legacyLobby.Remove(field);
+var legacyCopy = JsonSerializer.Deserialize<Game>(legacyLobby.ToJsonString())!;
+Check(!legacyCopy.JoiningLocked && legacyCopy.ReadyPlayers.Count == 0 &&
+    legacyCopy.ConversationId is null, "Old snapshots must load with the new lobby tools off.");
+
 var clock = Room("clock", true);
 clock.Game.Control(host, "pause", now.AddSeconds(3));
 var restored = JsonSerializer.Deserialize<Game>(JsonSerializer.Serialize(clock.Game))!;

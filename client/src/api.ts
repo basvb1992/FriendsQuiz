@@ -4,7 +4,8 @@ export type Phase = 'Lobby' | 'QuestionActive' | 'Paused' | 'VotingClosed' | 'Re
   'RoundIntroduction' | 'QuestionReady' | 'Leaderboard' | 'GameFinished' | 'Highlights' | 'CollectingAnswers' | 'ReviewingAnswers' | 'BonusFinale';
 export type Control = 'start' | 'pause' | 'resume' | 'close' | 'reveal' | 'open' | 'next' |
   'leaderboard' | 'finish' | 'highlights' | 'nextHighlight' | 'podium' | 'joinHost' | 'exclude' | 'remove' | 'rename' |
-  'review' | 'removeSuggestion' | 'addSuggestion' | 'editSuggestion' | 'bonusFinale';
+  'review' | 'removeSuggestion' | 'addSuggestion' | 'editSuggestion' | 'bonusFinale' |
+  'lockJoining' | 'unlockJoining' | 'conversation' | 'clearConversation';
 export type Role = 'host' | 'player' | 'screen';
 
 export type Player = { id: string; name: string; avatar: string; team?: string | null };
@@ -17,6 +18,9 @@ export type Highlight = { key: string; value: string; count: number };
 export type BonusFinaleConfig = { prompt: string; pointsCap: number };
 export type BonusAward = { playerId: string; name: string; points: number | null };
 export type BonusFinaleView = BonusFinaleConfig & { awards: BonusAward[] | null };
+export type ConversationPrompt = { id: string; dutch: string; english: string };
+export type HostQuestion = { number: number; roundNumber: number; round: string; text: string;
+  mode: QuestionMode; seconds: number; miniGame: string | null; mediaKind: string | null };
 export type QuestionMode = 'majority' | 'poll' | 'trivia' | 'open' | 'ranking' | 'minigame';
 export type MiniGameDefinition = {
   id: string; name: string; englishName: string; description: string; englishDescription: string;
@@ -112,6 +116,11 @@ export type Game = {
   reactions?: boolean;
   comebackSpotlight?: boolean;
   bonusFinale?: BonusFinaleView | null;
+  joiningLocked: boolean;
+  readyPlayers: string[];
+  hostOutline: HostQuestion[] | null;
+  conversationPrompts: ConversationPrompt[] | null;
+  conversation: ConversationPrompt | null;
 };
 
 export type ConcreteAnswerStyle = 'classic' | 'gameshow' | 'bubbles' | 'wanted' | 'arcade';
@@ -213,6 +222,10 @@ export async function playMiniGame(code: string, token: string, action: MiniGame
 
 export async function chooseTeam(code: string, token: string, name: string) {
   await request(`/rooms/${encodeURIComponent(code)}/team`, 'POST', token, { name });
+}
+
+export async function setPlayerReady(code: string, token: string, ready: boolean) {
+  await request(`/rooms/${encodeURIComponent(code)}/ready`, 'POST', token, { ready });
 }
 
 export async function suggestInRoom(code: string, token: string, text: string) {

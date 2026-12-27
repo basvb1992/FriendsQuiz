@@ -126,7 +126,24 @@ test('ten separate player windows complete all twelve social questions with norm
       const main = document.querySelector('.tv-main')!;
       return main.scrollHeight <= main.clientHeight + 1;
     })).toBe(true);
-    const contrast = await players[0].locator('.panel').evaluate(panel => {
+    await Promise.all(tokens.map(async token => {
+      expect((await page.request.post(`${url}/ready`, {
+        headers: roomHeaders(token), data: { ready: true },
+      })).status()).toBe(204);
+    }));
+    await control('lockJoining');
+    await expect(tv.getByRole('status').filter({ hasText: '10/10 klaar' })).toContainText('Nieuwe deelnemers geblokkeerd');
+    for (const viewport of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) {
+      await tv.setViewportSize(viewport);
+      expect(await tv.locator('.tv-main').evaluate(main => main.scrollHeight <= main.clientHeight + 1)).toBe(true);
+    }
+    const readyShot = testInfo.outputPath('lounge-tv-ready.png');
+    await tv.screenshot({ path: readyShot });
+    await testInfo.attach('lounge-tv-ready', { path: readyShot, contentType: 'image/png' });
+    await tv.setViewportSize({ width: 1920, height: 1080 });
+    const contrast = await players[0].locator('section.panel').filter({
+      has: players[0].getByRole('heading', { name: 'Je zit aan tafel.', exact: true }),
+    }).evaluate(panel => {
       const style = getComputedStyle(panel);
       const luminance = (rgb: string) => {
         const values = rgb.startsWith('#') ? [1, 3, 5].map(start => parseInt(rgb.slice(start, start + 2), 16))

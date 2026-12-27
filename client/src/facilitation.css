@@ -1,0 +1,26 @@
+.player-warmup { display: grid; gap: .8rem; margin-top: 1rem; }
+.player-warmup > * { margin: 0; }
+.practice-board { display: grid; gap: .75rem; padding: 1rem; background: var(--cp-surface-soft); border: 1px solid var(--cp-border-strong); border-radius: var(--app-radius); }
+.practice-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.practice-answers .button[aria-pressed="true"] { background: var(--cp-lamp); color: var(--cp-lamp-fg); }
+.backstage-content { display: grid; gap: .75rem; padding: 1rem 0; }
+.backstage-content p { margin: 0; }
+.setup-checklist { display: grid; gap: .5rem; }
+.setup-checklist label { display: flex; align-items: center; gap: .75rem; min-height: 44px; }
+.setup-checklist input { flex-shrink: 0; }
+.run-sheet { display: grid; gap: .5rem; padding: 0; margin: 0; list-style: none; }
+.run-sheet li { display: flex; align-items: start; gap: .75rem; padding: .75rem; border: 1px solid var(--cp-border-strong); border-radius: var(--app-radius); overflow-wrap: anywhere; }
+.run-sheet li[data-current="true"] { border-width: 2px; background: var(--cp-surface-soft); }
+.run-sheet li > div { flex: 1; min-width: 0; }
+.run-number { font-weight: 800; }
+.conversation-controls p { margin: .75rem 0; }
+.conversation-stage { display: grid; gap: 1rem; }
+.conversation-stage h1 { font-size: clamp(1.5rem, 5vw, 3rem); overflow-wrap: anywhere; }
+.tv-stage .conversation-stage h1 { font-size: 5.5vh; }
+.tv-stage .conversation-stage p { font-size: 3vh; }
+.seat-ready { font-weight: 700; }
+.lobby-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .75rem; }
+.tv-stage .lobby-count { column-gap: 2vh; }
+@media (max-width: 360px) {
+  .practice-answers { grid-template-columns: 1fr; }
+}

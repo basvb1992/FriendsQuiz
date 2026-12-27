@@ -260,6 +260,8 @@ export function Promotion() {
               <li>{tr('Foto’s en andere media per vraag, teams van 2 tot 6, een joker per speler, anoniem stemmen en optioneel zelf meestemmen.', 'Photos and other media per question, teams of 2 to 6, one joker per player, anonymous voting and optionally voting yourself.')}</li>
               <li>{tr('Eerdere uitslagen tijdens het spel en de spelgeschiedenis daarna.', 'Earlier results during play and the session history afterwards.')}</li>
               <li>{tr('Een quiz delen met een andere quizmaster om samen te bewerken.', 'Share a quiz with another quizmaster to edit together.')}</li>
+              <li>{tr('Een eigen Backstage-checklist en draaiboek met komende vragen. Alleen de quizmaster ziet die vragen.', 'A private Backstage checklist and run sheet of upcoming questions. Only the quizmaster sees those questions.')}</li>
+              <li>{tr('Nieuwe deelnemers tijdelijk blokkeren, zien wie zich klaar meldt en een gespreksstarter op telefoons en tv zetten. Zonder extra punten of timer.', 'Temporarily block new participants, see who marks themselves ready and put a conversation starter on phones and TV. No extra points or timer.')}</li>
             </ul>
             <ul className="promo-list">
               <li>{tr('Quizmasters zijn handmatig goedgekeurd door een beheerder, via een uitnodiging of een aanvraag.', 'Quizmasters are approved by hand by an administrator, through an invitation or a request.')}</li>
@@ -310,6 +312,8 @@ export function Promotion() {
           <div>
             <h2 id="guide-title">{tr('Deelnemersgids.', 'Player guide.')}</h2>
             <p className="promo-section-lead">{tr('Deel deze pagina vooraf in de groepschat, zodat iedereen weet wat er nodig is.', 'Share this page in the group chat beforehand so everyone knows what is needed.')}</p>
+            <p>{tr('In de lobby kun je eerst een proefrondje doen zonder punten. Meld je daarna gerust klaar; dat is optioneel en de quizmaster bepaalt wanneer de avond begint. Je klaar-melding is geen verbindingstest.',
+              'In the lobby you can try a practice round with no points. Then mark yourself ready if you like; it is optional and the host decides when the night starts. Your ready signal is not a connection test.')}</p>
             <button type="button" className="promo-button promo-primary" onClick={() => void share()}>{tr('Deel de deelnemersgids', 'Share the player guide')}</button>
             {shareStatus && <p className={shareError ? 'promo-share-error' : 'promo-share-status'} role={shareError ? 'alert' : 'status'}>{shareStatus}</p>}
           </div>

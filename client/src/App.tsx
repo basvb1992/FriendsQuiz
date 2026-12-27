@@ -2,7 +2,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { type CSSProperties, type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { BorrelRules } from './BorrelRules';
 import { createPortal } from 'react-dom';
-import { ApiError, chooseTeam, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, joinRoom, playMiniGame, readRoom, suggestInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
+import { ApiError, chooseTeam, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, joinRoom, playMiniGame, readRoom, setPlayerReady, suggestInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
 import { useCountdown, useGame } from './useGame';
 import { HostDashboard } from './HostDashboard';
 import { AdminConsole } from './AdminConsole';
@@ -17,6 +17,7 @@ import { Promotion } from './promotion';
 import { MiniGameRound } from './MiniGameRound';
 import { DuckEasterEgg } from './DuckEasterEgg';
 import { BonusFinalePanel } from './BonusFinale';
+import { ConversationControls, ConversationStage, HostBackstage, PlayerWarmup } from './Facilitation';
 import { ReactionBar, ReactionDisplay, isReactionPhase } from './Reactions';
 import { ScoreboardPage } from './ScoreboardPage';
 import { Wordmark } from './Mark';
@@ -337,6 +338,7 @@ function Room({ role, code }: { role: Role; code: string }) {
   </> : undefined;
 
   const phaseView = !game ? null
+    : game.conversation && !host ? <ConversationStage game={game} />
     : game.phase === 'Lobby'
       ? <Lobby game={game} role={role} showCode={host} busy={busy}
         onTeam={team => void act(() => chooseTeam(code, token, team))} />
@@ -405,6 +407,8 @@ function Room({ role, code }: { role: Role; code: string }) {
     {statusBlocks}
     {game && <>
       {phaseView}
+      {game.phase === 'Lobby' && game.myPlayerId && <PlayerWarmup game={game} busy={busy || Boolean(error)}
+        onReady={ready => void act(() => setPlayerReady(code, token, ready))} />}
       <ReactionDisplay event={reaction} enabled={Boolean(game.reactions && isReactionPhase(game.phase))} />
       {game.reactions && game.myPlayerId && <ReactionBar code={code} token={token} phase={game.phase} live={live} />}
       {game.mascot && game.myPlayerId && <DuckEasterEgg roomCode={code} phase={game.phase} />}
@@ -445,6 +449,14 @@ function Room({ role, code }: { role: Role; code: string }) {
         {game.socialMode && <BorrelRules />}
         {sheetError}
         {host ? <div className="sheet-list">
+          <HostBackstage game={game} />
+          {!gameEnded && game.phase !== 'BonusFinale' && <button className="button" type="button" disabled={busy}
+            aria-pressed={game.joiningLocked} onClick={() => void act(() => controlRoom(code, token, game.joiningLocked ? 'unlockJoining' : 'lockJoining'))}>
+            {game.joiningLocked ? tr('Nieuwe deelnemers toelaten', 'Allow new participants') : tr('Nieuwe deelnemers blokkeren', 'Block new participants')}
+          </button>}
+          <p className="muted">{tr('Blokkeren houdt nieuwe spelers tegen. Bestaande spelers kunnen op hetzelfde browserprofiel terugkeren.',
+            'Blocking prevents new players from joining. Existing players can return using the same browser profile.')}</p>
+          <ConversationControls game={game} busy={busy} onControl={(action, name) => void act(() => controlRoom(code, token, action, undefined, name))} />
           {screenToken && <a className="button" href={`/?screen=${code}#${screenToken}`} target="_blank" rel="noreferrer" onClick={closeMenu}>
             {tr('Open tv-scherm', 'Open TV screen')}
           </a>}
@@ -788,14 +800,21 @@ function Lobby({ game, role, showCode, busy, onTeam }: { game: Game; role: Role;
       <div>
         {(game.question || game.prepared) && <p className="lead">{game.prepared ? game.title : game.question}</p>}
         {game.socialMode && <BorrelRules compact={tv} />}
-        <p className="mt-4" role="status">{tr(`${game.players.length} ${game.players.length === 1 ? 'speler' : 'spelers'} in de lobby`,
-          `${game.players.length} ${game.players.length === 1 ? 'player' : 'players'} in the lobby`)}</p>
+        <p className="mt-4 lobby-count" role="status">
+          <span>{tr(`${game.players.length} ${game.players.length === 1 ? 'speler' : 'spelers'} in de lobby`,
+            `${game.players.length} ${game.players.length === 1 ? 'player' : 'players'} in the lobby`)}</span>
+          <span className="muted">{tv
+            ? tr(`${game.readyPlayers.length}/${game.players.length} klaar`, `${game.readyPlayers.length}/${game.players.length} ready`)
+            : tr(`${game.readyPlayers.length} van ${game.players.length} klaar gemeld`, `${game.readyPlayers.length} of ${game.players.length} marked ready`)}
+            {game.joiningLocked && ` · ${tr('Nieuwe deelnemers geblokkeerd', 'New participants blocked')}`}</span>
+        </p>
         {game.players.length > 0
           ? <ul className="seats">{game.players.map(player => <li key={player.id} className={`seat ${player.id === game.myPlayerId ? 'is-me' : ''}`}>
             <AvatarIcon avatar={player.avatar} seed={player.id} size={44} />
             <span className="seat-name">{player.name}</span>
             {player.id === game.myPlayerId && <small className="seat-you">{tr('Jij', 'You')}</small>}
             {player.team && <small className="muted">· {player.team}</small>}
+            {game.readyPlayers.includes(player.id) && <small className="seat-ready">{tr('Klaar', 'Ready')}</small>}
             {game.connectedPlayers && <small className="muted">{game.connectedPlayers.includes(player.id) ? tr('online', 'online') : tr('offline', 'offline')}</small>}
           </li>)}</ul>
           : <p className="muted mt-2">{tr('Er heeft nog niemand meegedaan.', 'No one has joined yet.')}</p>}
