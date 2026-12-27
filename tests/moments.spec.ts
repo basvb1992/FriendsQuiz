@@ -16,13 +16,14 @@ async function phone(browser: Browser, baseURL: string, code: string, token: str
 }
 
 async function setup(playwright: Playwright, baseURL: string, names: string[], anonymous: boolean, rounds: [string, number][],
-  comebackSpotlight = false) {
+  comebackSpotlight = false, anonymousResults = false) {
   const editor = await playwright.request.newContext({ baseURL });
   expect((await editor.post('/api/host/login', { headers: csrf, data: { key } })).status()).toBe(204);
   const quiz: Quiz = { title: 'Momenten', theme: 'party', draft: false, anonymous, hostVotes: false, doubleFinale: false,
     revealStyle: 'bars', comebackSpotlight,
     rounds: rounds.map(([name, count]) => ({ name, description: '', multiplier: 1, questions: Array.from({ length: count }, (_, index) =>
-      ({ text: `${name} ${index + 1}`, seconds: 120, doublePoints: false, unanimityBonus: false, answers: ['Strand', 'Bos'], excludedNames: [] })) })) };
+      ({ text: `${name} ${index + 1}`, seconds: 120, doublePoints: false, unanimityBonus: false, answers: ['Strand', 'Bos'], excludedNames: [],
+        anonymousResults: anonymousResults && index === 0 })) })) };
   const saved: SavedQuiz = await (await editor.post('/api/host/quizzes', { headers: csrf, data: quiz })).json();
   const room: RoomAccess = await (await editor.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf })).json();
   const players = await playwright.request.newContext({ baseURL });
@@ -33,7 +34,11 @@ async function setup(playwright: Playwright, baseURL: string, names: string[], a
     expect(response.status()).toBe(200);
     tokens.push((await response.json()).token);
   }
-  const state = async (token = room.screenToken): Promise<Game> => (await players.get(url, { headers: roomHeader(token) })).json();
+  const state = async (token = room.screenToken): Promise<Game> => {
+    const response = await (token === room.hostToken ? editor : players).get(url, { headers: roomHeader(token) });
+    expect(response.status()).toBe(200);
+    return response.json();
+  };
   const command = async (action: string) => expect((await editor.post(`${url}/control`, { headers: roomHeader(room.hostToken), data: { action } })).status()).toBe(204);
   // `picks` holds one answer index per player; the question is opened, voted, closed and revealed.
   const ask = async (picks: number[], first = false) => {
@@ -63,6 +68,56 @@ test('a tied comeback includes every player with the largest rise', async ({ bro
     await game.command('finish');
     await expect(player.page.locator('.comeback-spotlight')).toContainText('Daan, Eva');
     await expect(player.page.locator('.comeback-spotlight')).toContainText('1 plaats gestegen');
+  } finally {
+    await player.context.close();
+    await game.dispose();
+  }
+});
+
+test('per-question privacy hides voter identities and the finale card shares only group totals', async ({ browser, playwright, baseURL }) => {
+  const game = await setup(playwright, baseURL!, ['Anna', 'Bram', 'Cato'], false, [['Privévraag', 2]], false, true);
+  const player = await phone(browser, baseURL!, game.room.code, game.tokens[2]);
+  try {
+    await game.ask([0, 0, 1], true);
+    for (const token of [...game.tokens, game.room.hostToken, game.room.screenToken]) {
+      const state = await game.state(token);
+      expect(state.anonymous).toBe(false);
+      expect(state.anonymousResults).toBe(true);
+      expect(state.result!.individualVotes).toBeNull();
+      expect(state.result!.lonePick).toBeNull();
+      expect(state.result!.leaderboard.map(entry => entry.score)).toEqual([1, 1, 0]);
+    }
+    await expect(player.page.locator('.scoring-chips')).toContainText('Anoniem');
+    await expect(player.page.locator('.callout')).toHaveCount(0);
+    await expect(player.page.locator('.faces')).toHaveCount(0);
+    await game.ask([0, 0, 1]);
+    const second = await game.state();
+    expect(second.anonymousResults).toBe(false);
+    expect(second.result!.individualVotes).toHaveLength(3);
+    expect(second.result!.lonePick?.player).toBe('Cato');
+    await game.command('finish');
+    const final = await game.state();
+    expect(final.answerHistory![0].individualVotes).toBeNull();
+    expect(final.answerHistory![1].individualVotes).toHaveLength(3);
+    await expect(player.page.getByText('Anonieme avondkaart', { exact: true })).toBeVisible();
+    await player.page.getByText('Anonieme avondkaart', { exact: true }).click();
+    const preview = player.page.getByLabel('Voorbeeld van de avondkaart');
+    await expect(preview).toContainText('3 spelers · 2 gespeelde vragen en spellen · 4 punten samen');
+    const text = await preview.innerText();
+    for (const secret of ['Anna', 'Bram', 'Cato', 'Momenten', 'Strand', 'Bos', game.room.code, game.room.hostToken, game.room.screenToken, '?', '#'])
+      expect(text).not.toContain(secret);
+    await player.page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: (text: string) => { document.documentElement.dataset.copiedCard = text; return Promise.resolve(); },
+    } }));
+    await player.page.getByRole('button', { name: 'Kopieer avondkaart', exact: true }).click();
+    await expect(player.page.getByText('Avondkaart gekopieerd.', { exact: false })).toBeVisible();
+    expect(await player.page.locator('html').getAttribute('data-copied-card')).toBe(text);
+    await player.page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: () => Promise.reject(new Error('Clipboard denied')),
+    } }));
+    await player.page.getByRole('button', { name: 'Kopieer avondkaart', exact: true }).click();
+    await expect(player.page.getByRole('alert')).toContainText('Kopiëren is niet gelukt.');
+    expect(await player.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally {
     await player.context.close();
     await game.dispose();

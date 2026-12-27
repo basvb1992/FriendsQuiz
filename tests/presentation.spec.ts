@@ -279,6 +279,7 @@ test('quizmasters pick, preview and save presentation styles per quiz and per qu
   await page.getByRole('button', { name: 'Speel onthulling af' }).click();
   await expect(page.locator('.reveal-stage.reveal-podium')).toBeVisible();
   await page.getByLabel('Vraag 1', { exact: true }).fill('Wat eten we?');
+  await page.getByRole('checkbox', { name: 'Geen persoonlijke uitlichting bij deze vraag', exact: true }).check();
   await page.getByText('Weergave en onthulling van deze vraag').click();
   await page.getByLabel('Antwoordweergave').nth(1).selectOption('bubbles');
   await page.getByLabel('Onthulanimatie').nth(1).selectOption('surprise');
@@ -304,6 +305,7 @@ test('quizmasters pick, preview and save presentation styles per quiz and per qu
   try {
     expect(stored?.quiz).toMatchObject({ theme: 'party', answerStyle: 'gameshow', revealStyle: 'podium' });
     expect(stored?.quiz.rounds[0].questions[0]).toMatchObject({ answerStyle: 'wanted' });
+    expect(stored?.quiz.rounds[0].questions[0].anonymousResults).toBe(true);
     expect(stored?.quiz.rounds[0].questions[0].revealStyle ?? null).toBeNull();
   } finally {
     if (stored) await remove(request, stored);

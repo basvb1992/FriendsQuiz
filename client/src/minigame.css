@@ -49,6 +49,15 @@
 .mini-round .mini-meter > i { display: block; height: 100%; background: var(--cp-accent); transition: width var(--t-move) var(--ease-out); }
 .mini-round .mini-cover { font-weight: 700; }
 
+.mini-round .mini-price { display: grid; gap: .8rem; }
+.mini-round .mini-price p { margin: 0; }
+.mini-round .mini-price-item { font: 800 1.4rem/1.2 var(--font-display); }
+.mini-round .mini-price-clues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: 0; }
+.mini-round .mini-price-clues > div { padding: .65rem; border: 2px solid var(--cp-border-strong); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
+.mini-round .mini-price-clues dt { font-size: .8rem; }
+.mini-round .mini-price-clues dd { margin: .25rem 0 0; font: 800 1.5rem var(--font-display); font-variant-numeric: tabular-nums; }
+.mini-round .mini-timeline .mini-weight { min-width: 0; font-size: .95rem; line-height: 1.25; }
+
 /* Banana and clock */
 .mini-round .mini-reaction { display: grid; place-items: center; width: 100%; min-height: clamp(13rem, 38dvh, 20rem); padding: 1rem;
   border: calc(var(--ctl-width) + 1px) dashed var(--ctl-border); border-radius: var(--r-card); background: var(--cp-surface-soft); color: var(--cp-text);

@@ -69,6 +69,7 @@ internal sealed record GameView(
     public string RevealStyle { get; init; } = "bars";
     public int QuestionSeconds { get; init; }
     public bool SocialMode { get; init; }
+    public bool AnonymousResults { get; init; }
     public bool Mascot { get; init; }
     public bool Reactions { get; init; }
     public bool ComebackSpotlight { get; init; }
@@ -123,6 +124,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public List<PlayerOption> Suggestions { get; set; } = [];
     public HashSet<Guid> SubmittedAnswers { get; set; } = [];
     public Dictionary<Guid, MiniGameAttempt> MiniAttempts { get; set; } = [];
+    public Dictionary<Guid, MiniGameView> MiniFeedback { get; set; } = [];
     public DateTimeOffset? MiniStartedUtc { get; set; }
     public DateTimeOffset? MiniPausedUtc { get; set; }
     public List<Guid> BonusEligible { get; set; } = [];
@@ -218,6 +220,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             SpeedBonus = CurrentQuestion.SpeedBonus,
             QuestionSeconds = CurrentQuestion.Seconds,
             SocialMode = Quiz?.SocialMode ?? false,
+            AnonymousResults = Quiz?.Anonymous != false || CurrentQuestion.AnonymousResults,
             Mascot = Quiz?.Mascot ?? false,
             Reactions = Quiz?.Reactions ?? false,
             ComebackSpotlight = Quiz?.ComebackSpotlight ?? false,
@@ -227,9 +230,9 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 ? outlineQuiz.Rounds.SelectMany((round, roundIndex) => round.Questions.Select(item => (round, roundIndex, item)))
                     .Select((entry, index) => new HostQuestion(index + 1, entry.roundIndex + 1, entry.round.Name,
                         entry.item.Text, entry.item.Mode, entry.item.Seconds, entry.item.MiniGame, entry.item.Media?.Kind)).ToArray() : null,
-            ConversationPrompts = viewer.Audience == Audience.Host ? Facilitation.Prompts : null,
+            ConversationPrompts = viewer.Audience == Audience.Host ? Facilitation.Available(Quiz?.SocialMode == true) : null,
             Conversation = Facilitation.BetweenQuestions(phase)
-                ? Facilitation.Prompts.FirstOrDefault(prompt => prompt.Id == ConversationId) : null,
+                ? Facilitation.Available(Quiz?.SocialMode == true).FirstOrDefault(prompt => prompt.Id == ConversationId) : null,
             BonusFinale = Quiz?.BonusFinale is { } finale &&
                 (viewer.Audience == Audience.Host || phase == Phase.BonusFinale || (final && BonusStarted))
                 ? new(finale.Prompt, finale.PointsCap,
@@ -245,10 +248,12 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             NextRoundName = Quiz is not null && phase == Phase.Leaderboard && CurrentRound is { } thisRound &&
                 QuestionIndex == thisRound.Questions.Length - 1 && RoundIndex + 1 < Quiz.Rounds.Length ? Quiz.Rounds[RoundIndex + 1].Name : null,
             AnswerHistory = viewer.Audience == Audience.Host || final ? AnswerHistory() : null,
-            MiniGame = CurrentQuestion.Mode == "minigame" && questionVisible ? MiniGames.View(CurrentQuestion.MiniGame!,
+            MiniGame = phase == Phase.ResultsRevealed && viewer.PlayerId is { } feedbackPlayer &&
+                MiniFeedback.TryGetValue(feedbackPlayer, out var feedback) ? feedback :
+                CurrentQuestion.Mode == "minigame" && questionVisible ? MiniGames.View(CurrentQuestion.MiniGame!,
                 viewer.PlayerId is { } miniPlayer ? MiniAttempts.GetValueOrDefault(miniPlayer) : null,
                 MiniPausedUtc ?? now, viewer.PlayerId is { } participant && mayVote &&
-                    ActivePlayers.Any(player => player.Id == participant)) : null,
+                    ActivePlayers.Any(player => player.Id == participant), phase == Phase.ResultsRevealed) : null,
         };
     }
 
@@ -379,7 +384,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 JoiningLocked = false;
                 break;
             case "conversation" when Facilitation.BetweenQuestions(phase):
-                if (!Facilitation.Prompts.Any(prompt => prompt.Id == name))
+                if (!Facilitation.Available(Quiz?.SocialMode == true).Any(prompt => prompt.Id == name))
                     throw new GameError(400, "Kies een bestaande gespreksstarter.");
                 ConversationId = name;
                 break;
@@ -477,6 +482,9 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 break;
             case "reveal" when phase == Phase.VotingClosed:
                 Result = Score();
+                if (CurrentQuestion.Mode == "minigame" && CurrentQuestion.MiniGame is "price" or "blitz")
+                    MiniFeedback = MiniAttempts.ToDictionary(entry => entry.Key,
+                        entry => MiniGames.View(CurrentQuestion.MiniGame, entry.Value, now, true, true));
                 MiniAttempts.Clear();
                 MiniPausedUtc = null;
                 if (Quiz?.Anonymous != false) Votes.Clear();
@@ -507,6 +515,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 if (phase == Phase.BonusFinale && BonusEligible.Any(id => !BonusAwards.ContainsKey(id)))
                     throw new GameError(409, "Bevestig voor iedere speler de bonuspunten, ook nul punten.");
                 MiniAttempts.Clear();
+                MiniFeedback.Clear();
                 MiniPausedUtc = null;
                 FinishedUtc = now;
                 DeadlineUtc = null;
@@ -601,14 +610,14 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         }
         var leaderboard = Leaderboard();
         foreach (var entry in leaderboard) WorstRanks[entry.PlayerId] = Math.Max(WorstRanks.GetValueOrDefault(entry.PlayerId), entry.Rank);
-        var namedVotes = Quiz?.Anonymous == false ? (ranked
+        var namedVotes = Quiz?.Anonymous == false && !CurrentQuestion.AnonymousResults ? (ranked
             ? Rankings.Select(vote => new NamedVote(Players.First(player => player.Id == vote.Key).Name,
                 string.Join(" → ", vote.Value.Select(id => names[id])))).ToArray()
             : Votes.Select(vote => new NamedVote(Players.First(player => player.Id == vote.Key).Name, names[vote.Value])).ToArray()) : null;
         History.Add(new(Number, CurrentQuestion.Text, Votes.Count + Rankings.Count, highest,
             highest - distribution.Skip(1).Select(entry => entry.Votes).FirstOrDefault(),
             ranked ? answers : distribution.Where(entry => entry.Winner).Select(entry => entry.Name).ToArray(),
-            awarded, CurrentQuestion.Mode == "majority" && CurrentQuestion.Answers.Length == 0 ? counts : [],
+            awarded, CurrentQuestion.Mode == "majority" && CurrentQuestion.Answers.Length == 0 && !CurrentQuestion.AnonymousResults ? counts : [],
             namedVotes is not null && !ranked ? new(Votes) : null, ranked)
         {
             Answers = new(Number + 1, CurrentQuestion.Text, Votes.Count + Rankings.Count,
@@ -627,6 +636,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     // One voter against a clear majority. Players are named at most twice per evening, and never in an anonymous room.
     private LonePick? FindLonePick(Tally[] distribution, int highest)
     {
+        if (CurrentQuestion.AnonymousResults) return null;
         if (CurrentQuestion.Mode is not ("majority" or "poll") || Votes.Count < 3 || highest < 2) return null;
         var singles = distribution.Where(entry => !entry.Winner && entry.Votes == 1).ToArray();
         if (singles.Length != 1) return null;
@@ -753,6 +763,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         {
             Options = [];
             MiniAttempts.Clear();
+            MiniFeedback.Clear();
             MiniStartedUtc = now;
             Stage = Phase.QuestionActive;
             DeadlineUtc = now.AddSeconds(question.Seconds);
@@ -791,6 +802,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         SubmittedAnswers.Clear();
         Result = null;
         MiniAttempts.Clear();
+        MiniFeedback.Clear();
         MiniStartedUtc = null;
         MiniPausedUtc = null;
     }

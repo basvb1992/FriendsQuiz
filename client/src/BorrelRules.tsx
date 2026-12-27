@@ -10,6 +10,8 @@ export function BorrelRules({ compact = false }: { compact?: boolean }) {
         'For experience questions, predict what the group would answer. You need not share anything personal. You may let a question expire, pause or stop; skipping never removes existing points.')}</p>
       <p>{tr('Spreek grenzen af en zet niemand onder druk. Alcoholvrij is een volwaardige keuze. Rijd niet na alcoholgebruik.',
         'Agree on boundaries and never pressure anyone. Alcohol-free is an equal choice. Do not drive after drinking alcohol.')}</p>
+      <p>{tr('Tussen vragen kan de quizmaster een optioneel borrelritueel tonen: een toast, dilemma of verzonnen tafelverhaal. Dat levert geen punten op; passen mag altijd.',
+        'Between questions the host can show an optional social ritual: a toast, dilemma or fictional table story. No points; passing is always fine.')}</p>
     </>}
   </aside>;
 }

@@ -26,6 +26,8 @@ const playingHints: Record<string, [string, string]> = {
   maze: ['Vind de weg naar het feest rechtsonder.', 'Find your way to the party at the bottom right.'],
   luggage: ['Zet de koffers van licht naar zwaar.', 'Arrange the suitcases from lightest to heaviest.'],
   sandwich: ['Volg het recept en tik het volgende ingrediënt.', 'Follow the recipe and tap the next ingredient.'],
+  price: ['Basisprijs plus extra, min korting. Schat het totaal in hele euro’s.', 'Base price plus extra, minus discount. Estimate the whole-euro total.'],
+  blitz: ['Zet de gebeurtenissen van vroeger naar later.', 'Order the events from earliest to latest.'],
 };
 
 // One rule line (two when the first is very short) stays visible; the rest of the description folds away.
@@ -107,6 +109,10 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
         `${results.completed} of ${results.participants} players finished the game`)} · {
         results.points} {tr('punten verdiend', 'points earned')}</p>
       {game.myPlayerId && <p className="mini-award" role="status"><strong>+{game.myPoints}</strong> {tr('punten voor jou', 'points for you')}</p>}
+      {view.target != null && <p className="notice">{tr('Fictieve prijs', 'Fictional price')}: €{view.target}
+        {view.estimate != null && <> · {tr('Jouw schatting', 'Your estimate')}: €{view.estimate}</>}</p>}
+      {view.correctOrder && <div className="notice"><strong>{tr('Juiste tijdlijn', 'Correct timeline')}</strong>
+        <ol>{view.correctOrder.map(clue => <li key={clue.dutch}>{english ? clue.english : clue.dutch}</li>)}</ol></div>}
       <div className="mini-standings">
         <h3>{tr('Tussenstand', 'Standings')}</h3>
         <ol className="leaderboard mini-scores">{game.result!.leaderboard.map(entry => {
@@ -158,7 +164,7 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
                 'Done! Your attempt is saved. Points appear at the reveal.')}</p>
             </div>
               : <>
-                {definition.goal > 1 && definition.id !== 'luggage' && <div className="mini-progress">
+                {definition.goal > 1 && definition.id !== 'luggage' && definition.id !== 'blitz' && <div className="mini-progress">
                   <p><strong>{view.progress}/{definition.goal}</strong> · {view.correct} {tr('goed', 'correct')}</p>
                   <span className="mini-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, view.progress / definition.goal * 100)}%` }} /></span>
                 </div>}
@@ -169,7 +175,8 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
                   : definition.id === 'clock' ? <button className="mini-reaction go" disabled={disabled}
                     onClick={() => void send({ action: 'tap' })}>{tr('STOP — zeven seconden?', 'STOP — seven seconds?')}</button>
                     : definition.id === 'maze' ? <Maze view={view} me={me} disabled={disabled} choose={choice => void send({ action: 'choose', choice })} />
-                      : definition.id === 'luggage' ? <Luggage view={view} disabled={disabled} submit={order => void send({ action: 'order', order })} />
+                      : definition.id === 'luggage' || definition.id === 'blitz' ? <OrderGame view={view} disabled={disabled} submit={order => void send({ action: 'order', order })} />
+                        : definition.id === 'price' ? <PriceGame view={view} disabled={disabled} submit={choice => void send({ action: 'estimate', choice })} />
                         : <>
                           {stage === 'memorize' && <div className="mini-sequence" role="group" aria-label={tr('Onthoud de optocht', 'Remember the parade')}>
                             {view.sequence?.map((value, index) => <span key={index} title={objectName(value)}>{objects[value][0]}<small>{objectName(value)}</small></span>)}
@@ -238,22 +245,44 @@ function Maze({ view, me, disabled, choose }: { view: MiniGameView; me?: Player;
   </div>;
 }
 
-function Luggage({ view, disabled, submit }: { view: MiniGameView; disabled: boolean; submit: (order: number[]) => void }) {
-  const [order, setOrder] = useState(() => view.tiles?.map((_, index) => index) ?? []);
+function PriceGame({ view, disabled, submit }: { view: MiniGameView; disabled: boolean; submit: (estimate: number) => void }) {
+  const clue = view.clues?.[0];
+  return <form className="mini-price" onSubmit={event => {
+    event.preventDefault();
+    const amount = event.currentTarget.elements.namedItem('estimate');
+    if (amount instanceof HTMLInputElement) submit(amount.valueAsNumber);
+  }}>
+    <p className="mini-price-item">{clue && (english ? clue.english : clue.dutch)}</p>
+    <p className="muted">{tr('Verzonnen feestwinkel, geen echte prijzen of aankopen.', 'Fictional party shop, no real prices or purchases.')}</p>
+    <dl className="mini-price-clues">{view.tiles?.map((amount, index) => <div key={index}>
+      <dt>{[tr('Basisprijs', 'Base price'), tr('Extra', 'Extra'), tr('Korting', 'Discount')][index]}</dt><dd>€{amount}</dd>
+    </div>)}</dl>
+    <label>{tr('Jouw schatting in euro’s', 'Your estimate in euros')}
+      <input name="estimate" type="number" min={1} max={500} step={1} required disabled={disabled} inputMode="numeric" />
+    </label>
+    <button className="button primary" type="submit" disabled={disabled}>{tr('Prijs insturen', 'Submit estimate')}</button>
+  </form>;
+}
+
+function OrderGame({ view, disabled, submit }: { view: MiniGameView; disabled: boolean; submit: (order: number[]) => void }) {
+  const timeline = view.definition.id === 'blitz';
+  const [order, setOrder] = useState(() => (timeline ? view.clues : view.tiles)?.map((_, index) => index) ?? []);
   function move(index: number, offset: number) {
     const next = [...order];
     [next[index], next[index + offset]] = [next[index + offset], next[index]];
     setOrder(next);
   }
   return <div className="mini-board">
-    <ol className="mini-luggage">{order.map((tile, index) => <li key={tile}>
+    <ol className={`mini-luggage${timeline ? ' mini-timeline' : ''}`}>{order.map((tile, index) => {
+      const label = timeline ? (english ? view.clues?.[tile].english : view.clues?.[tile].dutch) : String(view.tiles?.[tile]);
+      return <li key={tile}>
       <span className="mini-slot" aria-hidden="true">{index + 1}</span>
-      <span className="mini-weight"><b>{view.tiles?.[tile]}</b> kg</span>
-      <button className="button" disabled={disabled || index === 0} aria-label={tr(`Koffer ${view.tiles?.[tile]} omhoog`, `Move suitcase ${view.tiles?.[tile]} up`)}
+      <span className="mini-weight">{timeline ? label : <><b>{label}</b> kg</>}</span>
+      <button className="button" disabled={disabled || index === 0} aria-label={timeline ? tr(`${label} omhoog`, `Move ${label} up`) : tr(`Koffer ${label} omhoog`, `Move suitcase ${label} up`)}
         onClick={() => move(index, -1)}><Chevron direction="up" /></button>
-      <button className="button" disabled={disabled || index === order.length - 1} aria-label={tr(`Koffer ${view.tiles?.[tile]} omlaag`, `Move suitcase ${view.tiles?.[tile]} down`)}
+      <button className="button" disabled={disabled || index === order.length - 1} aria-label={timeline ? tr(`${label} omlaag`, `Move ${label} down`) : tr(`Koffer ${label} omlaag`, `Move suitcase ${label} down`)}
         onClick={() => move(index, 1)}><Chevron direction="down" /></button>
-    </li>)}</ol>
-    <button className="button primary mini-submit" disabled={disabled} onClick={() => submit(order)}>{tr('Koffers insturen', 'Submit suitcases')}</button>
+    </li>; })}</ol>
+    <button className="button primary mini-submit" disabled={disabled} onClick={() => submit(order)}>{timeline ? tr('Tijdlijn insturen', 'Submit timeline') : tr('Koffers insturen', 'Submit suitcases')}</button>
   </div>;
 }

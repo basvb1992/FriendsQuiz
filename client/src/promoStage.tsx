@@ -319,6 +319,19 @@ export function MiniGameArt({ id }: { id: string }) {
         })}
       </>);
       break;
+    case 'price':
+      art = (<>
+        <path d="M22 16h46l30 24-34 24-42-30Z" fill={lamp} {...line} />
+        <circle cx="34" cy="28" r="4" fill={cream} {...line} />
+        <text x="66" y="47" textAnchor="middle" fontSize="27" fontWeight="800" fill={ink}>€</text>
+      </>);
+      break;
+    case 'blitz':
+      art = (<>
+        <path d="M16 56h88M28 56V40M60 56V28M92 56V16" fill="none" {...line} />
+        {[28, 60, 92].map((x, index) => <circle key={x} cx={x} cy={34 - index * 12} r="6" fill={index === 1 ? coral : lamp} {...line} />)}
+      </>);
+      break;
     default:
       art = (<>
         <path d="M22 28C22 8 98 8 98 28Z" fill={lamp} {...line} />

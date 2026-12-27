@@ -19,13 +19,90 @@ async function signIn(page: Page) {
   })).status()).toBe(204);
 }
 
-test('all ten mini-games are playable on mobile and combine with questions, teams and jokers',async ({ page,browser,baseURL },testInfo) => {
+test('the new game pack has English controls, private feedback and an anonymous finale card', async ({ page, browser, baseURL }) => {
+  await signIn(page);
+  const quiz: Quiz = {
+    title: 'English game pack', theme: 'party', draft: false, anonymous: true, hostVotes: false, doubleFinale: false,
+    rounds: [{ name: 'Games', description: '', multiplier: 1, questions: ['price', 'blitz'].map(miniGame => ({
+      text: miniGame === 'price' ? 'Price sense' : 'Lightning timeline', mode: 'minigame',
+      miniGame, seconds: 120, doublePoints: false, unanimityBonus: false, answers: [], excludedNames: [],
+    })) }],
+  };
+  const saved: SavedQuiz = await (await page.request.post('/api/host/quizzes', { headers: csrf, data: quiz })).json();
+  const room: RoomAccess = await (await page.request.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf })).json();
+  const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+  try {
+    await context.addInitScript(() => localStorage.setItem('friendsquiz:language', 'en'));
+    const player = await context.newPage();
+    const url = `/api/rooms/${room.code}`;
+    const { token } = await (await player.request.post(`${url}/join`, { data: { name: 'Alex' } })).json();
+    const { token: other } = await (await page.request.post(`${url}/join`, { data: { name: 'Robin' } })).json();
+    await player.goto('/?join=1');
+    await player.evaluate(({ code, token }) => localStorage.setItem(`friendsquiz:player:${code}`, token), { code: room.code, token });
+    await player.goto(`/?room=${room.code}`);
+    const read = async (access = token): Promise<Game> => (await page.request.get(url, { headers: headers(access) })).json();
+    const control = async (action: string) => expect((await page.request.post(`${url}/control`, {
+      headers: headers(room.hostToken), data: { action },
+    })).status()).toBe(204);
+    await control('start');
+    for (const [index, id] of ['price', 'blitz'].entries()) {
+      await control('open');
+      await player.getByRole('button', { name: 'Start my game', exact: true }).click();
+      await expect(player.locator('.mini-round')).toHaveAttribute('data-stage', 'playing');
+      const initial = (await read()).miniGame!;
+      await expect(player.locator(id === 'price' ? '.mini-price-item' : '.mini-timeline')).toContainText(initial.clues![0].english);
+      if (id === 'price') {
+        await player.getByLabel('Your estimate in euros').fill(String(initial.tiles![0] + initial.tiles![1] - initial.tiles![2]));
+        await player.getByRole('button', { name: 'Submit estimate', exact: true }).click();
+      } else {
+        const row = player.locator('.mini-timeline li').nth(1);
+        const moved = await row.locator('.mini-weight').innerText();
+        await row.getByRole('button', { name: `Move ${moved} up`, exact: true }).click();
+        await expect(player.locator('.mini-timeline li').first()).toContainText(moved);
+        await player.getByRole('button', { name: 'Submit timeline', exact: true }).click();
+      }
+      await expect(player.locator('.mini-round')).toHaveAttribute('data-stage', 'done');
+      expect((await read()).miniGame).toMatchObject({ target: null, correctOrder: null });
+      expect((await page.request.post(`${url}/minigame`, {
+        headers: headers(other), data: { questionNumber: index + 1, step: 0, action: 'start' },
+      })).status()).toBe(204);
+      expect((await page.request.post(`${url}/minigame`, {
+        headers: headers(other), data: { questionNumber: index + 1, step: 1, action: 'finish' },
+      })).status()).toBe(204);
+      await control('close'); await control('reveal');
+      await expect(player.getByText(id === 'price' ? 'Fictional price' : 'Correct timeline', { exact: id !== 'price' })).toBeVisible();
+      for (const access of [other, room.hostToken, room.screenToken]) {
+        const view = (await read(access)).miniGame!;
+        if (access === other) expect(view.estimate).toBeNull();
+        else expect(view).toMatchObject({ target: null, correctOrder: null });
+      }
+      expect(await player.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      await control('leaderboard');
+      if (index === 0) {
+        await control('next');
+        expect((await read()).miniGame).toBeNull();
+      }
+    }
+    await control('finish');
+    await player.getByText('Anonymous night card', { exact: true }).click();
+    await expect(player.getByLabel('Night card preview')).toContainText('2 players · 2 questions and games played');
+    await player.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }));
+    await player.getByRole('button', { name: 'Copy night card', exact: true }).click();
+    await expect(player.getByRole('alert')).toContainText('Copying is unavailable.');
+  } finally {
+    await context.close();
+    expect((await page.request.delete(`/api/host/sessions/${room.code}`, { headers: csrf })).status()).toBe(204);
+    expect((await page.request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf })).status()).toBe(204);
+  }
+});
+
+test('all twelve mini-games are playable on mobile and combine with questions, teams and jokers',async ({ page,browser,baseURL },testInfo) => {
   test.setTimeout(180_000);
   await signIn(page);
   const catalogResponse=await page.request.get('/api/host/minigames');
   expect(catalogResponse.ok()).toBe(true);
   const catalog: MiniGameDefinition[]=await catalogResponse.json();
-  expect(catalog).toHaveLength(10);
+  expect(catalog).toHaveLength(12);
   const quiz: Quiz={
     title: 'Roundmates mixed rehearsal',theme: 'neon',draft: false,anonymous: true,hostVotes: false,
     doubleFinale: true,jokers: true,teams: ['A','B'],rounds: [{
@@ -206,8 +283,46 @@ test('all ten mini-games are playable on mobile and combine with questions, team
         await players[0].getByRole('button',{ name: 'Koffers insturen',exact: true }).click();
       } else if(definition.id==='sandwich') {
         for(const value of initial.sequence!) await choose(value);
+      } else if(definition.id==='price'||definition.id==='blitz') {
+        await command('pause');
+        await players[0].reload();
+        await expect(players[0].getByText('De quizmaster heeft gepauzeerd.',{ exact: false })).toBeVisible();
+        const paused = await read(tokens[0]);
+        expect((await players[0].request.post(`${url}/minigame`, {
+          headers: headers(tokens[0]), data: { questionNumber: index+1,step: paused.miniGame!.step,
+            action: definition.id==='price' ? 'estimate' : 'order',choice: definition.id==='price' ? 1 : undefined,
+            order: definition.id==='blitz' ? [0,1,2] : undefined },
+        })).status()).toBe(409);
+        await command('resume');
+        await expect(players[0].locator('.mini-round')).toHaveAttribute('data-stage', 'playing');
+        if(definition.id==='price') {
+          const target = initial.tiles![0]+initial.tiles![1]-initial.tiles![2];
+          await players[0].getByLabel('Jouw schatting in euro’s').fill(String(target));
+          await players[0].getByRole('button',{ name: 'Prijs insturen',exact: true }).click();
+        } else {
+          const years: Record<string, number> = {
+            'Eerste bemande maanlanding':1969,'Eerste moderne Olympische Spelen':1896,
+            'Eerste iPhone verschijnt':2007,'Berlijnse Muur valt':1989,
+            'Eerste publieke spoorlijn met stoomtreinen':1825,'Eerste aangedreven vlucht van de Wrights':1903,
+            'Eerste mens in de ruimte':1961,'Eerste Harry Potter-boek verschijnt':1997,
+          };
+          const sorted = [...initial.clues!].sort((a,b) => years[a.dutch]-years[b.dutch]);
+          for(const [position, clue] of sorted.entries()) {
+            const expected = players[0].locator('.mini-timeline li').nth(position).getByRole('button',{ name: `${clue.dutch} omhoog`,exact: true });
+            for(let moves=0;moves<3 && await expected.count()===0;moves++)
+              await players[0].getByRole('button',{ name: `${clue.dutch} omhoog`,exact: true }).click({ timeout: 5_000 });
+            await expect(expected).toHaveCount(1);
+          }
+          await players[0].getByRole('button',{ name: 'Tijdlijn insturen',exact: true }).click({ timeout: 5_000 });
+        }
       }
       await expect.poll(async () => (await read(tokens[0])).miniGame!.stage).toBe('done');
+      if(definition.id==='price'||definition.id==='blitz') {
+        expect((await read(tokens[0])).miniGame!.target).toBeNull();
+        expect((await read(tokens[0])).miniGame!.correctOrder).toBeNull();
+        await players[0].reload();
+        await expect(players[0].getByText('Klaar! Je poging is opgeslagen.',{ exact: false })).toBeVisible();
+      }
       expect((await page.request.post(`${url}/minigame`,{
         headers: headers(tokens[0]),data: { questionNumber: index+1,step: 1,action: 'finish' },
       })).status()).toBe(409);
@@ -221,6 +336,16 @@ test('all ten mini-games are playable on mobile and combine with questions, team
       expect(game.result!.leaderboard.find(row => row.name==='Anna')!.score).toBe(total);
       expect(game.result!.leaderboard.find(row => row.name==='Bram')!.score).toBe(0);
       expect(game.result!.miniGame).toEqual({ participants: 2,completed: 2,points });
+      if(definition.id==='price') {
+        expect(game.miniGame!.target).toBe(initial.tiles![0]+initial.tiles![1]-initial.tiles![2]);
+        expect((await read(room.screenToken)).miniGame!.target).toBeNull();
+        await expect(players[0].getByText('Fictieve prijs',{ exact:false })).toBeVisible();
+      }
+      if(definition.id==='blitz') {
+        expect(game.miniGame!.correctOrder).toHaveLength(3);
+        expect((await read(room.screenToken)).miniGame!.correctOrder).toBeNull();
+        await expect(players[0].getByText('Juiste tijdlijn',{ exact:true })).toBeVisible();
+      }
       expect((await page.request.post(`${url}/control`,{ headers: headers(room.hostToken),data: { action: 'reveal' } })).status()).toBe(409);
       await command('leaderboard'); await command('next');
     }
@@ -229,11 +354,11 @@ test('all ten mini-games are playable on mobile and combine with questions, team
     expect((await players[0].request.post(`${url}/vote`,{ headers: headers(tokens[0]),data: { answerId: trivia.answers[0].id } })).status()).toBe(204);
     await command('close'); await command('reveal'); await command('leaderboard'); await command('finish');
     const final=await read(tokens[0]);
-    expect(total).toBe(66);
-    expect(final.leaderboard!.find(row => row.name==='Anna')!.score).toBe(70);
-    expect(final.teamLeaderboard!.find(row => row.name==='A')!.score).toBe(70);
-    expect(final.evening).toMatchObject({ questions: 11,votes: 1,points: 70,jokers: 1 });
-    expect(final.answerHistory!.filter(question => question.miniGame)).toHaveLength(10);
+    expect(total).toBe(78);
+    expect(final.leaderboard!.find(row => row.name==='Anna')!.score).toBe(82);
+    expect(final.teamLeaderboard!.find(row => row.name==='A')!.score).toBe(82);
+    expect(final.evening).toMatchObject({ questions: 13,votes: 1,points: 82,jokers: 1 });
+    expect(final.answerHistory!.filter(question => question.miniGame)).toHaveLength(12);
     await players[0].reload();
     await players[0].getByText('Alle antwoorden terugkijken',{ exact: true }).click();
     await players[0].getByText('1. Banaanreflex',{ exact: true }).click();
@@ -332,7 +457,7 @@ test('game instructions remain readable and card controls fit across all quiz th
   }
 });
 
-test('hosts insert and reorder all ten games, and stored templates preserve placement',async ({ page }) => {
+test('hosts insert and reorder all twelve games, and stored templates preserve placement',async ({ page }) => {
   await signIn(page);
   await page.goto('/?host=dashboard');
   await page.getByRole('button',{ name: 'Nieuwe quiz',exact: true }).click();
@@ -340,7 +465,7 @@ test('hosts insert and reorder all ten games, and stored templates preserve plac
   await page.getByLabel('Rondenaam',{ exact: true }).fill('Onze ronde');
   await page.getByLabel('Vraag 1',{ exact: true }).fill('Wie kent ons?');
   const catalog: MiniGameDefinition[]=await (await page.request.get('/api/host/minigames')).json();
-  await page.getByText('Minigame toevoegen · 10',{ exact: true }).click();
+  await page.getByText('Minigame toevoegen · 12',{ exact: true }).click();
   for(const [index,game] of catalog.entries()) {
     await page.getByRole('combobox', { name: 'Spel uit de bibliotheek', exact: true }).selectOption(game.id);
     await page.getByRole('combobox', { name: 'Invoegen op positie', exact: true }).selectOption(index===0? '0':'end');
@@ -349,7 +474,7 @@ test('hosts insert and reorder all ten games, and stored templates preserve plac
   await page.getByRole('button',{ name: 'Vraag omlaag 1',exact: true }).click();
   await expect(page.getByLabel('Vraag 1',{ exact: true })).toHaveValue('Wie kent ons?');
   await expect(page.getByLabel('Vraag 2',{ exact: true })).toHaveValue('Banaanreflex');
-  await expect(page.getByRole('combobox', { name: 'Minigame kiezen', exact: true })).toHaveCount(10);
+  await expect(page.getByRole('combobox', { name: 'Minigame kiezen', exact: true })).toHaveCount(12);
   await page.getByRole('button',{ name: 'Publiceren',exact: true }).click();
   let saved: SavedQuiz|undefined;
   const copies: string[]=[];

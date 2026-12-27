@@ -78,3 +78,6 @@ section.team-scores { margin-top: 1rem; }
 @media (prefers-reduced-motion: reduce) {
   .history *, .history *::before, .history *::after { transition: none !important; animation: none !important; }
 }
+.finale-share { margin-top: 1rem; }
+.finale-card { padding: 1.25rem; border: 2px solid var(--cp-border-strong); border-radius: var(--r-card);
+  color: var(--cp-text); background: var(--cp-surface-soft); white-space: pre-wrap; overflow-wrap: anywhere; font: 700 1.1rem/1.5 var(--font-display); }

@@ -69,6 +69,7 @@ test('ready signals, locked joining and conversation starters are scoped and sco
     expect((await request.post(`${game.url}/join`, { data: { name: 'New' } })).status()).toBe(409);
     expect((await game.read(a)).joiningLocked).toBe(true);
     expect((await game.control('conversation', game.room.hostToken, 'invalid')).status()).toBe(400);
+    expect((await game.control('conversation', game.room.hostToken, 'social-toast')).status()).toBe(400);
     expect((await game.control('conversation', a, 'mascot')).status()).toBe(403);
     expect((await game.control('conversation', game.room.hostToken, 'mascot')).status()).toBe(204);
     for (const token of [a, b, game.room.screenToken]) {

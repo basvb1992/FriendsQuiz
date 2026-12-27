@@ -24,6 +24,36 @@ Daarnaast zijn er twee losse instellingen:
 De interface en afspraken zijn Nederlands en Engels. Zoals bij de andere
 sjablonen blijven de vragen Nederlandstalig tot de quizmaster ze zelf vertaalt.
 
+## Zes rituelen tussen vragen
+
+In een sociale quiz opent de quizmaster **Meer opties > Borrelrituelen (18+)**.
+Kies een korte fantasietoast, ervaringsvoorspelling, dilemma, grappige begroeting,
+cafefantasie of samen proosten. De opdracht verschijnt op telefoons en tv;
+herladen herstelt de actieve opdracht. De host kan haar sluiten en bij de
+volgende quizvraag verdwijnt ze automatisch. Tijdens een actieve vraag kan
+geen ritueel worden gestart. Gewone quizzes bieden alleen de acht gewone
+gespreksstarters.
+
+Deze activiteiten hebben geen punten, timer, antwoordenregistratie of
+consumptieregistratie. Passen mag altijd; een glas is niet nodig en drinken is
+nooit de opdracht.
+
+## Nieuwe spellen en privacy
+
+Prijsgevoel laat spelers een fictieve prijs schatten op basis van drie
+aanwijzingen. Bliksemrangschikking laat drie historische gebeurtenissen
+ordenen met pijlen. Beide zijn ook in gewone quizzes beschikbaar en leveren
+uitsluitend spelpunten op.
+
+Bij persoonlijke vragen kan de host **Geen persoonlijke uitlichting bij deze
+vraag** aanvinken. Stemnamen, stemavatars en Eigenwijs-callouts verdwijnen dan
+ook uit de terugblik; antwoordnamen en scores blijven zichtbaar en de
+puntentelling verandert niet. Quizbrede anonimiteit blijft altijd gelden.
+
+Na de finale kan iemand bewust een anonieme avondkaart kopieren:
+groepsaantallen, gezamenlijke punten en een openbare link, zonder namen,
+antwoorden, individuele scores of kamerlinks.
+
 ## Onderzoek
 
 Geraadpleegd op 27 december 2026:
@@ -103,6 +133,8 @@ De tests doorlopen:
 - Lounge-tekstcontrast van minstens 4,5:1 en onderscheid tussen winnende en
   andere balken van minstens 3:1;
 - Engelse uitleg in de promopagina en quizeditor.
+- zes optionele rituelen in Nederlands en Engels op host, 320px-telefoon en
+  1280x720-tv, zonder punten of stemmen, met herladen en fasecontrole.
 
 Met de vastgelegde stemmen zijn de eindscores
 `[6, 6, 6, 6, 12, 12, 6, 6, 6, 6]`: samen **72 quizpunten**.

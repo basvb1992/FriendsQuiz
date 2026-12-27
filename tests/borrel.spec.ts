@@ -11,6 +11,69 @@ async function login(request: APIRequestContext) {
   expect((await request.post('/api/host/login', { headers: csrf, data: { key } })).status()).toBe(204);
 }
 
+for (const lang of ['nl', 'en'] as const) {
+  test(`six optional social rituals reach phone and TV without votes in ${lang}`, async ({ page, browser, baseURL }) => {
+    await login(page.request);
+    const saved: SavedQuiz = await (await page.request.post('/api/host/quizzes', {
+      headers: csrf, data: { ...template(), draft: false },
+    })).json();
+    const room: RoomAccess = await (await page.request.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf })).json();
+    const playerContext = await browser.newContext({ baseURL, viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+    const tvContext = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+    const url = `/api/rooms/${room.code}`;
+    const read = async (token: string): Promise<Game> => (await page.request.get(url, { headers: roomHeaders(token) })).json();
+    const control = (action: string, name?: string, token = room.hostToken) =>
+      page.request.post(`${url}/control`, { headers: roomHeaders(token), data: { action, name } });
+    try {
+      const tokens: string[] = [];
+      for (const name of ['Anna', 'Bo']) tokens.push((await (await page.request.post(`${url}/join`, { data: { name } })).json()).token);
+      const player = await playerContext.newPage(), tv = await tvContext.newPage();
+      await page.addInitScript(({ code, token, lang }) => {
+        localStorage.setItem(`friendsquiz:host:${code}`, token);
+        localStorage.setItem('friendsquiz:language', lang);
+      }, { code: room.code, token: room.hostToken, lang });
+      await player.addInitScript(({ code, token, lang }) => {
+        localStorage.setItem(`friendsquiz:player:${code}`, token);
+        localStorage.setItem('friendsquiz:language', lang);
+      }, { code: room.code, token: tokens[0], lang });
+      await tv.addInitScript(lang => localStorage.setItem('friendsquiz:language', lang), lang);
+      await page.goto(`/?host=${room.code}`);
+      await player.goto(`/?room=${room.code}`);
+      await tv.goto(`/?screen=${room.code}#${room.screenToken}`);
+      await page.getByRole('button', { name: lang === 'nl' ? 'Meer opties' : 'More options' }).click();
+      await page.getByText(lang === 'nl' ? 'Borrelrituelen (18+)' : 'Social rituals (18+)', { exact: true }).click();
+      const prompts = (await read(room.hostToken)).conversationPrompts!.filter(prompt => prompt.kind === 'social');
+      expect(prompts).toHaveLength(6);
+      expect((await control('conversation', prompts[0].id, tokens[0])).status()).toBe(403);
+      for (const prompt of prompts) {
+        await page.getByLabel(lang === 'nl' ? 'Kies een borrelritueel' : 'Choose a social ritual').selectOption(prompt.id);
+        for (const screen of [player, tv]) {
+          await expect(screen.getByRole('heading', { name: lang === 'nl' ? prompt.dutch : prompt.english, exact: true })).toBeVisible();
+          expect(await screen.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        }
+        expect(await tv.locator('.tv-main').evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+        const state = await read(tokens[0]);
+        expect(state.conversationPrompts).toBeNull();
+        expect(state.voteCount).toBe(0);
+        expect(state.myPoints).toBe(0);
+        expect(state.result).toBeNull();
+      }
+      await player.reload();
+      await expect(player.locator('.conversation-stage')).toContainText(lang === 'nl' ? 'Samen proosten' : 'Cheers together');
+      expect((await control('start')).status()).toBe(204);
+      expect((await control('open')).status()).toBe(204);
+      expect((await read(tokens[0])).conversation).toBeNull();
+      expect((await control('conversation', prompts[0].id)).status()).toBe(409);
+      expect((await control('finish')).status()).toBe(204);
+      expect((await read(tokens[0])).leaderboard?.every(entry => entry.score === 0)).toBe(true);
+    } finally {
+      await playerContext.close(); await tvContext.close();
+      await page.request.delete(`/api/host/sessions/${room.code}`, { headers: csrf });
+      await page.request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf });
+    }
+  });
+}
+
 test('the social option and Lounge theme are independent, persist and survive template import and duplication', async ({ page }) => {
   await login(page.request);
   await page.goto('/?host=dashboard');

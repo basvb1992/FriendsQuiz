@@ -7,9 +7,16 @@ internal sealed record MiniGameDefinition(string Id, string Name, string English
 internal sealed record MiniGameRequest(int QuestionNumber, int Step, string Action, int? Choice = null,
     int[]? Order = null, bool Joker = false);
 internal sealed record MiniGameResult(int Participants, int Completed, int Points);
+internal sealed record MiniGameClue(string Dutch, string English);
 internal sealed record MiniGameView(MiniGameDefinition Definition, string Stage, int Step = 0, int Progress = 0,
     int Correct = 0, int[]? Tiles = null, int[]? Sequence = null, int? Cue = null, int? Ink = null,
-    DateTimeOffset? SignalUtc = null, int[]? Matched = null, int Position = 0, int Moves = 0);
+    DateTimeOffset? SignalUtc = null, int[]? Matched = null, int Position = 0, int Moves = 0)
+{
+    public MiniGameClue[]? Clues { get; init; }
+    public int? Target { get; init; }
+    public int? Estimate { get; init; }
+    public MiniGameClue[]? CorrectOrder { get; init; }
+}
 
 internal sealed class MiniGameAttempt
 {
@@ -28,6 +35,7 @@ internal sealed class MiniGameAttempt
     public DateTimeOffset? CoverUtc { get; set; }
     public int Position { get; set; }
     public int Moves { get; set; }
+    public int? Estimate { get; set; }
 }
 
 internal static class MiniGames
@@ -64,6 +72,31 @@ internal static class MiniGames
         new("sandwich", "Broodje bizar", "Absurd sandwich",
             "Bouw het denkbeeldige broodje volgens het rare recept. Tik acht ingrediënten in de juiste volgorde. Een sok op brood? Alleen in dit spel!",
             "Build an imaginary sandwich following the strange recipe. Tap eight ingredients in order. A sock in a sandwich? Only in this game!", 60, "easy", 8),
+        new("price", "Prijsgevoel", "Price sense",
+            "Schat de prijs van een verzonnen feestartikel met drie prijsaanwijzingen. Eén bedrag in hele euro's, geen echte aankoop. Binnen 10 / 25 / 50 procent van de fictieve prijs: 3 / 2 / 1 punt.",
+            "Estimate a fictional party item's price using three price clues. One whole-euro estimate, no real purchase. Within 10 / 25 / 50 percent of the fictional price: 3 / 2 / 1 point.", 45, "easy", 1),
+        new("blitz", "Bliksemrangschikking", "Lightning timeline",
+            "Zet drie gebeurtenissen van vroeger naar later met de pijlen. Lever één keer in. Drie juiste plekken: 3 punten; één juiste plek: 1 punt; anders 0. Geen slepen of geluid nodig.",
+            "Order three events from earliest to latest using the arrows. Submit once. Three correct positions: 3 points; one correct position: 1 point; otherwise 0. No dragging or audio needed.", 60, "medium", 3),
+    ];
+
+    private static readonly MiniGameClue[] PriceItems =
+    [
+        new("Een discokroon voor je badeend", "A disco crown for your rubber duck"),
+        new("Een mini-rode loper voor je kat", "A tiny red carpet for your cat"),
+        new("Een gouden sokkenhouder voor de feesttafel", "A golden sock holder for the party table"),
+        new("Een opblaasbaar podium voor een cactus", "An inflatable stage for a cactus"),
+    ];
+    private static readonly (MiniGameClue Clue, int Year)[] Events =
+    [
+        (new("Eerste bemande maanlanding", "First crewed Moon landing"), 1969),
+        (new("Eerste moderne Olympische Spelen", "First modern Olympic Games"), 1896),
+        (new("Eerste iPhone verschijnt", "First iPhone released"), 2007),
+        (new("Berlijnse Muur valt", "Berlin Wall falls"), 1989),
+        (new("Eerste publieke spoorlijn met stoomtreinen", "First public railway using steam trains"), 1825),
+        (new("Eerste aangedreven vlucht van de Wrights", "Wrights' first powered flight"), 1903),
+        (new("Eerste mens in de ruimte", "First human in space"), 1961),
+        (new("Eerste Harry Potter-boek verschijnt", "First Harry Potter book published"), 1997),
     ];
 
     public static MiniGameDefinition Definition(string? id) => Library.FirstOrDefault(game => game.Id == id)
@@ -106,11 +139,22 @@ internal static class MiniGames
                 attempt.Solutions = Enumerable.Range(0, definition.Goal).OrderBy(index => attempt.Board[index]).ToArray();
                 break;
             case "sandwich": attempt.Solutions = RandomValues(definition.Goal, 10); break;
+            case "price":
+                attempt.Decorations = [RandomNumberGenerator.GetInt32(PriceItems.Length)];
+                attempt.Board = [RandomNumberGenerator.GetInt32(10, 101), RandomNumberGenerator.GetInt32(5, 31), RandomNumberGenerator.GetInt32(1, 10)];
+                attempt.Solutions = [attempt.Board[0] + attempt.Board[1] - attempt.Board[2]];
+                break;
+            case "blitz":
+                attempt.Board = Enumerable.Range(0, Events.Length).ToArray();
+                Random.Shared.Shuffle(attempt.Board);
+                attempt.Board = attempt.Board[..3];
+                attempt.Solutions = Enumerable.Range(0, 3).OrderBy(index => Events[attempt.Board[index]].Year).ToArray();
+                break;
         }
         return attempt;
     }
 
-    public static MiniGameView View(string id, MiniGameAttempt? attempt, DateTimeOffset now, bool participant)
+    public static MiniGameView View(string id, MiniGameAttempt? attempt, DateTimeOffset now, bool participant, bool revealed = false)
     {
         var definition = Definition(id);
         if (!participant) return new(definition, "watch");
@@ -148,14 +192,21 @@ internal static class MiniGames
                         (showing && attempt.Flipped.Contains(index)) ? value : -1).ToArray();
                     if (attempt.CoverUtc is { } cover && now < cover) { stage = "cover"; signal = cover; }
                     break;
-                case "maze": case "luggage": tiles = attempt.Board; break;
+                case "maze": case "luggage": case "price": tiles = attempt.Board; break;
                 case "sandwich":
                     tiles = Enumerable.Range(0, 10).ToArray(); sequence = attempt.Solutions;
                     break;
             }
         }
         return new(definition, stage, attempt.Step, attempt.Progress, attempt.Correct, tiles, sequence, cue, ink,
-            signal, id == "socks" ? attempt.Matched.ToArray() : null, attempt.Position, attempt.Moves);
+            signal, id == "socks" ? attempt.Matched.ToArray() : null, attempt.Position, attempt.Moves)
+        {
+            Clues = id == "price" ? [PriceItems[attempt.Decorations[0]]]
+                : id == "blitz" ? attempt.Board.Select(index => Events[index].Clue).ToArray() : null,
+            Target = revealed && id == "price" ? attempt.Solutions[0] : null,
+            Estimate = revealed && id == "price" ? attempt.Estimate : null,
+            CorrectOrder = revealed && id == "blitz" ? attempt.Solutions.Select(index => Events[attempt.Board[index]].Clue).ToArray() : null,
+        };
     }
 
     public static void Play(string id, MiniGameAttempt attempt, MiniGameRequest request, DateTimeOffset now)
@@ -168,13 +219,26 @@ internal static class MiniGames
             if (request.Choice is not null || request.Order is not null) throw new GameError(400, "Gebruik een geldige spelactie.");
             attempt.Done = true;
         }
-        else if (id == "luggage")
+        else if (id == "price")
         {
-            if (request.Action != "order" || request.Choice is not null || request.Order is not { Length: 8 } order ||
-                order.Distinct().Count() != 8 || order.Any(index => index is < 0 or >= 8))
-                throw new GameError(400, "Zet elke koffer precies één keer in de volgorde.");
+            if (request.Action != "estimate" || request.Order is not null || request.Choice is not (>= 1 and <= 500))
+                throw new GameError(400, "Gebruik één bedrag van 1 tot 500 hele euro's.");
+            var estimate = request.Choice.Value;
+            var error = Math.Abs(estimate - attempt.Solutions[0]);
+            var target = attempt.Solutions[0];
+            attempt.Points = error * 100 <= target * 10 ? 3 : error * 100 <= target * 25 ? 2 : error * 100 <= target * 50 ? 1 : 0;
+            attempt.Estimate = estimate;
+            attempt.Correct = attempt.Points == 3 ? 1 : 0;
+            attempt.Progress = 1; attempt.Done = true;
+        }
+        else if (id is "luggage" or "blitz")
+        {
+            var length = definition.Goal;
+            if (request.Action != "order" || request.Choice is not null || request.Order is not { } order ||
+                order.Length != length || order.Distinct().Count() != length || order.Any(index => index < 0 || index >= length))
+                throw new GameError(400, "Zet elk onderdeel precies één keer in de volgorde.");
             attempt.Correct = order.Where((value, index) => value == attempt.Solutions[index]).Count();
-            attempt.Progress = 8; attempt.Done = true;
+            attempt.Progress = length; attempt.Done = true;
         }
         else if (id is "banana" or "clock")
         {
@@ -204,7 +268,7 @@ internal static class MiniGames
             }
             attempt.Done |= attempt.Progress >= definition.Goal;
         }
-        if (id is not ("banana" or "clock" or "maze"))
+        if (id is not ("banana" or "clock" or "maze" or "price"))
             attempt.Points = attempt.Correct == definition.Goal ? 3 :
                 attempt.Correct * 10 >= definition.Goal * 7 ? 2 : attempt.Correct * 10 >= definition.Goal * 3 ? 1 : 0;
         attempt.Step++;

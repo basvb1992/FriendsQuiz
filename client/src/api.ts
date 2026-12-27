@@ -18,7 +18,7 @@ export type Highlight = { key: string; value: string; count: number };
 export type BonusFinaleConfig = { prompt: string; pointsCap: number };
 export type BonusAward = { playerId: string; name: string; points: number | null };
 export type BonusFinaleView = BonusFinaleConfig & { awards: BonusAward[] | null };
-export type ConversationPrompt = { id: string; dutch: string; english: string };
+export type ConversationPrompt = { id: string; dutch: string; english: string; kind?: 'conversation' | 'social' };
 export type HostQuestion = { number: number; roundNumber: number; round: string; text: string;
   mode: QuestionMode; seconds: number; miniGame: string | null; mediaKind: string | null };
 export type QuestionMode = 'majority' | 'poll' | 'trivia' | 'open' | 'ranking' | 'minigame';
@@ -28,7 +28,7 @@ export type MiniGameDefinition = {
 };
 export type MiniGameResult = { participants: number; completed: number; points: number };
 export type MiniGameAction = {
-  questionNumber: number; step: number; action: 'start' | 'choose' | 'tap' | 'order' | 'finish';
+  questionNumber: number; step: number; action: 'start' | 'choose' | 'tap' | 'order' | 'estimate' | 'finish';
   choice?: number; order?: number[]; joker?: boolean;
 };
 export type MiniGameView = {
@@ -36,6 +36,9 @@ export type MiniGameView = {
   step: number; progress: number; correct: number; tiles: number[] | null; sequence: number[] | null;
   cue: number | null; ink: number | null; signalUtc: string | null; matched: number[] | null;
   position: number; moves: number;
+  clues?: { dutch: string; english: string }[] | null;
+  target?: number | null; estimate?: number | null;
+  correctOrder?: { dutch: string; english: string }[] | null;
 };
 export type QuestionMedia = { kind: 'image' | 'audio' | 'video' | 'youtube' | 'memory'; url: string; description: string };
 export type AnswerRecap = {
@@ -112,6 +115,7 @@ export type Game = {
   revealStyle: ConcreteRevealStyle;
   questionSeconds: number;
   socialMode?: boolean;
+  anonymousResults?: boolean;
   mascot?: boolean;
   reactions?: boolean;
   comebackSpotlight?: boolean;
@@ -131,7 +135,7 @@ export type Theme = 'party' | 'neon' | 'classic' | 'contrast' | 'lounge';
 export type QuizQuestion = { text: string; seconds: number; doublePoints: boolean; unanimityBonus: boolean;
   answers: string[]; excludedNames: string[]; mode?: QuestionMode; correctAnswer?: string | null;
   speedBonus?: boolean; media?: QuestionMedia | null; miniGame?: string | null;
-  answerStyle?: AnswerStyle | null; revealStyle?: RevealStyle | null };
+  answerStyle?: AnswerStyle | null; revealStyle?: RevealStyle | null; anonymousResults?: boolean };
 export type QuizRound = { name: string; description: string; multiplier: number; questions: QuizQuestion[] };
 export type Quiz = { title: string; theme: Theme; draft: boolean; anonymous: boolean; hostVotes: boolean;
   doubleFinale: boolean; rounds: QuizRound[]; teams?: string[]; jokers?: boolean;

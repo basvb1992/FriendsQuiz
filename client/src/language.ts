@@ -39,6 +39,8 @@ const errors: Record<string, string> = {
   'Voeg maximaal zes herinneringsfoto’s toe per quiz.': 'Add up to six memory photos per quiz.',
   'Voeg een geldige herinneringsfoto toe.': 'Add a valid memory photo.',
   'Zet elk antwoord precies één keer in de volgorde.': 'Put each answer in the order exactly once.',
+  'Zet elk onderdeel precies één keer in de volgorde.': 'Put each item in the order exactly once.',
+  "Gebruik één bedrag van 1 tot 500 hele euro's.": 'Use one whole-euro amount from 1 to 500.',
   'Voeg 3 tot 6 antwoorden in de juiste volgorde toe.': 'Add 3 to 6 answers in the correct order.',
   'Voeg voor een peiling 2 tot 12 eigen antwoorden toe.': 'Add 2 to 12 custom answers for a poll.',
   'Gebruik een openbare HTTPS-link voor de media.': 'Use a public HTTPS link for the media.',

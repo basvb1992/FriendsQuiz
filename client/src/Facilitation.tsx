@@ -107,28 +107,50 @@ export function ConversationControls({ game, busy, onControl }: {
   game: Game; busy: boolean; onControl: (action: Control, name?: string) => void;
 }) {
   if (!['Lobby', 'RoundIntroduction', 'QuestionReady', 'Leaderboard'].includes(game.phase)) return null;
-  return <details className="conversation-controls">
+  return <>
+  <details className="conversation-controls">
     <summary>{tr('Gespreksstarter aan tafel', 'A table conversation starter')}</summary>
     <p>{tr('Een kort gesprek zonder punten, verplichte antwoorden of extra timer. De vraag verschijnt op telefoons en tv; openen van de quizvraag sluit hem.',
       'A short conversation with no points, required answers or extra timer. The prompt appears on phones and TV; opening the quiz question clears it.')}</p>
     <label>{tr('Kies een gespreksstarter', 'Choose a conversation starter')}
-      <select value={game.conversation?.id ?? ''} disabled={busy}
+      <select value={game.conversation?.kind !== 'social' ? game.conversation?.id ?? '' : ''} disabled={busy}
         onChange={event => onControl(event.target.value ? 'conversation' : 'clearConversation', event.target.value || undefined)}>
         <option value="">{tr('Geen gespreksstarter', 'No conversation starter')}</option>
-        {game.conversationPrompts?.map(prompt => <option key={prompt.id} value={prompt.id}>{english ? prompt.english : prompt.dutch}</option>)}
+        {game.conversationPrompts?.filter(prompt => prompt.kind !== 'social').map(prompt => <option key={prompt.id} value={prompt.id}>{english ? prompt.english : prompt.dutch}</option>)}
       </select>
     </label>
-    {game.conversation && <button className="button" type="button" disabled={busy}
+    {game.conversation && game.conversation.kind !== 'social' && <button className="button" type="button" disabled={busy}
       onClick={() => onControl('clearConversation')}>{tr('Gesprek sluiten', 'Close conversation')}</button>}
-  </details>;
+  </details>
+  {game.socialMode && <details className="conversation-controls social-activities">
+    <summary>{tr('Borrelrituelen (18+)', 'Social rituals (18+)')}</summary>
+    <p>{tr('Optionele tafelspelletjes zonder punten of drinkopdrachten. Alcoholvrij of zonder drankje werkt net zo goed. Iedereen mag passen; er wordt niets over deelname of drankgebruik opgeslagen.',
+      'Optional table games with no points or drinking tasks. Alcohol-free or no drink works equally well. Anyone may pass; participation and drinking are not recorded.')}</p>
+    <label>{tr('Kies een borrelritueel', 'Choose a social ritual')}
+      <select value={game.conversation?.kind === 'social' ? game.conversation.id : ''} disabled={busy}
+        onChange={event => onControl(event.target.value ? 'conversation' : 'clearConversation', event.target.value || undefined)}>
+        <option value="">{tr('Geen borrelritueel', 'No social ritual')}</option>
+        {game.conversationPrompts?.filter(prompt => prompt.kind === 'social').map(prompt =>
+          <option key={prompt.id} value={prompt.id}>{english ? prompt.english : prompt.dutch}</option>)}
+      </select>
+    </label>
+    {game.conversation?.kind === 'social' && <>
+      <p className="notice" role="status">{english ? game.conversation.english : game.conversation.dutch}</p>
+      <button className="button" type="button" disabled={busy} onClick={() => onControl('clearConversation')}>
+        {tr('Ritueel sluiten', 'Close ritual')}</button>
+    </>}
+  </details>}
+  </>;
 }
 
 export function ConversationStage({ game }: { game: Game }) {
   if (!game.conversation) return null;
   return <section className="panel stage conversation-stage">
-    <p className="eyebrow">{tr('Even aan tafel', 'A moment at the table')} · {tr('Geen punten', 'No points')}</p>
+    <p className="eyebrow">{game.conversation.kind === 'social' ? tr('Borrelritueel (18+)', 'Social ritual (18+)') : tr('Even aan tafel', 'A moment at the table')} · {tr('Geen punten', 'No points')}</p>
     <h1>{english ? game.conversation.english : game.conversation.dutch}</h1>
     <p>{tr('Praat met elkaar, niet met je telefoon. Meedoen hoeft niet. De quizmaster opent straks de volgende vraag.',
       'Talk to each other, not to your phone. Joining in is optional. The host will open the next question.')}</p>
+    {game.conversation.kind === 'social' && <p className="muted">{tr('Met elk drankje of zonder. Geen drinkstraffen, geen consumptie bijhouden.',
+      'Any drink or none. No drinking penalties, no consumption tracking.')}</p>}
   </section>;
 }

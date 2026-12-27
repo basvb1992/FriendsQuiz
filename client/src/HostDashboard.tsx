@@ -923,6 +923,11 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
             'Plak een link naar één video die YouTube op andere websites mag afspelen, geen afspeellijst.',
             'Paste a link to one video that YouTube allows on other sites, not a playlist.')}</p>}
           {currentMode !== 'minigame' && currentMode !== 'ranking' && <QuestionPresentation question={question} change={next => changeQuestion(ri, qi, next)} />}
+          {currentMode !== 'minigame' && <CheckRow id={`q-${ri}-${qi}-privacy`} checked={question.anonymousResults ?? false}
+            label={tr('Geen persoonlijke uitlichting bij deze vraag', 'No personal callouts for this question')}
+            hint={tr('Verbergt stemnamen, stemavatars en Eigenwijs-uitlichting, ook in de recap. Antwoordnamen en het scorebord blijven zichtbaar; punten veranderen niet.',
+              'Hides voter names, voter avatars and Bold callouts, including the recap. Answer names and the scoreboard remain visible; scoring stays unchanged.')}
+            onChange={anonymousResults => changeQuestion(ri, qi, { ...question, anonymousResults })} />}
           <details className="editor-more" open={pointsActive ? true : undefined}>
             <summary>{tr('Punten voor deze vraag', 'Points for this question')}
               <span className="more-state">{pointsActive ? tr('Extra punten aan', 'Bonus points on') : tr('Standaard', 'Standard')}</span></summary>

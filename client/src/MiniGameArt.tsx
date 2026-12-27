@@ -12,6 +12,8 @@ const artwork: Record<string, ReactNode> = {
   maze: <><rect x="19" y="19" width="62" height="62" rx="4" /><path d="M39 19v21H19m40-21v21h22M19 60h20v21m20 0V60h22M39 40h20v20H39" /><circle cx="29" cy="29" r="3" fill="currentColor" /><circle cx="70" cy="70" r="4" fill="currentColor" /></>,
   luggage: <><rect x="23" y="31" width="54" height="49" rx="8" /><path d="M39 31v-9h22v9M34 40v31m32-31v31M33 80v5m34-5v5" /></>,
   sandwich: <><path d="M21 39c0-15 13-23 29-23s29 8 29 23ZM20 47h60M23 56c7-8 12 8 19 0s12 8 19 0 12 8 16 0M22 66h56v6a9 9 0 0 1-9 9H31a9 9 0 0 1-9-9Z" /><path d="M37 29h.1M51 25h.1M64 30h.1" /></>,
+  price: <><path d="M19 23h39l24 27-32 32-31-31Z" /><circle cx="33" cy="37" r="4" /><path d="M59 43c-12-5-22 14-10 19M42 48h18M40 55h16" /></>,
+  blitz: <><path d="M18 70h64M50 70V45M27 70V55M73 70V35" /><circle cx="27" cy="50" r="5" /><circle cx="50" cy="40" r="5" /><circle cx="73" cy="30" r="5" /><path d="m40 18-7 15h12l-5 12 17-21H45l6-6" /></>,
 };
 
 export function MiniGameArt({ id, className }: { id: string; className: string }) {

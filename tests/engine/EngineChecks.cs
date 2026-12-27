@@ -49,6 +49,55 @@ var legacyCopy = JsonSerializer.Deserialize<Game>(legacyLobby.ToJsonString())!;
 Check(!legacyCopy.JoiningLocked && legacyCopy.ReadyPlayers.Count == 0 &&
     legacyCopy.ConversationId is null, "Old snapshots must load with the new lobby tools off.");
 
+foreach (var (estimate, points) in new[] { (100, 3), (110, 3), (111, 2), (125, 2), (126, 1), (150, 1), (151, 0) })
+{
+    var price = MiniGames.Start("price", now);
+    price.Solutions = [100];
+    Reject(400, () => MiniGames.Play("price", price, new(1, 1, "estimate", 0), now));
+    Reject(400, () => MiniGames.Play("price", price, new(1, 1, "estimate", 501), now));
+    Reject(400, () => MiniGames.Play("price", price, new(1, 1, "estimate", estimate, Order: [0]), now));
+    MiniGames.Play("price", price, new(1, 1, "estimate", estimate), now);
+    Check(price.Done && price.Points == points, $"Estimate {estimate} must score {points}.");
+    Reject(409, () => MiniGames.Play("price", price, new(1, 2, "estimate", 100), now));
+    var hiddenPrice = MiniGames.View("price", price, now, true);
+    Check(hiddenPrice.Target is null && hiddenPrice.Estimate is null, "Price feedback must wait for reveal.");
+    Check(MiniGames.View("price", price, now, true, true).Target == 100, "Revealed price must match the scored target.");
+}
+
+var priceRoom = Room("price", true);
+priceRoom.Game.Control(host, "pause", now.AddSeconds(1));
+var priceCopy = JsonSerializer.Deserialize<Game>(JsonSerializer.Serialize(priceRoom.Game))!;
+Reject(409, () => priceCopy.PlayMiniGame(priceRoom.Player, new(1, 1, "estimate", 100), now.AddSeconds(2)));
+priceCopy.Control(host, "resume", now.AddSeconds(11));
+var priceAttempt = priceCopy.MiniAttempts[priceRoom.Player.PlayerId!.Value];
+priceCopy.PlayMiniGame(priceRoom.Player, new(1, 1, "estimate", priceAttempt.Solutions[0]), now.AddSeconds(12));
+priceCopy.Control(host, "close", now.AddSeconds(13));
+priceCopy.Control(host, "reveal", now.AddSeconds(13));
+Check(priceCopy.Scores[priceRoom.Player.PlayerId.Value] == 24, "Price uses existing round, double and joker multipliers.");
+Check(priceCopy.View("ABCDEF", new(Audience.Screen), now.AddSeconds(13)).MiniGame!.Target is null,
+    "TV must not receive a player's price solution.");
+Check(priceCopy.MiniAttempts.Count == 0, "Raw attempts are discarded at reveal.");
+var feedbackCopy = JsonSerializer.Deserialize<Game>(JsonSerializer.Serialize(priceCopy))!;
+Check(feedbackCopy.View("ABCDEF", priceRoom.Player, now.AddSeconds(13)).MiniGame!.Target == priceAttempt.Solutions[0],
+    "Private revealed feedback survives a snapshot reload.");
+feedbackCopy.Control(host, "finish", now.AddSeconds(14));
+Check(feedbackCopy.MiniFeedback.Count == 0, "Finishing clears private feedback.");
+
+foreach (var order in new[] { new[] { 0, 1, 2 }, new[] { 0, 2, 1 }, new[] { 1, 2, 0 } })
+{
+    var blitz = MiniGames.Start("blitz", now);
+    blitz.Solutions = [0, 1, 2];
+    Reject(400, () => MiniGames.Play("blitz", blitz, new(1, 1, "order", Order: [0, 0, 1]), now));
+    Reject(400, () => MiniGames.Play("blitz", blitz, new(1, 1, "order", Order: [0, 1, 3]), now));
+    Reject(400, () => MiniGames.Play("blitz", blitz, new(1, 1, "order", Order: [0, 1]), now));
+    MiniGames.Play("blitz", blitz, new(1, 1, "order", Order: order), now);
+    var expected = order.SequenceEqual([0, 1, 2]) ? 3 : order[0] == 0 ? 1 : 0;
+    Check(blitz.Done && blitz.Points == expected, "Timeline partial and perfect scores must match the rule.");
+    Check(MiniGames.View("blitz", blitz, now, true).CorrectOrder is null, "Timeline solution stays hidden until reveal.");
+    Check(MiniGames.View("blitz", blitz, now, true, true).CorrectOrder is { Length: 3 }, "Reveal includes the private correct timeline.");
+    Reject(409, () => MiniGames.Play("blitz", blitz, new(1, 2, "order", Order: [0, 1, 2]), now));
+}
+
 var clock = Room("clock", true);
 clock.Game.Control(host, "pause", now.AddSeconds(3));
 var restored = JsonSerializer.Deserialize<Game>(JsonSerializer.Serialize(clock.Game))!;

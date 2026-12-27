@@ -221,7 +221,7 @@ export function Promotion() {
       <section className="promo-section promo-tint" id="wat-zit-erin" aria-labelledby="erin-title">
         <div className="promo-wrap">
           <h2 id="erin-title">{tr('Wat zit erin?', 'What’s inside?')}</h2>
-          <p className="promo-section-lead">{tr('Vier soorten vragen, tien minigames en een eigen uiterlijk per quiz.', 'Four kinds of questions, ten mini-games and a look of their own for each quiz.')}</p>
+          <p className="promo-section-lead">{tr('Vier soorten vragen, twaalf minigames en een eigen uiterlijk per quiz.', 'Four kinds of questions, twelve mini-games and a look of their own for each quiz.')}</p>
 
           <h3 className="promo-group-title">{tr('Vier soorten vragen', 'Four kinds of questions')}</h3>
           <ul className="promo-question-types">
@@ -232,7 +232,7 @@ export function Promotion() {
             </li>)}
           </ul>
 
-          <h3 className="promo-group-title" id="minigames">{tr('Tien minigames tussen de vragen', 'Ten mini-games between questions')}</h3>
+          <h3 className="promo-group-title" id="minigames">{tr('Twaalf minigames tussen de vragen', 'Twelve mini-games between questions')}</h3>
           <p className="promo-section-lead">{tr('De quizmaster kiest of en waar ze in de quiz komen. Elke speler speelt op de eigen telefoon, één keer per spel, met een harde grens van vijf minuten. Tot de onthulling zien tv en quizmaster alleen hoeveel spelers klaar zijn.',
             'The quizmaster chooses whether and where they appear in the quiz. Each player plays on their own phone, once per game, with a hard limit of five minutes. Until the reveal, the TV and quizmaster only see how many players are done.')}</p>
           <ul className="promo-game-list">

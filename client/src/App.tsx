@@ -10,7 +10,7 @@ import { english, switchLanguage, tr } from './language';
 import { AnswerChoices, AnswerDisplay, AvatarIcon } from './AnswerChoices';
 import { RevealStage, prefersReducedMotion } from './RevealStage';
 import { TvApproval, TvCheck, TvSetup } from './TvSetup';
-import { EveningOverview, TeamScores, highlightLabel } from './EveningOverview';
+import { EveningOverview, FinaleCard, TeamScores, highlightLabel } from './EveningOverview';
 import { AnswerHistory } from './AnswerHistory';
 import { ProfilePhoto } from './ProfilePhoto';
 import { Promotion } from './promotion';
@@ -865,7 +865,7 @@ function Round({ game, role, remaining, busy, onVote }: {
       {game.doublePoints && <span>{tr('Dubbele punten', 'Double points')}</span>}
       {game.unanimityBonus && <span>{tr('Unanimiteitsbonus', 'Unanimity bonus')}</span>}
       {game.multiplier > 1 && <span>{game.multiplier}× {tr('rondepunten', 'round points')}</span>}
-      {game.prepared && <span>{game.anonymous ? tr('Anoniem', 'Anonymous') : tr('Stemmen zichtbaar na de uitslag', 'Votes shown after reveal')}</span>}
+      {game.prepared && <span>{(game.anonymousResults ?? game.anonymous) ? tr('Anoniem', 'Anonymous') : tr('Stemmen zichtbaar na de uitslag', 'Votes shown after reveal')}</span>}
       {game.socialMode && <span>{tr('Borrelquiz · alcoholvrij kan', 'Social quiz · alcohol optional')}</span>}
     </div>
     {player && !game.result && <details className="scoring-help">
@@ -1061,6 +1061,7 @@ function FinalStandings({ game, tv }: { game: Game; tv: boolean }) {
     {tv && unseen > 0 && <p className="muted">{tr(`en nog ${unseen} anderen`, `and ${unseen} more`)}</p>}
     <TeamScores rows={game.teamLeaderboard} />
     {final && !tv && game.evening && <EveningOverview stats={game.evening} highlights={game.highlights ?? []} />}
+    {final && !tv && game.evening && <FinaleCard stats={game.evening} />}
   </section>;
 }
 

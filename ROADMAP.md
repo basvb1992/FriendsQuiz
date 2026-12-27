@@ -83,10 +83,25 @@ promo rebuild) and were followed by a UX review; wave 4 is not.
 | P0 | Device and connection rehearsal | The ten-window run covers scoring, privacy and reconnect. Next, repeat a complete evening with iPhone Safari, Android Chrome and a physical TV; verify video start, scrubbing, background/resume and QR readability from the farthest seat. Then rehearse 25 and 50 browser clients before broader promotion. |
 | P1 | Separate participant and host guides, not separate sites | **Built:** stable shareable `/` links jump to the participant and host guides. They cover joining, voting, reconnect, event rehearsal, recovery, TV safety and ending a session. Sharing omits room codes and access credentials; automated tests verify the URL. `/ontdek/` remains the public overview. |
 | P2 | Quiz-level style presets with live previews | **Built:** Late night, Huisfeest and Retro TV bundle existing quiz themes, answer displays and reveal animations. Preview both phone and TV before applying. Per-question overrides, high contrast, reduced motion and administrator appearance are retained; no arbitrary CSS. |
-| P3 | Small group-themed game pack | Prototype **Prijsgevoel** (guess the price of an absurd item), **Bliksemrangschikking** (sort three clues before time runs out, with button controls), and **Dezelfde Golflengte** (predict which answer your table will pick). Target 45–90 seconds, no mandatory audio or drag, and test each game's scoring, repeat submissions and recovery. Ship two that feel different from existing games; do not expand the catalog just for its size. |
-| P4 | Privacy controls and a shareable finale | Let a host suppress named callouts on individual questions. Explore an opt-in result card that shares neither room credentials nor identifiable votes. |
+| P3 | Small group-themed game pack | **Built:** Prijsgevoel (45 seconds, a fictional-price estimate) and Bliksemrangschikking (60 seconds, order three historical events with arrow controls), with pause/reload, replay protection and server scoring. Solutions stay private until reveal and are shown only to the player. Dezelfde Golflengte remains future work. |
+| P4 | Privacy controls and a shareable finale | **Built:** per-question suppression of voter identities and personal callouts, including recap; an opt-in anonymous text card containing only group counts, combined points and the public link. No names, answers, individual scores or room credentials. |
 
 ### Latest implemented additions
+
+- The social edition offers **six optional borrel rituals** between questions,
+  alongside eight ordinary conversation starters. Host-controlled activities
+  synchronize to phones and TV, survive reload and close at the next question.
+  They award no points and never instruct or track drinking or participation.
+- **Prijsgevoel** uses base price + extra - discount for a fictional item.
+  Errors within 10%, 25% or 50% earn 3, 2 or 1 base points; otherwise zero.
+  **Bliksemrangschikking** awards 3 base points for three correct positions
+  and 1 for one correct position. Existing round multipliers and jokers apply.
+  Raw attempts are discarded at reveal; the player's private feedback is
+  cleared at the next question or when the game finishes.
+- Hosts can suppress voter names, avatars and personal callouts **per question**
+  without changing scoring or weakening global anonymity. Answer names and
+  the scoreboard remain visible. An opt-in finale card shares aggregate counts
+  and points, not identifiable results; clipboard errors allow manual selection.
 
 - The promotional page was rewritten with concrete claims and an explicit
   "what it does not do" section, and its six demo videos were re-recorded from
@@ -110,7 +125,7 @@ promo rebuild) and were followed by a UX review; wave 4 is not.
   access from the library; nothing is granted until the administrator approves.
 - The approved Roundmates name replaces public app branding, invitations,
   metadata, installed-app name and export filenames without migrating identities.
-- Ten short, playable mini-games can be inserted anywhere in a quiz round.
+- Twelve short, playable mini-games can be inserted anywhere in a quiz round.
   Server-controlled attempts, private boards, replay protection and bounded timers
   feed the existing individual/team scoreboard and truthful mini-game recaps.
 

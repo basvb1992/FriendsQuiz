@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { EveningStats, Highlight, TeamStanding } from './api';
 import { Crown } from './Icons';
 import { tr } from './language';
@@ -51,4 +52,36 @@ export function EveningOverview({ stats, highlights }: { stats: EveningStats; hi
       </li>)}</ul>
     </details>}
   </section>;
+}
+
+export function FinaleCard({ stats }: { stats: EveningStats }) {
+  const [status, setStatus] = useState('');
+  const [failed, setFailed] = useState(false);
+  const text = [
+    tr('Roundmates · onze quizavond', 'Roundmates · our quiz night'),
+    tr(`${stats.players} spelers · ${stats.questions} gespeelde vragen en spellen · ${stats.points} punten samen`,
+      `${stats.players} players · ${stats.questions} questions and games played · ${stats.points} points together`),
+    new URL('/', location.origin).href,
+  ].join('\n');
+  return <details className="finale-share">
+    <summary>{tr('Anonieme avondkaart', 'Anonymous night card')}</summary>
+    <p>{tr('Deel alleen deze groepscijfers. Geen quiztitel, spelersnamen, antwoorden, individuele scores of toegangscodes. Er wordt niets automatisch gedeeld.',
+      'Share only these group totals. No quiz title, player names, answers, individual scores or access codes. Nothing is shared automatically.')}</p>
+    <pre className="finale-card" aria-label={tr('Voorbeeld van de avondkaart', 'Night card preview')}>{text}</pre>
+    <button type="button" className="button" onClick={() => {
+      setStatus(''); setFailed(false);
+      if (!navigator.clipboard) {
+        setFailed(true); setStatus(tr('Kopiëren is niet beschikbaar. Je kunt de tekst hierboven zelf selecteren.',
+          'Copying is unavailable. You can select the text above manually.'));
+        return;
+      }
+      void navigator.clipboard.writeText(text).then(() => {
+        setStatus(tr('Avondkaart gekopieerd. Kies zelf met wie je hem deelt.', 'Night card copied. Choose who to share it with.'));
+      }).catch(() => {
+        setFailed(true); setStatus(tr('Kopiëren is niet gelukt. Je kunt de tekst hierboven zelf selecteren.',
+          'Copying failed. You can select the text above manually.'));
+      });
+    }}>{tr('Kopieer avondkaart', 'Copy night card')}</button>
+    {status && <p className={failed ? 'error' : 'notice'} role={failed ? 'alert' : 'status'}>{status}</p>}
+  </details>;
 }

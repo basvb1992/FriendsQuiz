@@ -14,7 +14,7 @@ internal sealed record QuizRound(string Name, string Description, int Multiplier
 internal sealed record QuizQuestion(string Text, int Seconds, bool DoublePoints, bool UnanimityBonus,
     string[] Answers, string[] ExcludedNames, string Mode = "majority", string? CorrectAnswer = null,
     bool SpeedBonus = false, QuestionMedia? Media = null, string? MiniGame = null,
-    string? AnswerStyle = null, string? RevealStyle = null);
+    string? AnswerStyle = null, string? RevealStyle = null, bool AnonymousResults = false);
 
 internal sealed record QuestionMedia(string Kind, string Url, string Description);
 
