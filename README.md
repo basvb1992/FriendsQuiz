@@ -120,6 +120,8 @@ In each editor round, open **Minigame toevoegen**, choose a game and insert it b
 | Verdwaalde feestganger / Lost party guest | Navigate a generated maze with at most 80 moves | 90s |
 | Kofferkomedie / Luggage shuffle | Arrange eight suitcase weights with accessible move buttons | 60s |
 | Broodje bizar / Absurd sandwich | Assemble eight imaginary ingredients following a silly recipe | 60s |
+| Prijsgevoel / Price sense | Estimate a fictional price from base price, extra and discount | 45s |
+| Bliksemrangschikking / Lightning timeline | Order three historical events from earliest to latest with arrow buttons | 60s |
 
 Each eligible player reads the instructions and selects **Start mijn spel**. A short reminder stays visible during play, and each game has its own illustration and board style. There is one persisted attempt per player per slot, not unlimited retries. Reloading the same browser restores it. TV viewers and nonparticipating hosts see only the instructions and completion count, never other players' boards or pre-reveal points. Color chaos requires color recognition; hosts can omit it for groups where that is unsuitable. All games use touch/keyboard buttons rather than requiring dragging, sound or physical challenges.
 
@@ -129,7 +131,9 @@ Scores are 0–3 **base points**. In the parade, color, odd-object, duck, pair, 
 
 Round multipliers, question/finale doubling (not stacked) and an optional joker committed at **Start mijn spel** apply to earned base points. No unanimity or trivia speed bonus applies. Individual and team totals share the normal scoreboard. Revealed mini-game recaps report attempts, completions and total awarded points, not fabricated votes or majority winners. Attempts do not inflate the evening's vote count.
 
-`GET /api/host/minigames` returns the authenticated host catalog. Room-scoped `POST /api/rooms/{code}/minigame` accepts only a slot number, expected step and legal start/tap/choice/permutation/finish action, never a client score or client timestamp. Stale or duplicate actions fail with 409. A per-room-credential limit allows 120 actions per minute without penalizing everyone behind the same Wi-Fi IP. Private moves refresh their sender; only completion changes trigger room-wide notifications. These are friendly party games, not bot-proof competitive contests: a determined participant can inspect information delivered to their own browser.
+Price sense accepts one integer estimate from 1 to 500 euros: an error within 10%, 25% or 50% of the fictional target earns 3, 2 or 1 base points. Lightning timeline earns 3 for three correct positions, 1 for one correct position, otherwise zero. After reveal only the attempt's owner sees their target/estimate or correct timeline; raw attempts are discarded and private feedback is cleared at the next question or when the game finishes.
+
+`GET /api/host/minigames` returns the authenticated host catalog. Room-scoped `POST /api/rooms/{code}/minigame` accepts only a slot number, expected step and legal start/tap/choice/estimate/permutation/finish action, never a client score or client timestamp. Stale or duplicate actions fail with 409. A per-room-credential limit allows 120 actions per minute without penalizing everyone behind the same Wi-Fi IP. Private moves refresh their sender; only completion changes trigger room-wide notifications. These are friendly party games, not bot-proof competitive contests: a determined participant can inspect information delivered to their own browser.
 
 ## Administrator console
 
