@@ -15,6 +15,8 @@ const artifacts = offset ? `.artifacts/test-${offset}` : '.artifacts/test';
 
 export default defineConfig({
   testDir: 'tests',
+  forbidOnly: !!process.env.CI,
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
   workers: 1,
   timeout: 60_000,
   use: { ...devices['Desktop Chrome'], baseURL: frontend, trace: 'retain-on-failure' },

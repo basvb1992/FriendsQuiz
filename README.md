@@ -1,5 +1,7 @@
 # Roundmates
 
+[![Verify Roundmates](https://github.com/basvb1992/FriendsQuiz/actions/workflows/verify.yml/badge.svg)](https://github.com/basvb1992/FriendsQuiz/actions/workflows/verify.yml)
+
 **A quiz game for groups of friends.** Formerly Friends Quiz; existing room links, browser identities, exported template versions, accounts and Azure resource names remain compatible. The product name changes, not the underlying storage keys or API authentication headers.
 
 A mobile-first party game where friends decide the winning answer. The public home introduces the game for friends' gatherings throughout the year; prepare quizzes in the host library, invite players by QR code, and optionally open the synchronized TV screen. A quizmaster account requires an administrator's invitation or approval; players do not need an account, but can optionally leave an email address after a quiz (see [Email opt-ins](#email-opt-ins)).
@@ -388,16 +390,29 @@ The automated ten-profile rehearsal (`npm test -- --grep "ten independent player
 
 ## Verify and publish a package
 
+### Full regression
+
+Run these from the repository root; every step must exit 0. They are the steps of the **Verify Roundmates** workflow, which runs on every push to `main`, on pull requests, on demand (**Actions → Verify Roundmates → Run workflow**) and as the gate of the deployment workflow.
+
 ```powershell
-npm run build
-dotnet build server
+npm ci
+npm run build                                  # type-check and bundle the client
+dotnet build server                            # compile the API
+dotnet run --project tests\engine --nologo     # game engine checks: scoring, privacy, mini-games, assistant, music fragments, social moods, contact opt-ins
+foreach ($template in 'main', 'invitation-email', 'assistant') { az bicep build --file "infra\$template.bicep" --stdout | Out-Null }
 npx playwright install chromium
-npm test
-dotnet publish server -c Release -o .artifacts\publish
-az bicep build --file infra\main.bicep --stdout
+npm test                                       # the complete browser regression
 ```
 
-Playwright starts its own emulator, server, and browser preview on separate ports, and never uses your Azure subscription. The publish package includes the compiled frontend in `wwwroot`, so the API and UI share one origin.
+`npm test` runs every spec in `tests\` with one worker against its own Azurite table emulator, assistant model mock, API (port 15075) and Vite server (port 15173). It never uses your Azure subscription and never sends mail, and the full suite takes about 40 minutes on a developer machine. Do not run two copies on the same ports: start a second checkout with `$env:FRIENDSQUIZ_E2E_PORT_OFFSET = 1000`. A failed test keeps a trace and screenshots in `test-results\`; open one with `npx playwright show-trace test-results\<test-folder>\trace.zip`. When the hosted workflow fails, download its `playwright-test-results` artifact for the same files.
+
+### Publish
+
+```powershell
+dotnet publish server -c Release -o .artifacts\publish
+```
+
+The publish package includes the compiled frontend in `wwwroot`, so the API and UI share one origin.
 
 ## Deploy to Azure from GitHub
 
