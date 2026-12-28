@@ -41,6 +41,14 @@ async function saveAppearance(request: APIRequestContext, settings: Appearance) 
   expect(response.status()).toBe(200);
 }
 
+/** The saved appearance is applied after the page renders; audit only once it is in place. */
+async function openWithAppearance(page: Page, path: string, custom: boolean) {
+  const appearance = page.waitForResponse(response => new URL(response.url()).pathname === '/api/appearance', { timeout: 10_000 });
+  await page.goto(path);
+  await appearance;
+  await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute('data-custom'))).toBe(custom);
+}
+
 async function rehearsal(request: APIRequestContext, browser: Browser, baseURL: string | undefined, quiz: Quiz) {
   await login(request);
   const created = await request.post('/api/host/quizzes', { headers: csrf, data: quiz });
@@ -504,12 +512,12 @@ test('global house/night appearance: public pages, guides, join/TV, host library
         }
         await audit.check(guest, `${preset}/mobile/public${path}`);
         if (path === '/' || path === '/ontdek/' || path === '/borrel/') {
-          await page.goto(path);
+          await openWithAppearance(page, path, preset !== 'house');
           await expect(page.locator('main h1')).toBeVisible();
           await audit.check(page, `${preset}/desktop/public${path}`);
         }
       }
-      await page.goto('/?host=dashboard');
+      await openWithAppearance(page, '/?host=dashboard', preset !== 'house');
       await expect(page.getByRole('button', { name: 'Nieuwe quiz', exact: true })).toBeVisible();
       await audit.check(page, `${preset}/host/library`);
       await page.getByText('Kies een quizsjabloon', { exact: true }).click();
@@ -541,7 +549,7 @@ test('global house/night appearance: public pages, guides, join/TV, host library
       await page.getByText('Feedback & ideeën', { exact: true }).click();
       await audit.check(page, `${preset}/host/feedback-form`);
       for (const tab of ['overview', 'requests', 'quizmasters', 'assistant', 'appearance', 'activity', 'contacts']) {
-        await page.goto(`/?host=admin&tab=${tab}`);
+        await openWithAppearance(page, `/?host=admin&tab=${tab}`, preset !== 'house');
         await expect(page.locator(`#admin-panel-${tab}`)).toBeVisible();
         await expect(page.locator('.admin-tabs')).toBeVisible();
         if (tab === 'appearance') {

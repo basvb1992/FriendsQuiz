@@ -25,10 +25,14 @@ export class ContrastAudit {
 
   async check(page: Page, state: string) {
     await page.evaluate(() => document.fonts.ready);
-    await expect.poll(() => page.evaluate(() => document.getAnimations().filter(animation => {
-      const timing = animation.effect?.getComputedTiming();
-      return animation.playState === 'running' && timing && Number.isFinite(timing.endTime);
-    }).length), { message: `${state}: finite entrance/fade animations must finish`, timeout: 15_000 }).toBe(0);
+    await expect.poll(() => page.evaluate(() => {
+      // Content inside a closed <details> is styled lazily: a pending colour transition only starts once its style is read.
+      for (const element of document.querySelectorAll('body *')) getComputedStyle(element).backgroundColor;
+      return document.getAnimations().filter(animation => {
+        const timing = animation.effect?.getComputedTiming();
+        return animation.playState === 'running' && timing && Number.isFinite(timing.endTime);
+      }).length;
+    }), { message: `${state}: finite entrance/fade animations must finish`, timeout: 15_000 }).toBe(0);
     const result = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
     this.states.push(state);
     for (const [kind, results] of [['failures', result.violations], ['incomplete', result.incomplete]] as const) {

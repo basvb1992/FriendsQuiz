@@ -263,6 +263,7 @@ test('stays readable in the house, night and accent appearances', async ({ page 
       await save(settings);
       await dashboard(page);
       await page.getByRole('button', { name: 'Nieuwe quiz', exact: true }).waitFor();
+      await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute('data-custom'))).toBe(name !== 'house');
       await audit.check(page, `${name}/launcher`);
       await launcher(page).click();
       await ask(page, 'DRAFT in dit uiterlijk');
