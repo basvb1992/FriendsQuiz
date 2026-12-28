@@ -370,6 +370,8 @@ test('blocked native playback asks for a local click and a refreshed TV never re
     const tv = await context.newPage();
     await tv.goto(`/?screen=${state.room.code}#${state.room.screenToken}`);
     await state.command('start'); await state.command('open');
+    // A request that is already pending when the panel first renders counts as an old one, so wait for the panel.
+    await expect(tv.getByRole('button', { name: 'Muziek op deze tv voorbereiden' })).toBeVisible();
     await state.command('playFragment', 'screen');
     await expect(tv.getByRole('alert')).toContainText('Bereid eerst dit apparaat voor');
     await tv.getByRole('button', { name: 'Muziek op deze tv voorbereiden' }).click();
