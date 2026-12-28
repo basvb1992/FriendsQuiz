@@ -3,24 +3,36 @@ using System.Security.Cryptography;
 namespace FriendsQuiz;
 
 internal sealed record MiniGameDefinition(string Id, string Name, string EnglishName, string SpanishName, string Description,
-    string EnglishDescription, string SpanishDescription, int Seconds, string Difficulty, int Goal, int MinimumSeconds = 5);
+    string EnglishDescription, string SpanishDescription, int Seconds, string Difficulty, int Goal, int MinimumSeconds = 5)
+{
+    public MiniGameDifficultyInfo[] Levels => MiniGameDifficultyLevels.For(Id);
+}
+internal sealed record MiniGameDifficultyInfo(string Id, int Goal, int BoardSize, int MoveLimit,
+    int MinimumDelayMilliseconds, int MaximumDelayMilliseconds, MiniGameClue Description);
 internal sealed record MiniGameRequest(int QuestionNumber, int Step, string Action, int? Choice = null,
-    int[]? Order = null, bool Joker = false);
+    int[]? Order = null, bool Joker = false, DateTimeOffset? SignalUtc = null);
 internal sealed record MiniGameResult(int Participants, int Completed, int Points);
 internal sealed record MiniGameClue(string Dutch, string English, string Spanish);
 internal sealed record MiniGameView(MiniGameDefinition Definition, string Stage, int Step = 0, int Progress = 0,
     int Correct = 0, int[]? Tiles = null, int[]? Sequence = null, int? Cue = null, int? Ink = null,
-    DateTimeOffset? SignalUtc = null, int[]? Matched = null, int Position = 0, int Moves = 0)
+    DateTimeOffset? SignalUtc = null, int[]? Matched = null, int Position = 0, int Moves = 0,
+    string Difficulty = "medium", int Goal = 0, int BoardSize = 0, int MoveLimit = 0)
 {
     public MiniGameClue[]? Clues { get; init; }
     public int? Target { get; init; }
     public int? Estimate { get; init; }
     public MiniGameClue[]? CorrectOrder { get; init; }
+    public int? VisualVariant { get; init; }
+    public int? OddTile { get; init; }
 }
 
 internal sealed class MiniGameAttempt
 {
     public int Step { get; set; } = 1;
+    public string Difficulty { get; set; } = "medium";
+    public int Goal { get; set; }
+    public int BoardSize { get; set; }
+    public int MoveLimit { get; set; }
     public int Progress { get; set; }
     public int Correct { get; set; }
     public int Points { get; set; }
@@ -38,6 +50,94 @@ internal sealed class MiniGameAttempt
     public int? Estimate { get; set; }
 }
 
+internal static class MiniGameDifficultyLevels
+{
+    private static MiniGameDifficultyInfo Level(string id, int goal, string dutch, string english, string spanish,
+        int boardSize = 0, int moveLimit = 0, int minimumDelay = 0, int maximumDelay = 0) =>
+        new(id, goal, boardSize, moveLimit, minimumDelay, maximumDelay, new(dutch, english, spanish));
+
+    public static MiniGameDifficultyInfo[] For(string game) => game switch
+    {
+        "banana" =>
+        [
+            Level("easy", 1, "Langere aanlooptijd en ruime reactiemarge.", "Longer wait and a generous reaction window.", "Más espera y un margen de reacción generoso.", minimumDelay: 2500, maximumDelay: 5000),
+            Level("medium", 1, "Gebalanceerde reactietijd en puntentelling.", "Balanced reaction time and scoring.", "Tiempo de reacción y puntuación equilibrados.", minimumDelay: 2000, maximumDelay: 4000),
+            Level("hard", 1, "Kortere aanlooptijd en strakkere reactiemarge.", "Shorter wait and a tighter reaction window.", "Menos espera y un margen de reacción más estrecho.", minimumDelay: 1000, maximumDelay: 2500),
+        ],
+        "clock" =>
+        [
+            Level("easy", 1, "Ruime marge rond de zeven seconden.", "A generous margin around seven seconds.", "Un margen generoso alrededor de siete segundos."),
+            Level("medium", 1, "Gebalanceerde marge rond de zeven seconden.", "A balanced margin around seven seconds.", "Un margen equilibrado alrededor de siete segundos."),
+            Level("hard", 1, "Kleine marge rond de zeven seconden.", "A narrow margin around seven seconds.", "Un margen estrecho alrededor de siete segundos."),
+        ],
+        "parade" =>
+        [
+            Level("easy", 4, "Onthoud vier voorwerpen; je krijgt langer kijktijd.", "Remember four items with more study time.", "Recuerda cuatro objetos con más tiempo para observar.", minimumDelay: 8000),
+            Level("medium", 6, "Onthoud zes voorwerpen in de standaard kijktijd.", "Remember six items in the standard study time.", "Recuerda seis objetos con el tiempo de observación estándar.", minimumDelay: 5000),
+            Level("hard", 8, "Onthoud acht voorwerpen met minder kijktijd.", "Remember eight items with less study time.", "Recuerda ocho objetos con menos tiempo para observar.", minimumDelay: 3500),
+        ],
+        "color" =>
+        [
+            Level("easy", 4, "Vier korte kleurvragen.", "Four short colour challenges.", "Cuatro retos breves de colores."),
+            Level("medium", 8, "Acht korte kleurvragen.", "Eight short colour challenges.", "Ocho retos breves de colores."),
+            Level("hard", 12, "Twaalf kleurvragen achter elkaar.", "Twelve colour challenges in a row.", "Doce retos de colores seguidos."),
+        ],
+        "odd" =>
+        [
+            Level("easy", 6, "Zes patronen op een overzichtelijk 3×3-bord.", "Six patterns on a clear 3×3 board.", "Seis patrones en un tablero claro de 3×3.", boardSize: 3),
+            Level("medium", 10, "Tien patronen op een 4×4-bord.", "Ten patterns on a 4×4 board.", "Diez patrones en un tablero de 4×4.", boardSize: 4),
+            Level("hard", 12, "Twaalf patronen op een dicht 5×5-bord.", "Twelve patterns on a dense 5×5 board.", "Doce patrones en un tablero denso de 5×5.", boardSize: 5),
+        ],
+        "mole" =>
+        [
+            Level("easy", 10, "Tien kansen op 3×3; de eend blijft langer staan.", "Ten chances on 3×3; the duck stays longer.", "Diez oportunidades en 3×3; el pato permanece más tiempo.", boardSize: 3, minimumDelay: 3000, maximumDelay: 5000),
+            Level("medium", 10, "Tien kansen op 4×4; de eend verspringt elke 1–5 seconden.", "Ten chances on 4×4; the duck moves every 1–5 seconds.", "Diez oportunidades en 4×4; el pato cambia cada 1–5 segundos.", boardSize: 4, minimumDelay: 1000, maximumDelay: 5000),
+            Level("hard", 10, "Tien kansen op 5×5; de eend verspringt elke 1–3 seconden.", "Ten chances on 5×5; the duck moves every 1–3 seconds.", "Diez oportunidades en 5×5; el pato cambia cada 1–3 segundos.", boardSize: 5, minimumDelay: 1000, maximumDelay: 3000),
+        ],
+        "socks" =>
+        [
+            Level("easy", 3, "Vind drie paren met twaalf flips.", "Find three pairs with twelve flips.", "Encuentra tres parejas en doce giros.", moveLimit: 12),
+            Level("medium", 6, "Vind zes paren met 24 flips.", "Find six pairs with 24 flips.", "Encuentra seis parejas en 24 giros.", moveLimit: 24),
+            Level("hard", 8, "Vind acht paren met 32 flips.", "Find eight pairs with 32 flips.", "Encuentra ocho parejas en 32 giros.", moveLimit: 32),
+        ],
+        "maze" =>
+        [
+            Level("easy", 1, "Een 5×5-doolhof met maximaal honderd stappen.", "A 5×5 maze with up to one hundred moves.", "Un laberinto de 5×5 con hasta cien movimientos.", boardSize: 5, moveLimit: 100),
+            Level("medium", 1, "Een 5×5-doolhof met maximaal tachtig stappen.", "A 5×5 maze with up to eighty moves.", "Un laberinto de 5×5 con hasta ochenta movimientos.", boardSize: 5, moveLimit: 80),
+            Level("hard", 1, "Een 5×5-doolhof met maximaal 45 stappen.", "A 5×5 maze with up to 45 moves.", "Un laberinto de 5×5 con hasta 45 movimientos.", boardSize: 5, moveLimit: 45),
+        ],
+        "luggage" =>
+        [
+            Level("easy", 5, "Rangschik vijf koffers.", "Arrange five suitcases.", "Ordena cinco maletas."),
+            Level("medium", 8, "Rangschik acht koffers.", "Arrange eight suitcases.", "Ordena ocho maletas."),
+            Level("hard", 10, "Rangschik tien koffers.", "Arrange ten suitcases.", "Ordena diez maletas."),
+        ],
+        "sandwich" =>
+        [
+            Level("easy", 5, "Volg vijf ingrediënten in het recept.", "Follow five ingredients in the recipe.", "Sigue cinco ingredientes de la receta."),
+            Level("medium", 8, "Volg acht ingrediënten in de juiste volgorde.", "Follow eight ingredients in the right order.", "Sigue ocho ingredientes en el orden correcto."),
+            Level("hard", 10, "Volg tien ingrediënten achter elkaar.", "Follow ten ingredients in a row.", "Sigue diez ingredientes seguidos."),
+        ],
+        "price" =>
+        [
+            Level("easy", 1, "Je antwoord mag maximaal 60% afwijken van de juiste prijs om punten te verdienen.", "Your answer can differ from the correct price by up to 60% and still earn points.", "Tu respuesta puede diferir hasta un 60 % del precio correcto y seguir sumando puntos."),
+            Level("medium", 1, "Je antwoord mag maximaal 50% afwijken van de juiste prijs om punten te verdienen.", "Your answer can differ from the correct price by up to 50% and still earn points.", "Tu respuesta puede diferir hasta un 50 % del precio correcto y seguir sumando puntos."),
+            Level("hard", 1, "Je antwoord mag maximaal 30% afwijken van de juiste prijs om punten te verdienen.", "Your answer can differ from the correct price by up to 30% and still earn points.", "Tu respuesta puede diferir hasta un 30 % del precio correcto y seguir sumando puntos."),
+        ],
+        "blitz" =>
+        [
+            Level("easy", 2, "Zet twee gebeurtenissen op volgorde.", "Order two events.", "Ordena dos acontecimientos."),
+            Level("medium", 3, "Zet drie gebeurtenissen op volgorde.", "Order three events.", "Ordena tres acontecimientos."),
+            Level("hard", 5, "Zet vijf gebeurtenissen op volgorde.", "Order five events.", "Ordena cinco acontecimientos."),
+        ],
+        _ => throw new GameError(400, "Kies een minigame uit de bibliotheek."),
+    };
+
+    public static MiniGameDifficultyInfo For(string game, string? difficulty) =>
+        For(game).FirstOrDefault(level => level.Id == (difficulty ?? "medium"))
+        ?? throw new GameError(400, "Kies een geldige moeilijkheidsgraad.");
+}
+
 internal static class MiniGames
 {
     public static readonly MiniGameDefinition[] Library =
@@ -47,49 +147,49 @@ internal static class MiniGames
             "Wait for the banana, then tap. Too early? Banana peel! One attempt; quick reactions earn 1 to 3 points.",
             "Espera a que aparezca el plátano y tócalo. ¿Demasiado pronto? ¡Resbalón! Tienes un intento; una reacción rápida vale de 1 a 3 puntos.", 30, "easy", 1),
         new("clock", "Zeven seconden zen", "Seven seconds of zen", "Siete segundos de calma",
-            "Start, tel zeven seconden in je hoofd en stop. Geen klok om op te spieken. Binnen 0,7 / 1,4 / 2,5 seconden van het doel: 3 / 2 / 1 punt.",
-            "Start, count seven seconds in your head, then stop. No clock to peek at. Within 0.7 / 1.4 / 2.5 seconds of the target: 3 / 2 / 1 point.",
-            "Empieza, cuenta siete segundos mentalmente y para. No hay reloj que mirar. A 0,7 / 1,4 / 2,5 segundos o menos del objetivo: 3 / 2 / 1 punto.", 30, "easy", 1, 15),
+            "Start, tel zeven seconden in je hoofd en stop. Geen klok om op te spieken. Hoe dichterbij, hoe meer punten.",
+            "Start, count seven seconds in your head, then stop. No clock to peek at. The closer you get, the more points you earn.",
+            "Empieza, cuenta siete segundos mentalmente y para. No hay reloj que mirar. Cuanto más te acerques, más puntos obtienes.", 30, "easy", 1, 15),
         new("parade", "De gekke optocht", "The silly parade", "El desfile disparatado",
-            "Bekijk zes voorwerpen vijf seconden. Daarna verdwijnen ze: tik ze in dezelfde volgorde. Foutjes breken de optocht niet af.",
-            "Study six objects for five seconds. They disappear: tap them in the same order. Mistakes do not end the parade.",
-            "Observa seis objetos durante cinco segundos. Después desaparecen: tócalos en el mismo orden. Los errores no detienen el desfile.", 60, "medium", 6, 15),
+            "Bekijk de voorwerpen. Daarna verdwijnen ze: tik ze in dezelfde volgorde. Foutjes breken de optocht niet af.",
+            "Study the objects. They disappear: tap them in the same order. Mistakes do not end the parade.",
+            "Observa los objetos. Después desaparecen: tócalos en el mismo orden. Los errores no detienen el desfile.", 60, "medium", 6, 15),
         new("color", "Kleurkolder", "Color chaos", "Caos de colores",
-            "Het woord liegt! Kies de kleur van de inkt, niet wat het woord zegt. Acht korte opdrachten. Dit spel vraagt kleurherkenning.",
-            "The word is lying! Choose the ink color, not what the word says. Eight short challenges. This game requires color recognition.",
-            "¡La palabra miente! Elige el color de la tinta, no lo que dice la palabra. Ocho retos breves. Este juego requiere distinguir colores.", 60, "medium", 8),
+            "Het woord liegt! Kies de kleur van de inkt, niet wat het woord zegt. Dit spel vraagt kleurherkenning.",
+            "The word is lying! Choose the ink color, not what it says. This game requires color recognition.",
+            "¡La palabra miente! Elige el color de la tinta, no lo que dice la palabra. Este juego requiere distinguir colores.", 60, "medium", 8),
         new("odd", "De vreemde eend", "The odd duck", "El intruso",
-            "Eén voorwerp hoort niet bij de rest. Zoek de vreemde eend in acht steeds andere vakjesvelden.",
-            "One object does not belong. Find the odd one out in eight changing grids.",
-            "Un objeto es diferente de los demás. Encuentra al intruso en ocho cuadrículas diferentes.", 60, "easy", 8),
+            "Zoek het subtiele verschil in de patronen. Elk vakjesveld heeft een eigen visuele variant; details kunnen piepklein zijn.",
+            "Find the subtle difference in the patterns. Every grid has its own visual variant; details can be tiny.",
+            "Encuentra la diferencia sutil en los patrones. Cada cuadrícula tiene una variante visual; los detalles pueden ser diminutos.", 75, "hard", 10),
         new("mole", "Eend meppen", "Duck-a-tap", "Atrapa al pato",
-            "De eend verhuist na elke tik. Tik de eend, niet een leeg gat. Tien kansen; geen punten voor zomaar op alle vakjes tikken.",
-            "The duck moves after every tap. Tap the duck, not an empty hole. Ten chances; random tapping does not earn points.",
-            "El pato cambia de lugar después de cada toque. Toca al pato, no un agujero vacío. Tienes diez oportunidades; tocar casillas al azar no da puntos.", 45, "easy", 10),
+            "De eend verspringt vanzelf en na elke tik. Tik de eend, niet een leeg gat. Je hebt tien kansen; het raster en de snelheid hangen af van het niveau.",
+            "The duck moves on its own and after each tap. Tap the duck, not an empty hole. You have ten chances; the grid and speed depend on the level.",
+            "El pato cambia de lugar solo y después de cada toque. Toca al pato, no un hueco vacío. Tienes diez oportunidades; la cuadrícula y la velocidad dependen del nivel.", 45, "medium", 10),
         new("socks", "Sokkenchaos", "Lost socks", "Calcetines perdidos",
-            "Draai twee kaartjes om en zoek zes paren. Onthoud waar de sokken liggen. Je krijgt maximaal 24 flips; verkeerde paren blijven even zichtbaar.",
-            "Flip two cards and find six pairs. Remember where the socks hide. You have at most 24 flips; wrong pairs stay visible briefly.",
-            "Da la vuelta a dos cartas y encuentra seis parejas. Recuerda dónde están los calcetines. Puedes girar cartas hasta 24 veces; las parejas incorrectas permanecen visibles un momento.", 90, "medium", 6),
+            "Draai twee kaartjes om en zoek de paren. Onthoud waar de sokken liggen; verkeerde paren blijven even zichtbaar.",
+            "Flip two cards and find the pairs. Remember where the socks hide; wrong pairs stay visible briefly.",
+            "Da la vuelta a dos cartas y encuentra las parejas. Recuerda dónde están los calcetines; las parejas incorrectas permanecen visibles un momento.", 90, "medium", 6),
         new("maze", "Verdwaalde feestganger", "Lost party guest", "Invitado perdido",
             "Loop door het doolhof naar het feest rechtsonder. Gebruik de pijlen; muren zijn muren. Bereik het feest voor 1 tot 3 punten, met meer punten voor minder omwegen.",
             "Walk through the maze to the party at the bottom right. Use the arrows; walls are walls. Reach the party for 1 to 3 points, with more points for fewer detours.",
             "Recorre el laberinto hasta la fiesta, abajo a la derecha. Usa las flechas y evita las paredes. Llegar da de 1 a 3 puntos; cuantos menos rodeos, más puntos.", 90, "hard", 1),
         new("luggage", "Kofferkomedie", "Luggage shuffle", "Maletas revueltas",
-            "Zet acht koffers van licht naar zwaar. Verplaats ze met de pijlen en lever je volgorde één keer in. Ook een deels juiste volgorde verdient punten.",
-            "Arrange eight suitcases from lightest to heaviest. Move them with the arrows and submit once. A partly correct order also earns points.",
-            "Ordena ocho maletas de la más ligera a la más pesada. Muévelas con las flechas y envía el orden una sola vez. Un orden parcialmente correcto también da puntos.", 60, "medium", 8),
+            "Zet de koffers van licht naar zwaar. Verplaats ze met de pijlen en lever je volgorde één keer in. Ook een deels juiste volgorde verdient punten.",
+            "Arrange the suitcases from lightest to heaviest. Move them with the arrows and submit once. A partly correct order also earns points.",
+            "Ordena las maletas de la más ligera a la más pesada. Muévelas con las flechas y envía el orden una sola vez. Un orden parcialmente correcto también da puntos.", 60, "medium", 8),
         new("sandwich", "Broodje bizar", "Absurd sandwich", "Bocadillo absurdo",
-            "Bouw het denkbeeldige broodje volgens het rare recept. Tik acht ingrediënten in de juiste volgorde. Een sok op brood? Alleen in dit spel!",
-            "Build an imaginary sandwich following the strange recipe. Tap eight ingredients in order. A sock in a sandwich? Only in this game!",
-            "Prepara un bocadillo imaginario siguiendo la extraña receta. Toca ocho ingredientes en orden. ¿Un calcetín en el bocadillo? ¡Solo en este juego!", 60, "easy", 8),
+            "Bouw het denkbeeldige broodje volgens het rare recept. Tik de ingrediënten in de juiste volgorde. Een sok op brood? Alleen in dit spel!",
+            "Build an imaginary sandwich following the strange recipe. Tap the ingredients in order. A sock in a sandwich? Only in this game!",
+            "Prepara un bocadillo imaginario siguiendo la extraña receta. Toca los ingredientes en orden. ¿Un calcetín en el bocadillo? ¡Solo en este juego!", 60, "easy", 8),
         new("price", "Prijsgevoel", "Price sense", "Adivina el precio",
-            "Schat de prijs van een verzonnen feestartikel met drie prijsaanwijzingen. Eén bedrag in hele euro's, geen echte aankoop. Binnen 10 / 25 / 50 procent van de fictieve prijs: 3 / 2 / 1 punt.",
-            "Estimate a fictional party item's price using three price clues. One whole-euro estimate, no real purchase. Within 10 / 25 / 50 percent of the fictional price: 3 / 2 / 1 point.",
-            "Calcula el precio de un artículo de fiesta ficticio con tres pistas. Introduce una cantidad en euros enteros; no hay ninguna compra real. Si te acercas al precio ficticio dentro de un 10 / 25 / 50 por ciento: 3 / 2 / 1 punto.", 45, "easy", 1),
+            "Bereken de totaalprijs: tel de extra kosten bij de basisprijs op en trek de korting eraf. Bijvoorbeeld: €20 + €5 − €3 = €22. Vul één bedrag in hele euro's in en stuur het één keer in. Hoe dichter bij de juiste prijs, hoe meer punten. Het artikel en de prijzen zijn verzonnen.",
+            "Work out the total: add the extra charge to the base price and subtract the discount. For example: €20 + €5 − €3 = €22. Enter one whole-euro amount and submit it once. The closer to the correct price, the more points you earn. The item and prices are fictional.",
+            "Calcula el total: suma el suplemento al precio base y resta el descuento. Por ejemplo: 20 € + 5 € − 3 € = 22 €. Introduce una cantidad en euros enteros y envíala una sola vez. Cuanto más te acerques al precio correcto, más puntos obtendrás. El artículo y los precios son ficticios.", 45, "easy", 1),
         new("blitz", "Bliksemrangschikking", "Lightning timeline", "Cronología relámpago",
-            "Zet drie gebeurtenissen van vroeger naar later met de pijlen. Lever één keer in. Drie juiste plekken: 3 punten; één juiste plek: 1 punt; anders 0. Geen slepen of geluid nodig.",
-            "Order three events from earliest to latest using the arrows. Submit once. Three correct positions: 3 points; one correct position: 1 point; otherwise 0. No dragging or audio needed.",
-            "Ordena tres acontecimientos del más antiguo al más reciente con las flechas. Envía el orden una sola vez. Tres posiciones correctas: 3 puntos; una posición correcta: 1 punto; si no, 0. No hace falta arrastrar ni usar sonido.", 60, "medium", 3),
+            "Zet de gebeurtenissen van vroeger naar later met de pijlen. Lever één keer in. Geen slepen of geluid nodig.",
+            "Order the events from earliest to latest using the arrows. Submit once. No dragging or audio needed.",
+            "Ordena los acontecimientos del más antiguo al más reciente con las flechas. Envía el orden una sola vez. No hace falta arrastrar ni usar sonido.", 60, "medium", 3),
     ];
 
     private static readonly MiniGameClue[] PriceItems =
@@ -126,43 +226,56 @@ internal static class MiniGames
         };
     }
 
-    public static MiniGameAttempt Start(string id, DateTimeOffset now)
+    public static MiniGameAttempt Start(string id, DateTimeOffset now, string? difficulty = null)
     {
         var definition = Definition(id);
-        var attempt = new MiniGameAttempt { StartedUtc = now };
+        var level = MiniGameDifficultyLevels.For(id, difficulty);
+        var attempt = new MiniGameAttempt
+        {
+            StartedUtc = now, Difficulty = level.Id, Goal = level.Goal, BoardSize = level.BoardSize,
+            MoveLimit = level.MoveLimit,
+        };
         switch (id)
         {
-            case "banana": attempt.DelayMilliseconds = RandomNumberGenerator.GetInt32(2_000, 4_001); break;
+            case "banana": attempt.DelayMilliseconds = RandomNumberGenerator.GetInt32(level.MinimumDelayMilliseconds, level.MaximumDelayMilliseconds + 1); break;
             case "clock": attempt.DelayMilliseconds = 7_000; break;
             case "parade":
                 attempt.Solutions = Enumerable.Range(0, 10).ToArray();
                 Random.Shared.Shuffle(attempt.Solutions);
-                attempt.Solutions = attempt.Solutions[..definition.Goal];
+                attempt.Solutions = attempt.Solutions[..attempt.Goal];
+                attempt.DelayMilliseconds = level.MinimumDelayMilliseconds;
                 break;
             case "color":
-                attempt.Solutions = RandomValues(definition.Goal, 4);
+                attempt.Solutions = RandomValues(attempt.Goal, 4);
                 attempt.Decorations = attempt.Solutions.Select(ink => (ink + RandomNumberGenerator.GetInt32(1, 4)) % 4).ToArray();
                 break;
             case "odd":
-                attempt.Solutions = RandomValues(definition.Goal, 9);
-                attempt.Decorations = RandomValues(definition.Goal, 10);
-                break;
-            case "mole": attempt.Solutions = RandomValues(definition.Goal, 9); break;
-            case "socks":
-                attempt.Board = Enumerable.Range(0, definition.Goal).SelectMany(value => new[] { value, value }).ToArray();
+                attempt.Solutions = RandomValues(attempt.Goal, attempt.BoardSize * attempt.BoardSize);
+                attempt.Decorations = RandomValues(attempt.Goal, 10);
+                attempt.Board = Enumerable.Range(0, 10).Concat(RandomValues(Math.Max(0, attempt.Goal - 10), 10)).ToArray();
                 Random.Shared.Shuffle(attempt.Board);
+                break;
+            case "mole":
+                attempt.Board = [RandomNumberGenerator.GetInt32(attempt.BoardSize * attempt.BoardSize)];
+                attempt.DelayMilliseconds = RandomNumberGenerator.GetInt32(int.MaxValue);
+                break;
+            case "socks":
+                attempt.Board = Enumerable.Range(0, attempt.Goal).SelectMany(value => new[] { value, value }).ToArray();
+                Random.Shared.Shuffle(attempt.Board);
+                attempt.MoveLimit = level.MoveLimit;
                 break;
             case "maze":
                 attempt.Board = Maze();
                 attempt.Solutions = [ShortestRoute(attempt.Board)];
+                attempt.MoveLimit = level.MoveLimit;
                 break;
             case "luggage":
                 attempt.Board = Enumerable.Range(1, 99).ToArray();
                 Random.Shared.Shuffle(attempt.Board);
-                attempt.Board = attempt.Board[..definition.Goal];
-                attempt.Solutions = Enumerable.Range(0, definition.Goal).OrderBy(index => attempt.Board[index]).ToArray();
+                attempt.Board = attempt.Board[..attempt.Goal];
+                attempt.Solutions = Enumerable.Range(0, attempt.Goal).OrderBy(index => attempt.Board[index]).ToArray();
                 break;
-            case "sandwich": attempt.Solutions = RandomValues(definition.Goal, 10); break;
+            case "sandwich": attempt.Solutions = RandomValues(attempt.Goal, 10); break;
             case "price":
                 attempt.Decorations = [RandomNumberGenerator.GetInt32(PriceItems.Length)];
                 attempt.Board = [RandomNumberGenerator.GetInt32(10, 101), RandomNumberGenerator.GetInt32(5, 31), RandomNumberGenerator.GetInt32(1, 10)];
@@ -171,19 +284,25 @@ internal static class MiniGames
             case "blitz":
                 attempt.Board = Enumerable.Range(0, Events.Length).ToArray();
                 Random.Shared.Shuffle(attempt.Board);
-                attempt.Board = attempt.Board[..3];
-                attempt.Solutions = Enumerable.Range(0, 3).OrderBy(index => Events[attempt.Board[index]].Year).ToArray();
+                attempt.Board = attempt.Board[..attempt.Goal];
+                attempt.Solutions = Enumerable.Range(0, attempt.Goal).OrderBy(index => Events[attempt.Board[index]].Year).ToArray();
                 break;
         }
         return attempt;
     }
 
-    public static MiniGameView View(string id, MiniGameAttempt? attempt, DateTimeOffset now, bool participant, bool revealed = false)
+    public static MiniGameView View(string id, MiniGameAttempt? attempt, DateTimeOffset now, bool participant, bool revealed = false,
+        string? difficulty = null)
     {
         var definition = Definition(id);
-        if (!participant) return new(definition, "watch");
-        if (attempt is null) return new(definition, "ready");
+        var selected = MiniGameDifficultyLevels.For(id, attempt?.Difficulty ?? difficulty);
+        if (!participant) return new(definition, "watch", Difficulty: selected.Id, Goal: selected.Goal,
+            BoardSize: selected.BoardSize, MoveLimit: selected.MoveLimit);
+        if (attempt is null) return new(definition, "ready", Difficulty: selected.Id, Goal: selected.Goal,
+            BoardSize: selected.BoardSize, MoveLimit: selected.MoveLimit);
         var stage = attempt.Done ? "done" : "playing";
+        var boardSize = attempt.BoardSize > 0 ? attempt.BoardSize : selected.BoardSize;
+        var memoryTime = attempt.DelayMilliseconds > 0 ? attempt.DelayMilliseconds : 5_000;
         int[]? tiles = null, sequence = null;
         int? cue = null, ink = null;
         DateTimeOffset? signal = null;
@@ -191,9 +310,9 @@ internal static class MiniGames
         {
             switch (id)
             {
-                case "banana": case "clock": signal = attempt.StartedUtc.AddMilliseconds(attempt.DelayMilliseconds); break;
+                case "banana": signal = attempt.StartedUtc.AddMilliseconds(attempt.DelayMilliseconds); break;
                 case "parade":
-                    signal = attempt.StartedUtc.AddSeconds(5);
+                    signal = attempt.StartedUtc.AddMilliseconds(memoryTime);
                     if (now < signal) { stage = "memorize"; sequence = attempt.Solutions; }
                     tiles = Enumerable.Range(0, 10).ToArray();
                     break;
@@ -203,12 +322,13 @@ internal static class MiniGames
                     break;
                 case "odd":
                     var normal = attempt.Decorations[attempt.Progress];
-                    tiles = Enumerable.Repeat(normal, 9).ToArray();
-                    tiles[attempt.Solutions[attempt.Progress]] = (normal + 1) % 10;
+                    tiles = Enumerable.Repeat(normal, boardSize * boardSize).ToArray();
                     break;
                 case "mole":
-                    tiles = Enumerable.Repeat(-1, 9).ToArray();
-                    tiles[attempt.Solutions[attempt.Progress]] = 3;
+                    var (duck, nextMove) = MoleState(attempt, now);
+                    tiles = Enumerable.Repeat(-1, boardSize * boardSize).ToArray();
+                    tiles[duck] = 3;
+                    signal = nextMove;
                     break;
                 case "socks":
                     var showing = attempt.CoverUtc is null || now < attempt.CoverUtc;
@@ -223,13 +343,16 @@ internal static class MiniGames
             }
         }
         return new(definition, stage, attempt.Step, attempt.Progress, attempt.Correct, tiles, sequence, cue, ink,
-            signal, id == "socks" ? attempt.Matched.ToArray() : null, attempt.Position, attempt.Moves)
+            signal, id == "socks" ? attempt.Matched.ToArray() : null, attempt.Position, attempt.Moves,
+            attempt.Difficulty, AttemptGoal(id, attempt), boardSize, attempt.MoveLimit > 0 ? attempt.MoveLimit : selected.MoveLimit)
         {
             Clues = id == "price" ? [PriceItems[attempt.Decorations[0]]]
                 : id == "blitz" ? attempt.Board.Select(index => Events[index].Clue).ToArray() : null,
             Target = revealed && id == "price" ? attempt.Solutions[0] : null,
             Estimate = revealed && id == "price" ? attempt.Estimate : null,
             CorrectOrder = revealed && id == "blitz" ? attempt.Solutions.Select(index => Events[attempt.Board[index]].Clue).ToArray() : null,
+            VisualVariant = id == "odd" && !attempt.Done ? attempt.Board[attempt.Progress] : null,
+            OddTile = id == "odd" && !attempt.Done ? attempt.Solutions[attempt.Progress] : null,
         };
     }
 
@@ -250,14 +373,21 @@ internal static class MiniGames
             var estimate = request.Choice.Value;
             var error = Math.Abs(estimate - attempt.Solutions[0]);
             var target = attempt.Solutions[0];
-            attempt.Points = error * 100 <= target * 10 ? 3 : error * 100 <= target * 25 ? 2 : error * 100 <= target * 50 ? 1 : 0;
+            var (three, two, one) = attempt.Difficulty switch
+            {
+                "easy" => (15, 35, 60),
+                "hard" => (5, 15, 30),
+                _ => (10, 25, 50),
+            };
+            attempt.Points = error * 100 <= target * three ? 3 : error * 100 <= target * two ? 2 :
+                error * 100 <= target * one ? 1 : 0;
             attempt.Estimate = estimate;
             attempt.Correct = attempt.Points == 3 ? 1 : 0;
             attempt.Progress = 1; attempt.Done = true;
         }
         else if (id is "luggage" or "blitz")
         {
-            var length = definition.Goal;
+            var length = AttemptGoal(id, attempt);
             if (request.Action != "order" || request.Choice is not null || request.Order is not { } order ||
                 order.Length != length || order.Distinct().Count() != length || order.Any(index => index < 0 || index >= length))
                 throw new GameError(400, "Zet elk onderdeel precies één keer in de volgorde.");
@@ -270,8 +400,19 @@ internal static class MiniGames
                 throw new GameError(400, "Gebruik de stopknop.");
             var elapsed = (now - attempt.StartedUtc).TotalMilliseconds;
             var error = id == "clock" ? Math.Abs(elapsed - 7_000) : elapsed - attempt.DelayMilliseconds;
-            attempt.Points = error < 0 ? 0 : error <= (id == "clock" ? 700 : 1_500) ? 3 :
-                error <= (id == "clock" ? 1_400 : 2_500) ? 2 : error <= (id == "clock" ? 2_500 : 4_000) ? 1 : 0;
+            var (three, two, one) = id == "clock" ? attempt.Difficulty switch
+            {
+                "easy" => (1_500, 2_500, 4_000),
+                "hard" => (350, 700, 1_200),
+                _ => (700, 1_400, 2_500),
+            } : attempt.Difficulty switch
+            {
+                "easy" => (2_000, 3_000, 4_500),
+                "hard" => (750, 1_500, 2_500),
+                _ => (1_500, 2_500, 4_000),
+            };
+            attempt.Points = error < 0 ? 0 : error <= three ? 3 :
+                error <= two ? 2 : error <= one ? 1 : 0;
             attempt.Correct = attempt.Points > 0 ? 1 : 0; attempt.Progress = 1; attempt.Done = true;
         }
         else
@@ -281,20 +422,39 @@ internal static class MiniGames
             switch (id)
             {
                 case "parade":
-                    if (now < attempt.StartedUtc.AddSeconds(5)) throw new GameError(409, "Bekijk eerst de optocht.");
+                    if (now < attempt.StartedUtc.AddMilliseconds(attempt.DelayMilliseconds > 0 ? attempt.DelayMilliseconds : 5_000))
+                        throw new GameError(409, "Bekijk eerst de optocht.");
                     Choose(attempt, choice, 10, attempt.Solutions[attempt.Progress]); break;
                 case "sandwich": Choose(attempt, choice, 10, attempt.Solutions[attempt.Progress]); break;
                 case "color": Choose(attempt, choice, 4, attempt.Solutions[attempt.Progress]); break;
-                case "odd": case "mole": Choose(attempt, choice, 9, attempt.Solutions[attempt.Progress]); break;
+                case "odd":
+                    var oddBoardSize = attempt.BoardSize > 0 ? attempt.BoardSize :
+                        MiniGameDifficultyLevels.For(id, attempt.Difficulty).BoardSize;
+                    Choose(attempt, choice, oddBoardSize * oddBoardSize, attempt.Solutions[attempt.Progress]); break;
+                case "mole":
+                    var (duck, nextMove) = MoleState(attempt, now);
+                    if (request.SignalUtc is not { } shownMove || shownMove != nextMove)
+                        throw new GameError(409, "De eend is versprongen. Probeer opnieuw.");
+                    var moleBoardSize = attempt.BoardSize > 0 ? attempt.BoardSize :
+                        MiniGameDifficultyLevels.For(id, attempt.Difficulty).BoardSize;
+                    var moleTileCount = moleBoardSize * moleBoardSize;
+                    Choose(attempt, choice, moleTileCount, duck);
+                    attempt.Board = [(duck + RandomNumberGenerator.GetInt32(1, moleTileCount)) % moleTileCount];
+                    attempt.DelayMilliseconds = RandomNumberGenerator.GetInt32(int.MaxValue);
+                    attempt.StartedUtc = now;
+                    break;
                 case "socks": Flip(attempt, choice, now); break;
                 case "maze": Move(attempt, choice); break;
                 default: throw new GameError(400, "Gebruik een geldige spelactie.");
             }
-            attempt.Done |= attempt.Progress >= definition.Goal;
+            attempt.Done |= attempt.Progress >= AttemptGoal(id, attempt);
         }
         if (id is not ("banana" or "clock" or "maze" or "price"))
-            attempt.Points = attempt.Correct == definition.Goal ? 3 :
-                attempt.Correct * 10 >= definition.Goal * 7 ? 2 : attempt.Correct * 10 >= definition.Goal * 3 ? 1 : 0;
+        {
+            var goal = AttemptGoal(id, attempt);
+            attempt.Points = attempt.Correct == goal ? 3 :
+                attempt.Correct * 10 >= goal * 7 ? 2 : attempt.Correct * 10 >= goal * 3 ? 1 : 0;
+        }
         attempt.Step++;
     }
 
@@ -305,9 +465,30 @@ internal static class MiniGames
         attempt.Progress++;
     }
 
+    private static int AttemptGoal(string id, MiniGameAttempt attempt) =>
+        attempt.Goal > 0 ? attempt.Goal : MiniGameDifficultyLevels.For(id, attempt.Difficulty).Goal;
+
+    private static (int Position, DateTimeOffset NextMove) MoleState(MiniGameAttempt attempt, DateTimeOffset now)
+    {
+        // Existing persisted attempts used a per-tap solution instead of a timed board.
+        var gridSize = attempt.BoardSize is >= 3 and <= 5
+            ? attempt.BoardSize : MiniGameDifficultyLevels.For("mole", attempt.Difficulty).BoardSize;
+        var boardSize = gridSize * gridSize;
+        var position = attempt.Board.Length > 0 ? attempt.Board[0] : attempt.Solutions[attempt.Progress];
+        var random = new Random(attempt.DelayMilliseconds);
+        var level = MiniGameDifficultyLevels.For("mole", attempt.Difficulty);
+        var next = attempt.StartedUtc.AddMilliseconds(random.Next(level.MinimumDelayMilliseconds, level.MaximumDelayMilliseconds + 1));
+        while (now >= next)
+        {
+            position = (position + random.Next(1, boardSize)) % boardSize;
+            next = next.AddMilliseconds(random.Next(level.MinimumDelayMilliseconds, level.MaximumDelayMilliseconds + 1));
+        }
+        return (position, next);
+    }
+
     private static void Flip(MiniGameAttempt attempt, int choice, DateTimeOffset now)
     {
-        if (choice is < 0 or >= 12 || attempt.Matched.Contains(choice))
+        if (choice < 0 || choice >= attempt.Board.Length || attempt.Matched.Contains(choice))
             throw new GameError(400, "Kies een dicht kaartje.");
         if (attempt.CoverUtc is { } cover)
         {
@@ -326,7 +507,7 @@ internal static class MiniGames
             }
             else attempt.CoverUtc = now.AddMilliseconds(1_200);
         }
-        attempt.Done = attempt.Moves >= 24;
+        attempt.Done = attempt.Moves >= (attempt.MoveLimit > 0 ? attempt.MoveLimit : 24);
     }
 
     private static readonly (int Offset, int Wall, int Opposite)[] Directions =
@@ -342,7 +523,7 @@ internal static class MiniGames
             attempt.Progress = 1; attempt.Correct = 1; attempt.Done = true;
             attempt.Points = attempt.Moves <= attempt.Solutions[0] + 4 ? 3 : attempt.Moves <= attempt.Solutions[0] + 12 ? 2 : 1;
         }
-        attempt.Done |= attempt.Moves >= 80;
+        attempt.Done |= attempt.Moves >= (attempt.MoveLimit > 0 ? attempt.MoveLimit : 80);
     }
 
     private static int[] Maze()

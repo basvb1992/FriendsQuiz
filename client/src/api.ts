@@ -5,8 +5,10 @@ export type Phase = 'Lobby' | 'QuestionActive' | 'Paused' | 'VotingClosed' | 'Re
 export type Control = 'start' | 'pause' | 'resume' | 'close' | 'reveal' | 'open' | 'next' |
   'leaderboard' | 'finish' | 'highlights' | 'nextHighlight' | 'podium' | 'joinHost' | 'exclude' | 'remove' | 'rename' |
   'review' | 'removeSuggestion' | 'addSuggestion' | 'editSuggestion' | 'bonusFinale' |
-  'lockJoining' | 'unlockJoining' | 'conversation' | 'clearConversation' | 'musicDefault' | 'musicOff' | 'musicCustom' |
-  'showAnswerReview' | 'closeAnswerReview' | 'reviewNextPage' | 'reviewPreviousPage' | 'previousHighlight';
+  'lockJoining' | 'unlockJoining' | 'conversation' | 'clearConversation' | 'musicDefault' | 'musicOff' | 'musicCustom' | 'musicSpotify' |
+  'showAnswerReview' | 'closeAnswerReview' | 'reviewNextPage' | 'reviewPreviousPage' | 'previousHighlight' | 'playFragment' | 'stopFragment';
+export type FragmentTarget = 'screen' | 'host';
+export type FragmentPlayback = { revision: number; target: FragmentTarget; requestedUtc: string | null };
 export type Role = 'host' | 'player' | 'screen';
 
 export type Player = { id: string; name: string; avatar: string; team?: string | null };
@@ -19,8 +21,9 @@ export type Highlight = { key: string; value: string; count: number; questionNum
 export type BonusFinaleConfig = { prompt: string; pointsCap: number };
 export type BonusAward = { playerId: string; name: string; points: number | null };
 export type BonusFinaleView = BonusFinaleConfig & { awards: BonusAward[] | null };
-export type ConversationPrompt = { id: string; dutch: string; english: string; spanish?: string | null; kind?: 'conversation' | 'social' };
-export type LobbyMusic = { mode: 'default' | 'custom' | 'off'; url?: string | null };
+export type SocialLevel = 1 | 2 | 3;
+export type ConversationPrompt = { id: string; dutch: string; english: string; spanish?: string | null; kind?: 'conversation' | 'social'; level?: number };
+export type LobbyMusic = { mode: 'default' | 'custom' | 'spotify' | 'off'; url?: string | null };
 export type HostQuestion = { number: number; roundNumber: number; round: string; text: string;
   mode: QuestionMode; seconds: number; miniGame: string | null; mediaKind: string | null };
 export type QuestionMode = 'majority' | 'poll' | 'trivia' | 'open' | 'ranking' | 'minigame';
@@ -28,22 +31,29 @@ export type MiniGameDefinition = {
   id: string; name: string; englishName: string; spanishName?: string | null;
   description: string; englishDescription: string; spanishDescription?: string | null;
   seconds: number; difficulty: 'easy' | 'medium' | 'hard'; goal: number; minimumSeconds: number;
+  levels: MiniGameDifficultyInfo[];
 };
+export type MiniGameDifficulty = 'easy' | 'medium' | 'hard';
+export type MiniGameDifficultyInfo = { id: MiniGameDifficulty; goal: number; boardSize: number; moveLimit: number;
+  minimumDelayMilliseconds: number; maximumDelayMilliseconds: number;
+  description: { dutch: string; english: string; spanish: string } };
 export type MiniGameResult = { participants: number; completed: number; points: number };
 export type MiniGameAction = {
   questionNumber: number; step: number; action: 'start' | 'choose' | 'tap' | 'order' | 'estimate' | 'finish';
-  choice?: number; order?: number[]; joker?: boolean;
+  choice?: number; order?: number[]; joker?: boolean; signalUtc?: string;
 };
 export type MiniGameView = {
   definition: MiniGameDefinition; stage: 'watch' | 'ready' | 'playing' | 'memorize' | 'cover' | 'done';
   step: number; progress: number; correct: number; tiles: number[] | null; sequence: number[] | null;
   cue: number | null; ink: number | null; signalUtc: string | null; matched: number[] | null;
-  position: number; moves: number;
+  position: number; moves: number; difficulty: MiniGameDifficulty; goal: number; boardSize: number; moveLimit: number;
   clues?: { dutch: string; english: string; spanish?: string | null }[] | null;
   target?: number | null; estimate?: number | null;
   correctOrder?: { dutch: string; english: string; spanish?: string | null }[] | null;
+  visualVariant?: number | null; oddTile?: number | null;
 };
-export type QuestionMedia = { kind: 'image' | 'audio' | 'video' | 'youtube' | 'memory'; url: string; description: string };
+export type QuestionMedia = { kind: 'image' | 'audio' | 'video' | 'youtube' | 'memory'; url: string; description: string;
+  fragmentStartSeconds?: number | null };
 export type AnswerRecap = {
   number: number; question: string; total: number; winners: string[]; mode: string;
   distribution: NonNullable<Game['result']>['distribution'] | null;
@@ -106,6 +116,8 @@ export type Game = {
   hasRanked: boolean;
   speedBonus: boolean;
   media: QuestionMedia | null;
+  musicFragment?: boolean;
+  fragmentPlayback?: FragmentPlayback | null;
   teams: string[];
   teamLeaderboard: TeamStanding[] | null;
   canUseJoker: boolean;
@@ -115,10 +127,12 @@ export type Game = {
   nextRoundName?: string | null;
   answerHistory: AnswerRecap[] | null;
   miniGame?: MiniGameView | null;
+  miniGameBriefing?: boolean;
   answerStyle: ConcreteAnswerStyle;
   revealStyle: ConcreteRevealStyle;
   questionSeconds: number;
   socialMode?: boolean;
+  socialLevel?: number;
   anonymousResults?: boolean;
   mascot?: boolean;
   reactions?: boolean;
@@ -142,14 +156,17 @@ export type RevealStyle = ConcreteRevealStyle | 'surprise';
 export type Theme = 'party' | 'neon' | 'classic' | 'contrast' | 'lounge';
 export type QuizQuestion = { text: string; seconds: number; doublePoints: boolean; unanimityBonus: boolean;
   answers: string[]; excludedNames: string[]; mode?: QuestionMode; correctAnswer?: string | null;
-  speedBonus?: boolean; media?: QuestionMedia | null; miniGame?: string | null;
+  speedBonus?: boolean; media?: QuestionMedia | null; miniGame?: string | null; miniGameDifficulty?: MiniGameDifficulty | null;
   answerStyle?: AnswerStyle | null; revealStyle?: RevealStyle | null; anonymousResults?: boolean };
 export type QuizRound = { name: string; description: string; multiplier: number; questions: QuizQuestion[] };
 export type Quiz = { title: string; theme: Theme; draft: boolean; anonymous: boolean; hostVotes: boolean;
   doubleFinale: boolean; rounds: QuizRound[]; teams?: string[]; jokers?: boolean;
-  answerStyle?: AnswerStyle; revealStyle?: RevealStyle; socialMode?: boolean;
+  answerStyle?: AnswerStyle; revealStyle?: RevealStyle; socialMode?: boolean; socialLevel?: SocialLevel;
   mascot?: boolean; reactions?: boolean; comebackSpotlight?: boolean; bonusFinale?: BonusFinaleConfig | null;
   lobbyMusic?: LobbyMusic | null; language?: import('./language').Language | null };
+// A change to the open quiz proposed by the assistant. sources and roundSources give, per question and per round of the result,
+// the 1-based number it had in the quiz that was open (0 for a new one). The result carries no media: the client restores it.
+export type QuizRevision = { quiz: Quiz; sources: number[]; roundSources: number[] };
 export type SavedQuiz = { id: string; quiz: Quiz; updatedUtc: string; version: string; sharedWithMe: boolean };
 export type QuizCollaborator = { name: string; sharedUtc: string };
 export type FeedbackItem = { id: string; owner: string; category: 'idea' | 'bug' | 'other'; title: string; details: string;
@@ -160,21 +177,39 @@ export type SessionDetail = { title: string; finishedUtc: string | null; leaderb
   teamLeaderboard: TeamStanding[]; evening: EveningStats | null;
   questions: AnswerRecap[] };
 export type HostAccount = { name: string; state: 'pending' | 'active' | 'revoked' | 'requested' | 'declined'; createdUtc: string;
-  message?: string | null; contact?: string | null; decidedUtc?: string | null };
-export type HostInvite = { name: string; code: string; expiresUtc: string };
+  message?: string | null; contact?: string | null; decidedUtc?: string | null; displayName?: string | null };
+export type HostProfile = { username: string; displayName: string };
+export type HostInvite = { name: string; code: string; expiresUtc: string; displayName?: string | null };
 export type HostAudit = { occurredUtc: string; name: string; action: 'created' | 'reissued' | 'reset' | 'revoked' | 'deleted'
   | 'requested' | 'approved' | 'declined'; actor: string };
 export type HostAuth = { authenticated: boolean; development: boolean; administrator: boolean; invitationEmail: boolean;
-  requestsOpen?: boolean; pendingRequests?: number | null };
+  assistant?: boolean; requestsOpen?: boolean; pendingRequests?: number | null; profile?: HostProfile | null };
 export type AdminHost = { kind: 'administrator' | 'quizmaster' | 'unknown'; name: string | null; state: HostAccount['state'] | null;
-  quizzes: number; sessions: number; players: number; lastActiveUtc: string | null };
+  quizzes: number; sessions: number; players: number; lastActiveUtc: string | null; displayName?: string | null };
 export type AdminOverview = { generatedUtc: string; requestsOpen: boolean; activeHosts: number;
   quizmasters: { active: number; invited: number; requested: number; declined: number; revoked: number };
   totals: { quizzes: number; sessions: number; liveSessions: number; finishedSessions: number; players: number; newFeedback: number };
   days: { date: string; sessions: number; players: number }[]; hosts: AdminHost[] };
+export type AssistantQuota = { used: number; limit: number; tokens: number; tokenLimit: number; resetsUtc: string };
+export type AssistantDay = { date: string; requests: number; modelCalls: number; tokens: number; accounts: number;
+  limitHits: number; failures: number; drafts: number };
+export type AssistantAccount = { kind: 'administrator' | 'quizmaster' | 'unknown'; name: string | null; displayName: string | null;
+  state: HostAccount['state'] | null; todayRequests: number; todayTokens: number; todayLimitHits: number;
+  status: 'normal' | 'high' | 'limited'; requests14: number; tokens14: number; limitHits14: number; daysLimited: number;
+  lastUsedUtc: string | null };
+export type AssistantMonitor = { generatedUtc: string; enabled: boolean;
+  limits: { dailyRequests: number; dailyTokens: number; globalRequests: number; globalTokens: number };
+  today: AssistantDay; days: AssistantDay[]; accounts: AssistantAccount[] };
+export type ContactSource = 'participant' | 'website';
+export type ContactAnswer = { saved: true; confirmation: 'email' | 'unavailable'; devToken?: string | null };
+export type ContactOutcome = 'confirmed' | 'already' | 'expired' | 'unavailable';
+export type ContactSummary = { generatedUtc: string; emailEnabled: boolean; hourlyMail: number;
+  totals: { contacts: number; accountInterest: number; confirmed: number; pending: number; unsubscribed: number; queuedMails: number };
+  sources: { participant: number; website: number }; languages: { nl: number; en: number; es: number };
+  days: { date: string; contacts: number; confirmed: number }[] };
 
 export class ApiError extends Error {
-  constructor(public readonly status: number, message: string) { super(message); }
+  constructor(public readonly status: number, message: string, public readonly code?: string) { super(message); }
 }
 
 async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', token?: string, data?: object,
@@ -191,12 +226,12 @@ async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
     referrerPolicy: method === 'GET' ? 'no-referrer' : 'strict-origin',
   });
   if (!response.ok) {
-    if (response.status === 429)
+    const problem: { title?: string; code?: string } | null = response.headers.get('content-type')?.includes('application/problem+json')
+      ? await response.json().catch(() => null) : null;
+    // A 429 with a code is an assistant allowance the caller explains itself; any other 429 is the generic rate limit.
+    if (response.status === 429 && !problem?.code)
       throw new ApiError(429, tr('Te veel verzoeken. Wacht even en probeer het opnieuw.', 'Too many requests. Wait a moment and try again.', 'Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.'));
-    if (response.headers.get('content-type')?.includes('application/problem+json')) {
-      const problem: { title?: string } = await response.json();
-      if (problem.title) throw new ApiError(response.status, localizeBonusError(problem.title));
-    }
+    if (problem?.title) throw new ApiError(response.status, localizeBonusError(problem.title), problem.code);
     throw new ApiError(response.status, tr(`Het verzoek is mislukt (${response.status}).`, `The request failed (${response.status}).`, `La solicitud ha fallado (${response.status}).`));
   }
   return response;
@@ -216,8 +251,8 @@ export async function readRoom(code: string, token: string, signal?: AbortSignal
   return (await request(`/rooms/${encodeURIComponent(code)}`, 'GET', token, undefined, signal)).json();
 }
 
-export async function controlRoom(code: string, token: string, action: Control, target?: string, name?: string) {
-  await request(`/rooms/${encodeURIComponent(code)}/control`, 'POST', token, { action, target, name });
+export async function controlRoom(code: string, token: string, action: Control, target?: string, name?: string, questionNumber?: number) {
+  await request(`/rooms/${encodeURIComponent(code)}/control`, 'POST', token, { action, target, name, questionNumber });
 }
 
 export async function awardBonus(code: string, token: string, playerId: string, points: number) {
@@ -283,8 +318,9 @@ export const hostApi = {
   login: async (key: string) => { await request('/host/login', 'POST', undefined, { key }); },
   logout: async () => { await request('/host/logout', 'POST'); },
   accountLogin: async (name: string, password: string) => { await request('/host/account/login', 'POST', undefined, { name, password }); },
-  redeem: async (code: string, password: string) => { await request('/host/account/redeem', 'POST', undefined, { code, password }); },
-  requestAccess: async (data: { name: string; password: string; message: string; contact: string; leaveEmpty: string }) => {
+  redeem: async (code: string, password: string, displayName?: string) => { await request('/host/account/redeem', 'POST', undefined, { code, password, displayName }); },
+  saveProfile: (displayName: string) => hostJson<HostProfile>('/account/profile', 'PUT', { displayName }),
+  requestAccess: async (data: { name: string; displayName?: string; password: string; message: string; contact: string; leaveEmpty: string }) => {
     await request('/host/account/request', 'POST', undefined, data);
   },
   approveAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}/approve`, 'POST'); },
@@ -293,7 +329,7 @@ export const hostApi = {
   adminOverview: () => hostJson<AdminOverview>('/admin/overview'),
   accounts: () => hostJson<HostAccount[]>('/accounts'),
   accountAudit: () => hostJson<HostAudit[]>('/accounts/audit'),
-  createAccount: (name: string) => hostJson<HostInvite>('/accounts', 'POST', { name }),
+  createAccount: (name: string, displayName?: string) => hostJson<HostInvite>('/accounts', 'POST', { name, displayName }),
   sendInvite: async (code: string, recipient: string, language: import('./language').Language) => {
     await request('/host/accounts/email', 'POST', undefined, { code, recipient, language });
   },
@@ -303,6 +339,13 @@ export const hostApi = {
   deleteAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}/data`, 'DELETE'); },
   quizzes: () => hostJson<SavedQuiz[]>('/quizzes'),
   miniGames: () => hostJson<MiniGameDefinition[]>('/minigames'),
+  assistant: (data: { messages: { role: 'user' | 'assistant'; content: string }[]; language: string; context?: Quiz; contextId?: string }) =>
+    hostJson<{ reply: string; draft?: Quiz | null; revision?: QuizRevision | null; usage: AssistantQuota }>('/assistant', 'POST', data),
+  assistantUsage: () => hostJson<AssistantQuota>('/assistant/usage'),
+  adminAssistant: () => hostJson<AssistantMonitor>('/admin/assistant'),
+  adminContacts: () => hostJson<ContactSummary>('/admin/contacts'),
+  exportContacts: async (audience: 'marketing' | 'accounts') => (await request(`/host/admin/contacts/export?audience=${audience}`, 'GET')).blob(),
+  deleteContact: async (email: string) => { await request('/host/admin/contacts/delete', 'POST', undefined, { email }); },
   save: (quiz: Quiz, id?: string, version?: string) =>
     hostJson<SavedQuiz>(id ? `/quizzes/${id}` : '/quizzes', id ? 'PUT' : 'POST', quiz, version),
   duplicate: (id: string) => hostJson<SavedQuiz>(`/quizzes/${id}/duplicate`, 'POST'),
@@ -323,6 +366,16 @@ export const hostApi = {
   session: (code: string) => hostJson<SessionDetail>(`/sessions/${code}`),
   resume: (code: string) => hostJson<RoomAccess>(`/sessions/${code}/access`, 'POST'),
   deleteSession: async (code: string) => { await request(`/host/sessions/${code}`, 'DELETE'); },
+};
+
+/** The public "leave your address" forms and the links in the confirmation mail. None of them needs a sign-in. */
+export const contactApi = {
+  save: async (data: { email: string; language: string; source: ContactSource; accountInterest: boolean; marketing: boolean; leaveEmpty?: string }): Promise<ContactAnswer> =>
+    (await request('/contacts', 'POST', undefined, data)).json(),
+  confirm: async (token: string): Promise<{ outcome: ContactOutcome }> =>
+    (await request('/contacts/confirm', 'POST', undefined, { token })).json(),
+  unsubscribe: async (token: string) => { await request('/contacts/unsubscribe', 'POST', undefined, { token }); },
+  erase: async (token: string) => { await request('/contacts/delete', 'POST', undefined, { token }); },
 };
 
 export function enterHostRoom(room: RoomAccess) {

@@ -3,11 +3,13 @@ import { type CSSProperties, type FormEvent, type ReactNode, useCallback, useEff
 import { BorrelRules } from './BorrelRules';
 import { createPortal } from 'react-dom';
 import { ApiError, chooseTeam, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, joinRoom, playMiniGame, readRoom, setPlayerReady, suggestInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
+import { MusicFragment } from './MusicFragment';
 import { useCountdown, useGame } from './useGame';
 import { HostDashboard } from './HostDashboard';
 import { AdminConsole } from './AdminConsole';
 import { locale, tr } from './language';
 import { LanguageSelector } from './LanguageSelector';
+import { ThemeSelector } from './ThemeSelector';
 import { AnswerChoices, AnswerDisplay, AvatarIcon } from './AnswerChoices';
 import { RevealStage, prefersReducedMotion } from './RevealStage';
 import { TvApproval, TvCheck, TvSetup } from './TvSetup';
@@ -16,6 +18,8 @@ import { AnswerHistory } from './AnswerHistory';
 import { AnswerReview, AnswerSummary } from './AnswerReview';
 import { ProfilePhoto } from './ProfilePhoto';
 import { Promotion } from './promotion';
+import { ContactLink } from './ContactLink';
+import { ContactSignup } from './ContactSignup';
 import { MiniGameRound } from './MiniGameRound';
 import { DuckEasterEgg } from './DuckEasterEgg';
 import { BonusFinalePanel } from './BonusFinale';
@@ -40,6 +44,7 @@ export function App() {
   const scoreboard = route.get('scoreboard')?.toUpperCase();
   const host = route.get('host');
   const room = route.get('room')?.toUpperCase();
+  const contact = route.get('contact');
   if (scoreboard) return <ScoreboardPage code={scoreboard} />;
   if (screen) return <Room role="screen" code={screen} />;
   if (route.get('tv') === '1') return <Shell><TvSetup /></Shell>;
@@ -49,28 +54,29 @@ export function App() {
   if (host === 'admin') return <Shell><AdminConsole /></Shell>;
   if (host === 'new') return <StartForm mode="host" />;
   if (host) return <Room role="host" code={host.toUpperCase()} />;
+  if (contact === 'confirm' || contact === 'unsubscribe' || contact === 'delete') {
+    return <Shell participant><ContactLink action={contact} token={route.get('token') ?? ''} /></Shell>;
+  }
   if (room && localStorage.getItem(tokenKey('player', room))) return <Room role="player" code={room} />;
   if (route.get('join') === '1' || room) return <StartForm mode="player" code={room} />;
   if (route.size === 0) return <Promotion />;
   return <StartForm mode="player" code={room} />;
 }
 
-function Shell({ children, screen = false, bare = false, compact = false, theme = 'party', stage, bar, onMenu }: {
-  children: ReactNode; screen?: boolean; bare?: boolean; compact?: boolean; theme?: Game['theme']; stage?: 'light'; bar?: ReactNode; onMenu?: () => void;
+function Shell({ children, screen = false, bare = false, compact = false, participant = false, theme = 'party', stage, bar, onMenu }: {
+  children: ReactNode; screen?: boolean; bare?: boolean; compact?: boolean; participant?: boolean; theme?: Game['theme']; stage?: 'light'; bar?: ReactNode; onMenu?: () => void;
 }) {
-  return <main className={screen ? 'shell screen' : 'shell'} data-theme={theme} data-stage={stage}>
+  return <main className={screen ? 'shell screen' : 'shell'} data-theme={theme} data-stage={stage} data-participant={participant ? '' : undefined}>
     <MateSprite />
     {!bare && <header className="brand">
       <a className="brand-link" href="/" aria-label={tr('Roundmates startpagina', 'Roundmates home', "Inicio de Roundmates")}><Wordmark /></a>
       <div className="brand-end">
         {bar}
         {onMenu ? <button type="button" className="icon-button" aria-label={tr('Menu', 'Menu', 'Menú')} onClick={onMenu}><span aria-hidden="true">⋯</span></button>
-          : !compact && <>
-            {!screen && <a className="brand-guide" href="/#deelnemers" aria-label={tr('Uitleg voor deelnemers', 'Player guide', "Guía para participantes")}>{tr('Uitleg', 'Guide', "Guía")}</a>}
-            <LanguageSelector />
-          </>}
+          : !compact && !screen && <a className="brand-guide" href="/#deelnemers" aria-label={tr('Uitleg voor deelnemers', 'Player guide', "Guía para participantes")}>{tr('Uitleg', 'Guide', "Guía")}</a>}
       </div>
     </header>}
+    {!bare && <LanguageSelector />}
     {children}
   </main>;
 }
@@ -140,7 +146,7 @@ function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
 
   if (joinedRoom) return <Room role="player" code={joinedRoom} />;
 
-  return <Shell>
+  return <Shell participant={!host}>
     <section className={host ? 'panel intro' : 'panel intro join-page'}>
       <p className="eyebrow">{host ? tr('Quizmaster', 'Quizmaster', 'Anfitrión') : tr('Aan tafel', 'Take a seat', "Siéntate a la mesa")}</p>
       <h1>{host ? tr('Maak een kamer', 'Create a room', "Crea una sala") : tr('Schuif aan.', 'Pull up a chair.', "Acércate a la mesa.")}</h1>
@@ -158,6 +164,7 @@ function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
           <label>{tr('Kamercode', 'Room code', "Código de sala")}<input name="code" className="room-input" defaultValue={code} minLength={6} maxLength={6}
             autoCapitalize="characters" autoComplete="off" spellCheck={false} required /></label>
           <label>{tr('Je naam', 'Your name', "Tu nombre")}<input name="name" autoComplete="nickname" maxLength={24} required /></label>
+          <ThemeSelector />
           <fieldset className="mates">
             <legend>{tr('Kies je gezicht', 'Pick your face', "Elige tu avatar")}</legend>
             <div className="mates-grid">{mateNames.map((name, index) => {
@@ -189,6 +196,10 @@ function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
               'De quizmaster kan de sessie verwijderen. Afgeronde sessies worden vanaf 90 dagen automatisch opgeruimd; onafgeronde sessies na zeven dagen zonder activiteit.',
               'The quizmaster can delete the session. Finished sessions are cleaned up automatically from 90 days; unfinished sessions after seven days without activity.', "El anfitrión puede eliminar la sesión. Las sesiones terminadas se limpian automáticamente a partir de los 90 días; las que no han terminado, tras siete días sin actividad.",
             )}</p>
+            <p className="muted mt-2">{tr(
+              'Je e-mailadres geef je alleen aan het einde van een quiz op, als je dat zelf wilt. Het staat los van je naam, de kamer en de quizmaster; die zien het nooit.',
+              'You can leave an email address at the end of a quiz, only if you want to. It is kept apart from your name and the room, and the quizmaster never sees it.', "Puedes dejar tu correo al final de la partida, solo si quieres. Se guarda aparte de tu nombre y de la sala, y el anfitrión nunca lo ve.",
+            )}</p>
           </details>
         </>}
         {error && <p className="error" role="alert">{error}</p>}
@@ -219,6 +230,7 @@ function Room({ role, code }: { role: Role; code: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [primarySlot, setPrimarySlot] = useState<HTMLElement | null>(null);
   const [lightStage, setLightStage] = useState(() => new URLSearchParams(location.search).get('stage') === 'light');
+  const [fragmentEnabled, setFragmentEnabled] = useState(false);
   const { snapshot, error, errorStatus, live, refresh, reaction } = useGame(code, token, screen);
   const reload = useCallback(() => { void refresh.current(); }, [refresh]);
   const remaining = useCountdown(snapshot, reload);
@@ -304,7 +316,9 @@ function Room({ role, code }: { role: Role; code: string }) {
     : game.phase === 'CollectingAnswers' ? { action: 'review', label: tr('Antwoorden controleren', 'Review answers', "Revisar respuestas") }
     : game.phase === 'QuestionActive' && remaining !== 0
       ? { action: 'close', label: minigame ? tr('Spel sluiten', 'Close game', "Cerrar juego") : tr('Stemmen sluiten', 'Close voting', "Cerrar votación") }
-    : game.phase === 'Paused' ? { action: 'resume', label: tr('Verder spelen', 'Resume', "Reanudar") }
+    : game.phase === 'Paused' ? { action: 'resume', label: game.miniGameBriefing
+      ? tr('Start minigame', 'Start mini-game', 'Empezar minijuego')
+      : tr('Verder spelen', 'Resume', "Reanudar") }
     : game.phase === 'VotingClosed' ? { action: 'reveal', label: tr('Onthul de uitslag', 'Reveal results', "Revelar resultados") }
     : game.phase === 'ResultsRevealed' && game.prepared ? { action: 'leaderboard', label: tr('Toon scorebord', 'Show leaderboard', "Mostrar clasificación") }
     : game.phase === 'Leaderboard'
@@ -319,7 +333,9 @@ function Room({ role, code }: { role: Role; code: string }) {
     : null;
   const secondary: Step | null = game?.phase === 'Leaderboard' && lastQuestion && game.bonusFinale
     ? { action: 'finish', label: tr('Bonus overslaan', 'Skip bonus', "Omitir bonificación") }
-    : game?.phase === 'Paused' ? { action: 'close', label: tr('Stemmen sluiten', 'Close voting', "Cerrar votación") }
+    : game?.phase === 'Paused' && !(game.questionMode === 'open' && game.answers.length === 0) ? { action: 'close', label: minigame
+      ? tr('Spel sluiten', 'Close game', 'Cerrar juego')
+      : tr('Stemmen sluiten', 'Close voting', "Cerrar votación") }
     : game?.phase === 'Highlights' ? { action: 'podium', label: tr('Naar het podium', 'To the podium', "Ir al podio") } : null;
   const canPause = game?.phase === 'QuestionActive' && remaining !== 0;
   const needsPlayers = game !== undefined && (game.phase === 'Lobby' || primary?.action === 'open') && game.players.length < 2;
@@ -344,6 +360,11 @@ function Room({ role, code }: { role: Role; code: string }) {
   </> : undefined;
   const lobbyMusic = game?.lobbyMusic ?? { mode: 'default' as const };
   const musicKey = `${code}:${lobbyMusic.mode}:${lobbyMusic.url ?? ''}`;
+  const fragmentView = game?.musicFragment && game.media && !game.reviewAnswer && (host || screen)
+    ? <MusicFragment key={`${code}:${game.questionNumber}`} game={game} role={screen ? 'screen' : 'host'}
+      enabled={fragmentEnabled} onEnable={() => setFragmentEnabled(true)} busy={busy || Boolean(error)}
+      onControl={(action, target) => void act(() => controlRoom(code, token, action, undefined, target, game.questionNumber))} />
+    : null;
 
   const canReview = game && ['ResultsRevealed', 'Leaderboard', 'GameFinished', 'Highlights'].includes(game.phase);
   const phaseView = !game ? null
@@ -366,8 +387,8 @@ function Room({ role, code }: { role: Role; code: string }) {
         : game.phase === 'BonusFinale' ? <BonusFinalePanel game={game} role={role} token={host ? token : undefined} onChanged={reload} />
         : game.phase === 'Highlights' ? <Recap game={game} host={host} busy={busy || Boolean(error)}
           onControl={(action, name) => void act(() => controlRoom(code, token, action, undefined, name))} />
-          : game.phase === 'GameFinished' || game.phase === 'Leaderboard' ? <FinalStandings game={game} tv={screen} />
-            : game.questionMode === 'minigame' ? <MiniGameRound key={game.questionNumber} game={game}
+          : game.phase === 'GameFinished' || game.phase === 'Leaderboard' ? <FinalStandings game={game} tv={screen} player={role === 'player'} />
+            : game.questionMode === 'minigame' ? <MiniGameRound key={game.questionNumber} game={game} screen={screen}
               observedAt={snapshot?.observedAt ?? 0} remaining={remaining} busy={busy || Boolean(error)}
               onRefresh={reload} onPlay={action => act(() => playMiniGame(code, token, action))} />
             : <Round key={game.questionNumber} game={game} role={role} remaining={remaining} busy={busy || Boolean(error)}
@@ -398,7 +419,7 @@ function Room({ role, code }: { role: Role; code: string }) {
       <ReactionDisplay event={reaction} enabled={Boolean(game?.reactions && isReactionPhase(game.phase))} />
       <div className="tv-main">
         {statusBlocks}
-        <div ref={phaseTarget} className="room-phase" data-transitions={transitions.enabled ? 'on' : 'off'}>{phaseView}</div>
+        <div ref={phaseTarget} className="room-phase" data-transitions={transitions.enabled ? 'on' : 'off'}>{phaseView}{fragmentView}</div>
       </div>
       <aside className="tv-corner" aria-label={tr('Meedoen', 'Join', "Entrar")}>
         <div className="tv-qr"><QRCodeSVG value={paths(code)} size={160} marginSize={2} bgColor="#ffffff" fgColor="#2A1230"
@@ -414,18 +435,18 @@ function Room({ role, code }: { role: Role; code: string }) {
         <div className="tv-effects"><SoundButton sound={sound} /><TransitionButton transitions={transitions} /></div>
         {sound.error && <p className="error" role="alert">{sound.error}</p>}
         {prefersReducedMotion() && transitions.enabled && <p className="tv-hint">{tr('Minder beweging is actief op dit apparaat.', 'Reduced motion is active on this device.', 'La reducción de movimiento está activada en este dispositivo.')}</p>}
-        {!error && game?.phase === 'Lobby' && lobbyMusic.mode !== 'off' &&
-          <LobbyMusicPlayer key={musicKey} music={lobbyMusic} compact />}
+        {!error && game && lobbyMusic.mode !== 'off' &&
+          <LobbyMusicPlayer key={musicKey} music={lobbyMusic} compact suspended={Boolean(game.musicFragment)} />}
       </aside>
     </div>
   </Shell>;
 
-  return <Shell theme={game?.theme} bar={roomBar} compact={inRoom && host} onMenu={inRoom && !host ? () => setMenuOpen(true) : undefined}>
+  return <Shell theme={game?.theme} participant={!host} bar={roomBar} compact={inRoom && host} onMenu={inRoom && !host ? () => setMenuOpen(true) : undefined}>
     {statusBlocks}
     {game && <>
-      <div ref={phaseTarget} className="room-phase" data-transitions={transitions.enabled ? 'on' : 'off'}>{phaseView}</div>
-      {host && !error && game.phase === 'Lobby' && lobbyMusic.mode !== 'off' &&
-        <LobbyMusicPlayer key={musicKey} music={lobbyMusic} />}
+      <div ref={phaseTarget} className="room-phase" data-transitions={transitions.enabled ? 'on' : 'off'}>{phaseView}{fragmentView}</div>
+      {host && !error && lobbyMusic.mode !== 'off' &&
+        <LobbyMusicPlayer key={musicKey} music={lobbyMusic} suspended={Boolean(game.musicFragment)} />}
       {game.phase === 'Lobby' && game.myPlayerId && <PlayerWarmup game={game} busy={busy || Boolean(error)}
         onReady={ready => void act(() => setPlayerReady(code, token, ready))} />}
       <ReactionDisplay event={reaction} enabled={Boolean(game.reactions && isReactionPhase(game.phase))} />
@@ -470,12 +491,12 @@ function Room({ role, code }: { role: Role; code: string }) {
         </div>
       </div>}
       <MenuSheet open={menuOpen} onClose={closeMenu} title={tr('Menu', 'Menu', 'Menú')}>
-        {game.socialMode && <BorrelRules />}
+        {game.socialMode && <BorrelRules level={game.socialLevel} />}
         {sheetError}
         {host ? <div className="sheet-list">
           <HostBackstage game={game} />
-          {game.phase === 'Lobby' && <LobbyMusicSettings key={musicKey} music={lobbyMusic} busy={busy || Boolean(error)}
-            onControl={(action, name) => void act(() => controlRoom(code, token, action, undefined, name))} />}
+          <LobbyMusicSettings key={musicKey} music={lobbyMusic} busy={busy || Boolean(error)}
+            onControl={(action, name) => void act(() => controlRoom(code, token, action, undefined, name))} />
           {!gameEnded && game.phase !== 'BonusFinale' && <button className="button" type="button" disabled={busy}
             aria-pressed={game.joiningLocked} onClick={() => void act(() => controlRoom(code, token, game.joiningLocked ? 'unlockJoining' : 'lockJoining'))}>
             {game.joiningLocked ? tr('Nieuwe deelnemers toelaten', 'Allow new participants', "Permitir nuevos participantes") : tr('Nieuwe deelnemers blokkeren', 'Block new participants', "Bloquear nuevos participantes")}
@@ -564,7 +585,6 @@ function Room({ role, code }: { role: Role; code: string }) {
           <SoundButton sound={sound} />
           <TransitionButton transitions={transitions} />
           <EffectsHelp sound={sound} transitions={transitions} />
-          <LanguageSelector className="button" />
           {game.prepared && !gameEnded && primary?.action !== 'finish' &&
             <button type="button" className="button danger" disabled={busy} onClick={() => {
               if (window.confirm(tr('Dit spel vroegtijdig beëindigen?', 'End this game early?', "¿Terminar esta partida antes de tiempo?"))) {
@@ -573,6 +593,7 @@ function Room({ role, code }: { role: Role; code: string }) {
               }
             }}>{tr('Stop spel', 'Stop game', "Terminar partida")}</button>}
         </div> : <div className="sheet-list">
+          <ThemeSelector />
           <a className="button" href={`/?scoreboard=${code}`} target="_blank" rel="noreferrer">{tr('Open scorebord', 'Open scoreboard', "Abrir marcador")}</a>
           <a className="button" href="/#deelnemers">{tr('Uitleg voor deelnemers', 'Player guide', "Guía para participantes")}</a>
           <button className="button" type="button" aria-pressed={wakeLock.enabled} onClick={() => void wakeLock.toggle()}>
@@ -588,7 +609,6 @@ function Room({ role, code }: { role: Role; code: string }) {
           <SoundButton sound={sound} />
           <TransitionButton transitions={transitions} />
           <EffectsHelp sound={sound} transitions={transitions} />
-          <LanguageSelector className="button" />
         </div>}
       </MenuSheet>
     </>}
@@ -729,7 +749,9 @@ function OpenAnswers({ game, role, remaining, busy, actionError, slot, onSuggest
       {collecting && remaining !== null && <span className="countdown" aria-label={tr(`${remaining} seconden over`, `${remaining} seconds left`, `Quedan ${remaining} segundos`)}>{remaining}s</span>}
     </div>
     <h1 className="question">{game.question}</h1>
-    {game.media && <PromptMedia key={game.media.url} media={game.media} />}
+    {game.media && game.media.fragmentStartSeconds == null && <PromptMedia key={game.media.url} media={game.media} />}
+    {game.musicFragment && role === 'player' && <p className="notice">{tr('Luister naar het fragment op de tv of bij de quizmaster.',
+      'Listen to the fragment on the TV or the quizmaster’s device.', 'Escucha el fragmento en la TV o en el dispositivo del anfitrión.')}</p>}
     <p className={tv ? 'vote-status' : 'muted mt-4'} role="status">{collecting
       ? tr(`${game.suggestionCount} van ${game.eligibleCount} antwoorden ontvangen`, `${game.suggestionCount} of ${game.eligibleCount} answers received`, `${game.suggestionCount} de ${game.eligibleCount} respuestas recibidas`)
       : tr('De quizmaster controleert de antwoorden.', 'The quizmaster is reviewing the answers.', "El anfitrión está revisando las respuestas.")}</p>
@@ -809,7 +831,7 @@ function Lobby({ game, role, showCode, busy, onTeam }: { game: Game; role: Role;
     <div className={`lobby-grid ${showCode && !tv ? 'has-qr' : ''}`}>
       <div>
         {(game.question || game.prepared) && <p className="lead">{game.prepared ? game.title : game.question}</p>}
-        {game.socialMode && <BorrelRules compact={tv} />}
+        {game.socialMode && <BorrelRules compact={tv} level={game.socialLevel} />}
         <p className="mt-4 lobby-count" role="status">
           <span>{tr(`${game.players.length} ${game.players.length === 1 ? 'speler' : 'spelers'} in de lobby`,
             `${game.players.length} ${game.players.length === 1 ? 'player' : 'players'} in the lobby`, `${game.players.length} participante${game.players.length === 1 ? '' : 's'} en la sala de espera`)}</span>
@@ -867,7 +889,9 @@ function Round({ game, role, remaining, busy, onVote }: {
     </div>
     {timer !== null && <div className="timer-bar" aria-hidden="true"><i style={{ transform: `scaleX(${fill})` }} /></div>}
     <h1 className="question" data-length={(game.question?.length ?? 0) > 90 ? 'long' : (game.question?.length ?? 0) > 50 ? 'medium' : 'short'}>{game.question}</h1>
-    {game.media && <PromptMedia key={game.media.url} media={game.media} />}
+    {game.media && game.media.fragmentStartSeconds == null && <PromptMedia key={game.media.url} media={game.media} />}
+    {game.musicFragment && role === 'player' && <p className="notice">{tr('Luister naar het fragment op de tv of bij de quizmaster.',
+      'Listen to the fragment on the TV or the quizmaster’s device.', 'Escucha el fragmento en la TV o en el dispositivo del anfitrión.')}</p>}
     <div className="chips scoring-chips" aria-label={tr('Puntentelling', 'Scoring', "Puntuación")}>
       <span>{game.questionMode === 'ranking' ? tr('Alleen de exacte volgorde scoort', 'Only the exact order scores', "Solo puntúa el orden exacto")
         : game.questionMode === 'trivia' ? tr('Goed antwoord scoort', 'Correct answer scores', "Puntúa la respuesta correcta") : tr('Meeste stemmen wint', 'Most votes wins', "Gana la opción más votada")}</span>
@@ -1048,7 +1072,7 @@ function Intro({ game, host }: { game: Game; host: boolean }) {
   </section>;
 }
 
-function FinalStandings({ game, tv }: { game: Game; tv: boolean }) {
+function FinalStandings({ game, tv, player }: { game: Game; tv: boolean; player: boolean }) {
   const final = game.phase === 'GameFinished';
   const rows = game.leaderboard ?? [];
   const limit = tv ? 3 : 4;
@@ -1072,6 +1096,7 @@ function FinalStandings({ game, tv }: { game: Game; tv: boolean }) {
     <TeamScores rows={game.teamLeaderboard} />
     {final && !tv && game.evening && <EveningOverview stats={game.evening} highlights={game.highlights ?? []} />}
     {final && !tv && game.evening && <FinaleCard stats={game.evening} />}
+    {final && player && <ContactSignup />}
   </section>;
 }
 

@@ -1,8 +1,9 @@
 import { tr } from './language';
+import { socialMoodName } from './socialMoods';
 
-export function BorrelRules({ compact = false }: { compact?: boolean }) {
+export function BorrelRules({ compact = false, level }: { compact?: boolean; level?: number }) {
   return <aside className="notice borrel-rules" aria-label={tr('Afspraken voor de borrelquiz', 'Social quiz house rules', 'Normas del concurso social')}>
-    <strong>{tr('Borrelspel (18+)', 'Social edition (18+)', 'Edición social (18+)')}</strong>
+    <strong>{tr('Borrelspel (18+)', 'Social edition (18+)', 'Edición social (18+)')}{level ? ` · ${socialMoodName(level)}` : ''}</strong>
     <p>{tr('Met of zonder alcohol. Alleen antwoorden leveren punten op; geen drinkstraffen of drinkopdrachten.',
       'With or without alcohol. Only answers earn points; no drinking penalties or challenges.',
       'Con o sin alcohol. Solo las respuestas dan puntos; no hay castigos ni retos de beber.')}</p>

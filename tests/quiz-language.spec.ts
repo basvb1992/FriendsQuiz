@@ -1,8 +1,66 @@
 import { expect, test, type BrowserContext } from '@playwright/test';
-import type { Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
+import type { Quiz, RoomAccess, SavedQuiz, Theme } from '../client/src/api';
+import { ContrastAudit } from './contrast-helper';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const roomHeaders = (token: string) => ({ ...csrf, 'X-FriendsQuiz-Room': token });
+
+for (const theme of ['party', 'neon', 'classic', 'contrast', 'lounge'] satisfies Theme[]) {
+  test(`language flags remain visible and readable for host and player: ${theme}`, async ({ browser, page, baseURL }, info) => {
+    test.setTimeout(120_000);
+    expect((await page.request.post('/api/host/login', {
+      headers: csrf, data: { key: process.env.FRIENDSQUIZ_E2E_HOST_KEY },
+    })).status()).toBe(204);
+    const quiz: Quiz = { title: 'Taaltest', language: 'es', theme, draft: false, anonymous: true, hostVotes: false,
+      doubleFinale: false, rounds: [{ name: 'Ronde', description: '', multiplier: 1, questions: [{
+        text: '¿Qué comida?', mode: 'trivia', answers: ['Paella', 'Tortilla'], correctAnswer: 'Paella',
+        seconds: 120, doublePoints: false, unanimityBonus: false, excludedNames: [],
+      }] }] };
+    const savedResponse = await page.request.post('/api/host/quizzes', { headers: csrf, data: quiz });
+    expect(savedResponse.status()).toBe(200);
+    const saved: SavedQuiz = await savedResponse.json();
+    const play = await page.request.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf });
+    expect(play.status()).toBe(200);
+    const room: RoomAccess = await play.json();
+    const base = `/api/rooms/${room.code}`;
+    const contexts: BrowserContext[] = [];
+    const audit = new ContrastAudit(info);
+    try {
+      const joined = await page.request.post(`${base}/join`, { data: { name: 'Anna' } });
+      expect(joined.status()).toBe(200);
+      const { token } = await joined.json();
+      expect((await page.request.post(`${base}/join`, { data: { name: 'Ben' } })).status()).toBe(200);
+      for (const [role, access] of [['host', room.hostToken], ['player', token]] as const) {
+        const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 844 }, reducedMotion: 'reduce',
+          storageState: await page.context().storageState() });
+        contexts.push(context);
+        await context.addInitScript(({ role, code, access }) => localStorage.setItem(`friendsquiz:${role}:${code}`, access),
+          { role, code: room.code, access });
+        const personal = await context.newPage();
+        await personal.goto(role === 'host' ? `/?host=${room.code}` : `/?room=${room.code}`);
+        const selector = personal.locator('.language-selector');
+        await expect(selector).toBeVisible();
+        await expect(personal.locator('.room-code').first()).toHaveText(room.code);
+        expect((await personal.locator('header.brand').boundingBox())!.height).toBeLessThanOrEqual(64);
+        for (const [name, code] of [['Nederlands', 'nl'], ['English', 'en'], ['Español', 'es']] as const) {
+          await personal.getByRole('button', { name, exact: true }).click();
+          await expect(personal.locator('html')).toHaveAttribute('lang', code);
+          await expect(personal.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+          await expect(selector.locator('svg.language-flag')).toHaveCount(3);
+          expect(await personal.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+          await audit.check(personal, `${theme}/${role}/${code}`);
+        }
+        if (theme === 'party' && role === 'player')
+          await personal.screenshot({ path: info.outputPath('language-player-mobile.png') });
+      }
+    } finally {
+      await Promise.all(contexts.map(context => context.close()));
+      expect((await page.request.delete(`/api/host/sessions/${room.code}`, { headers: csrf })).status()).toBe(204);
+      expect((await page.request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf })).status()).toBe(204);
+      await audit.finish();
+    }
+  });
+}
 
 test('quiz language controls shared screens while participants choose their own language', async ({ browser, page, baseURL }) => {
   test.setTimeout(120_000);
@@ -56,6 +114,10 @@ test('quiz language controls shared screens while participants choose their own 
     await expect(board.getByRole('heading', { name: 'Marcador', exact: true })).toBeVisible();
     await expect(player.locator('html')).toHaveAttribute('lang', 'nl');
     await expect(second.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(player.getByRole('group', { name: 'Taal kiezen' })).toBeVisible();
+    await expect(second.getByRole('group', { name: 'Choose language' })).toBeVisible();
+    await expect(tv.locator('.language-selector')).toHaveCount(0);
+    await expect(board.locator('.language-selector')).toHaveCount(0);
     expect(await tv.evaluate(() => localStorage.getItem('friendsquiz:language'))).toBe('en');
     expect(await board.evaluate(() => localStorage.getItem('friendsquiz:language'))).toBe('nl');
 
@@ -68,8 +130,7 @@ test('quiz language controls shared screens while participants choose their own 
     await expect(cast.locator('html')).toHaveAttribute('lang', 'es');
     await expect(cast.getByText('2 participantes en la sala de espera')).toBeVisible();
     expect(await cast.evaluate(() => localStorage.getItem('friendsquiz:language'))).toBe('en');
-    await player.getByRole('button', { name: 'Menu' }).click({ timeout: 10_000 });
-    await player.getByRole('combobox', { name: 'Taal' }).selectOption('en', { timeout: 10_000 });
+    await player.getByRole('button', { name: 'English', exact: true }).click({ timeout: 10_000 });
     await expect(player.locator('html')).toHaveAttribute('lang', 'en');
     await expect(player.getByText('You’re at the table.', { exact: true })).toBeVisible();
     await expect(tv.locator('html')).toHaveAttribute('lang', 'es');

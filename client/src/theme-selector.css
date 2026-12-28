@@ -1,0 +1,5 @@
+.theme-selector { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; color: var(--cp-text); font-weight: 700; }
+.theme-selector select { width: auto; min-height: 2.75rem; padding: .4rem .7rem; border: 1px solid var(--cp-border-strong);
+  border-radius: .6rem; background: var(--cp-surface); color: var(--cp-text); font: inherit; }
+.theme-selector select:focus-visible { outline: 3px solid var(--cp-you); outline-offset: 3px; }
+.promo-header .theme-selector { font-size: .875rem; }

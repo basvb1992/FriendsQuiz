@@ -28,7 +28,12 @@ export const avatars: Record<string, string> = {
 };
 
 const errors: Record<string, string> = {
+  'Kies voor een muziekfragment een starttijd van 0 tot 7200 seconden en audio of YouTube.': 'For a music fragment, choose a start time from 0 to 7200 seconds and audio or YouTube.',
+  'Gebruik YouTube of een direct audiobestand waarvoor je toestemming hebt; Spotify-fragmenten worden niet ondersteund.': 'Use YouTube or a direct audio file you have permission to play; Spotify fragments are not supported.',
+  'De vraag is veranderd. Open de huidige vraag opnieuw.': 'The question has changed. Open the current question again.',
+  'Kies de tv of dit apparaat voor het muziekfragment.': 'Choose the TV or this device for the music fragment.',
   'Kies een geldige taal.': 'Choose a valid language.',
+  'Kies een geldige sfeer voor het borrelspel.': 'Choose a valid mood for the social quiz.',
   'Die toegangscode klopt niet. Vraag een nieuwe aan.': 'That access code is not right. Ask for a new one.',
   'Meld je aan als quizmaster.': 'Sign in as the quizmaster.',
   'Kamer niet gevonden.': 'Room not found.',
@@ -149,12 +154,22 @@ const errors: Record<string, string> = {
   'Gebruik 3 tot 120 tekens voor je contactgegevens, of laat het veld leeg.': 'Use 3 to 120 characters for your contact details, or leave the field empty.',
   'Er staan al veel aanvragen open. Probeer het later opnieuw.': 'There are already many open requests. Try again later.',
   'Gebruik 3 tot 32 letters, cijfers, streepjes of underscores voor de quizmasternaam.': 'Use 3 to 32 letters, numbers, hyphens or underscores for the quizmaster name.',
+  'Gebruik 3 tot 32 letters (A-Z), cijfers, streepjes of underscores voor de gebruikersnaam. Spaties zijn niet toegestaan.': 'Use 3 to 32 letters (A-Z), numbers, hyphens or underscores for the username. Spaces are not allowed.',
+  'Gebruik een weergavenaam van 1 tot 60 tekens. Spaties zijn toegestaan.': 'Use a display name of 1 to 60 characters. Spaces are allowed.',
+  'Je profiel is gewijzigd. Vernieuw de pagina en probeer het opnieuw.': 'Your profile has changed. Refresh the page and try again.',
+  'Alleen quizmasteraccounts hebben een profiel.': 'Only quizmaster accounts have a profile.',
   'Alleen de beheerder kan quizmasters beheren.': 'Only the administrator can manage quizmasters.',
   'Quizmaster niet gevonden.': 'Quizmaster not found.',
   'Alleen een openstaande aanvraag kan worden beoordeeld.': 'Only an open request can be reviewed.',
   'De aanvraag is gewijzigd. Vernieuw de lijst en probeer het opnieuw.': 'The request has changed. Refresh the list and try again.',
   'Keur een aanvraag goed of wijs hem af in plaats van de toegang in te trekken.': 'Approve or decline a request instead of revoking access.',
   'Keur de aanvraag goed of wijs hem af voordat je hem verwijdert.': 'Approve or decline the request before deleting it.',
+  'Deze link is ongeldig of verlopen.': 'This link is invalid or has expired.',
+  'Het is even druk. Probeer het over een minuut opnieuw.': 'It is busy right now. Try again in a minute.',
+  'Kies waarvoor we je e-mailadres mogen bewaren.': 'Choose what we may keep your email address for.',
+  'Kies waar je je aanmeldt.': 'Choose where you are signing up.',
+  'Dit e-mailadres staat niet op de lijst.': 'This email address is not on the list.',
+  'Kies welke lijst je wilt exporteren.': 'Choose which list to export.',
 };
 
 export function localizeError(message: string, locale: Language = language) {

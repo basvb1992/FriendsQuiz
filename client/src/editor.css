@@ -32,6 +32,8 @@
 /* One checkbox row: 24 px box aligned with the first line of the label, hint underneath, 44 px minimum height. */
 .check-grid { display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr); margin-top: .5rem; }
 @media (min-width: 44rem) { .editor-settings .check-grid { grid-template-columns: minmax(0, 1fr); } }
+.editor .social-mood { display: grid; gap: .5rem; margin-top: 1rem; }
+.editor .social-mood p { margin: 0; }
 .editor .check-field { --check: 1.5rem; display: grid; align-content: start; min-width: 0; padding: .125rem .875rem;
   border: 2px solid var(--cp-border); border-radius: var(--app-radius); background: var(--panel);
   transition: background-color var(--t-tick) var(--ease-out), border-color var(--t-tick) var(--ease-out); }
@@ -79,6 +81,9 @@
 @media (min-width: 34rem) { .q-meta { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
 .editor .editor-question .notice, .editor .editor-question .mode-hint { margin: 0; }
 .editor .mode-hint { font-size: .9375rem; }
+.editor .mini-difficulty-label { display: grid; gap: .35rem; max-width: 28rem; font-weight: 700; }
+.editor .mini-difficulty-description { margin: .5rem 0 0; padding: .65rem .8rem; border-left: 3px solid var(--cp-accent);
+  border-radius: 0 var(--app-radius) var(--app-radius) 0; background: var(--cp-surface-soft); font-weight: 600; line-height: 1.4; }
 .q-media-fields { display: grid; gap: .875rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
 
 /* Collapsed advanced options */
@@ -111,7 +116,7 @@
 .pb-reason .glyph { flex: none; font-weight: 800; }
 .pb-reason[data-state=ready] { color: var(--cp-ok); font-weight: 700; }
 .pb-reason[data-state=blocked] { color: var(--cp-text); }
-.pb-reason[data-state=blocked] .glyph { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--cp-bad); color: #fff; font-size: .8125rem; line-height: 1; }
+.pb-reason[data-state=blocked] .glyph { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--cp-bad); color: var(--cp-bad-fg); font-size: .8125rem; line-height: 1; }
 .pb-reason[data-attempted=true] { padding: .4rem .65rem; border-left: 4px solid var(--cp-bad); border-radius: .4rem; background: color-mix(in srgb, var(--cp-bad) 12%, var(--cp-surface)); font-weight: 700; }
 @media (min-width: 48rem) {
   .publish-bar { grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "state close save publish" "reason close save publish"; column-gap: .75rem; padding: .75rem .875rem; }

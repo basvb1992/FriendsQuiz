@@ -1,54 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Mate, MateSprite, playerFills } from './Mates';
 import { Wordmark } from './Mark';
 import { tr } from './language';
 import { LanguageSelector } from './LanguageSelector';
+import { ThemeSelector } from './ThemeSelector';
 import { answerStyleOptions, revealStyleOptions } from './presentation';
-import { JoinCodeForm, RequestForm } from './promoForms';
+import { JoinCodeForm, NewsForm, RequestForm } from './promoForms';
 import { checklist, faqs, games, joinPath, limits, loginPath, occasions, questionTypes, scoring, steps, videos } from './promoContent';
 import type { VideoId } from './promoContent';
+import { useActionBarHidden, usePageHead } from './promoHooks';
 import { JoinScreen, LoneFaceLoop, LobbyScreen, MiniGameArt, StageMock, VoteScreen } from './promoStage';
 import './promotion.css';
 
 const pageTitle = () => tr('Roundmates — Wie kent jullie écht? Quiz op tv en telefoon', 'Roundmates — How well do you really know each other? A TV and phone quiz', "Roundmates — ¿Cuánto os conocéis de verdad? Un concurso en la tele y el móvil");
 const pageDescription = () => tr(
-  'Een quiz over jullie eigen groep. Eén tv, ieders telefoon: geen app, geen account voor spelers. Quizmasters zijn handmatig goedgekeurd. 2 tot 50 spelers.',
-  'A quiz about your own group. One TV, everyone’s phone: no app and no account for players. Quizmasters are approved by hand. 2 to 50 players.', "Un concurso sobre vuestro grupo. Una tele y el móvil de cada persona: los participantes no necesitan app ni cuenta. Los anfitriones reciben aprobación manual. De 2 a 50 participantes.");
-
-/** The static title and description belong to /ontdek/; the home route renders this page too, so set them here as well. */
-function usePageHead() {
-  useEffect(() => {
-    const previousTitle = document.title;
-    const description = document.querySelector('meta[name="description"]');
-    const previousDescription = description?.getAttribute('content') ?? null;
-    document.title = pageTitle();
-    description?.setAttribute('content', pageDescription());
-    return () => {
-      document.title = previousTitle;
-      if (previousDescription !== null) description?.setAttribute('content', previousDescription);
-    };
-  }, []);
-}
-
-/** Hides the mobile action bar while the page already shows its own call to action. */
-function useActionBarHidden() {
-  const [hidden, setHidden] = useState(true);
-  useEffect(() => {
-    const targets = ['hero-acties', 'organiseer'].map(id => document.getElementById(id)).filter((element): element is HTMLElement => element !== null);
-    if (!targets.length || typeof IntersectionObserver === 'undefined') { setHidden(false); return undefined; }
-    const visible = new Set<Element>();
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) visible.add(entry.target); else visible.delete(entry.target);
-      }
-      setHidden(visible.size > 0);
-    });
-    targets.forEach(target => observer.observe(target));
-    return () => observer.disconnect();
-  }, []);
-  return hidden;
-}
+  'Een quiz over jullie eigen groep. Eén tv, ieders telefoon: geen app of account nodig. Quizmasters zijn handmatig goedgekeurd. 2 tot 50 spelers.',
+  'A quiz about your own group. One TV, everyone’s phone: no app or account needed. Quizmasters are approved by hand. 2 to 50 players.', "Un concurso sobre vuestro grupo. Una tele y el móvil de cada persona: no hace falta app ni cuenta. Los anfitriones reciben aprobación manual. De 2 a 50 participantes.");
 
 function VideoCard({ id, layout }: { id: VideoId; layout: 'phone' | 'wide' }) {
   const video = videos[id];
@@ -124,7 +92,7 @@ function GuideShareButton({ anchor, label, message }: { anchor: string; label: s
 const tile = (fill: string) => ({ '--tile': fill }) as CSSProperties;
 
 export function Promotion() {
-  usePageHead();
+  usePageHead(pageTitle(), pageDescription());
   const barHidden = useActionBarHidden();
 
   return <div className="promo">
@@ -140,11 +108,13 @@ export function Promotion() {
           <a className="promo-nav-detail" href="#vragen">{tr('Vragen', 'Questions', "Preguntas")}</a>
           <a className="promo-nav-detail promo-nav-guide" href="/#deelnemers">{tr('Deelnemersgids', 'Player guide', "Guía para participantes")}</a>
           <a className="promo-nav-detail promo-nav-guide" href="/#quizmastergids">{tr('Quizmastergids', 'Host guide', "Guía para anfitriones")}</a>
-          <LanguageSelector className="promo-language" />
+          <a className="promo-switch" href="/borrel/">{tr('Borrelspel (18+)', 'Social edition (18+)', "Edición social (18+)")}</a>
           <a className="promo-login" href={loginPath}>{tr('Inloggen', 'Sign in', "Iniciar sesión")}</a>
+          <ThemeSelector />
           <a className="promo-button promo-primary promo-button-small promo-nav-cta" href="#organiseer">{tr('Organiseer een avond', 'Host a night', "Organiza una velada")}</a>
         </nav>
       </div>
+      <LanguageSelector />
     </header>
 
     <main id="inhoud">
@@ -161,7 +131,7 @@ export function Promotion() {
             </div>
             <ul className="promo-trust">
               <li>{tr('Elke quizmaster is handmatig goedgekeurd', 'Every quizmaster is approved by hand', "Cada anfitrión recibe aprobación manual")}</li>
-              <li>{tr('Geen app, geen account voor spelers', 'No app, no account for players', "Sin app ni cuenta para los participantes")}</li>
+              <li>{tr('Geen app of account nodig', 'No app or account needed', "No hace falta app ni cuenta")}</li>
               <li>{tr('2–50 spelers', '2–50 players', "2–50 participantes")}</li>
             </ul>
           </div>
@@ -378,7 +348,7 @@ export function Promotion() {
             <JoinCodeForm id="code-slot" label={tr('Heb je al een kamercode?', 'Already have a room code?', "¿Ya tienes un código de sala?")} />
             <ul className="promo-trust">
               <li>{tr('Elke quizmaster is handmatig goedgekeurd', 'Every quizmaster is approved by hand', "Cada anfitrión recibe aprobación manual")}</li>
-              <li>{tr('Geen app, geen account voor spelers', 'No app, no account for players', "Sin app ni cuenta para los participantes")}</li>
+              <li>{tr('Geen app of account nodig', 'No app or account needed', "No hace falta app ni cuenta")}</li>
               <li>{tr('2–50 spelers', '2–50 players', "2–50 participantes")}</li>
             </ul>
           </div>
@@ -388,6 +358,14 @@ export function Promotion() {
     </main>
 
     <footer className="promo-footer">
+      <section className="promo-wrap promo-news" id="nieuws" aria-labelledby="news-title">
+        <div className="promo-news-copy">
+          <h2 id="news-title">{tr('Blijf op de hoogte', 'Stay in the loop', "Mantente al día")}</h2>
+          <p className="promo-sub">{tr('Af en toe nieuws, tips en nieuwe spellen van Roundmates, rechtstreeks in je mailbox.',
+            'Occasional news, tips and new games from Roundmates, straight to your inbox.', "De vez en cuando, novedades, consejos y juegos nuevos de Roundmates, directamente en tu correo.")}</p>
+        </div>
+        <NewsForm />
+      </section>
       <div className="promo-wrap promo-footer-inner">
         <div className="promo-footer-brand">
           <Wordmark />
@@ -398,6 +376,8 @@ export function Promotion() {
           <a href="/#deelnemers">{tr('Deelnemersgids', 'Player guide', "Guía para participantes")}</a>
           <a href="/#quizmastergids">{tr('Quizmastergids', 'Host guide', "Guía para anfitriones")}</a>
           <a href="/#vragen">{tr('Vragen & privacy', 'FAQ & privacy', "Preguntas frecuentes y privacidad")}</a>
+          <a href="/#nieuws">{tr('Nieuws ontvangen', 'Get news', "Recibir novedades")}</a>
+          <a href="/borrel/">{tr('Borrelspel (18+)', 'Social edition (18+)', "Edición social (18+)")}</a>
           <a href="/?host=admin&tab=quizmasters">{tr('Quizmaster uitnodigen', 'Invite a quizmaster', "Invitar a un anfitrión")}</a>
           <a href={`${loginPath}&request=1`}>{tr('Quizmaster worden', 'Become a quizmaster', "Ser anfitrión")}</a>
           <a href={joinPath}>{tr('Meedoen', 'Join', "Entrar")}</a>

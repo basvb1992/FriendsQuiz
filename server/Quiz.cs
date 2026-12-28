@@ -6,7 +6,7 @@ internal sealed record Quiz(string Title, string Theme, bool Draft, bool Anonymo
     bool DoubleFinale, QuizRound[] Rounds, string[]? Teams = null, bool Jokers = false,
     string? AnswerStyle = null, string? RevealStyle = null, bool SocialMode = false,
     BonusFinale? BonusFinale = null, bool Mascot = false, bool Reactions = false, bool ComebackSpotlight = false,
-    LobbyMusic? LobbyMusic = null, string? Language = null);
+    LobbyMusic? LobbyMusic = null, string? Language = null, int SocialLevel = 1);
 
 internal sealed record LobbyMusic(string Mode, string? Url = null);
 
@@ -17,9 +17,10 @@ internal sealed record QuizRound(string Name, string Description, int Multiplier
 internal sealed record QuizQuestion(string Text, int Seconds, bool DoublePoints, bool UnanimityBonus,
     string[] Answers, string[] ExcludedNames, string Mode = "majority", string? CorrectAnswer = null,
     bool SpeedBonus = false, QuestionMedia? Media = null, string? MiniGame = null,
-    string? AnswerStyle = null, string? RevealStyle = null, bool AnonymousResults = false);
+    string? AnswerStyle = null, string? RevealStyle = null, bool AnonymousResults = false,
+    string? MiniGameDifficulty = null);
 
-internal sealed record QuestionMedia(string Kind, string Url, string Description);
+internal sealed record QuestionMedia(string Kind, string Url, string Description, int? FragmentStartSeconds = null);
 
 internal static class QuizRules
 {
@@ -89,6 +90,7 @@ internal static class QuizRules
             throw new GameError(400, "Een quiz heeft 1 tot 12 rondes en 1 tot 60 vragen nodig.");
         if (quiz.Theme is not ("party" or "neon" or "classic" or "contrast" or "lounge")) throw new GameError(400, "Kies een geldig thema.");
         if (quiz.Language is not (null or "nl" or "en" or "es")) throw new GameError(400, "Kies een geldige taal.");
+        if (quiz.SocialLevel is < 1 or > Facilitation.MaxSocialLevel) throw new GameError(400, "Kies een geldige sfeer voor het borrelspel.");
         if (quiz.Rounds.SelectMany(round => round.Questions).Count(question => question?.Media?.Kind == "memory") > 6)
             throw new GameError(400, "Voeg maximaal zes herinneringsfoto’s toe per quiz.");
         var teams = quiz.Teams?.Select(team => Text(team, 24, "Gebruik teamnamen van 1 tot 24 tekens.")).ToArray() ?? [];
@@ -111,6 +113,24 @@ internal static class QuizRules
     {
         if (music is null) return new("default");
         if (music.Mode is "default" or "off") return new(music.Mode);
+        if (music.Mode == "spotify")
+        {
+            const string spotifyError = "Gebruik een geldige Spotify-playlistlink.";
+            var playlist = Text(music.Url, 512, spotifyError, optional: draft);
+            if (draft && playlist.Length == 0) return new("spotify", "");
+            var match = System.Text.RegularExpressions.Regex.Match(playlist, @"\Aspotify:playlist:([A-Za-z0-9]{22})\z");
+            if (!match.Success)
+            {
+                if (!Uri.TryCreate(playlist, UriKind.Absolute, out var spotify) ||
+                    spotify.Scheme != Uri.UriSchemeHttps || spotify.Host != "open.spotify.com" ||
+                    !spotify.IsDefaultPort || spotify.UserInfo.Length != 0)
+                    throw new GameError(400, spotifyError);
+                match = System.Text.RegularExpressions.Regex.Match(spotify.AbsolutePath,
+                    @"\A/(?:intl-[a-z]{2}/)?playlist/([A-Za-z0-9]{22})/?\z");
+            }
+            if (!match.Success) throw new GameError(400, spotifyError);
+            return new("spotify", $"https://open.spotify.com/playlist/{match.Groups[1].Value}");
+        }
         if (music.Mode != "custom") throw new GameError(400, "Kies geldige wachtmuziek.");
         const string error = "Gebruik een directe openbare HTTPS-audiolink voor de wachtmuziek.";
         var link = Text(music.Url, 512, error, optional: draft);
@@ -154,11 +174,14 @@ internal static class QuizRules
         {
             if (question.Seconds < MiniGames.Definition(question.MiniGame).MinimumSeconds)
                 throw new GameError(400, "Geef deze minigame minstens vijftien seconden.");
+            if (question.MiniGameDifficulty is not (null or "easy" or "medium" or "hard"))
+                throw new GameError(400, "Kies een geldige moeilijkheidsgraad voor de minigame.");
             if (question.Answers.Length != 0 || question.ExcludedNames.Length != 0 || question.CorrectAnswer is not null ||
                 question.Media is not null || question.UnanimityBonus || question.SpeedBonus)
                 throw new GameError(400, "Gebruik de minigame zonder vraagantwoorden, media of vraagbonussen.");
         }
-        else if (question.MiniGame is not null) throw new GameError(400, "Een minigame hoort bij het minigame-type.");
+        else if (question.MiniGame is not null || question.MiniGameDifficulty is not null)
+            throw new GameError(400, "Een minigame hoort bij het minigame-type.");
         var answers = question.Answers.Where(answer => !string.IsNullOrWhiteSpace(answer))
             .Select(answer => Text(answer, 50, "Gebruik maximaal 50 tekens per antwoord.")).ToArray();
         if (!draft && answers.Length == 1) throw new GameError(400, "Voeg 2 tot 12 antwoorden toe, of gebruik spelersnamen.");
@@ -183,6 +206,7 @@ internal static class QuizRules
             SpeedBonus = question.Mode == "trivia" && question.SpeedBonus,
             UnanimityBonus = question.Mode is not ("ranking" or "minigame") && question.UnanimityBonus,
             Media = ValidateMedia(question.Media, draft),
+            MiniGameDifficulty = question.Mode == "minigame" ? question.MiniGameDifficulty ?? "medium" : null,
             AnswerStyle = question.Mode == "minigame" ? null
                 : Style(question.AnswerStyle, AnswerStyles, "Kies een geldige antwoordweergave.", inherit: true),
             RevealStyle = question.Mode == "minigame" ? null
@@ -196,6 +220,8 @@ internal static class QuizRules
     private static QuestionMedia? ValidateMedia(QuestionMedia? media, bool draft)
     {
         if (media is null) return null;
+        if (media.FragmentStartSeconds is { } start && (start is < 0 or > 7200 || media.Kind is not ("audio" or "youtube")))
+            throw new GameError(400, "Kies voor een muziekfragment een starttijd van 0 tot 7200 seconden en audio of YouTube.");
         if (media.Kind == "memory")
         {
             const string prefix = "data:image/jpeg;base64,";
@@ -224,6 +250,11 @@ internal static class QuizRules
                 uri.Scheme != Uri.UriSchemeHttps || uri.HostNameType != UriHostNameType.Dns ||
                 !uri.Host.Contains('.') || uri.IsLoopback || uri.UserInfo.Length != 0)
                 throw new GameError(400, linkError);
+            if (media.FragmentStartSeconds is not null &&
+                (uri.Host == "spotify.com" || uri.Host.EndsWith(".spotify.com", StringComparison.Ordinal) ||
+                    media.Kind == "audio" && (uri.Host is "youtu.be" or "youtube.com" or "www.youtube-nocookie.com" ||
+                        uri.Host.EndsWith(".youtube.com", StringComparison.Ordinal))))
+                throw new GameError(400, "Gebruik YouTube of een direct audiobestand waarvoor je toestemming hebt; Spotify-fragmenten worden niet ondersteund.");
             if (youtube)
             {
                 var videoId = YouTubeVideoId(uri);

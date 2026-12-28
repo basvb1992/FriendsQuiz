@@ -92,6 +92,23 @@ internal sealed class GameStore(TableClient table)
         return sessions.OrderByDescending(item => item.CreatedUtc).ToArray();
     }
 
+    // Whether a quiz night was ever begun for this saved quiz, meaning a room that moved past the lobby. Rooms opened before
+    // the quiz id was recorded are recognised by the quiz title and the account that opened them.
+    public async Task<bool> Started(Guid quizId, string title, string owner, CancellationToken ct)
+    {
+        var id = quizId.ToString("N");
+        await foreach (var entity in table.QueryAsync<TableEntity>(
+            TableClient.CreateQueryFilter($"RowKey eq {RowKey} and (QuizId eq {id} or (Title eq {title} and OwnerKey eq {owner}))"),
+            select: ["QuizId", "Phase"], cancellationToken: ct))
+        {
+            if ((entity.GetString("Phase") ?? nameof(Phase.Lobby)) == nameof(Phase.Lobby)) continue;
+            // A room that carries another quiz id only shares the title by coincidence.
+            var stored = entity.GetString("QuizId");
+            if (stored is null || stored == id) return true;
+        }
+        return false;
+    }
+
     public async Task<RoomActivity[]> Activity(CancellationToken ct)
     {
         var rooms = new List<RoomActivity>();
@@ -161,6 +178,7 @@ internal sealed class GameStore(TableClient table)
         entity["CreatedUtc"] = game.CreatedUtc;
         if (game.FinishedUtc is { } finished) entity["FinishedUtc"] = finished;
         entity["PlayerCount"] = game.Players.Count(player => !player.Removed);
+        if (game.QuizId is { } quizId) entity["QuizId"] = quizId.ToString("N");
         entity["ExpiresUtc"] = game.FinishedUtc?.AddDays(90) ?? DateTimeOffset.UtcNow.AddDays(7);
     }
 }
@@ -170,7 +188,7 @@ internal sealed record SessionSummary(string Code, string Title, string Phase, D
 internal sealed record RoomActivity(string Owner, DateTimeOffset CreatedUtc, DateTimeOffset? FinishedUtc, int PlayerCount,
     DateTimeOffset LastActiveUtc);
 
-internal sealed class GameRetention(GameStore store, ILogger<GameRetention> logger) : BackgroundService
+internal sealed class GameRetention(GameStore store, AssistantUsageStore assistantUsage, ContactStore contacts, ILogger<GameRetention> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -179,6 +197,16 @@ internal sealed class GameRetention(GameStore store, ILogger<GameRetention> logg
         {
             try { await store.PurgeExpired(DateTimeOffset.UtcNow, stoppingToken); }
             catch (RequestFailedException error) { logger.LogError(error, "Unable to purge expired Roundmates rooms."); }
+            try { await assistantUsage.Prune(stoppingToken); }
+            catch (RequestFailedException error) { logger.LogError(error, "Unable to prune old assistant usage counts."); }
+            try
+            {
+                var purge = await contacts.PurgeStale(DateTimeOffset.UtcNow, stoppingToken);
+                if (purge.Removed + purge.Lapsed + purge.Orphans > 0)
+                    logger.LogInformation("Contact list retention: {Removed} removed, {Lapsed} lapsed, {Orphans} orphaned.",
+                        purge.Removed, purge.Lapsed, purge.Orphans);
+            }
+            catch (RequestFailedException error) { logger.LogError(error, "Unable to apply retention to the contact list."); }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 }

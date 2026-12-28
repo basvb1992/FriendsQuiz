@@ -1,0 +1,88 @@
+using Azure;
+
+namespace FriendsQuiz;
+
+// Sends the mails that signups left in the contact table: the opt-in confirmation and the receipt for an address kept for an
+// account. A signup never waits for Azure: it only queues a mail, and this worker sends it later within a small hourly budget,
+// so a burst of signups is delayed instead of lost.
+internal sealed class ContactMailer(ContactStore contacts, InvitationEmail email, MailBudget budget, ILogger<ContactMailer> logger)
+    : BackgroundService
+{
+    private static readonly TimeSpan Sweep = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan LongestPause = TimeSpan.FromSeconds(30);
+    private readonly SemaphoreSlim _wake = new(0, 1);
+
+    // Called after a signup queued a mail, so it goes out within seconds rather than at the next sweep.
+    public void Wake()
+    {
+        try
+        {
+            _wake.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+        }
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!email.Enabled) return;
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await Deliver(stoppingToken);
+                await _wake.WaitAsync(Sweep, stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception error)
+            {
+                // A failing sweep must never take the site down; the next one tries again.
+                logger.LogWarning("Contact mail sweep failed: {Error}.", error.GetType().Name);
+                try
+                {
+                    await Task.Delay(Sweep, stoppingToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    private async Task Deliver(CancellationToken ct)
+    {
+        int sent = 0, failed = 0;
+        foreach (var id in await contacts.Due(DateTimeOffset.UtcNow, 10, ct))
+        {
+            var wait = budget.Reserve(DateTimeOffset.UtcNow);
+            if (wait > TimeSpan.Zero)
+            {
+                // The pause between two mails is short; an empty hourly budget is not. Leave the rest for the next sweep.
+                if (wait > LongestPause) break;
+                await Task.Delay(wait, ct);
+                if (budget.Reserve(DateTimeOffset.UtcNow) > TimeSpan.Zero) break;
+            }
+            if (await contacts.Lease(id, DateTimeOffset.UtcNow, ct) is not { } job) continue;
+            try
+            {
+                if (!EmailAddresses.IsValid(job.Email)) throw new GameError(400, "Vul één geldig e-mailadres in.");
+                var token = ContactRules.MakeToken(job.Id, job.Secret);
+                if (job.Confirmation) await email.SendConfirmation(job.Email, job.Language, token, logger, ct);
+                else await email.SendReceipt(job.Email, job.Language, token, logger, ct);
+                await contacts.Sent(job.Id, DateTimeOffset.UtcNow, job.Confirmation, ct);
+                sent++;
+            }
+            catch (Exception error) when (error is GameError or RequestFailedException)
+            {
+                await contacts.Failed(job.Id, DateTimeOffset.UtcNow, ct);
+                failed++;
+            }
+        }
+        if (sent + failed > 0) logger.LogInformation("Contact mail: {Sent} sent, {Failed} failed.", sent, failed);
+    }
+}

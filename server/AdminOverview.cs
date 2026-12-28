@@ -23,19 +23,19 @@ internal static class AdminOverview
         var sessionsByKey = rooms.ToLookup(room => Key(room.Owner));
         var quizzesByKey = quizCounts.ToLookup(count => Key(count.Owner));
 
-        HostActivity Row(string kind, string? name, string? state, string key)
+        HostActivity Row(string kind, string? name, string? state, string key, string? displayName = null)
         {
             var played = sessionsByKey[key].ToArray();
             var saved = quizzesByKey[key].ToArray();
             var moments = played.Select(room => room.LastActiveUtc).Concat(saved.Select(count => count.LastUpdatedUtc)).ToArray();
             return new(kind, name, state, saved.Sum(count => count.Count), played.Length, played.Sum(room => room.PlayerCount),
-                moments.Length == 0 ? null : moments.Max());
+                moments.Length == 0 ? null : moments.Max(), displayName);
         }
 
         var hosts = new List<HostActivity> { Row("administrator", null, null, "administrator") };
         foreach (var account in directory.Where(account => account.State == "active" || sessionsByKey[account.Owner].Any() ||
             quizzesByKey[account.Owner].Any()))
-            hosts.Add(Row("quizmaster", account.Name, account.State, account.Owner));
+            hosts.Add(Row("quizmaster", account.Name, account.State, account.Owner, account.DisplayName));
         if (sessionsByKey["unknown"].Any() || quizzesByKey["unknown"].Any())
             hosts.Add(Row("unknown", null, null, "unknown"));
 
@@ -67,4 +67,4 @@ internal sealed record QuizmasterCounts(int Active, int Invited, int Requested, 
 internal sealed record AdminTotals(int Quizzes, int Sessions, int LiveSessions, int FinishedSessions, int Players, int NewFeedback);
 internal sealed record AdminDay(DateOnly Date, int Sessions, int Players);
 internal sealed record HostActivity(string Kind, string? Name, string? State, int Quizzes, int Sessions, int Players,
-    DateTimeOffset? LastActiveUtc);
+    DateTimeOffset? LastActiveUtc, string? DisplayName = null);

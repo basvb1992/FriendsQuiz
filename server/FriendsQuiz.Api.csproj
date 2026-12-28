@@ -9,6 +9,9 @@
     <PackageReference Include="Azure.Data.Tables" Version="12.11.0" />
     <PackageReference Include="Azure.Identity" Version="1.17.1" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assistant\knowledge.md" LogicalName="knowledge.md" />
+  </ItemGroup>
   <Target Name="IncludeQuizFrontend" AfterTargets="ComputeFilesToPublish">
     <Error Condition="!Exists('$(MSBuildProjectDirectory)/../client/dist/index.html')"
            Text="Build the Friends Quiz frontend with npm run build before publishing." />

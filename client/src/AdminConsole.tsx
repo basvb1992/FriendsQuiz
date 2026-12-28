@@ -1,18 +1,20 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { type AdminHost, type AdminOverview, errorMessage, type HostAccount, type HostAudit, type HostAuth, hostApi,
-  type HostInvite } from './api';
+import { type AdminHost, type AdminOverview, type AssistantAccount, type AssistantMonitor, type ContactSummary, errorMessage, type HostAccount,
+  type HostAudit, type HostAuth, hostApi, type HostInvite } from './api';
 import { AppearanceEditor } from './Appearance';
-import { hostNameHint, hostNamePattern } from './hostNames';
+import { hostDisplayNameHint, hostNameHint, hostNamePattern } from './hostNames';
 import { InvitationDetails } from './InvitationDetails';
 import { locale, tr } from './language';
 import './admin.css';
 
-const tabs = ['overview', 'requests', 'quizmasters', 'appearance', 'activity'] as const;
+const tabs = ['overview', 'requests', 'quizmasters', 'assistant', 'contacts', 'appearance', 'activity'] as const;
 type Tab = typeof tabs[number];
 const tabLabels: Record<Tab, string> = {
   overview: tr('Overzicht', 'Overview', 'Resumen'),
   requests: tr('Aanvragen', 'Requests', 'Solicitudes'),
   quizmasters: tr('Quizmasters', 'Quizmasters', 'Anfitriones'),
+  assistant: 'Assistmate',
+  contacts: tr('Contacten', 'Contacts', 'Contactos'),
   appearance: tr('Weergave', 'Appearance', 'Apariencia'),
   activity: tr('Activiteit', 'Activity', 'Actividad'),
 };
@@ -173,15 +175,22 @@ export function AdminConsole() {
           <form className="admin-invite" onSubmit={event => {
             event.preventDefault();
             const form = event.currentTarget;
-            const name = String(new FormData(form).get('name'));
+            const data = new FormData(form);
+            const name = String(data.get('name'));
+            const displayName = String(data.get('displayName')).trim() || undefined;
             setInvite(null);
-            void act(async () => { const created = await hostApi.createAccount(name); setInvite({ details: created, reset: false }); form.reset(); await load(); });
+            void act(async () => { const created = await hostApi.createAccount(name, displayName); setInvite({ details: created, reset: false }); form.reset(); await load(); });
           }}>
-            <label>{tr('Nieuwe quizmasternaam', 'New quizmaster name', 'Nombre del nuevo anfitrión')}
-              <input name="name" maxLength={32} pattern={hostNamePattern} aria-describedby="invite-name-hint" required />
+            <label>{tr('Nieuwe gebruikersnaam', 'New username', 'Nuevo nombre de usuario')}
+              <input name="name" maxLength={32} pattern={hostNamePattern} title={hostNameHint} autoCapitalize="none" spellCheck={false} aria-describedby="invite-name-hint" required />
             </label>
-            <button className="button primary" disabled={busy}>{tr('Uitnodiging maken', 'Create invitation', 'Crear invitación')}</button>
             <small className="muted font-normal" id="invite-name-hint">{hostNameHint}</small>
+            <label>{tr('Weergavenaam (optioneel)', 'Display name (optional)', 'Nombre para mostrar (opcional)')}
+              <input name="displayName" maxLength={60} aria-describedby="invite-display-hint" />
+            </label>
+            <small className="muted font-normal" id="invite-display-hint">{hostDisplayNameHint} {tr('Laat leeg om de gebruikersnaam te gebruiken.',
+              'Leave empty to use the username.', 'Déjalo vacío para usar el nombre de usuario.')}</small>
+            <button className="button primary" disabled={busy}>{tr('Uitnodiging maken', 'Create invitation', 'Crear invitación')}</button>
           </form>
           {invite && <InvitationDetails key={invite.details.code} invite={invite.details} reset={invite.reset}
             emailEnabled={auth.invitationEmail === true} close={() => setInvite(null)} />}
@@ -189,7 +198,9 @@ export function AdminConsole() {
             {tr('Maak hierboven een uitnodiging, of keur een aanvraag goed.', 'Create an invitation above, or approve a request.', 'Crea una invitación arriba o aprueba una solicitud.')}
           </Empty>}
           <ul className="admin-list">{accounts.map(account => <li key={account.name} className="admin-row">
-            <div className="admin-who"><strong>{account.name}</strong><Badge state={account.state} /></div>
+            <div className="admin-who"><strong>{account.displayName ?? account.name}</strong>
+              {account.displayName && account.displayName !== account.name && <span className="muted">@{account.name}</span>}
+              <Badge state={account.state} /></div>
             <div className="admin-row-actions">
               {account.state === 'requested' && <button className="button" onClick={() => choose('requests')}>
                 {tr('Bekijk aanvraag', 'View request', 'Ver solicitud')}
@@ -218,6 +229,8 @@ export function AdminConsole() {
           </li>)}</ul>
         </section>}
         {tab === 'appearance' && <AppearanceEditor />}
+        {tab === 'assistant' && <AssistantUsage />}
+        {tab === 'contacts' && <Contacts />}
         {tab === 'activity' && <section className="panel">
           <h2>{tr('Recente beheeracties', 'Recent admin activity', 'Actividad administrativa reciente')}</h2>
           <p className="muted mt-2">{tr('Wie wat deed, nieuwste bovenaan.', 'Who did what, newest first.', 'Quién hizo qué, empezando por lo más reciente.')}</p>
@@ -235,20 +248,284 @@ export function AdminConsole() {
   </div>;
 }
 
-function Kpi({ label, value, hint, tag }: { label: string; value: number; hint?: string; tag?: string }) {
+function Kpi({ label, value, hint, tag }: { label: string; value: number | string; hint?: string; tag?: string }) {
   return <div className="admin-kpi" data-attention={tag ? '' : undefined}>
     <dt>{label}</dt>
     <dd>{value}</dd>
-    {hint && <small className="muted">{hint}</small>}
-    {tag && <small className="admin-tag">{tag}</small>}
+    {hint && <dd className="admin-kpi-note"><small className="muted">{hint}</small></dd>}
+    {tag && <dd className="admin-kpi-note"><small className="admin-tag">{tag}</small></dd>}
   </div>;
+}
+
+function ownerLabel(owner: { kind: AdminHost['kind']; name: string | null; displayName?: string | null }) {
+  return owner.kind === 'administrator' ? tr('Beheerder', 'Administrator', 'Administrador')
+    : owner.kind === 'unknown' ? tr('Onbekend (verwijderd of oud account)', 'Unknown (deleted or old account)', 'Desconocido (cuenta eliminada o antigua)') : owner.displayName ?? owner.name ?? '';
+}
+
+const usageStatus: Record<AssistantAccount['status'], { glyph: string; label: string }> = {
+  normal: { glyph: '✓', label: tr('Normaal', 'Normal', 'Normal') },
+  high: { glyph: '▲', label: tr('Hoog gebruik', 'High use', 'Uso alto') },
+  limited: { glyph: '✕', label: tr('Limiet bereikt', 'Limit reached', 'Límite alcanzado') },
+};
+const count = (value: number) => value.toLocaleString(locale);
+
+function AssistantUsage() {
+  const [monitor, setMonitor] = useState<AssistantMonitor | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  async function refresh() {
+    setLoading(true);
+    setError('');
+    try { setMonitor(await hostApi.adminAssistant()); }
+    catch (reason) { setError(errorMessage(reason)); }
+    finally { setLoading(false); }
+  }
+
+  useEffect(() => { void refresh(); }, []);
+
+  if (!monitor) return error
+    ? <p className="error" role="alert">{error}</p>
+    : <p role="status">{tr('Gebruik van Assistmate laden…', 'Loading Assistmate usage…', 'Cargando el uso de Assistmate…')}</p>;
+
+  const { limits, today, days, accounts } = monitor;
+  const peak = Math.max(1, ...days.map(day => day.requests));
+  const flagged = accounts.filter(account => account.status !== 'normal').length;
+  const questions = (value: number) => tr(`${value} ${value === 1 ? 'vraag' : 'vragen'}`, `${value} ${value === 1 ? 'question' : 'questions'}`, `${value} ${value === 1 ? 'pregunta' : 'preguntas'}`);
+  return <>
+    <section className="panel">
+      <div className="admin-panel-head">
+        <h2>{tr('Gebruik van Assistmate', 'Assistmate usage', 'Uso de Assistmate')}</h2>
+        <button type="button" className="button" disabled={loading} onClick={() => void refresh()}>{tr('Vernieuwen', 'Refresh', 'Actualizar')}</button>
+      </div>
+      {error && <p className="error mt-2" role="alert">{error}</p>}
+      {!monitor.enabled && <p className="admin-callout mt-3" role="status"><strong>{tr(
+        'Assistmate is niet ingesteld op deze omgeving. Quizmasters zien de assistent niet.',
+        'Assistmate is not configured in this environment. Quizmasters do not see the assistant.',
+        'Assistmate no está configurado en este entorno. Los anfitriones no ven el asistente.')}</strong></p>}
+      <p className="muted mt-2">{tr(
+        `Elke quizmaster mag per dag ${count(limits.dailyRequests)} vragen stellen en ${count(limits.dailyTokens)} tokens gebruiken. Samen mogen alle quizmasters ${count(limits.globalRequests)} vragen en ${count(limits.globalTokens)} tokens per dag gebruiken. De dag loopt van middernacht tot middernacht (UTC).`,
+        `Each quizmaster may ask ${count(limits.dailyRequests)} questions and use ${count(limits.dailyTokens)} tokens per day. Together all quizmasters may use ${count(limits.globalRequests)} questions and ${count(limits.globalTokens)} tokens per day. A day runs from midnight to midnight (UTC).`,
+        `Cada anfitrión puede hacer ${count(limits.dailyRequests)} preguntas y usar ${count(limits.dailyTokens)} tokens al día. Entre todos pueden usar ${count(limits.globalRequests)} preguntas y ${count(limits.globalTokens)} tokens al día. El día va de medianoche a medianoche (UTC).`)}</p>
+      <dl className="admin-kpis">
+        <Kpi label={tr('Vragen vandaag', 'Questions today', 'Preguntas hoy')} value={count(today.requests)}
+          hint={tr(`van ${count(limits.globalRequests)} voor iedereen`, `of ${count(limits.globalRequests)} for everyone`, `de ${count(limits.globalRequests)} para todos`)} />
+        <Kpi label={tr('Tokens vandaag', 'Tokens today', 'Tokens hoy')} value={count(today.tokens)}
+          hint={tr(`van ${count(limits.globalTokens)} voor iedereen`, `of ${count(limits.globalTokens)} for everyone`, `de ${count(limits.globalTokens)} para todos`)} />
+        <Kpi label={tr('Quizmasters vandaag', 'Quizmasters today', 'Anfitriones hoy')} value={count(today.accounts)}
+          hint={tr(`${count(today.drafts)} quizvoorstellen (nieuw of aangepast)`, `${count(today.drafts)} quiz proposals (new or revised)`, `${count(today.drafts)} propuestas de concurso (nuevas o revisadas)`)} />
+        <Kpi label={tr('Limiet bereikt vandaag', 'Limit hits today', 'Límites alcanzados hoy')} value={count(today.limitHits)}
+          tag={today.limitHits > 0 ? tr('Bekijk de tabel', 'See the table', 'Mira la tabla') : undefined} />
+        <Kpi label={tr('Mislukte vragen', 'Failed questions', 'Preguntas fallidas')} value={count(today.failures)}
+          hint={tr(`${count(today.modelCalls)} aanroepen van het model`, `${count(today.modelCalls)} model calls`, `${count(today.modelCalls)} llamadas al modelo`)} />
+        <Kpi label={tr('Opvallende accounts', 'Accounts to watch', 'Cuentas a vigilar')} value={count(flagged)}
+          hint={tr('Hoog gebruik of limiet bereikt', 'High use or limit reached', 'Uso alto o límite alcanzado')} tag={flagged > 0 ? tr('Controleer', 'Check', 'Revisar') : undefined} />
+      </dl>
+      <p className="muted mt-3">{tr('Hier staan alleen aantallen. De inhoud van gesprekken wordt nooit opgeslagen. De werkelijke kosten zie je in Azure Cost Management.',
+        'Only counts are shown here. Conversation content is never stored. Real costs are in Azure Cost Management.',
+        'Aquí solo se muestran cifras. El contenido de las conversaciones nunca se guarda. Los costes reales están en Azure Cost Management.')}</p>
+    </section>
+    <section className="panel">
+      <h2>{tr('Vragen per dag (laatste 14 dagen)', 'Questions per day (14 days)', 'Preguntas por día (últimos 14 días)')}</h2>
+      {days.every(day => day.requests === 0) && <p className="muted mt-2">{tr('Nog geen vragen in deze periode.', 'No questions in this period yet.', 'Todavía no hay preguntas en este periodo.')}</p>}
+      <ol className="admin-bars" data-empty={days.every(day => day.requests === 0) || undefined}>{days.map(day => {
+        const date = new Date(`${day.date}T00:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+        const summary = `${date}: ${questions(day.requests)}, ${count(day.tokens)} tokens`;
+        return <li key={day.date} title={summary}>
+          <span className="admin-bar-value">{day.requests}</span>
+          <span className="admin-bar" style={{ height: `${Math.max(day.requests > 0 ? 6 : 2, day.requests / peak * 100)}%` }} />
+          <span className="admin-bar-label">{date}</span>
+          <span className="sr-only">{summary}</span>
+        </li>;
+      })}</ol>
+    </section>
+    <section className="panel">
+      <h2>{tr('Gebruik per account', 'Usage per account', 'Uso por cuenta')}</h2>
+      <p className="muted mt-2">{tr('Het meest actieve account van vandaag staat bovenaan. Hoog gebruik betekent minstens 80% van de daglimiet. Limiet bereikt betekent dat een vraag is geweigerd.',
+        'The most active account today comes first. High use means at least 80% of the daily limit. Limit reached means a question was refused.',
+        'La cuenta más activa de hoy aparece primero. Uso alto significa al menos el 80 % del límite diario. Límite alcanzado significa que se rechazó una pregunta.')}</p>
+      {accounts.length === 0
+        ? <Empty title={tr('Nog niemand heeft Assistmate gebruikt.', 'Nobody has used Assistmate yet.', 'Nadie ha usado Assistmate todavía.')}>
+          {tr('Zodra quizmasters vragen stellen, verschijnen ze hier.', 'Accounts show up here as soon as quizmasters ask questions.', 'Las cuentas aparecen aquí en cuanto los anfitriones hacen preguntas.')}
+        </Empty>
+        : <div className="admin-table-wrap" role="region" tabIndex={0} aria-label={tr('Gebruik per account, scrolbaar', 'Usage per account, scrollable', 'Uso por cuenta, desplazable')}>
+          <table className="admin-table" data-usage="">
+            <caption className="sr-only">{tr('Gebruik van Assistmate per account', 'Assistmate usage per account', 'Uso de Assistmate por cuenta')}</caption>
+            <thead><tr>
+              <th scope="col">{tr('Account', 'Account', 'Cuenta')}</th><th scope="col">{tr('Status', 'Status', 'Estado')}</th>
+              <th scope="col">{tr('Vragen vandaag', 'Questions today', 'Preguntas hoy')}</th><th scope="col">{tr('Tokens vandaag', 'Tokens today', 'Tokens hoy')}</th>
+              <th scope="col">{tr('Vragen (14 d)', 'Questions (14 d)', 'Preguntas (14 d)')}</th><th scope="col">{tr('Tokens (14 d)', 'Tokens (14 d)', 'Tokens (14 d)')}</th>
+              <th scope="col">{tr('Limiet bereikt (14 d)', 'Limit hits (14 d)', 'Límites (14 d)')}</th><th scope="col">{tr('Laatst gebruikt', 'Last used', 'Último uso')}</th>
+            </tr></thead>
+            <tbody>{accounts.map((account, index) => {
+              const status = usageStatus[account.status];
+              return <tr key={index}>
+                <th scope="row">{ownerLabel(account)}{account.displayName && account.displayName !== account.name && <span className="muted"> · @{account.name}</span>}</th>
+                <td><span className="admin-badge" data-usage={account.status}><span aria-hidden="true">{status.glyph}</span>{status.label}</span></td>
+                <td>{count(account.todayRequests)} / {count(limits.dailyRequests)}</td>
+                <td>{count(account.todayTokens)}</td>
+                <td>{count(account.requests14)}</td>
+                <td>{count(account.tokens14)}</td>
+                <td>{account.limitHits14 === 0 ? '0'
+                  : tr(`${count(account.limitHits14)} (${account.daysLimited} ${account.daysLimited === 1 ? 'dag' : 'dagen'})`,
+                    `${count(account.limitHits14)} (${account.daysLimited} ${account.daysLimited === 1 ? 'day' : 'days'})`,
+                    `${count(account.limitHits14)} (${account.daysLimited} ${account.daysLimited === 1 ? 'día' : 'días'})`)}</td>
+                <td>{account.lastUsedUtc ? when(account.lastUsedUtc) : '—'}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>}
+    </section>
+  </>;
+}
+
+/** Contact opt-ins: counts only. Addresses leave the page solely through the two CSV exports. */
+function Contacts() {
+  const [summary, setSummary] = useState<ContactSummary | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function refresh() {
+    setLoading(true);
+    setError('');
+    try { setSummary(await hostApi.adminContacts()); }
+    catch (reason) { setError(errorMessage(reason)); }
+    finally { setLoading(false); }
+  }
+
+  useEffect(() => { void refresh(); }, []);
+
+  async function download(audience: 'marketing' | 'accounts') {
+    setNotice('');
+    setProblem('');
+    setBusy(true);
+    try {
+      const url = URL.createObjectURL(await hostApi.exportContacts(audience));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `roundmates-${audience}-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (reason) { setProblem(errorMessage(reason)); }
+    finally { setBusy(false); }
+  }
+
+  async function erase(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const email = String(new FormData(form).get('email')).trim();
+    if (!window.confirm(tr('Dit adres en alle bijbehorende toestemmingen definitief verwijderen?',
+      'Permanently delete this address and all its consents?', '¿Eliminar definitivamente esta dirección y todos sus consentimientos?'))) return;
+    setNotice('');
+    setProblem('');
+    setBusy(true);
+    try {
+      await hostApi.deleteContact(email);
+      form.reset();
+      setNotice(tr('Het adres is verwijderd.', 'The address was deleted.', 'La dirección se ha eliminado.'));
+      await refresh();
+    } catch (reason) { setProblem(errorMessage(reason)); }
+    finally { setBusy(false); }
+  }
+
+  if (!summary) return error
+    ? <p className="error" role="alert">{error}</p>
+    : <p role="status">{tr('Contacten laden…', 'Loading contacts…', 'Cargando contactos…')}</p>;
+
+  const { totals, sources, languages, days } = summary;
+  const peak = Math.max(1, ...days.map(day => day.contacts));
+  const quiet = days.every(day => day.contacts === 0);
+  return <>
+    <section className="panel">
+      <div className="admin-panel-head">
+        <h2>{tr('Contacten en toestemmingen', 'Contacts and consent', 'Contactos y consentimientos')}</h2>
+        <button type="button" className="button" disabled={loading} onClick={() => void refresh()}>{tr('Vernieuwen', 'Refresh', 'Actualizar')}</button>
+      </div>
+      {error && <p className="error mt-2" role="alert">{error}</p>}
+      {!summary.emailEnabled && <p className="admin-callout mt-3" role="status"><strong>{tr(
+        'E-mail is niet ingesteld op deze omgeving. Er worden geen bevestigingsmails verstuurd, dus niemand kan nu bevestigen.',
+        'Email is not configured in this environment. No confirmation emails are sent, so nobody can confirm right now.',
+        'El correo no está configurado en este entorno. No se envían correos de confirmación, así que nadie puede confirmar ahora mismo.')}</strong></p>}
+      <p className="muted mt-2">{tr(
+        'Mensen die hun e-mailadres hebben achtergelaten aan het einde van een quiz of op de website. Je ziet hier alleen aantallen; de adressen staan alleen in de export. Nieuws mag alleen naar wie via de bevestigingsmail heeft bevestigd.',
+        'People who left their email address at the end of a quiz or on the website. Only counts are shown here; addresses appear only in the export. News may only go to people who confirmed through the confirmation email.',
+        'Personas que dejaron su correo al final de un concurso o en la web. Aquí solo se muestran cifras; las direcciones solo aparecen en la exportación. Las novedades solo pueden enviarse a quienes confirmaron mediante el correo de confirmación.')}</p>
+      <dl className="admin-kpis">
+        <Kpi label={tr('Contacten', 'Contacts', 'Contactos')} value={count(totals.contacts)}
+          hint={tr('met een bewaard e-mailadres', 'with a stored address', 'con una dirección guardada')} />
+        <Kpi label={tr('Bevestigd voor nieuws', 'Confirmed for news', 'Confirmados para novedades')} value={count(totals.confirmed)}
+          hint={tr('mogen nieuws ontvangen', 'may receive news', 'pueden recibir novedades')} />
+        <Kpi label={tr('Wacht op bevestiging', 'Awaiting confirmation', 'Pendientes de confirmar')} value={count(totals.pending)}
+          hint={tr('ontvangen nog niets', 'receive nothing yet', 'aún no reciben nada')} />
+        <Kpi label={tr('Afgemeld', 'Unsubscribed', 'Dados de baja')} value={count(totals.unsubscribed)}
+          hint={tr('ontvangen niets meer', 'receive nothing more', 'ya no reciben nada')} />
+        <Kpi label={tr('Interesse in een account', 'Interested in an account', 'Interesados en una cuenta')} value={count(totals.accountInterest)}
+          hint={tr('adressen niet geverifieerd', 'addresses not verified', 'direcciones sin verificar')} />
+        <Kpi label={tr('Mails in de wachtrij', 'Emails queued', 'Correos en cola')} value={count(totals.queuedMails)}
+          hint={tr(`maximaal ${count(summary.hourlyMail)} per uur`, `at most ${count(summary.hourlyMail)} per hour`, `como máximo ${count(summary.hourlyMail)} por hora`)} />
+      </dl>
+    </section>
+    <section className="panel">
+      <h2>{tr('Nieuwe contacten per dag (laatste 14 dagen)', 'New contacts per day (14 days)', 'Nuevos contactos por día (últimos 14 días)')}</h2>
+      {quiet && <p className="muted mt-2">{tr('Nog geen contacten in deze periode.', 'No contacts in this period yet.', 'Todavía no hay contactos en este periodo.')}</p>}
+      <ol className="admin-bars" data-empty={quiet || undefined}>{days.map(day => {
+        const date = new Date(`${day.date}T00:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+        const summaryText = tr(`${date}: ${day.contacts} nieuw, ${day.confirmed} bevestigd`, `${date}: ${day.contacts} new, ${day.confirmed} confirmed`,
+          `${date}: ${day.contacts} nuevos, ${day.confirmed} confirmados`);
+        return <li key={day.date} title={summaryText}>
+          <span className="admin-bar-value">{day.contacts}</span>
+          <span className="admin-bar" style={{ height: `${Math.max(day.contacts > 0 ? 6 : 2, day.contacts / peak * 100)}%` }} />
+          <span className="admin-bar-label">{date}</span>
+          <span className="sr-only">{summaryText}</span>
+        </li>;
+      })}</ol>
+    </section>
+    <section className="panel">
+      <h2>{tr('Herkomst en taal', 'Source and language', 'Origen e idioma')}</h2>
+      <p className="muted mt-2">{tr('Herkomst telt alleen aanmeldingen voor nieuws, de taal telt alle contacten.',
+        'Source counts news sign-ups only; language counts every contact.', 'El origen solo cuenta suscripciones a novedades; el idioma cuenta todos los contactos.')}</p>
+      <dl className="admin-kpis">
+        <Kpi label={tr('Via deelnemers', 'Via participants', 'Vía participantes')} value={count(sources.participant)} />
+        <Kpi label={tr('Via de website', 'Via the website', 'Vía la web')} value={count(sources.website)} />
+        <Kpi label="Nederlands" value={count(languages.nl)} />
+        <Kpi label="English" value={count(languages.en)} />
+        <Kpi label="Español" value={count(languages.es)} />
+      </dl>
+    </section>
+    <section className="panel">
+      <h2>{tr('Exporteren en verwijderen', 'Export and delete', 'Exportar y borrar')}</h2>
+      <p className="muted mt-2">{tr(
+        'Een export bevat e-mailadressen. Behandel het bestand als persoonsgegevens: bewaar het veilig en verwijder het als je het niet meer nodig hebt. De nieuwslijst bevat alleen bevestigde adressen. De accountlijst bevat iedereen die belangstelling voor een account heeft aangegeven; die adressen zijn niet geverifieerd, dus verifieer ze voordat je ze mailt.',
+        'An export contains email addresses. Treat the file as personal data: store it securely and delete it when you no longer need it. The news list holds confirmed addresses only. The account list holds everyone who showed interest in an account; those addresses are not verified, so verify them before you email them.',
+        'Una exportación contiene direcciones de correo. Trata el archivo como datos personales: guárdalo de forma segura y bórralo cuando ya no lo necesites. La lista de novedades solo incluye direcciones confirmadas. La lista de cuentas incluye a todas las personas interesadas en una cuenta; esas direcciones no están verificadas, así que verifícalas antes de escribirles.')}</p>
+      <div className="admin-row-actions mt-3">
+        <button type="button" className="button primary" disabled={busy} onClick={() => void download('marketing')}>
+          {tr('Nieuwslijst downloaden (CSV)', 'Download news list (CSV)', 'Descargar lista de novedades (CSV)')}</button>
+        <button type="button" className="button" disabled={busy} onClick={() => void download('accounts')}>
+          {tr('Accountlijst downloaden (CSV)', 'Download account list (CSV)', 'Descargar lista de cuentas (CSV)')}</button>
+      </div>
+      <h3 className="mt-4">{tr('Een adres verwijderen', 'Delete an address', 'Borrar una dirección')}</h3>
+      <p className="muted mt-2">{tr('Voor een verzoek om gegevens te wissen. Het adres en alle bijbehorende toestemmingen worden definitief verwijderd.',
+        'For a request to erase data. The address and all its consents are permanently deleted.', 'Para una solicitud de borrado de datos. La dirección y todos sus consentimientos se eliminan definitivamente.')}</p>
+      <form className="admin-erase" onSubmit={event => void erase(event)}>
+        <label>{tr('E-mailadres', 'Email address', 'Correo electrónico')}
+          <input name="email" type="email" inputMode="email" autoComplete="off" maxLength={254} required />
+        </label>
+        <button className="button danger" disabled={busy}>{tr('Adres verwijderen', 'Delete address', 'Borrar dirección')}</button>
+      </form>
+      <div role="status">{notice && <p className="notice">{notice}</p>}</div>
+      {problem && <p className="error" role="alert">{problem}</p>}
+    </section>
+  </>;
 }
 
 function Overview({ overview, pending, openRequests }: { overview: AdminOverview; pending: number; openRequests: () => void }) {
   const { totals, quizmasters, days, hosts } = overview;
   const peak = Math.max(1, ...days.map(day => day.sessions));
-  const label = (host: AdminHost) => host.kind === 'administrator' ? tr('Beheerder', 'Administrator', 'Administrador')
-    : host.kind === 'unknown' ? tr('Onbekend (verwijderd of oud account)', 'Unknown (deleted or old account)', 'Desconocido (cuenta eliminada o antigua)') : host.name ?? '';
+  const label = ownerLabel;
   const nights = (count: number) => tr(`${count} ${count === 1 ? 'avond' : 'avonden'}`, `${count} ${count === 1 ? 'session' : 'sessions'}`, `${count} ${count === 1 ? 'sesión' : 'sesiones'}`);
   const players = (count: number) => tr(`${count} ${count === 1 ? 'speler' : 'spelers'}`, `${count} ${count === 1 ? 'player' : 'players'}`, `${count} ${count === 1 ? 'participante' : 'participantes'}`);
   return <>
@@ -303,7 +580,7 @@ function Overview({ overview, pending, openRequests }: { overview: AdminOverview
             <th scope="col">{tr('Spelers', 'Players', 'Participantes')}</th><th scope="col">{tr('Laatst actief', 'Last active', 'Última actividad')}</th>
           </tr></thead>
           <tbody>{hosts.map(host => <tr key={`${host.kind}-${host.name ?? ''}`}>
-            <th scope="row">{label(host)}</th>
+            <th scope="row">{label(host)}{host.displayName && host.displayName !== host.name && <span className="muted"> · @{host.name}</span>}</th>
             <td>{host.state ? <Badge state={host.state} /> : '—'}</td>
             <td>{host.quizzes}</td><td>{host.sessions}</td><td>{host.players}</td>
             <td>{host.lastActiveUtc ? when(host.lastActiveUtc) : tr('Nog niet', 'Not yet', 'Todavía no')}</td>
@@ -337,9 +614,10 @@ function Requests({ accounts, open, busy, decide, toggle }: {
     </Empty>}
     <ul className="admin-queue">{accounts.map(account => <li key={account.name} className="admin-request">
       <div className="admin-request-head">
-        <h3>{account.name}</h3>
+        <h3>{account.displayName ?? account.name}</h3>
         <Badge state="requested" />
       </div>
+      {account.displayName && account.displayName !== account.name && <p className="muted">@{account.name}</p>}
       <p className="muted"><time dateTime={account.createdUtc}>{when(account.createdUtc)}</time>
         {account.contact && <> · {tr('Contact', 'Contact', 'Contacto')}: {account.contact}</>}</p>
       {account.message && <blockquote className="admin-message">{account.message}</blockquote>}

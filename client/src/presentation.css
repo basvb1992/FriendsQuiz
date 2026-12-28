@@ -9,7 +9,6 @@
 .answer-picked { flex: none; font-size: .875rem; font-weight: 700; }
 .answer[aria-pressed=true] { background: var(--cp-accent); color: var(--cp-accent-fg); opacity: 1; }
 .answer[aria-pressed=true] .answer-glyph { color: var(--cp-accent-fg); background: transparent; }
-.answer[aria-pressed=false]:disabled { opacity: .55; }
 @keyframes tile-pop { from { scale: .6; opacity: 0; } to { scale: 1; opacity: 1; } }
 
 /* Pills: stacked, full width, at least 56 px high. The default. */
@@ -31,8 +30,8 @@
 .answer-gameshow .answer-picked { align-self: flex-start; }
 
 /* Bubbles: round, popping in when the question opens. */
-.answer-bubbles { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.1rem; padding-block: .75rem; }
-.answer-bubbles .answer { --ring: var(--cp-accent); flex-direction: column; gap: .25rem; flex: none; inline-size: clamp(7rem, 20vw, 9.5rem); aspect-ratio: 1; min-height: 0; padding: .75rem;
+.answer-bubbles { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1.1rem; padding-block: .75rem; }
+.answer-bubbles .answer { --ring: var(--cp-accent); flex-direction: column; gap: .25rem; flex: none; inline-size: clamp(7rem, 20vw, 9.5rem); min-height: clamp(7rem, 20vw, 9.5rem); padding: .75rem;
   border: 3px solid var(--ring); border-radius: 50%; overflow-wrap: anywhere; text-align: center; font-size: .95rem;
   background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .3), transparent 38%), var(--cp-surface-soft);
   box-shadow: none; transition: scale var(--t-tick) var(--ease-out); }
@@ -40,7 +39,9 @@
 .answer-bubbles .answer:nth-child(4n+3) { --ring: var(--cp-ok); }
 .answer-bubbles .answer:nth-child(4n) { --ring: var(--cp-lamp); }
 .answer-bubbles .answer:hover:enabled { background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .4), transparent 38%), var(--cp-accent-soft); scale: 1.05; }
-.answer-bubbles .answer-name { flex: none; text-align: center; }
+.answer-bubbles .answer[aria-pressed=true] { background: var(--cp-accent); }
+.answer-bubbles .answer-name { flex: none; max-inline-size: 100%; text-align: center; }
+.answer-bubbles .answer-picked { max-inline-size: 100%; }
 
 /* Wanted: cream posters with a crimson stamp, made for questions about friends. */
 .answer-wanted { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 1.1rem; padding: .5rem; }
@@ -54,6 +55,8 @@
 .answer-wanted .answer:hover:enabled { background: #FFFDF8; rotate: 0deg; scale: 1.03; }
 .answer-wanted .answer-name { flex: none; text-align: center; }
 .answer-wanted .answer[aria-pressed=true] { background: #B11F4B; color: #fff; }
+.answer-wanted .answer .answer-glyph { background: #FFFDF8; color: #2A1230; }
+.answer-wanted .answer[aria-pressed=true] :is(.answer-tag, .answer-glyph) { background: transparent; color: #fff; border-color: #fff; }
 
 /* Arcade: cabinet buttons with high-score numbers. Meant for the Night theme. */
 .answer-arcade .answer { --glow: #7dfcb5; justify-content: flex-start; gap: .8rem; min-height: 4.5rem; text-align: left;
@@ -61,7 +64,7 @@
   color: var(--glow); background: #0b0d1f; border: 2px solid var(--glow); box-shadow: none; }
 .answer-arcade .answer:nth-child(3n+2) { --glow: #ff7ad9; }
 .answer-arcade .answer:nth-child(3n) { --glow: #ffe14d; }
-.answer-arcade .answer .answer-glyph { border: 1px solid currentColor; background: transparent; font-size: 1rem; }
+.answer-arcade .answer .answer-glyph { border: 1px solid currentColor; background: transparent; color: inherit; font-size: 1rem; }
 .answer-arcade .answer:hover:enabled { background: var(--glow); color: #0b0d1f; }
 .answer-arcade .answer[aria-pressed=true] { background: var(--glow); color: #0b0d1f; }
 .answer-arcade .answer[aria-pressed=true] .answer-glyph { color: #0b0d1f; }
@@ -78,8 +81,9 @@
 .drum, .spotlight, .slot-machine { display: grid; place-items: center; align-content: center; gap: .4rem; min-height: 10rem; }
 .drum-count { font-size: clamp(4.5rem, 20vw, 8.5rem); line-height: 1; font-weight: 950; color: var(--mint); animation: drum-beat .7s ease-out both; }
 .drum-kit { display: block; width: 2.4rem; height: 2.4rem; border: .3rem solid var(--mint); border-radius: 50%; animation: drum-shake .14s ease-in-out 12 alternate; }
-.spotlight { background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--mint) 38%, transparent), transparent 70%); animation: spot-on .5s ease-out both; }
+.spotlight { background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--mint) 24%, transparent), transparent 70%); animation: spot-on .5s ease-out both; }
 .spotlight p, .slot-machine p { color: var(--muted); font-weight: 700; }
+.spotlight p { color: var(--cp-text); }
 .spotlight strong { font-size: clamp(2rem, 8vw, 4rem); line-height: 1.05; font-weight: 950; overflow-wrap: anywhere; animation: winner-pop .7s cubic-bezier(.2, 1.6, .4, 1) .15s both; }
 @keyframes drum-beat { from { scale: 2.3; rotate: -9deg; opacity: 0; } 35% { opacity: 1; } to { scale: 1; rotate: 0deg; opacity: 1; } }
 @keyframes drum-shake { from { scale: .85; } to { scale: 1.15; } }
@@ -158,7 +162,7 @@
 .preset-device[data-device=phone] { aspect-ratio: 9 / 16; }
 .preset-device.appearance-preview.screen { width: 100%; --tv-question-size: initial; }
 .preset-device[data-device=tv] { aspect-ratio: 16 / 9; }
-.preset-device-label { display: block; color: var(--cp-accent); font: 700 .6rem/1.2 var(--font-mono); letter-spacing: .06em; }
+.preset-device-label { display: block; color: var(--cp-accent-ink); font: 700 .6rem/1.2 var(--font-mono); letter-spacing: .06em; }
 .preset-device-question { display: -webkit-box; margin: .35rem 0 0; overflow: hidden; color: var(--cp-text); font: 800 clamp(.7rem, 2vw, 1rem)/1.1 var(--font-display);
   -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .preset-device .answer-grid { gap: .35rem; margin: .45rem 0 0; padding: 0; }
@@ -167,6 +171,7 @@
 .preset-device .avatar { width: 1rem; height: 1rem; }
 .preset-device .avatar > svg, .preset-device .avatar > img { width: 100%; height: 100%; }
 .preset-device .answer-gameshow .answer { gap: .2rem; padding: .35rem; border-radius: var(--app-radius); }
+.preset-device .answer-bubbles .answer { aspect-ratio: 1; }
 .preset-device[data-device=phone] .answer-gameshow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .preset-device[data-device=phone] .answer-bubbles .answer { inline-size: calc(50% - .35rem); flex-basis: calc(50% - .35rem); gap: .15rem; padding: .3rem; font-size: .58rem; }
 .preset-device[data-device=phone] .answer-wanted .answer { min-height: 3rem; padding: .35rem; font-size: .68rem; }
@@ -183,14 +188,6 @@
   .preset-device[data-device=phone] { width: min(100%, 14rem); }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-custom]) .preset-device[data-device=phone][data-theme=party] {
-    color-scheme: dark; --cp-bg: #2A1230; --cp-surface: #3A1D44; --cp-text: #FBF3E4; --cp-text-muted: #C9B8D6;
-    --cp-accent: #FF7A98; --cp-accent-fg: #2A1230; --cp-border: #4F3059; --cp-border-strong: #A58BB0;
-    --cp-you: #9AA5FF; --cp-ok: #5BD39A; --cp-bad: #FF9A6B; --cp-runner: #7E6E8C; --ctl-border: #A58BB0;
-    --press-shadow: none; --press-active: scale(.98); --card-shadow: none;
-  }
-}
 :root:not([data-custom]) .preset-device[data-device=tv][data-theme=party] {
   color-scheme: dark; --cp-bg: #2A1230; --cp-surface: #3A1D44; --cp-text: #FBF3E4; --cp-text-muted: #C9B8D6;
   --cp-accent: #FF7A98; --cp-accent-fg: #2A1230; --cp-border: #4F3059; --cp-border-strong: #A58BB0;

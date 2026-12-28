@@ -8,6 +8,7 @@ const offset = Number(process.env.FRIENDSQUIZ_E2E_PORT_OFFSET ?? 0);
 const storagePort = 10102 + offset;
 const backendPort = 15075 + offset;
 const frontendPort = 15173 + offset;
+const assistantPort = (process.env.FRIENDSQUIZ_E2E_ASSISTANT_PORT ??= String(17080 + offset));
 const backend = `http://127.0.0.1:${backendPort}`;
 const frontend = `http://127.0.0.1:${frontendPort}`;
 const artifacts = offset ? `.artifacts/test-${offset}` : '.artifacts/test';
@@ -26,6 +27,12 @@ export default defineConfig({
       env: { AZURITE_ACCOUNTS: `quiztest:${storageKey}` },
     },
     {
+      name: 'Assistant model mock',
+      command: `node tests/support/mock-assistant-model.mjs ${assistantPort}`,
+      url: `http://127.0.0.1:${assistantPort}/__requests`,
+      reuseExistingServer: false,
+    },
+    {
       name: 'Quiz API',
       command: `dotnet run --project server --artifacts-path ${artifacts} --no-launch-profile -- --urls ${backend}`,
       url: `${backend}/health`,
@@ -33,7 +40,15 @@ export default defineConfig({
       env: {
         ASPNETCORE_ENVIRONMENT: 'Development',
         FRIENDSQUIZ_HOST_KEY: hostKey,
+        // A developer shell may have real email settings; the suite must never send mail.
+        FRIENDSQUIZ_EMAIL_ENDPOINT: '',
+        FRIENDSQUIZ_EMAIL_SENDER: '',
+        FRIENDSQUIZ_PUBLIC_ORIGIN: '',
         Cast__ApplicationId: 'ABCD1234',
+        FRIENDSQUIZ_ASSISTANT_ENDPOINT: `http://127.0.0.1:${assistantPort}`,
+        FRIENDSQUIZ_ASSISTANT_DEPLOYMENT: 'mock',
+        FRIENDSQUIZ_ASSISTANT_DAILY_LIMIT: '30',
+        FRIENDSQUIZ_ASSISTANT_DAILY_TOKENS: '20000',
         FRIENDSQUIZ_STORAGE_CONNECTION: `DefaultEndpointsProtocol=http;AccountName=quiztest;AccountKey=${storageKey};TableEndpoint=http://127.0.0.1:${storagePort}/quiztest`,
       },
     },

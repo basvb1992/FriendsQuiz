@@ -43,6 +43,7 @@ internal sealed record Highlight(string Key, string Value, int Count)
 internal sealed record TeamStanding(string Name, int Score, int Rank);
 internal sealed record EveningStats(int Players, int Questions, int Votes, int Points, int Jokers);
 internal sealed record PlayerNight(int Rank, int Score, int Voted, int WithGroup);
+internal sealed record FragmentPlayback(int Revision, string Target, DateTimeOffset? RequestedUtc);
 internal sealed record GameView(
     string Code, string Phase, string? Question, PlayerOption[] Players, int VoteCount,
     bool DoublePoints, bool UnanimityBonus, DateTimeOffset ServerNow, DateTimeOffset? DeadlineUtc,
@@ -60,6 +61,8 @@ internal sealed record GameView(
     public bool HasRanked { get; init; }
     public bool SpeedBonus { get; init; }
     public QuestionMedia? Media { get; init; }
+    public bool MusicFragment { get; init; }
+    public FragmentPlayback? FragmentPlayback { get; init; }
     public string[] Teams { get; init; } = [];
     public TeamStanding[]? TeamLeaderboard { get; init; }
     public bool CanUseJoker { get; init; }
@@ -69,10 +72,12 @@ internal sealed record GameView(
     public string? NextRoundName { get; init; }
     public AnswerRecap[]? AnswerHistory { get; init; }
     public MiniGameView? MiniGame { get; init; }
+    public bool MiniGameBriefing { get; init; }
     public string AnswerStyle { get; init; } = "classic";
     public string RevealStyle { get; init; } = "bars";
     public int QuestionSeconds { get; init; }
     public bool SocialMode { get; init; }
+    public int SocialLevel { get; init; }
     public bool AnonymousResults { get; init; }
     public bool Mascot { get; init; }
     public bool Reactions { get; init; }
@@ -105,6 +110,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public Phase Stage { get; set; }
     public DateTimeOffset? DeadlineUtc { get; set; }
     public long? PausedMilliseconds { get; set; }
+    public FragmentPlayback? FragmentPlayback { get; set; }
     public List<Member> Players { get; set; } = [];
     public Dictionary<Guid, Guid> Votes { get; set; } = [];
     public Dictionary<Guid, Guid[]> Rankings { get; set; } = [];
@@ -116,6 +122,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public DateTimeOffset? FinishedUtc { get; set; }
     public DateTimeOffset? HighlightsStartedUtc { get; set; }
     public Quiz? Quiz { get; set; }
+    public Guid? QuizId { get; set; }
     public int RoundIndex { get; set; }
     public int QuestionIndex { get; set; }
     public PlayerOption[] Options { get; set; } = [];
@@ -154,6 +161,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     private QuizQuestion CurrentQuestion => CurrentRound?.Questions[QuestionIndex] ?? new(Question, Seconds, DoublePoints, UnanimityBonus, [], []);
     private bool EffectiveDouble => CurrentQuestion.DoublePoints || (Quiz?.DoubleFinale == true && Number + 1 == TotalQuestions);
     private IEnumerable<Member> ActivePlayers => Players.Where(player => !player.Removed);
+    private ConversationPrompt[] ConversationOptions() => Facilitation.Available(Quiz?.SocialMode == true, Quiz?.SocialLevel ?? 1);
 
     public Viewer Authorize(string token)
     {
@@ -234,7 +242,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             SpeedBonus = CurrentQuestion.SpeedBonus,
             QuestionSeconds = CurrentQuestion.Seconds,
             SocialMode = Quiz?.SocialMode ?? false,
-            LobbyMusic = phase == Phase.Lobby && viewer.Audience is Audience.Host or Audience.Screen
+            SocialLevel = Quiz is { SocialMode: true } ? Quiz.SocialLevel : 0,
+            LobbyMusic = viewer.Audience is Audience.Host or Audience.Screen
                 ? LobbyMusic ?? Quiz?.LobbyMusic ?? new("default") : null,
             AnonymousResults = Quiz?.Anonymous != false || CurrentQuestion.AnonymousResults,
             Mascot = Quiz?.Mascot ?? false,
@@ -246,15 +255,21 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 ? outlineQuiz.Rounds.SelectMany((round, roundIndex) => round.Questions.Select(item => (round, roundIndex, item)))
                     .Select((entry, index) => new HostQuestion(index + 1, entry.roundIndex + 1, entry.round.Name,
                         entry.item.Text, entry.item.Mode, entry.item.Seconds, entry.item.MiniGame, entry.item.Media?.Kind)).ToArray() : null,
-            ConversationPrompts = viewer.Audience == Audience.Host ? Facilitation.Available(Quiz?.SocialMode == true) : null,
+            ConversationPrompts = viewer.Audience == Audience.Host ? ConversationOptions() : null,
             Conversation = Facilitation.BetweenQuestions(phase)
-                ? Facilitation.Available(Quiz?.SocialMode == true).FirstOrDefault(prompt => prompt.Id == ConversationId) : null,
+                ? ConversationOptions().FirstOrDefault(prompt => prompt.Id == ConversationId) : null,
             BonusFinale = Quiz?.BonusFinale is { } finale &&
                 (viewer.Audience == Audience.Host || phase == Phase.BonusFinale || (final && BonusStarted))
                 ? new(finale.Prompt, finale.PointsCap,
                     BonusStarted && (viewer.Audience == Audience.Host || final) ? BonusAwardList() : null) : null,
+            MusicFragment = CurrentQuestion.Media?.FragmentStartSeconds is not null &&
+                phase is (Phase.QuestionActive or Phase.Paused or Phase.VotingClosed or Phase.ResultsRevealed or
+                    Phase.CollectingAnswers or Phase.ReviewingAnswers),
+            FragmentPlayback = viewer.Audience is Audience.Host or Audience.Screen ? FragmentPlayback : null,
             Media = questionVisible && phase is (Phase.QuestionActive or Phase.Paused or Phase.VotingClosed or
-                Phase.ResultsRevealed or Phase.CollectingAnswers or Phase.ReviewingAnswers) ? CurrentQuestion.Media : null,
+                Phase.ResultsRevealed or Phase.CollectingAnswers or Phase.ReviewingAnswers) &&
+                (CurrentQuestion.Media?.FragmentStartSeconds is null || viewer.Audience is Audience.Host or Audience.Screen)
+                ? CurrentQuestion.Media : null,
             Teams = Quiz?.Teams ?? [],
             TeamLeaderboard = phase is Phase.ResultsRevealed or Phase.Leaderboard || final ? TeamLeaderboard() : null,
             CanUseJoker = Quiz?.Jokers == true && mayVote && viewer.PlayerId is { } jokerId && !JokersUsed.ContainsKey(jokerId),
@@ -269,12 +284,14 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                     ? selected with { IndividualVotes = null } : null : null,
             ReviewPage = ReviewPage,
             HighlightIndex = HighlightIndex,
+            MiniGameBriefing = CurrentQuestion.Mode == "minigame" && phase == Phase.Paused && MiniStartedUtc is null,
             MiniGame = phase == Phase.ResultsRevealed && viewer.PlayerId is { } feedbackPlayer &&
                 MiniFeedback.TryGetValue(feedbackPlayer, out var feedback) ? MiniGames.WithTranslations(feedback) :
                 CurrentQuestion.Mode == "minigame" && questionVisible ? MiniGames.View(CurrentQuestion.MiniGame!,
                 viewer.PlayerId is { } miniPlayer ? MiniAttempts.GetValueOrDefault(miniPlayer) : null,
                 MiniPausedUtc ?? now, viewer.PlayerId is { } participant && mayVote &&
-                    ActivePlayers.Any(player => player.Id == participant), phase == Phase.ResultsRevealed) : null,
+                    ActivePlayers.Any(player => player.Id == participant), phase == Phase.ResultsRevealed,
+                    CurrentQuestion.MiniGameDifficulty) : null,
         };
     }
 
@@ -371,7 +388,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             if (MiniAttempts.ContainsKey(id)) throw new GameError(409, "Deze minigame is al gestart. Vernieuw de kamer.");
             if (request.Joker && (Quiz?.Jokers != true || JokersUsed.ContainsKey(id)))
                 throw new GameError(409, "Je joker is niet beschikbaar.");
-            MiniAttempts.Add(id, MiniGames.Start(CurrentQuestion.MiniGame!, now));
+            MiniAttempts.Add(id, MiniGames.Start(CurrentQuestion.MiniGame!, now, CurrentQuestion.MiniGameDifficulty));
             if (request.Joker) JokersUsed.Add(id, Number);
             return false;
         }
@@ -392,12 +409,22 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             Suggestions.Add(new(Guid.NewGuid(), answer, ""));
     }
 
-    public void Control(Viewer viewer, string? action, DateTimeOffset now, Guid? target = null, string? name = null)
+    public void Control(Viewer viewer, string? action, DateTimeOffset now, Guid? target = null, string? name = null, int? questionNumber = null)
     {
         if (viewer.Audience != Audience.Host) throw new GameError(403, "Alleen de quizmaster kan dit doen.");
         var phase = CurrentPhase(now);
         switch (action)
         {
+            case "playFragment" when CurrentQuestion.Media?.FragmentStartSeconds is not null &&
+                phase is Phase.Paused or Phase.QuestionActive or Phase.CollectingAnswers or Phase.ResultsRevealed:
+                if (questionNumber != Number + 1) throw new GameError(409, "De vraag is veranderd. Open de huidige vraag opnieuw.");
+                if (name is not ("screen" or "host")) throw new GameError(400, "Kies de tv of dit apparaat voor het muziekfragment.");
+                FragmentPlayback = new((FragmentPlayback?.Revision ?? 0) + 1, name, now);
+                break;
+            case "stopFragment" when CurrentQuestion.Media?.FragmentStartSeconds is not null:
+                if (questionNumber != Number + 1) throw new GameError(409, "De vraag is veranderd. Open de huidige vraag opnieuw.");
+                StopFragment();
+                break;
             case "showAnswerReview" when phase is Phase.ResultsRevealed or Phase.Leaderboard or Phase.GameFinished or Phase.Highlights:
                 if (!int.TryParse(name, out var reviewNumber) || !History.Any(question => question.Number + 1 == reviewNumber))
                     throw new GameError(400, "Kies een onthulde vraag.");
@@ -417,14 +444,17 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 ReviewQuestion = null;
                 ReviewPage = 0;
                 break;
-            case "musicDefault" when phase == Phase.Lobby:
+            case "musicDefault":
                 LobbyMusic = new("default");
                 break;
-            case "musicOff" when phase == Phase.Lobby:
+            case "musicOff":
                 LobbyMusic = new("off");
                 break;
-            case "musicCustom" when phase == Phase.Lobby:
+            case "musicCustom":
                 LobbyMusic = QuizRules.ValidateLobbyMusic(new("custom", name));
+                break;
+            case "musicSpotify":
+                LobbyMusic = QuizRules.ValidateLobbyMusic(new("spotify", name));
                 break;
             case "lockJoining" when phase is not (Phase.GameFinished or Phase.Highlights or Phase.BonusFinale):
                 JoiningLocked = true;
@@ -433,7 +463,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 JoiningLocked = false;
                 break;
             case "conversation" when Facilitation.BetweenQuestions(phase):
-                if (!Facilitation.Available(Quiz?.SocialMode == true).Any(prompt => prompt.Id == name))
+                if (!ConversationOptions().Any(prompt => prompt.Id == name))
                     throw new GameError(400, "Kies een bestaande gespreksstarter.");
                 ConversationId = name;
                 break;
@@ -510,6 +540,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 break;
             case "resume" when phase == Phase.Paused:
                 DeadlineUtc = now.AddMilliseconds(PausedMilliseconds!.Value);
+                if (CurrentQuestion.Mode == "minigame" && MiniStartedUtc is null)
+                    MiniStartedUtc = now;
                 if (MiniPausedUtc is { } paused)
                 {
                     foreach (var attempt in MiniAttempts.Values)
@@ -522,9 +554,11 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                     MiniPausedUtc = null;
                 }
                 PausedMilliseconds = null;
-                Stage = Phase.QuestionActive;
+                Stage = CurrentQuestion.Mode == "open" && Options.Length == 0
+                    ? Phase.CollectingAnswers : Phase.QuestionActive;
                 break;
-            case "close" when phase is Phase.QuestionActive or Phase.Paused or Phase.VotingClosed:
+            case "close" when phase is (Phase.QuestionActive or Phase.Paused or Phase.VotingClosed) &&
+                !(phase == Phase.Paused && CurrentQuestion.Mode == "open" && Options.Length == 0):
                 DeadlineUtc = null;
                 PausedMilliseconds = null;
                 Stage = Phase.VotingClosed;
@@ -593,6 +627,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             default:
                 throw new GameError(409, "Deze actie is nu niet mogelijk.");
         }
+        if (action is "pause" or "close" or "review" or "reveal" or "leaderboard" or "next" or "finish" or "bonusFinale")
+            StopFragment();
         if (Stage != phase || action == "conversation") { ReviewQuestion = null; ReviewPage = 0; }
         if (!Facilitation.BetweenQuestions(Stage)) ConversationId = null;
     }
@@ -823,34 +859,53 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             Options = [];
             MiniAttempts.Clear();
             MiniFeedback.Clear();
-            MiniStartedUtc = now;
-            Stage = Phase.QuestionActive;
-            DeadlineUtc = now.AddSeconds(question.Seconds);
+            MiniStartedUtc = null;
+            MiniPausedUtc = null;
+            PausedMilliseconds = question.Seconds * 1000L;
+            Stage = Phase.Paused;
+            DeadlineUtc = null;
             return;
         }
         if (question.Mode == "open")
         {
-            Stage = Phase.CollectingAnswers;
-            DeadlineUtc = now.AddSeconds(question.Seconds);
-            return;
+            Options = [];
         }
-        Options = question.Answers.Length > 0
-            ? question.Answers.Select(answer => new PlayerOption(Guid.NewGuid(), answer, "")).ToArray()
-            : available.Where(player => !Excluded.Contains(player.Id) && !question.ExcludedNames.Contains(player.Name, StringComparer.OrdinalIgnoreCase))
-                .Select(Option).ToArray();
-        if (Options.Length < 2) throw new GameError(409, "Er zijn minstens twee antwoorden nodig.");
-        if (question.Mode == "ranking")
+        else
         {
-            Random.Shared.Shuffle(Options);
-            if (Options.Select(option => option.Name).SequenceEqual(question.Answers))
-                (Options[0], Options[^1]) = (Options[^1], Options[0]);
+            Options = question.Answers.Length > 0
+                ? question.Answers.Select(answer => new PlayerOption(Guid.NewGuid(), answer, "")).ToArray()
+                : available.Where(player => !Excluded.Contains(player.Id) && !question.ExcludedNames.Contains(player.Name, StringComparer.OrdinalIgnoreCase))
+                    .Select(Option).ToArray();
+            if (Options.Length < 2) throw new GameError(409, "Er zijn minstens twee antwoorden nodig.");
+            if (question.Mode == "ranking")
+            {
+                Random.Shared.Shuffle(Options);
+                if (Options.Select(option => option.Name).SequenceEqual(question.Answers))
+                    (Options[0], Options[^1]) = (Options[^1], Options[0]);
+            }
         }
-        Stage = Phase.QuestionActive;
-        DeadlineUtc = now.AddSeconds(question.Seconds);
+        if (question.Media?.FragmentStartSeconds is not null)
+        {
+            Stage = Phase.Paused;
+            PausedMilliseconds = question.Seconds * 1000L;
+            DeadlineUtc = null;
+        }
+        else
+        {
+            Stage = question.Mode == "open" ? Phase.CollectingAnswers : Phase.QuestionActive;
+            DeadlineUtc = now.AddSeconds(question.Seconds);
+        }
+    }
+
+    private void StopFragment()
+    {
+        if (FragmentPlayback is { } playback)
+            FragmentPlayback = playback with { Revision = playback.Revision + 1, RequestedUtc = null };
     }
 
     private void ClearQuestion()
     {
+        FragmentPlayback = null;
         Options = [];
         Eligible.Clear();
         Excluded.Clear();
@@ -876,9 +931,11 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     private static PlayerOption Option(Member player) => new(player.Id, player.Name, player.Avatar, player.Team);
 }
 
-internal sealed class GameError(int status, string message) : Exception(message)
+internal sealed class GameError(int status, string message, string? code = null) : Exception(message)
 {
     public int Status { get; } = status;
+    // A short machine-readable reason (for example "daily") that lets the client explain a refusal in the player's language.
+    public string? Code { get; } = code;
 }
 
 internal static class Tokens

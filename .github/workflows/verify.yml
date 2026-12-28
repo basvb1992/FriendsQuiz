@@ -28,3 +28,4 @@ jobs:
       - run: npm test
       - run: az bicep build --file infra/main.bicep --stdout > /dev/null
       - run: az bicep build --file infra/invitation-email.bicep --stdout > /dev/null
+      - run: az bicep build --file infra/assistant.bicep --stdout > /dev/null

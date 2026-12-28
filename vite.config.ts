@@ -13,6 +13,7 @@ export default defineConfig({
       input: {
         app: fileURLToPath(new URL('./client/index.html', import.meta.url)),
         promotion: fileURLToPath(new URL('./client/ontdek/index.html', import.meta.url)),
+        borrel: fileURLToPath(new URL('./client/borrel/index.html', import.meta.url)),
         castReceiver: fileURLToPath(new URL('./client/cast-receiver/index.html', import.meta.url)),
       },
     },

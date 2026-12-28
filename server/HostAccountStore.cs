@@ -12,15 +12,17 @@ internal sealed class HostAccountStore(TableClient table)
     private readonly PasswordHasher<string> _passwords = new();
     private readonly string _dummyHash = new PasswordHasher<string>().HashPassword("unknown", "not-a-real-account-password");
 
-    public async Task<HostInvite> Create(string? username, string actor, CancellationToken ct)
+    public async Task<HostInvite> Create(string? username, string? displayName, string actor, CancellationToken ct)
     {
         var name = Normalize(username);
+        var display = DisplayName(displayName, name);
         var code = Tokens.Generate();
         var now = DateTimeOffset.UtcNow;
         var version = Guid.NewGuid().ToString("N");
         var account = new TableEntity(Partition, "u_" + name)
         {
             ["Name"] = name,
+            ["DisplayName"] = display,
             ["Owner"] = "host:" + Guid.NewGuid().ToString("N"),
             ["State"] = "pending",
             ["CreatedUtc"] = now,
@@ -44,14 +46,15 @@ internal sealed class HostAccountStore(TableClient table)
         {
             throw new GameError(409, "Deze quizmasternaam is al in gebruik.");
         }
-        return new(name, code, now.AddDays(7));
+        return new(name, code, now.AddDays(7), DisplayName: display);
     }
 
     public const int MaxOpenRequests = 50;
 
-    public async Task Request(string? username, string? password, string? message, string? contact, CancellationToken ct)
+    public async Task Request(string? username, string? displayName, string? password, string? message, string? contact, CancellationToken ct)
     {
         var name = Normalize(username);
+        var display = DisplayName(displayName, name);
         if (password is null || password.Length is < 12 or > 256)
             throw new GameError(400, "Kies een wachtwoord van 12 tot 256 tekens.");
         var reason = Note(message, 10, 300, "Vertel in 10 tot 300 tekens waarom je quizmaster wilt worden.");
@@ -63,6 +66,7 @@ internal sealed class HostAccountStore(TableClient table)
         var account = new TableEntity(Partition, "u_" + name)
         {
             ["Name"] = name,
+            ["DisplayName"] = display,
             ["Owner"] = "host:" + Guid.NewGuid().ToString("N"),
             ["State"] = "requested",
             ["CreatedUtc"] = now,
@@ -129,11 +133,12 @@ internal sealed class HostAccountStore(TableClient table)
         return text;
     }
 
-    public async Task Redeem(string? code, string? password, CancellationToken ct)
+    public async Task Redeem(string? code, string? password, string? displayName, CancellationToken ct)
     {
         if (code is null || code.Length != 43 || password is null || password.Length is < 12 or > 256)
             throw new GameError(400, "Gebruik een geldige uitnodiging en een wachtwoord van 12 tot 256 tekens.");
         var (entity, account, _, _) = await PendingInvite(code, ct);
+        if (displayName is not null) account["DisplayName"] = DisplayName(displayName, account.GetString("Name")!);
         var accountKey = account.RowKey;
         account["PasswordHash"] = _passwords.HashPassword(accountKey, password);
         account["State"] = "active";
@@ -158,7 +163,7 @@ internal sealed class HostAccountStore(TableClient table)
         if (code is not { Length: 43 })
             throw new GameError(400, "Deze uitnodiging is ongeldig, verlopen of al gebruikt.");
         var (_, account, expires, reset) = await PendingInvite(code, ct);
-        return new(account.GetString("Name")!, code, expires, reset);
+        return new(account.GetString("Name")!, code, expires, reset, account.GetString("DisplayName") ?? account.GetString("Name"));
     }
 
     private async Task<(TableEntity Invitation, TableEntity Account, DateTimeOffset Expires, bool Reset)> PendingInvite(string code, CancellationToken ct)
@@ -226,7 +231,7 @@ internal sealed class HostAccountStore(TableClient table)
 
     public async Task<HostAccount[]> List(CancellationToken ct) =>
         [.. (await Directory(ct)).Select(row => new HostAccount(row.Name, row.State, row.CreatedUtc,
-            row.Message, row.Contact, row.DecidedUtc))];
+            row.Message, row.Contact, row.DecidedUtc, row.DisplayName))];
 
     public async Task<HostAccountRow[]> Directory(CancellationToken ct)
     {
@@ -236,8 +241,40 @@ internal sealed class HostAccountStore(TableClient table)
             cancellationToken: ct))
             accounts.Add(new(account.GetString("Name")!, account.GetString("Owner")!, account.GetString("State")!,
                 account.GetDateTimeOffset("CreatedUtc")!.Value, account.GetString("Message"), account.GetString("Contact"),
-                account.GetDateTimeOffset("DecidedUtc")));
+                account.GetDateTimeOffset("DecidedUtc"), account.GetString("DisplayName") ?? account.GetString("Name")!));
         return [.. accounts.OrderBy(account => account.Name)];
+    }
+
+    public async Task<HostProfile> Profile(string? username, string owner, CancellationToken ct)
+    {
+        var account = await ProfileAccount(username, owner, ct);
+        return new(account.GetString("Name")!, account.GetString("DisplayName") ?? account.GetString("Name")!);
+    }
+
+    public async Task<HostProfile> UpdateProfile(string? username, string owner, string? displayName, CancellationToken ct)
+    {
+        var account = await ProfileAccount(username, owner, ct);
+        if (displayName is null) throw new GameError(400, "Gebruik een weergavenaam van 1 tot 60 tekens. Spaties zijn toegestaan.");
+        var display = DisplayName(displayName, account.GetString("Name")!);
+        account["DisplayName"] = display;
+        try
+        {
+            await table.UpdateEntityAsync(account, account.ETag, TableUpdateMode.Replace, ct);
+        }
+        catch (RequestFailedException error) when (error.Status is 404 or 412)
+        {
+            throw new GameError(409, "Je profiel is gewijzigd. Vernieuw de pagina en probeer het opnieuw.");
+        }
+        return new(account.GetString("Name")!, display);
+    }
+
+    private async Task<TableEntity> ProfileAccount(string? username, string owner, CancellationToken ct)
+    {
+        if (username is null) throw new GameError(403, "Alleen quizmasteraccounts hebben een profiel.");
+        var account = await Find(Normalize(username), ct);
+        if (account?.GetString("State") != "active" || account.GetString("Owner") != owner)
+            throw new GameError(401, "Meld je aan als quizmaster.");
+        return account;
     }
 
     public async Task<HostAudit[]> RecentAudit(CancellationToken ct)
@@ -296,7 +333,7 @@ internal sealed class HostAccountStore(TableClient table)
         {
             throw new GameError(409, "De uitnodiging is gewijzigd. Probeer het opnieuw.");
         }
-        return new(name, code, expires, reset);
+        return new(name, code, expires, reset, account.GetString("DisplayName") ?? name);
     }
 
     public async Task Revoke(string? username, string actor, CancellationToken ct)
@@ -370,8 +407,17 @@ internal sealed class HostAccountStore(TableClient table)
         return result.HasValue ? result.Value : null;
     }
 
-    private static string Normalize(string? name) => TryNormalize(name)
-        ?? throw new GameError(400, "Gebruik 3 tot 32 letters, cijfers, streepjes of underscores voor de quizmasternaam.");
+    private static string Normalize(string? name) => (name?.Any(char.IsWhiteSpace) == true ? null : TryNormalize(name))
+        ?? throw new GameError(400, "Gebruik 3 tot 32 letters (A-Z), cijfers, streepjes of underscores voor de gebruikersnaam. Spaties zijn niet toegestaan.");
+
+    private static string DisplayName(string? value, string username)
+    {
+        if (value is null) return username;
+        var display = value.Trim();
+        if (display.Length is < 1 or > 60 || display.Any(char.IsControl))
+            throw new GameError(400, "Gebruik een weergavenaam van 1 tot 60 tekens. Spaties zijn toegestaan.");
+        return display;
+    }
 
     private static string? TryNormalize(string? name)
     {
@@ -381,9 +427,10 @@ internal sealed class HostAccountStore(TableClient table)
     }
 }
 
-internal sealed record HostInvite(string Name, string Code, DateTimeOffset ExpiresUtc, bool Reset = false);
+internal sealed record HostInvite(string Name, string Code, DateTimeOffset ExpiresUtc, bool Reset = false, string? DisplayName = null);
+internal sealed record HostProfile(string Username, string DisplayName);
 internal sealed record HostAccount(string Name, string State, DateTimeOffset CreatedUtc,
-    string? Message = null, string? Contact = null, DateTimeOffset? DecidedUtc = null);
+    string? Message = null, string? Contact = null, DateTimeOffset? DecidedUtc = null, string? DisplayName = null);
 internal sealed record HostAccountRow(string Name, string Owner, string State, DateTimeOffset CreatedUtc,
-    string? Message, string? Contact, DateTimeOffset? DecidedUtc);
+    string? Message, string? Contact, DateTimeOffset? DecidedUtc, string DisplayName);
 internal sealed record HostAudit(DateTimeOffset OccurredUtc, string Name, string Action, string Actor);

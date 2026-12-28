@@ -1,19 +1,25 @@
 import { type DragEvent, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { ApiError, enterHostRoom, errorMessage, hostApi, type Quiz, type QuizQuestion, type QuizRound, type SavedQuiz,
+import { ApiError, enterHostRoom, errorMessage, hostApi, type Quiz, type QuizQuestion, type QuizRevision, type QuizRound, type SavedQuiz,
   type Session, type SessionDetail, type Theme, type QuestionMode,
-  type FeedbackItem, type QuizCollaborator, type MiniGameDefinition } from './api';
-import { language, locale, tr } from './language';
-import { quizTemplates, quizTemplateTopics } from './quizTemplates';
+  type FeedbackItem, type QuizCollaborator, type MiniGameDefinition, type SocialLevel } from './api';
+import { language, locale, tr, type Language } from './language';
+import { quizTemplatesFor, quizTemplateTopics } from './quizTemplates';
+import { regularTemplatesPerTopic, socialTemplateCount, templatesPerLanguage } from './templateCounts';
 import { BorrelRules } from './BorrelRules';
+import { socialLevels, socialMoodHint, socialMoodName } from './socialMoods';
 import { BonusFinaleEditor } from './BonusFinale';
-import { LobbyMusicFields } from './LobbyMusic';
+import { LobbyMusicFields, spotifyPlaylistUrl } from './LobbyMusic';
 import { AnswerHistory } from './AnswerHistory';
 import { MemoryPhoto } from './MemoryPhoto';
 import { QuestionPresentation, QuizPresentation } from './PresentationEditor';
 import { SecretFinale } from './SecretFinale';
+import { Assistant } from './Assistant';
+import { applyRevision, fingerprint, type RevisionTarget } from './assistantRevision';
+import { editorMode, modeChips } from './questionModes';
 import { EveningOverview, TeamScores } from './EveningOverview';
 import { sampleQuiz } from './sample';
-import { hostNameHint, hostNamePattern } from './hostNames';
+import { youtubeVideo } from './musicFragments';
+import { hostDisplayNameHint, hostNameHint, hostNamePattern } from './hostNames';
 import './library.css';
 import './editor.css';
 
@@ -23,6 +29,14 @@ const roundsLabel = (count: number) => tr(`${count} ${count === 1 ? 'ronde' : 'r
 const questionsLabel = (count: number) => tr(`${count} ${count === 1 ? 'vraag' : 'vragen'}`, `${count} ${count === 1 ? 'question' : 'questions'}`, `${count} ${count === 1 ? 'pregunta' : 'preguntas'}`);
 const miniGameName = (game: MiniGameDefinition) => tr(game.name, game.englishName, game.spanishName ?? game.englishName);
 const miniGameDescription = (game: MiniGameDefinition) => tr(game.description, game.englishDescription, game.spanishDescription ?? game.englishDescription);
+const difficultyName = (level: string) => ({
+  easy: tr('Basis', 'Easy', 'Fácil'), medium: tr('Standaard', 'Standard', 'Estándar'),
+  hard: tr('Uitdagend', 'Challenging', 'Difícil'),
+}[level] ?? level);
+const miniDifficultyDescription = (game: MiniGameDefinition | undefined, level: string) => {
+  const option = game?.levels.find(item => item.id === level);
+  return option ? tr(option.description.dutch, option.description.english, option.description.spanish) : '';
+};
 const mediaLabels = {
   image: tr('Afbeelding', 'Image', 'Imagen'),
   memory: tr('Herinneringsfoto', 'Memory photo', 'Foto de un recuerdo'),
@@ -42,16 +56,6 @@ const questionModes = {
   ranking: tr('Zet op volgorde', 'Put in order', 'Ordenar'),
   minigame: tr('Minigame', 'Mini-game', 'Minijuego'),
 } satisfies Record<QuestionMode, string>;
-const modeChips = {
-  majority: tr('Wie van jullie?', 'Who among you?', '¿Quién de vosotros?'),
-  poll: tr('Peiling', 'Poll', 'Encuesta'),
-  trivia: tr('Kennisvraag', 'Trivia', 'Conocimientos'),
-  open: tr('Open vraag', 'Open question', 'Pregunta abierta'),
-  ranking: tr('Volgorde', 'Ranking', 'Orden'),
-  minigame: tr('Minigame', 'Mini-game', 'Minijuego'),
-} satisfies Record<QuestionMode, string>;
-const editorMode = (question: QuizQuestion): QuestionMode =>
-  (!question.mode || question.mode === 'majority') && question.answers.length > 0 ? 'poll' : question.mode ?? 'majority';
 type Editing = { id?: string; version?: string; quiz: Quiz };
 type Move = { round: number; question?: number };
 type Issue = { field: string; text: string };
@@ -66,6 +70,8 @@ function publishIssues(quiz: Quiz, miniGames: MiniGameDefinition[]): Issue[] {
   const issues: Issue[] = [];
   const add = (field: string, nl: string, en: string, es: string) => issues.push({ field, text: tr(nl, en, es) });
   if (!quiz.title.trim()) add('title', 'Geef de quiz een titel.', 'Give the quiz a title.', 'Pon un título al concurso.');
+  if (quiz.lobbyMusic?.mode === 'spotify' && !spotifyPlaylistUrl(quiz.lobbyMusic.url ?? ''))
+    add('lobby-music-url', 'Gebruik een geldige Spotify-playlistlink.', 'Use a valid Spotify playlist link.', 'Usa un enlace válido a una playlist de Spotify.');
   if (quiz.lobbyMusic?.mode === 'custom') {
     const link = quiz.lobbyMusic.url?.trim() ?? '';
     if (!validUrl(link) || !link.startsWith('https://'))
@@ -121,6 +127,19 @@ function publishIssues(quiz: Quiz, miniGames: MiniGameDefinition[]): Issue[] {
       }
       if (media && !media.description.trim())
         add(`${id}-media-description`, `Omschrijf de media bij ${nl}, zodat iedereen weet wat er te zien of horen is.`, `Describe the media for ${en} so everyone knows what it shows.`, `Describe el contenido multimedia de ${es} para que todos sepan qué se ve o se oye.`);
+      if (media?.fragmentStartSeconds != null && (!Number.isInteger(media.fragmentStartSeconds) ||
+        media.fragmentStartSeconds < 0 || media.fragmentStartSeconds > 7200 || !['audio', 'youtube'].includes(media.kind)))
+        add(`${id}-fragment-start`, 'Kies voor een muziekfragment een starttijd van 0 tot 7200 seconden en audio of YouTube.',
+          'For a music fragment, choose a start time from 0 to 7200 seconds and audio or YouTube.',
+          'Para un fragmento musical, elige un inicio de entre 0 y 7200 segundos y audio o YouTube.');
+      if (media?.fragmentStartSeconds != null && URL.canParse(media.url)) {
+        const host = new URL(media.url).hostname;
+        if (host === 'spotify.com' || host.endsWith('.spotify.com') ||
+          media.kind === 'audio' && (['youtube.com', 'youtu.be', 'www.youtube-nocookie.com'].includes(host) || host.endsWith('.youtube.com')))
+          add(`${id}-media-url`, 'Gebruik YouTube of een direct audiobestand waarvoor je toestemming hebt; Spotify-fragmenten worden niet ondersteund.',
+            'Use YouTube or a direct audio file you have permission to play; Spotify fragments are not supported.',
+            'Usa YouTube o un archivo de audio directo que tengas permiso para reproducir; los fragmentos de Spotify no son compatibles.');
+      }
     });
   });
   return issues;
@@ -168,12 +187,19 @@ export function HostDashboard() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
-  const [templateTopic, setTemplateTopic] = useState('all');
+  const [startTopic] = useState(() => {
+    const topic = new URLSearchParams(location.search).get('topic');
+    return quizTemplateTopics.some(entry => entry.id === topic) ? topic : null;
+  });
+  const [templateTopic, setTemplateTopic] = useState(startTopic ?? 'all');
+  const [templateLanguage, setTemplateLanguage] = useState<Language | 'all'>(language);
   const templateChooser = useRef<HTMLDetailsElement>(null);
   const dirty = editing !== null && editing.quiz !== initialQuiz;
   const inviting = new URLSearchParams(location.search).get('invite') === '1';
   const activating = new URLSearchParams(location.search).get('activate') === '1';
   const requesting = new URLSearchParams(location.search).get('request') === '1';
+  const templateLanguages: Language[] = templateLanguage === 'all' ? ['nl', 'en', 'es'] : [templateLanguage];
+  const languageLabel = (value: Language) => ({ nl: 'Nederlands', en: 'English', es: 'Español' })[value];
 
   function mayLeave() {
     return !dirty || window.confirm(tr('Niet-opgeslagen wijzigingen weggooien?', 'Discard unsaved changes?', '¿Descartar los cambios sin guardar?'));
@@ -245,6 +271,12 @@ export function HostDashboard() {
 
   useEffect(() => { void load().catch(reason => setError(errorMessage(reason))); }, []);
 
+  // A link such as /?host=dashboard&topic=social opens the template chooser on that topic once the library has loaded.
+  const deepLink = useRef(startTopic !== null);
+  useEffect(() => {
+    if (loaded && deepLink.current) { deepLink.current = false; showTemplates(); }
+  }, [loaded]);
+
   async function act(action: () => Promise<void>) {
     setBusy(true);
     setError('');
@@ -286,10 +318,10 @@ export function HostDashboard() {
       return;
     }
     await act(async () => {
-      await hostApi.redeem(String(data.get('code')).trim(), password);
+      await hostApi.redeem(String(data.get('code')).trim(), password, String(data.get('displayName')).trim() || undefined);
       form.reset();
-      setMessage(tr('Account geactiveerd. Meld je nu aan met je quizmasternaam en wachtwoord.',
-        'Account activated. Sign in with your quizmaster name and password.', 'Cuenta activada. Inicia sesión con tu nombre de anfitrión y contraseña.'));
+      setMessage(tr('Account geactiveerd. Meld je nu aan met je gebruikersnaam en wachtwoord.',
+        'Account activated. Sign in with your username and password.', 'Cuenta activada. Inicia sesión con tu nombre de usuario y contraseña.'));
     });
   }
 
@@ -303,11 +335,11 @@ export function HostDashboard() {
       return;
     }
     await act(async () => {
-      await hostApi.requestAccess({ name: String(data.get('name')).trim(), password, message: String(data.get('message')),
+      await hostApi.requestAccess({ name: String(data.get('name')), displayName: String(data.get('displayName')), password, message: String(data.get('message')),
         contact: String(data.get('contact')), leaveEmpty: String(data.get('leave_empty')) });
       form.reset();
-      setMessage(tr('Je aanvraag is verstuurd. Zodra de beheerder hem goedkeurt, kun je aanmelden met je quizmasternaam en wachtwoord.',
-        'Your request was sent. Once the administrator approves it, you can sign in with your quizmaster name and password.', 'Tu solicitud se ha enviado. Cuando el administrador la apruebe, podrás iniciar sesión con tu nombre de anfitrión y contraseña.'));
+      setMessage(tr('Je aanvraag is verstuurd. Zodra de beheerder hem goedkeurt, kun je aanmelden met je gebruikersnaam en wachtwoord.',
+        'Your request was sent. Once the administrator approves it, you can sign in with your username and password.', 'Tu solicitud se ha enviado. Cuando el administrador la apruebe, podrás iniciar sesión con tu nombre de usuario y contraseña.'));
     });
   }
 
@@ -377,6 +409,46 @@ export function HostDashboard() {
     await load();
   }
 
+  async function openAssistantDraft(quiz: Quiz) {
+    if (!mayLeave()) return false;
+    let opened = false;
+    await act(async () => {
+      startEditing(await hostApi.importTemplate({ version: 1, quiz: { ...quiz, draft: true } }));
+      flash(tr('Assistmate heeft een concept klaargezet. Controleer de vragen voordat je publiceert.',
+        'Assistmate prepared a draft. Check the questions before you publish.', 'Assistmate ha preparado un borrador. Revisa las preguntas antes de publicar.'));
+      opened = true;
+      await load();
+    });
+    return opened;
+  }
+
+  // The quiz a revision from Assistmate was prepared for: the one in the editor, or else its saved version in the library.
+  function revisionBase(id?: string): Quiz | null {
+    if (editing && editing.id === id) return editing.quiz;
+    return id ? quizzes.find(saved => saved.id === id)?.quiz ?? null : null;
+  }
+
+  // Nothing is saved here: the proposal becomes unsaved editor changes, so the usual save, publish and discard rules apply.
+  function applyAssistantRevision(revision: QuizRevision, target: RevisionTarget) {
+    const base = revisionBase(target.id);
+    if (!base || fingerprint(base) !== target.fingerprint) return false;
+    const revised = applyRevision(base, revision);
+    if (editing && editing.id === target.id) setEditing({ ...editing, quiz: revised });
+    else {
+      const saved = quizzes.find(item => item.id === target.id);
+      if (!saved || !mayLeave()) return false;
+      setEditing({ id: saved.id, version: saved.version, quiz: revised });
+      setInitialQuiz(saved.quiz);
+      setEditConflict(false);
+    }
+    setEditorKey(key => key + 1);
+    setReveal(count => count + 1);
+    flash(tr('Assistmate heeft wijzigingen in de editor klaargezet. Er is nog niets opgeslagen: controleer ze en sla de quiz op als concept of met Publiceren.',
+      'Assistmate prepared changes in the editor. Nothing is saved yet: check them, then save the quiz as a draft or with Publish.',
+      'Assistmate ha preparado cambios en el editor. Todavía no se ha guardado nada: revísalos y guarda el concurso como borrador o con Publicar.'));
+    return true;
+  }
+
   return <>
     <div id="host-feedback">{error && <p className="error mb-4" role="alert">{error}</p>}
       {message && <p className="notice mb-4" role="status">{message}</p>}</div>
@@ -389,7 +461,9 @@ export function HostDashboard() {
       {inviting && <p className="notice">{tr('Alleen de beheerder kan quizmasters uitnodigen. Open hieronder “Ik ben de beheerder” en meld je eerst aan.',
         'Only the administrator can invite quizmasters. Open “I am the administrator” below and sign in first.', 'Solo el administrador puede invitar a anfitriones. Abre «Soy el administrador» más abajo e inicia sesión primero.')}</p>}
       <form className="grid gap-4 mt-4" onSubmit={accountLogin}>
-        <label>{tr('Quizmasternaam', 'Quizmaster name', 'Nombre de anfitrión')}<input name="name" autoComplete="username" required maxLength={32} /></label>
+        <label>{tr('Gebruikersnaam', 'Username', 'Nombre de usuario')}<input name="name" autoComplete="username" autoCapitalize="none" spellCheck={false}
+          required maxLength={32} pattern={hostNamePattern} title={hostNameHint} aria-describedby="login-name-hint" /></label>
+        <small className="muted font-normal" id="login-name-hint">{hostNameHint}</small>
         <label>{tr('Wachtwoord', 'Password', 'Contraseña')}<input name="password" type="password" autoComplete="current-password" required maxLength={256} /></label>
         <button className="button primary" disabled={busy}>{tr('Aanmelden', 'Sign in', 'Iniciar sesión')}</button>
       </form>
@@ -397,6 +471,11 @@ export function HostDashboard() {
       <details className="mt-4" open={activating || undefined}><summary>{tr('Uitnodigingscode gebruiken', 'Redeem an invitation code', 'Usar un código de invitación')}</summary>
         <form className="grid gap-4 mt-4" onSubmit={redeem}>
           <label>{tr('Uitnodigingscode', 'Invitation code', 'Código de invitación')}<input name="code" autoComplete="off" required maxLength={43} /></label>
+          <label>{tr('Weergavenaam (optioneel)', 'Display name (optional)', 'Nombre para mostrar (opcional)')}
+            <input name="displayName" autoComplete="nickname" maxLength={60} aria-describedby="redeem-display-hint" />
+          </label>
+          <small className="muted font-normal" id="redeem-display-hint">{hostDisplayNameHint} {tr('Laat leeg om je huidige naam te behouden.',
+            'Leave empty to keep your current name.', 'Déjalo vacío para conservar tu nombre actual.')}</small>
           <label>{tr('Nieuw wachtwoord', 'New password', 'Nueva contraseña')}<input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256} /></label>
           <label>{tr('Herhaal wachtwoord', 'Confirm password', 'Confirmar contraseña')}<input name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={256} /></label>
           <button className="button" disabled={busy}>{tr('Account activeren', 'Activate account', 'Activar cuenta')}</button>
@@ -404,11 +483,17 @@ export function HostDashboard() {
       </details>
       {auth.requestsOpen !== false && <details className="mt-4" open={requesting || undefined}>
         <summary>{tr('Ik wil een avond organiseren', 'I want to host a quiz night', 'Quiero organizar una noche de concursos')}</summary>
-        <p className="muted mt-3">{tr('Kies een naam en wachtwoord en vertel kort waarom je quizzen wilt organiseren. De beheerder beslist; je krijgt geen e-mail, probeer later gewoon aan te melden.',
-          'Choose a name and password and briefly say why you want to host quizzes. The administrator decides; you will not get an email, just try signing in later.', 'Elige un nombre y una contraseña y explica brevemente por qué quieres organizar concursos. El administrador decide; no recibirás un correo, simplemente intenta iniciar sesión más tarde.')}</p>
+        <p className="muted mt-3">{tr('Kies een weergavenaam, een gebruikersnaam zonder spaties en een wachtwoord. Vertel kort waarom je quizzen wilt organiseren. De beheerder beslist; je krijgt geen e-mail, probeer later gewoon aan te melden.',
+          'Choose a display name, a username without spaces and a password. Briefly say why you want to host quizzes. The administrator decides; you will not get an email, just try signing in later.',
+          'Elige un nombre para mostrar, un nombre de usuario sin espacios y una contraseña. Explica brevemente por qué quieres organizar concursos. El administrador decide; no recibirás un correo, simplemente intenta iniciar sesión más tarde.')}</p>
         <form className="grid gap-4 mt-4" onSubmit={requestAccess}>
-          <label>{tr('Gewenste quizmasternaam', 'Preferred quizmaster name', 'Nombre de anfitrión deseado')}
-            <input name="name" required maxLength={32} pattern={hostNamePattern} autoComplete="username" aria-describedby="request-name-hint" />
+          <label>{tr('Weergavenaam', 'Display name', 'Nombre para mostrar')}
+            <input name="displayName" required maxLength={60} autoComplete="nickname" aria-describedby="request-display-hint" />
+          </label>
+          <small className="muted font-normal" id="request-display-hint">{hostDisplayNameHint}</small>
+          <label>{tr('Gewenste gebruikersnaam', 'Preferred username', 'Nombre de usuario deseado')}
+            <input name="name" required maxLength={32} pattern={hostNamePattern} title={hostNameHint} autoComplete="username"
+              autoCapitalize="none" spellCheck={false} aria-describedby="request-name-hint" />
           </label>
           <small className="muted font-normal" id="request-name-hint">{hostNameHint}</small>
           <label>{tr('Kies een wachtwoord', 'Choose a password', 'Elige una contraseña')}<input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256} /></label>
@@ -430,7 +515,7 @@ export function HostDashboard() {
             <label>{tr('Beheerderssleutel', 'Administrator key', 'Clave de administrador')}<input name="key" type="password" autoComplete="off" maxLength={256} required /></label>
             <button className="button" disabled={busy}>{tr('Aanmelden als beheerder', 'Sign in as administrator', 'Iniciar sesión como administrador')}</button>
           </form>
-          : <a className="button mt-4" href={`/.auth/login/aad?post_login_redirect_uri=${encodeURIComponent(inviting ? '/?host=dashboard&invite=1' : '/?host=dashboard')}`}>
+          : <a className="button mt-4" href={`/.auth/login/aad?post_login_redirect_uri=${encodeURIComponent(inviting ? '/?host=dashboard&invite=1' : startTopic ? `/?host=dashboard&topic=${startTopic}` : '/?host=dashboard')}`}>
             {tr('Aanmelden met Microsoft', 'Sign in with Microsoft', 'Iniciar sesión con Microsoft')}
           </a>}
       </details>
@@ -439,6 +524,7 @@ export function HostDashboard() {
       <section className="panel mb-5">
         <p className="eyebrow">{tr('Quizmaster', 'Quizmaster', 'Anfitrión')}</p>
         <h1>{tr('Quizbibliotheek', 'Quiz library', 'Biblioteca de concursos')}</h1>
+        {auth.profile && <p className="muted">{tr('Aangemeld als', 'Signed in as', 'Sesión iniciada como')} <strong>{auth.profile.displayName}</strong> (@{auth.profile.username})</p>}
         {inviting && !auth.administrator && <p className="notice">{tr('Alleen de beheerder kan quizmasters uitnodigen.',
           'Only the administrator can invite quizmasters.', 'Solo el administrador puede invitar a anfitriones.')}</p>}
         <div className="actions">
@@ -461,34 +547,85 @@ export function HostDashboard() {
             </button>
             : <a className="button" href="/.auth/logout?post_logout_redirect_uri=%2F">{tr('Afmelden', 'Sign out', 'Cerrar sesión')}</a>}
         </div>
+        {auth.profile && <details className="mt-4" id="host-profile">
+          <summary>{tr('Mijn profiel', 'My profile', 'Mi perfil')}</summary>
+          <form className="grid gap-4 mt-4" key={auth.profile.displayName} onSubmit={event => {
+            event.preventDefault();
+            const displayName = String(new FormData(event.currentTarget).get('displayName'));
+            void act(async () => {
+              const profile = await hostApi.saveProfile(displayName);
+              setAuth(current => current ? { ...current, profile } : current);
+              flash(tr('Weergavenaam opgeslagen.', 'Display name saved.', 'Nombre para mostrar guardado.'));
+            });
+          }}>
+            <label>{tr('Gebruikersnaam', 'Username', 'Nombre de usuario')}
+              <input value={auth.profile.username} readOnly aria-describedby="profile-name-hint" />
+            </label>
+            <small className="muted font-normal" id="profile-name-hint">{hostNameHint} {tr('Je gebruikersnaam kan niet worden gewijzigd.',
+              'Your username cannot be changed.', 'No puedes cambiar tu nombre de usuario.')}</small>
+            <label>{tr('Weergavenaam', 'Display name', 'Nombre para mostrar')}
+              <input name="displayName" defaultValue={auth.profile.displayName} required maxLength={60} autoComplete="nickname" aria-describedby="profile-display-hint" />
+            </label>
+            <small className="muted font-normal" id="profile-display-hint">{hostDisplayNameHint}</small>
+            <button className="button" disabled={busy}>{tr('Weergavenaam opslaan', 'Save display name', 'Guardar nombre para mostrar')}</button>
+          </form>
+        </details>}
         {loaded && quizzes.length === 0 && <div className="empty-state">
           <h2>{tr('Nog geen quizzen.', 'No quizzes yet.', 'Todavía no hay concursos.')}</h2>
           <p className="muted">{tr('Je eerste staat in één klik klaar.', 'Your first one is ready in one click.', 'Tu primer concurso estará listo con un clic.')}</p>
           <button className="button primary" disabled={busy} onClick={showTemplates}>{tr('Kies een sjabloon', 'Choose a template', 'Elegir una plantilla')}</button>
         </div>}
         <details className="mt-4" id="quiz-templates" ref={templateChooser}><summary>{tr('Kies een quizsjabloon', 'Choose a quiz template', 'Elegir una plantilla de concurso')}</summary>
-          <p className="muted mt-3">{tr('25 Nederlandstalige voorbeeldquizzen: vijf per onderwerp. Je kunt elke quiz aanpassen voordat je hem opslaat. Het visuele thema kies je daarna zelf.',
-            '25 Dutch-language example quizzes: five per topic. Customize any quiz before saving it, then choose its visual theme yourself.', '25 concursos de ejemplo en español: cinco por tema. Puedes personalizar cualquier concurso antes de guardarlo y elegir después su estilo visual.')}</p>
+          <p className="muted mt-3">{tr(`${templatesPerLanguage} voorbeeldquizzen per taal: ${regularTemplatesPerTopic} per onderwerp en ${socialTemplateCount} voor de borrelavond (18+). Kies de taal van de quiz los van je eigen schermtaal. Pas een kopie aan voordat je hem opslaat.`,
+            `${templatesPerLanguage} example quizzes per language: ${regularTemplatesPerTopic} per topic and ${socialTemplateCount} for the social evening (18+). Choose the quiz language independently of your interface language. Customize a copy before saving it.`,
+            `${templatesPerLanguage} concursos de ejemplo por idioma: ${regularTemplatesPerTopic} por tema y ${socialTemplateCount} para la noche de reunión (18+). Elige el idioma del concurso independientemente del idioma de la interfaz. Personaliza una copia antes de guardarla.`)}</p>
+          <label className="template-filter">{tr('Quiztaal', 'Quiz language', 'Idioma del concurso')}
+            <select value={templateLanguage} onChange={event => {
+              const next = event.target.value;
+              if (next === 'all' || next === 'nl' || next === 'en' || next === 'es') setTemplateLanguage(next);
+            }}>
+              <option value="all">{tr('Alle talen', 'All languages', 'Todos los idiomas')}</option>
+              <option value="nl">🇳🇱 Nederlands</option>
+              <option value="en">🇬🇧 English</option>
+              <option value="es">🇪🇸 Español</option>
+            </select>
+          </label>
           <label className="template-filter">{tr('Onderwerp', 'Topic', 'Tema')}
             <select value={templateTopic} onChange={event => setTemplateTopic(event.target.value)}>
               <option value="all">{tr('Alle onderwerpen', 'All topics', 'Todos los temas')}</option>
               {quizTemplateTopics.map(topic => <option key={topic.id} value={topic.id}>{tr(topic.label, topic.labelEn, topic.label)}</option>)}
             </select>
           </label>
+          {(templateTopic === 'all' || templateTopic === 'friends') && <div className="template-topic">
+            <h3>{tr('Voorbeeld met 50 vragen', 'Example with 50 questions', 'Ejemplo con 50 preguntas')}</h3>
+            <ul className="library-list">{templateLanguages.map(quizLanguage => {
+              const quiz = sampleQuiz(quizLanguage);
+              return <li key={quizLanguage}>
+                <div className="min-w-0"><h4>{quiz.title}</h4>
+                  <p className="muted">{languageLabel(quizLanguage)} · {roundsLabel(quiz.rounds.length)} · {questionsLabel(countQuestions(quiz))}</p>
+                </div>
+                <button className="button" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz }); }}>
+                  {tr(`Open voorbeeld (${languageLabel(quizLanguage)})`, `Open example (${languageLabel(quizLanguage)})`, `Abrir ejemplo (${languageLabel(quizLanguage)})`)}
+                </button>
+              </li>;
+            })}</ul>
+          </div>}
           {quizTemplateTopics.filter(topic => templateTopic === 'all' || topic.id === templateTopic).map(topic => {
-            const templates = quizTemplates.filter(template => template.topic === topic.id);
+            const templates = templateLanguages.flatMap(quizLanguage =>
+              quizTemplatesFor(quizLanguage).filter(template => template.topic === topic.id)
+                .map(template => ({ ...template, quizLanguage })));
             return <section className="template-topic" key={topic.id} aria-label={tr(topic.label, topic.labelEn, topic.label)}>
               <h3>{tr(topic.label, topic.labelEn, topic.label)} <span className="muted">· {tr(`${templates.length} quizzen`, `${templates.length} quizzes`, `${templates.length} concursos`)}</span></h3>
-              <ul className="library-list">{templates.map(({ create, description, descriptionEn }) => {
+              <ul className="library-list">{templates.map(({ create, description, quizLanguage }) => {
                 const quiz = create();
-                return <li key={quiz.title}>
+                return <li key={`${quizLanguage}-${quiz.title}`}>
                   <div className="min-w-0">
                     <h4>{quiz.title}</h4>
-                    <p>{tr(description, descriptionEn, description)}</p>
-                    <p className="muted">{roundsLabel(quiz.rounds.length)} · {questionsLabel(countQuestions(quiz))}</p>
+                    <p>{description}</p>
+                    <p className="muted">{languageLabel(quizLanguage)} · {roundsLabel(quiz.rounds.length)} · {questionsLabel(countQuestions(quiz))}{quiz.socialMode && ` · ${socialMoodName(quiz.socialLevel)}`}</p>
                   </div>
                   <button className="button" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz }); }}>
-                    {tr(`Gebruik ${quiz.title}`, `Use ${quiz.title}`, `Usar ${quiz.title}`)}
+                    {tr(`Gebruik ${quiz.title}`, `Use ${quiz.title}`, `Usar ${quiz.title}`)}{templateLanguage === 'all' && ` (${languageLabel(quizLanguage)})`}
                   </button>
                 </li>;
               })}</ul>
@@ -508,7 +645,7 @@ export function HostDashboard() {
           <div className="min-w-0">
             <h2>{quiz.title}</h2>
               <p className="muted">{roundsLabel(quiz.rounds.length)} · {questionsLabel(countQuestions(quiz))} · {quiz.draft ? tr('Concept', 'Draft', 'Borrador') : tr('Gepubliceerd', 'Published', 'Publicado')}
-                {quiz.socialMode && <> · {tr('Borrelspel (18+)', 'Social edition (18+)', 'Edición social (18+)')}</>}
+                {quiz.socialMode && <> · {tr('Borrelspel (18+)', 'Social edition (18+)', 'Edición social (18+)')} · {socialMoodName(quiz.socialLevel)}</>}
                 {sharedWithMe && <> · <strong>{tr('Met mij gedeeld', 'Shared with me', 'Compartido conmigo')}</strong></>}</p>
           </div>
           <div className="actions">
@@ -609,6 +746,8 @@ export function HostDashboard() {
         </li>)}</ul>
       </details>
     </>}
+    {auth?.authenticated && auth.assistant && <Assistant context={editing?.quiz ?? null} contextId={editing?.id} baseOf={revisionBase}
+      onOpenDraft={openAssistantDraft} onApplyRevision={applyAssistantRevision} />}
   </>;
 }
 
@@ -654,8 +793,9 @@ function SharingControls({ id, busy, act }: { id: string; busy: boolean; act: (a
         form.reset();
       });
     }}>
-      <label>{tr('Quizmasternaam', 'Quizmaster name', 'Nombre de anfitrión')}<input name="name" maxLength={32}
-        pattern={hostNamePattern} title={hostNameHint} required /></label>
+      <label>{tr('Gebruikersnaam', 'Username', 'Nombre de usuario')}<input name="name" maxLength={32}
+        pattern={hostNamePattern} title={hostNameHint} autoCapitalize="none" spellCheck={false} required /></label>
+      <small className="muted">{hostNameHint}</small>
       <button className="button" disabled={busy}>{tr('Toegang geven', 'Grant access', 'Conceder acceso')}</button>
     </form>
     <ul className="library-list">{collaborators.map(item => <li key={item.name}>
@@ -788,7 +928,18 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
                 hint={tr('Zet de grootste stijger aan het eind in het zonnetje, als er een comeback is.', 'Celebrate the biggest comeback at the end, when there is one.', 'Celebra la mayor remontada al final, si la hay.')}
                 onChange={comebackSpotlight => setQuiz({ ...quiz, comebackSpotlight })} />
             </div>
-            {quiz.socialMode && <BorrelRules />}
+            {quiz.socialMode && <>
+              <div className="social-mood">
+                <label>{tr('Sfeer van de avond', 'Mood of the evening', 'Ambiente de la noche')}
+                  <select value={quiz.socialLevel ?? 1} aria-describedby="social-mood-hint"
+                    onChange={event => setQuiz({ ...quiz, socialLevel: Number(event.target.value) as SocialLevel })}>
+                    {socialLevels.map(level => <option key={level} value={level}>{socialMoodName(level)}</option>)}
+                  </select>
+                </label>
+                <p className="muted" id="social-mood-hint">{socialMoodHint(quiz.socialLevel)}</p>
+              </div>
+              <BorrelRules />
+            </>}
           </fieldset>
           <QuizPresentation quiz={quiz} setQuiz={setQuiz} />
         </div>
@@ -800,8 +951,9 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
           <LobbyMusicFields value={quiz.lobbyMusic ?? { mode: 'default' }}
             onChange={lobbyMusic => setQuiz({ ...quiz, lobbyMusic })} disabled={busy} invalid={invalid('lobby-music-url')} />
           <p className="muted">{tr(
-            'Start op één apparaat: de tv of de quizmaster. Niet op de telefoons van deelnemers. De muziek stopt zodra de quiz begint.',
-            'Start on one device: the TV or the quizmaster. Not on players’ phones. Music stops as soon as the quiz starts.', 'Iníciala en un solo dispositivo: el televisor o el del anfitrión. No en los teléfonos de los participantes. La música se detiene al empezar el concurso.')}</p>
+            'Start op één apparaat: de tv of de quizmaster. Niet op de telefoons van deelnemers. De achtergrondmuziek blijft tijdens de quiz spelen; geluidseffecten staan los van de muziek.',
+            'Start on one device: the TV or the host. Not on players’ phones. Background music continues during the quiz; sound effects are independent of the music.',
+            'Iníciala en un solo dispositivo: el televisor o el del anfitrión. No en los teléfonos de los participantes. La música de fondo continúa durante el concurso; los efectos de sonido son independientes.')}</p>
         </fieldset>
         <label>{tr('Teams (optioneel, één naam per regel)', 'Teams (optional, one name per line)', 'Equipos (opcional, un nombre por línea)')}
           <textarea rows={3} maxLength={160} defaultValue={quiz.teams?.join('\n') ?? ''} data-field="teams" aria-invalid={invalid('teams')}
@@ -875,6 +1027,7 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
                     'Existing answers and excluded names will be removed. Continue?', 'Se eliminarán las respuestas y los nombres excluidos existentes. ¿Continuar?'))) return;
               changeQuestion(ri, qi, { ...question, mode, correctAnswer: null, speedBonus: false,
                 miniGame: mode === 'minigame' ? miniGames[0]?.id ?? null : null,
+                miniGameDifficulty: mode === 'minigame' ? 'medium' : null,
                 seconds: mode === 'minigame' ? miniGames[0]?.seconds ?? 30 : question.seconds,
                 media: mode === 'minigame' ? null : question.media,
                 answerStyle: mode === 'minigame' || mode === 'ranking' ? null : question.answerStyle,
@@ -895,12 +1048,23 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
               <select value={question.miniGame ?? ''} onChange={event => {
                 const selected = miniGames.find(game => game.id === event.target.value);
                 if (selected) changeQuestion(ri, qi, { ...question, miniGame: selected.id,
+                  miniGameDifficulty: question.miniGameDifficulty ?? 'medium',
                   text: miniGameName(selected), seconds: selected.seconds });
               }}>
                 {miniGames.map(game => <option key={game.id} value={game.id}>{miniGameName(game)}</option>)}
               </select>
             </label>
+            <label className="mini-difficulty-label">{tr('Moeilijkheidsgraad', 'Difficulty', 'Dificultad')}
+              <select aria-label={tr('Moeilijkheidsgraad', 'Difficulty', 'Dificultad')}
+                value={question.miniGameDifficulty ?? 'medium'}
+                onChange={event => changeQuestion(ri, qi, { ...question, miniGameDifficulty: event.target.value as 'easy' | 'medium' | 'hard' })}>
+                {(['easy', 'medium', 'hard'] as const).map(level => <option key={level} value={level}>{difficultyName(level)}</option>)}
+              </select>
+            </label>
             <p className="mt-2">{mini && miniGameDescription(mini)}</p>
+            <p className="mini-difficulty-description" role="status">
+              {miniDifficultyDescription(mini, question.miniGameDifficulty ?? 'medium')}
+            </p>
             <p className="muted mt-2">{tr('Een minigame levert 0 tot 3 basispunten op, plus de vermenigvuldigers van je ronde. Elke speler start zelf na het lezen. Maximaal 180 seconden speeltijd; pauzes maken de ronde nooit langer dan vijf minuten.',
               '0 to 3 base points, plus your selected multipliers. Each player starts after reading. At most 180 seconds of play; pauses can never extend the round beyond five minutes.', 'De 0 a 3 puntos base, más los multiplicadores elegidos. Cada participante empieza después de leer. Un máximo de 180 segundos de juego; las pausas nunca pueden prolongar la ronda más de cinco minutos.')}</p>
           </div>}
@@ -936,7 +1100,8 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
               const kind = event.target.value;
               changeQuestion(ri, qi, { ...question, media: kind === 'image' || kind === 'audio' || kind === 'video' || kind === 'youtube' || kind === 'memory'
                 ? { kind, url: kind === 'memory' || question.media?.kind === 'memory' ? '' : question.media?.url ?? '',
-                  description: question.media?.description ?? '' } : null });
+                  description: question.media?.description ?? '',
+                  fragmentStartSeconds: kind === 'audio' || kind === 'youtube' ? question.media?.fragmentStartSeconds : null } : null });
             }}>
               <option value="">{tr('Geen media', 'No media', 'Sin contenido multimedia')}</option>
               <option value="image">{tr('Afbeelding', 'Image', 'Imagen')}</option>
@@ -952,12 +1117,42 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
             }} /></div> : <label>{question.media.kind === 'youtube' ? tr('HTTPS-link naar een YouTube-video', 'HTTPS link to a YouTube video', 'Enlace HTTPS a un vídeo de YouTube')
               : tr('Openbare HTTPS-link naar het bestand', 'Public HTTPS link to the file', 'Enlace HTTPS público al archivo')}
               <input type="url" maxLength={512} value={question.media.url} data-field={`q-${ri}-${qi}-media-url`} aria-invalid={invalid(`q-${ri}-${qi}-media-url`)}
-                onChange={event => question.media && changeQuestion(ri, qi, { ...question, media: { ...question.media, url: event.target.value } })} />
+                onChange={event => {
+                  const media = question.media;
+                  if (!media) return;
+                  const timestamp = media.kind === 'youtube' && media.fragmentStartSeconds != null
+                    ? youtubeVideo(event.target.value)?.startSeconds : undefined;
+                  changeQuestion(ri, qi, { ...question, media: { ...media, url: event.target.value,
+                    fragmentStartSeconds: timestamp ?? media.fragmentStartSeconds } });
+                }} />
             </label>}
             <label>{tr('Toegankelijke omschrijving', 'Accessible description', 'Descripción accesible')}
               <input maxLength={180} value={question.media.description} data-field={`q-${ri}-${qi}-media-description`} aria-invalid={invalid(`q-${ri}-${qi}-media-description`)}
                 onChange={event => question.media && changeQuestion(ri, qi, { ...question, media: { ...question.media, description: event.target.value } })} />
             </label>
+          </div>}
+          {(question.media?.kind === 'audio' || question.media?.kind === 'youtube') && <div className="notice">
+            <CheckRow id={`q-${ri}-${qi}-fragment`} label={tr('Muziekfragment van 15 seconden', '15-second music fragment', 'Fragmento musical de 15 segundos')}
+              checked={question.media.fragmentStartSeconds != null}
+              onChange={checked => {
+                const media = question.media;
+                if (media) changeQuestion(ri, qi, { ...question, media: { ...media,
+                  fragmentStartSeconds: checked ? (media.kind === 'youtube' ? youtubeVideo(media.url)?.startSeconds ?? 0 : 0) : null } });
+              }} />
+            {question.media.fragmentStartSeconds != null && <label>{tr('Starttijd fragment (seconden)', 'Fragment start time (seconds)', 'Inicio del fragmento (segundos)')}
+              <input type="number" min={0} max={7200} step={1} value={question.media.fragmentStartSeconds}
+                data-field={`q-${ri}-${qi}-fragment-start`} aria-invalid={invalid(`q-${ri}-${qi}-fragment-start`)}
+                onChange={event => question.media && changeQuestion(ri, qi, { ...question,
+                  media: { ...question.media, fragmentStartSeconds: Number(event.target.value) } })} />
+            </label>}
+            {question.media.fragmentStartSeconds != null && <p className="muted">{tr(
+              'Er wordt geen bestand geknipt of gedownload. De quizmaster speelt 15 seconden op de voorbereide tv of het eigen apparaat. De vraag start met gepauzeerde antwoordtijd. Een tijd in een YouTube-link wordt overgenomen; je kunt die aanpassen. Gebruik alleen muziek waarvoor je toestemming hebt. Spotify is niet beschikbaar voor quizfragmenten.',
+              'No file is cut or downloaded. The host plays 15 seconds on the prepared TV or their own device. The question starts with the answer timer paused. A timestamp in a YouTube link is copied and can be changed. Only use music you have permission to play. Spotify is unavailable for quiz fragments.',
+              'No se recorta ni descarga ningún archivo. El anfitrión reproduce 15 segundos en la TV preparada o en su dispositivo. La pregunta empieza con el tiempo de respuesta en pausa. Se copia el tiempo del enlace de YouTube y se puede cambiar. Usa solo música que tengas permiso para reproducir. Spotify no está disponible para fragmentos de concursos.')}</p>}
+            {question.media.fragmentStartSeconds != null && question.media.kind === 'youtube' && <p className="muted">{tr(
+              'YouTube blijft volledig zichtbaar, inclusief titels, logo en eventuele advertenties. Kies een directe audiolink met toestemming als het antwoord geheim moet blijven.',
+              'YouTube remains fully visible, including titles, branding and any ads. Choose a permitted direct audio link when the answer must stay hidden.',
+              'YouTube permanece totalmente visible, incluidos títulos, marca y anuncios. Elige un enlace de audio directo autorizado si la respuesta debe permanecer oculta.')}</p>}
           </div>}
           {question.media?.kind === 'video' && <p className="muted mode-hint">{tr(
             'Gebruik een directe link naar een videobestand, bijvoorbeeld een MP4. Kies YouTube voor een YouTube-link.',
@@ -995,12 +1190,19 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
         <button type="button" className="button" disabled={total >= 60} onClick={() => changeRound(ri, { ...round, questions: [...round.questions, blankQuestion()] })}>
           {tr('Vraag toevoegen', 'Add question', 'Añadir pregunta')}
         </button>
+        <button type="button" className="button" disabled={busy || total >= 60} onClick={() => changeRound(ri, { ...round,
+          questions: [...round.questions, { ...blankQuestion(), mode: 'trivia',
+            text: tr('Welk nummer hoor je?', 'Which song can you hear?', '¿Qué canción escuchas?'),
+            media: { kind: 'youtube', url: '', description: tr('Muziekfragment', 'Music fragment', 'Fragmento musical'), fragmentStartSeconds: 0 },
+            answers: ['', '', '', ''], correctAnswer: null }] })}>
+          {tr('Muziekvraag toevoegen', 'Add music question', 'Añadir pregunta musical')}
+        </button>
         </div>
         <MiniGamePicker library={miniGames} questions={round.questions} disabled={busy || total >= 60}
           insert={(definition, position) => {
             const questions = [...round.questions];
             questions.splice(position, 0, { ...blankQuestion(), mode: 'minigame', miniGame: definition.id,
-              text: miniGameName(definition), seconds: definition.seconds });
+              miniGameDifficulty: 'medium', text: miniGameName(definition), seconds: definition.seconds });
             changeRound(ri, { ...round, questions });
           }} />
       </fieldset>)}

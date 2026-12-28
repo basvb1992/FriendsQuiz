@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import type { AdminOverview, HostAccount, Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
+import type { AdminOverview, HostAccount, HostAuth, HostInvite, Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
@@ -213,7 +213,7 @@ test('the admin console shows usage and lets the administrator approve and decli
   const applicant = await playwright.request.newContext({ baseURL });
   const yes = unique('yes'), no = unique('no');
   try {
-    expect((await askAccess(applicant, yes, { contact: 'yes@example.test' })).status()).toBe(204);
+    expect((await askAccess(applicant, yes, { contact: 'yes@example.test', displayName: 'Quizmaster van Breda' })).status()).toBe(204);
     expect((await askAccess(applicant, no, { message: 'Ik wil graag een eigen quiz maken voor het team.' })).status()).toBe(204);
 
     await page.goto('/?host=admin');
@@ -231,7 +231,8 @@ test('the admin console shows usage and lets the administrator approve and decli
     await page.getByRole('button', { name: 'Aanvragen bekijken' }).click();
     await expect(page).toHaveURL(/host=admin&tab=requests/);
     await expect(page.getByRole('tab', { name: /Aanvragen/, selected: true })).toBeVisible();
-    const yesRow = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: yes }) });
+    const yesRow = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Quizmaster van Breda' }) });
+    await expect(yesRow).toContainText(`@${yes}`);
     await expect(yesRow).toContainText(message);
     await expect(yesRow).toContainText('yes@example.test');
     await expect(page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: no }) })).toContainText('Ik wil graag een eigen quiz');
@@ -256,7 +257,9 @@ test('the admin console shows usage and lets the administrator approve and decli
     await page.getByRole('tab', { name: 'Quizmasters' }).click();
     const noRow = page.getByRole('listitem').filter({ hasText: no });
     await expect(noRow).toContainText('Afgewezen');
-    await expect(page.getByRole('listitem').filter({ hasText: yes })).toContainText('Actief');
+    const activeRow = page.getByRole('listitem').filter({ hasText: yes });
+    await expect(activeRow).toContainText('Actief');
+    await expect(activeRow).toContainText('Quizmaster van Breda');
     page.once('dialog', dialog => void dialog.accept());
     await noRow.getByRole('button', { name: 'Account en gegevens verwijderen' }).click();
     await expect(noRow).toHaveCount(0);
@@ -281,37 +284,156 @@ test('the admin console shows usage and lets the administrator approve and decli
   }
 });
 
-test('visitors can request quizmaster access in English and the honeypot stays hidden', async ({ page, playwright, baseURL }) => {
+for (const [language, labels] of [
+  ['nl', { request: 'Ik wil een avond organiseren', display: 'Weergavenaam', username: 'Gewenste gebruikersnaam',
+    choose: 'Kies een wachtwoord', repeat: 'Herhaal je wachtwoord', reason: 'Waarom wil je quizzen organiseren?', send: 'Aanvraag versturen',
+    loginName: 'Gebruikersnaam', password: 'Wachtwoord', login: 'Aanmelden', pending: 'Je aanvraag wacht nog',
+    noSpaces: 'Spaties zijn niet toegestaan', profile: 'Mijn profiel', save: 'Weergavenaam opslaan', saved: 'Weergavenaam opgeslagen.' }],
+  ['en', { request: 'I want to host a quiz night', display: 'Display name', username: 'Preferred username',
+    choose: 'Choose a password', repeat: 'Repeat your password', reason: 'Why do you want to host quizzes?', send: 'Send request',
+    loginName: 'Username', password: 'Password', login: 'Sign in', pending: 'Your request is still waiting',
+    noSpaces: 'Spaces are not allowed', profile: 'My profile', save: 'Save display name', saved: 'Display name saved.' }],
+  ['es', { request: 'Quiero organizar una noche de concursos', display: 'Nombre para mostrar', username: 'Nombre de usuario deseado',
+    choose: 'Elige una contraseña', repeat: 'Repite tu contraseña', reason: '¿Por qué quieres organizar concursos?', send: 'Enviar solicitud',
+    loginName: 'Nombre de usuario', password: 'Contraseña', login: 'Iniciar sesión', pending: 'Tu solicitud está pendiente',
+    noSpaces: 'No se permiten espacios', profile: 'Mi perfil', save: 'Guardar nombre para mostrar', saved: 'Nombre para mostrar guardado.' }],
+] as const) {
+test(`visitors request and edit a spaced display name with a separate username (${language})`, async ({ page, playwright, baseURL }) => {
   const admin = await playwright.request.newContext({ baseURL, storageState: adminSession });
   const name = unique('visitor');
+  const displayName = 'José van Breda';
   try {
-    await page.addInitScript(() => localStorage.setItem('friendsquiz:language', 'en'));
+    await page.addInitScript(value => localStorage.setItem('friendsquiz:language', value), language);
+    await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/?host=dashboard');
-    await page.getByText('I want to host a quiz night').click();
+    await page.getByText(labels.request, { exact: true }).click();
     expect(await page.locator('.hp-field input').evaluate(input => {
       const box = input.getBoundingClientRect();
       return box.right <= 0 || box.width <= 1;
     })).toBe(true);
-    await page.getByLabel('Preferred quizmaster name').fill(name);
-    await page.getByLabel('Choose a password').fill(password);
-    await page.getByLabel('Repeat your password').fill(`${password} different`);
-    await page.getByLabel('Why do you want to host quizzes?').fill(message);
-    await page.getByRole('button', { name: 'Send request' }).click();
+    await page.getByLabel(labels.display, { exact: true }).fill(displayName);
+    const username = page.getByLabel(labels.username, { exact: true });
+    await expect(username).toHaveAccessibleDescription(new RegExp(labels.noSpaces));
+    await username.fill('José van Breda');
+    await page.getByLabel(labels.choose, { exact: true }).fill(password);
+    await page.getByLabel(labels.repeat, { exact: true }).fill(password);
+    await page.getByLabel(labels.reason, { exact: true }).fill(message);
+    await page.getByRole('button', { name: labels.send }).click();
+    expect(await username.evaluate(input => (input as HTMLInputElement).validity.patternMismatch)).toBe(true);
+    expect((await accountsOf(admin)).some(account => account.displayName === displayName)).toBe(false);
+
+    await username.fill(name);
+    await page.getByLabel(labels.repeat, { exact: true }).fill(`${password} different`);
+    await page.getByRole('button', { name: labels.send }).click();
     await expect(page.getByRole('alert')).toBeVisible();
     expect((await accountsOf(admin)).some(account => account.name === name)).toBe(false);
 
-    await page.getByLabel('Repeat your password').fill(password);
-    await page.getByRole('button', { name: 'Send request' }).click();
-    await expect(page.getByRole('status').filter({ hasText: /request/i })).toBeVisible();
-    expect((await accountsOf(admin)).find(account => account.name === name)).toMatchObject({ state: 'requested', message });
+    await page.getByLabel(labels.repeat, { exact: true }).fill(password);
+    await page.getByRole('button', { name: labels.send }).click();
+    await expect(page.getByRole('status')).toBeVisible();
+    expect((await accountsOf(admin)).find(account => account.name === name)).toMatchObject({ state: 'requested', message, displayName });
 
-    await page.getByLabel('Quizmaster name', { exact: true }).fill(name);
-    await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText('Your request is still waiting');
+    const loginName = page.getByLabel(labels.loginName, { exact: true });
+    await expect(loginName).toHaveAccessibleDescription(new RegExp(labels.noSpaces));
+    await loginName.fill(name);
+    await page.getByLabel(labels.password, { exact: true }).fill(password);
+    await page.getByRole('button', { name: labels.login, exact: true }).click();
+    await expect(page.getByRole('status')).toContainText(labels.pending);
     await expect(page.getByRole('alert')).toHaveCount(0);
+    expect((await admin.post(`/api/host/accounts/${name}/approve`, { headers: csrf })).status()).toBe(204);
+    await loginName.fill(name);
+    await page.getByLabel(labels.password, { exact: true }).fill(password);
+    await page.getByRole('button', { name: labels.login, exact: true }).click();
+    await expect(page.getByText(displayName, { exact: true })).toBeVisible();
+    await page.getByText(labels.profile, { exact: true }).click();
+    const profile = page.locator('#host-profile');
+    await expect(profile.getByLabel(labels.loginName, { exact: true })).toHaveAttribute('readonly', '');
+    await profile.getByLabel(labels.display, { exact: true }).fill('Quizmaster José');
+    await profile.getByRole('button', { name: labels.save }).click();
+    await expect(page.getByRole('status').filter({ hasText: labels.saved })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Quizmaster José', { exact: true })).toBeVisible();
+    expect((await accountsOf(admin)).find(account => account.name === name)).toMatchObject({ displayName: 'Quizmaster José' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally {
     await remove(admin, name).catch(() => undefined);
     await admin.dispose();
+  }
+});
+}
+
+test('usernames reject whitespace and display names are validated independently', async ({ playwright, baseURL }) => {
+  const admin = await playwright.request.newContext({ baseURL, storageState: adminSession });
+  const applicant = await playwright.request.newContext({ baseURL });
+  const first = unique('names'), second = unique('names');
+  try {
+    for (const name of ['name with spaces', ' name', 'name ', 'name\ttab', 'name\u00a0space']) {
+      const requested = await askAccess(applicant, name, { displayName: 'Valid Name' });
+      expect(requested.status(), name).toBe(400);
+      expect(await requested.json()).toMatchObject({ title: expect.stringContaining('Spaties zijn niet toegestaan') });
+      expect((await admin.post('/api/host/accounts', { headers: csrf, data: { name, displayName: 'Valid Name' } })).status()).toBe(400);
+    }
+    for (const displayName of ['', '   ', 'x'.repeat(61), 'Name\nBreak']) {
+      expect((await askAccess(applicant, first, { displayName })).status(), JSON.stringify(displayName)).toBe(400);
+      expect((await admin.post('/api/host/accounts', { headers: csrf, data: { name: first, displayName } })).status()).toBe(400);
+    }
+    for (const name of [first, second]) {
+      expect((await askAccess(applicant, name.toUpperCase(), { displayName: '  José van Breda  ' })).status()).toBe(204);
+      expect((await accountsOf(admin)).find(account => account.name === name)).toMatchObject({ displayName: 'José van Breda' });
+    }
+    expect((await askAccess(applicant, first, { displayName: 'A different display name' })).status()).toBe(409);
+  } finally {
+    for (const name of [first, second]) await remove(admin, name);
+    await applicant.dispose();
+    await admin.dispose();
+  }
+});
+
+test('invited and existing accounts retain ownership when their display name changes', async ({ playwright, baseURL }) => {
+  const admin = await playwright.request.newContext({ baseURL, storageState: adminSession });
+  const host = await playwright.request.newContext({ baseURL });
+  const other = await playwright.request.newContext({ baseURL });
+  const anonymous = await playwright.request.newContext({ baseURL });
+  const name = unique('profile'), otherName = unique('profile');
+  try {
+    const invite = await (await admin.post('/api/host/accounts', { headers: csrf, data: { name } })).json() as HostInvite;
+    expect(invite).toMatchObject({ name, displayName: name });
+    for (const displayName of ['  ', 'x'.repeat(61)]) {
+      expect((await host.post('/api/host/account/redeem', { headers: csrf, data: { code: invite.code, password, displayName } })).status()).toBe(400);
+    }
+    expect((await host.post('/api/host/account/redeem', { headers: csrf, data: { code: invite.code, password } })).status()).toBe(204);
+    expect((await host.post('/api/host/account/login', { headers: csrf, data: { name: name.toUpperCase(), password } })).status()).toBe(204);
+    expect(await (await host.get('/api/host/auth')).json()).toMatchObject({ profile: { username: name, displayName: name } });
+
+    const otherInvite = await (await admin.post('/api/host/accounts', { headers: csrf,
+      data: { name: otherName, displayName: 'Other Quizmaster' } })).json() as HostInvite;
+    expect((await other.post('/api/host/account/redeem', { headers: csrf,
+      data: { code: otherInvite.code, password, displayName: 'José van Breda' } })).status()).toBe(204);
+    expect((await other.post('/api/host/account/login', { headers: csrf, data: { name: otherName, password } })).status()).toBe(204);
+
+    const quiz = await (await host.post('/api/host/quizzes', { headers: csrf, data: { title: 'Profile-owned quiz',
+      theme: 'party', draft: true, rounds: [{ name: 'Round', description: '', multiplier: 1,
+        questions: [{ text: 'Question?', seconds: 30, answers: [], excludedNames: [] }] }] } })).json() as SavedQuiz;
+    expect((await anonymous.put('/api/host/account/profile', { headers: csrf, data: { displayName: 'Anonymous' } })).status()).toBe(401);
+    expect((await host.put('/api/host/account/profile', { data: { displayName: 'No header' } })).status()).toBe(403);
+    expect((await admin.put('/api/host/account/profile', { headers: csrf, data: { displayName: 'Admin' } })).status()).toBe(403);
+    for (const displayName of [null, '', ' ', 'x'.repeat(61), 'Name\nBreak']) {
+      expect((await host.put('/api/host/account/profile', { headers: csrf, data: { displayName } })).status()).toBe(400);
+    }
+    expect((await host.put('/api/host/account/profile', { headers: csrf,
+      data: { displayName: 'Quizmaster José', username: otherName, name: otherName } })).status()).toBe(200);
+    const auth = await (await host.get('/api/host/auth')).json() as HostAuth;
+    expect(auth).toMatchObject({ authenticated: true, profile: { username: name, displayName: 'Quizmaster José' } });
+    expect(await (await other.get('/api/host/auth')).json()).toMatchObject({ profile: { username: otherName, displayName: 'José van Breda' } });
+    expect((await (await host.get('/api/host/quizzes')).json() as SavedQuiz[]).map(item => item.id)).toContain(quiz.id);
+    expect((await (await other.get('/api/host/quizzes')).json() as SavedQuiz[]).map(item => item.id)).not.toContain(quiz.id);
+    const reset = await (await admin.post(`/api/host/accounts/${name}/reset`, { headers: csrf })).json() as HostInvite;
+    expect(reset).toMatchObject({ name, displayName: 'Quizmaster José' });
+    expect((await host.post('/api/host/account/redeem', { headers: csrf, data: { code: reset.code, password } })).status()).toBe(204);
+    expect((await host.post('/api/host/account/login', { headers: csrf, data: { name, password } })).status()).toBe(204);
+    expect(await (await host.get('/api/host/auth')).json()).toMatchObject({ profile: { username: name, displayName: 'Quizmaster José' } });
+  } finally {
+    for (const username of [name, otherName]) await remove(admin, username);
+    for (const client of [admin, host, other, anonymous]) await client.dispose();
   }
 });

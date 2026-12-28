@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Control, Game, QuestionMode } from './api';
 import { tr } from './language';
+import { socialLevels, socialMoodName } from './socialMoods';
 import './facilitation.css';
 
 export function PlayerWarmup({ game, busy, onReady }: {
@@ -107,6 +108,10 @@ export function ConversationControls({ game, busy, onControl }: {
   game: Game; busy: boolean; onControl: (action: Control, name?: string) => void;
 }) {
   if (!['Lobby', 'RoundIntroduction', 'QuestionReady', 'Leaderboard'].includes(game.phase)) return null;
+  const socialPrompts = game.conversationPrompts?.filter(prompt => prompt.kind === 'social') ?? [];
+  const ritualOption = (prompt: (typeof socialPrompts)[number]) =>
+    <option key={prompt.id} value={prompt.id}>{tr(prompt.dutch, prompt.english, prompt.spanish ?? prompt.english)}</option>;
+  const ritualMoods = socialLevels.filter(level => socialPrompts.some(prompt => (prompt.level ?? 1) === level));
   return <>
   <details className="conversation-controls">
     <summary>{tr('Gespreksstarter aan tafel', 'A table conversation starter', "Una propuesta de conversación para la mesa")}</summary>
@@ -126,12 +131,18 @@ export function ConversationControls({ game, busy, onControl }: {
     <summary>{tr('Borrelrituelen (18+)', 'Social rituals (18+)', "Rituales sociales (18+)")}</summary>
     <p>{tr('Optionele tafelspelletjes zonder punten of drinkopdrachten. Alcoholvrij of zonder drankje werkt net zo goed. Iedereen mag passen; er wordt niets over deelname of drankgebruik opgeslagen.',
       'Optional table games with no points or drinking tasks. Alcohol-free or no drink works equally well. Anyone may pass; participation and drinking are not recorded.', "Juegos de mesa opcionales sin puntos ni tareas de beber. Se puede participar con una bebida sin alcohol o sin bebida. Cualquiera puede pasar; no se registra la participación ni lo que se bebe.")}</p>
+    <p className="muted">{tr(`Sfeer van deze avond: ${socialMoodName(game.socialLevel)}. Je kiest de sfeer in de editor, voordat de quiz start.`,
+      `Mood for tonight: ${socialMoodName(game.socialLevel)}. You choose the mood in the editor, before the quiz starts.`,
+      `Ambiente de esta noche: ${socialMoodName(game.socialLevel)}. Eliges el ambiente en el editor, antes de empezar el concurso.`)}</p>
     <label>{tr('Kies een borrelritueel', 'Choose a social ritual', "Elige un ritual social")}
       <select value={game.conversation?.kind === 'social' ? game.conversation.id : ''} disabled={busy}
         onChange={event => onControl(event.target.value ? 'conversation' : 'clearConversation', event.target.value || undefined)}>
         <option value="">{tr('Geen borrelritueel', 'No social ritual', "Sin ritual social")}</option>
-        {game.conversationPrompts?.filter(prompt => prompt.kind === 'social').map(prompt =>
-          <option key={prompt.id} value={prompt.id}>{tr(prompt.dutch, prompt.english, prompt.spanish ?? prompt.english)}</option>)}
+        {ritualMoods.length > 1
+          ? ritualMoods.map(level => <optgroup key={level} label={socialMoodName(level)}>
+            {socialPrompts.filter(prompt => (prompt.level ?? 1) === level).map(ritualOption)}
+          </optgroup>)
+          : socialPrompts.map(ritualOption)}
       </select>
     </label>
     {game.conversation?.kind === 'social' && <>

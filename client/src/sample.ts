@@ -1,5 +1,5 @@
 import type { Quiz } from './api';
-import { spanish } from './language';
+import { language, type Language } from './language';
 
 const rounds = [
   ['Vriendschap', [
@@ -31,6 +31,39 @@ const rounds = [
     'Wie wordt beroemd om een hobby?', 'Wie geeft volgend jaar de beste filmavond?', 'Wie verhuist het liefst naar een andere stad?',
     'Wie schrijft ooit een boek?', 'Wie vindt een nieuwe feesttraditie uit?', 'Wie plant de volgende vriendenvakantie?',
     'Wie ziet ons over twintig jaar nog steeds deze quiz spelen?',
+  ]],
+] as const;
+
+const englishRounds = [
+  ['Friendship', [
+    'Who remembers everyone’s birthday?', 'Who is the first to propose a toast?', 'Who always says yes to a spontaneous plan?',
+    'Who comes up with the best nickname?', 'Who is the last to go home?', 'Who is the best listener?',
+    'Who gets the best group photo?', 'Who knows the most inside jokes?', 'Who would organise a reunion with friends?',
+    'Who drags everyone else onto the dance floor?',
+  ]],
+  ['Habits', [
+    'Who sets ten alarms?', 'Who loses their keys most often?', 'Who is always ready first?',
+    'Who turns grocery shopping into an outing?', 'Who forgets to reply in the group chat?', 'Who can never sit still?',
+    'Who reads the menu before leaving home?', 'Who gives all their plants names?', 'Who keeps the strangest souvenirs?',
+    'Who always brings snacks?',
+  ]],
+  ['On an adventure', [
+    'Who packs the lightest for a weekend away?', 'Who picks the most scenic route?', 'Who makes friends on the train?',
+    'Who would go camping without a map?', 'Who remembers where the car is parked?', 'Who books a holiday at the last minute?',
+    'Who always takes photos of their food?', 'Who chooses an extra day by the sea?', 'Who is the first to climb a lookout tower?',
+    'Who knows the best spots that are not in the guidebook?',
+  ]],
+  ['Then and now', [
+    'Who tells the same story three different ways?', 'Who knows old adverts by heart?',
+    'Who would take up an old hobby again?', 'Who kept the best school photo?', 'Who knows the words to every party song?',
+    'Who would keep a surprise party secret the longest?', 'Who has the funniest old photo on their phone?',
+    'Who makes the best photo book?', 'Who had the most striking fashion phase?', 'Who would win a nostalgic snack-tasting contest?',
+  ]],
+  ['The future', [
+    'Who will learn a new language next year?', 'Who will open their own coffee shop someday?', 'Who will be the first to run a marathon?',
+    'Who will become famous for a hobby?', 'Who will host the best film night next year?', 'Who would most like to move to another city?',
+    'Who will write a book someday?', 'Who will invent a new party tradition?', 'Who will plan the next friends’ holiday?',
+    'Who can see us still playing this quiz in twenty years?',
   ]],
 ] as const;
 
@@ -67,12 +100,12 @@ const spanishRounds = [
   ]],
 ] as const;
 
-export function sampleQuiz(): Quiz {
+export function sampleQuiz(quizLanguage: Language = language): Quiz {
   return {
-    title: spanish ? '¿Quién de vosotros? — Edición de fiesta' : 'Wie van jullie? — Feesteditie',
-    language: spanish ? 'es' : 'nl',
+    title: quizLanguage === 'es' ? '¿Quién de vosotros? — Edición de fiesta' : quizLanguage === 'en' ? 'Which of you? — Party edition' : 'Wie van jullie? — Feesteditie',
+    language: quizLanguage,
     theme: 'party', draft: true, anonymous: false, hostVotes: false, doubleFinale: true,
-    rounds: (spanish ? spanishRounds : rounds).map(([name, questions]) => ({
+    rounds: (quizLanguage === 'es' ? spanishRounds : quizLanguage === 'en' ? englishRounds : rounds).map(([name, questions]) => ({
       name, description: '', multiplier: 1,
       questions: questions.map(text => ({ text, seconds: 30, doublePoints: false, unanimityBonus: true, answers: [], excludedNames: [] })),
     })),

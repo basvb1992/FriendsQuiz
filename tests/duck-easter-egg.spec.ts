@@ -18,7 +18,7 @@ async function mount(page: Page, roomCode = 'DUCK', phase: Phase = 'Lobby') {
     if (!state.duckTestRoot) {
       const host = document.createElement('div');
       host.id = 'duck-test';
-      document.body.append(host);
+      document.body.prepend(host);
       state.duckTestRoot = (dom.default ?? dom).createRoot(host);
     }
     state.duckTestRoot!.render((react.default ?? react).createElement(component.DuckEasterEgg, { roomCode, phase }));

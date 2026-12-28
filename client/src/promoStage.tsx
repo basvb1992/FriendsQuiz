@@ -25,7 +25,7 @@ function Crown() {
 const question = () => tr('Wie boekt als eerste een wereldreis?', 'Who would book a round-the-world trip first?', "¿Quién reservaría primero un viaje alrededor del mundo?");
 const letters = ['A', 'B', 'C', 'D'];
 
-function Face({ index, size }: { index: number; size?: string }) {
+export function Face({ index, size }: { index: number; size?: string }) {
   const player = cast[index];
   return <Mate id={player.id} fill={player.fill} size={size} />;
 }
@@ -58,10 +58,10 @@ export function QrArt({ className }: { className?: string }) {
   );
 }
 
-type PhoneProps = { children: ReactNode; className?: string };
+export type PhoneProps = { children: ReactNode; className?: string };
 
 /** A phone frame. The screen follows the page theme, like the real phone view. */
-function Phone({ children, className }: PhoneProps) {
+export function Phone({ children, className }: PhoneProps) {
   return (
     <div className={className ? `promo-phone ${className}` : 'promo-phone'} aria-hidden="true">
       <div className="promo-phone-screen">{children}</div>

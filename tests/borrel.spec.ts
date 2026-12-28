@@ -12,7 +12,7 @@ async function login(request: APIRequestContext) {
 }
 
 for (const lang of ['nl', 'en'] as const) {
-  test(`six optional social rituals reach phone and TV without votes in ${lang}`, async ({ page, browser, baseURL }) => {
+  test(`eight optional social rituals reach phone and TV without votes in ${lang}`, async ({ page, browser, baseURL }) => {
     await login(page.request);
     const saved: SavedQuiz = await (await page.request.post('/api/host/quizzes', {
       headers: csrf, data: { ...template(), language: lang, draft: false },
@@ -43,7 +43,8 @@ for (const lang of ['nl', 'en'] as const) {
       await page.getByRole('button', { name: lang === 'nl' ? 'Meer opties' : 'More options' }).click();
       await page.getByText(lang === 'nl' ? 'Borrelrituelen (18+)' : 'Social rituals (18+)', { exact: true }).click();
       const prompts = (await read(room.hostToken)).conversationPrompts!.filter(prompt => prompt.kind === 'social');
-      expect(prompts).toHaveLength(6);
+      expect(prompts).toHaveLength(8);
+      expect(prompts.every(prompt => (prompt.level ?? 1) === 1)).toBe(true);
       expect(prompts.every(prompt => prompt.spanish?.trim())).toBe(true);
       expect((await control('conversation', prompts[0].id, tokens[0])).status()).toBe(403);
       for (const prompt of prompts) {
@@ -61,7 +62,7 @@ for (const lang of ['nl', 'en'] as const) {
         expect(state.result).toBeNull();
       }
       await player.reload();
-      await expect(player.locator('.conversation-stage')).toContainText(lang === 'nl' ? 'Samen proosten' : 'Cheers together');
+      await expect(player.locator('.conversation-stage')).toContainText(lang === 'nl' ? 'Veilig thuis' : 'Home safe');
       expect((await control('start')).status()).toBe(204);
       expect((await control('open')).status()).toBe(204);
       expect((await read(tokens[0])).conversation).toBeNull();
@@ -293,16 +294,22 @@ test('ten separate player windows complete all twelve social questions with norm
   }
 });
 
-test('the public social guide and host house rules are available in English', async ({ page, context }) => {
+test('the social guide lives on its own page, reachable from the regular page, and host house rules are available in English', async ({ page, context }) => {
   await context.addInitScript(() => localStorage.setItem('friendsquiz:language', 'en'));
   await login(page.request);
   await page.goto('/ontdek/');
-  const faq = page.getByText('Is there a social quiz edition?', { exact: true });
+  const pointer = page.getByText('Is there a social quiz edition?', { exact: true });
+  await pointer.click();
+  await expect(pointer.locator('..')).toContainText('/borrel/');
+  await expect(pointer.locator('..')).not.toContainText('Alcohol-free works exactly the same');
+  await page.goto('/borrel/');
+  const faq = page.getByText('Is alcohol needed?', { exact: true });
   await faq.click();
   await expect(faq.locator('..')).toContainText('Alcohol-free works exactly the same');
   await page.goto('/?host=dashboard');
   await page.getByText('Choose a quiz template', { exact: true }).click();
-  await page.getByRole('button', { name: 'Use Borrelavond (18+)', exact: true }).click();
+  await page.locator('#quiz-templates').getByRole('combobox', { name: 'Topic', exact: true }).selectOption('social');
+  await page.locator('#quiz-templates').getByRole('button', { name: /^Use / }).first().click();
   await expect(page.getByLabel('Social edition (18+)', { exact: true })).toBeChecked();
   await expect(page.getByRole('complementary', { name: 'Social quiz house rules' })).toContainText('no drinking penalties');
 });

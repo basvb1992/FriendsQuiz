@@ -1,6 +1,7 @@
 # Roundmates: product- en spelbeoordeling
 
-Datum: 26 december 2026. Beoordeeld tegen de oorspronkelijke opdracht
+Datum: 26 december 2026 (de sectie *Marketing en toegang* is op 28 december 2026
+aangevuld met de e-mailaanmeldingen). Beoordeeld tegen de oorspronkelijke opdracht
 `friends-quiz.prompt.md`, de huidige broncode, documentatie en bestaande tests.
 Dit is een beoordeling van de huidige implementatie, geen garantie dat alle
 apparaten, gebruikssituaties of beveiligingsrisico's zijn getest.
@@ -65,13 +66,27 @@ gebouwd, staat daardoor niet automatisch op GitHub of in productie.
 - **Onderscheid:** vrienden zijn zelf de antwoorden en de groep bepaalt de
   winnaar. Zet dit vóór de lange lijst met functies en leg uit dat kennisvragen
   anders werken.
-- **Instap:** spelers hebben geen account of e-mailadres nodig. Een
+- **Instap:** spelers hebben geen account of e-mailadres nodig om mee te doen;
+  na afloop kunnen ze er vrijwillig een achterlaten (zie *Aanmeldingen*). Een
   quizmasteraccount vereist momenteel een uitnodiging van de beheerder; doe geen
   belofte van openbare registratie. Een tv is optioneel en internet is nodig.
+- **Aanmeldingen:** na afloop van een quiz (alleen op de telefoon van de
+  deelnemer) en onderaan de website kan iemand een e-mailadres achterlaten voor
+  een toekomstig account en/of nieuws. Beide keuzes staan los van elkaar en
+  zijn nooit vooraf aangevinkt. Nieuws geldt pas na bevestiging via een link in
+  de mail (dubbele opt-in). De beheerder ziet aantallen, kan de bevestigde
+  nieuwslijst en de niet-geverifieerde accountlijst exporteren en één adres
+  wissen. Er is nog geen verzendtool en er bestaan nog geen deelnemersaccounts:
+  het legt alleen toestemming vast. Open punten: laat privacyverklaring en
+  toestemmingstekst juridisch beoordelen vóór echte verzameling; het door Azure
+  beheerde maildomein staat 10 mails per uur toe, dus voor meer is een eigen
+  afzenderdomein nodig; verifieer accountadressen vóór je ze mailt; vernieuw
+  toestemming en voeg een afmeldlink toe aan elke campagne.
 - **Vertrouwen:** vermeld eerlijk dat namen in de kamer zichtbaar zijn en de
   quizmaster kiest of stemmen anoniem zijn. Een privacyverklaring,
   contactmogelijkheid en juridisch getoetste voorwaarden zijn nog nodig vóór
-  brede verspreiding; de interne README is daarvoor geen vervanging.
+  brede verspreiding, en nu e-mailadressen worden bewaard is dat extra
+  belangrijk; de interne README is daarvoor geen vervanging.
 - **Validatie:** laat onafhankelijke quizmasters een quiz voorbereiden en een
   groep zonder hulp deelnemen. Meet met hun toestemming voorbereidingstijd,
   aansluitproblemen en of zij de meerderheidsscore begrijpen. Er zijn nog geen
@@ -96,6 +111,8 @@ gebouwd, staat daardoor niet automatisch op GitHub of in productie.
 4. **Verantwoord delen.** Maak privacyverklaring, contact- en
    verwijderprocedure, incidentafhandeling, voorwaarden en beleid voor door
    gebruikers geplaatste content. Laat de toepasselijkheid juridisch beoordelen.
+   Een e-mailadres wissen kan al via de link in de mail en via de beheerder;
+   leg dat proces en de toestemmingstekst vast en laat ze meebeoordelen.
    Behoud privé-uitnodigingen totdat toegang en misbruikbeheersing klaar zijn.
 5. **Gemeten groei.** Bepaal met pilots de doelgroep, toegangs- en prijsstrategie;
    bouw alleen daarna een passend onboarding- of registratieproces. Verzamel

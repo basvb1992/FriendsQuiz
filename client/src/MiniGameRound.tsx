@@ -6,6 +6,7 @@ import { AvatarIcon } from './AnswerChoices';
 import { Check, Chevron, Crown } from './Icons';
 import { wearsCrown } from './Moments';
 import { MiniGameArt } from './MiniGameArt';
+import { MiniGameExample } from './MiniGameExample';
 import './minigame.css';
 
 const objects = [
@@ -17,18 +18,52 @@ const objectName = (value: number) => {
   const object = objects[value];
   return object ? tr(object[1], object[2], object[3]) : tr('Leeg vakje', 'Empty hole', "Agujero vacío");
 };
+const oddPatterns = [
+  { marks: [[15, 15], [32, 15], [49, 15], [15, 32], [32, 32], [49, 32], [15, 49], [32, 49], [49, 49]], kind: 'square', at: 4 },
+  { marks: [[18, 18], [32, 18], [46, 18], [18, 32], [32, 32], [46, 32], [18, 46], [32, 46], [46, 46]], kind: 'small', at: 1 },
+  { marks: [[16, 17], [32, 17], [48, 17], [16, 32], [32, 32], [48, 32], [16, 47], [32, 47], [48, 47]], kind: 'shift', at: 7 },
+  { marks: [[14, 14], [32, 14], [50, 14], [14, 32], [32, 32], [50, 32], [14, 50], [32, 50], [50, 50]], kind: 'hollow', at: 3 },
+  { marks: [[17, 17], [32, 17], [47, 17], [17, 32], [32, 32], [47, 32], [17, 47], [32, 47], [47, 47]], kind: 'rotate', at: 5 },
+  { marks: [[16, 16], [32, 16], [48, 16], [16, 32], [32, 32], [48, 32], [16, 48], [32, 48], [48, 48]], kind: 'notch', at: 2 },
+  { marks: [[14, 17], [32, 17], [50, 17], [14, 32], [32, 32], [50, 32], [14, 47], [32, 47], [50, 47]], kind: 'short', at: 0 },
+  { marks: [[17, 14], [32, 14], [47, 14], [17, 32], [32, 32], [47, 32], [17, 50], [32, 50], [47, 50]], kind: 'ellipse', at: 6 },
+  { marks: [[15, 16], [32, 16], [49, 16], [15, 32], [32, 32], [49, 32], [15, 48], [32, 48], [49, 48]], kind: 'diamond', at: 8 },
+  { marks: [[17, 17], [32, 17], [47, 17], [17, 32], [32, 32], [47, 32], [17, 47], [32, 47], [47, 47]], kind: 'tiny', at: 4 },
+] as const;
+
+function OddPattern({ variant, different }: { variant: number; different: boolean }) {
+  const pattern = oddPatterns[variant] ?? oddPatterns[0];
+  return <svg className="odd-pattern" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    {pattern.marks.map(([x, y], index) => {
+      const changed = different && index === pattern.at;
+      if (pattern.kind === 'short') return <line key={index} x1={x - 4} x2={x + (changed ? 2 : 4)} y1={y} y2={y} />;
+      if (pattern.kind === 'ellipse' && changed) return <ellipse key={index} cx={x} cy={y} rx="4.5" ry="2.8" />;
+      if (pattern.kind === 'diamond' && changed) return <rect key={index} x={x - 3.5} y={y - 3.5} width="7" height="7" rx="1" transform={`rotate(45 ${x} ${y})`} />;
+      if (changed && pattern.kind === 'square') return <rect key={index} x={x - 3.5} y={y - 3.5} width="7" height="7" rx="1" />;
+      if (changed && pattern.kind === 'small') return <circle key={index} cx={x} cy={y} r="2.4" />;
+      if (changed && pattern.kind === 'shift') return <circle key={index} cx={x + 2} cy={y - 1} r="3.5" />;
+      if (changed && pattern.kind === 'hollow') return <circle key={index} className="odd-pattern-hollow" cx={x} cy={y} r="3.5" fill="none" stroke="currentColor" strokeWidth="1.5" />;
+      if (pattern.kind === 'rotate') return <rect key={index} x={x - 3} y={y - 3} width="6" height="6" rx="2"
+        transform={changed ? `rotate(12 ${x} ${y})` : undefined} />;
+      if (changed && pattern.kind === 'notch') return <g key={index}><circle cx={x} cy={y} r="3.5" /><circle cx={x} cy={y} r="1" className="odd-pattern-cutout" /></g>;
+      if (changed && pattern.kind === 'tiny') return <circle key={index} cx={x} cy={y} r="2.6" />;
+      return <circle key={index} cx={x} cy={y} r="3.5" />;
+    })}
+  </svg>;
+}
+
 const playingHints: Record<string, [string, string, string]> = {
   banana: ['Tik zodra de banaan verschijnt.', 'Tap as soon as the banana appears.', 'Toca en cuanto aparezca el plátano.'],
   clock: ['Tel in je hoofd en tik na zeven seconden.', 'Count in your head and tap after seven seconds.', 'Cuenta mentalmente y toca después de siete segundos.'],
   parade: ['Onthoud de optocht en tik daarna de voorwerpen op volgorde.', 'Remember the parade, then tap the objects in order.', 'Recuerda el desfile y después toca los objetos en orden.'],
   color: ['Kies de kleur van de inkt, niet het woord.', 'Choose the ink color, not the word.', 'Elige el color de la tinta, no la palabra.'],
-  odd: ['Tik het voorwerp dat anders is.', 'Tap the object that is different.', 'Toca el objeto diferente.'],
-  mole: ['Tik op de eend, niet op een leeg gat.', 'Tap the duck, not an empty hole.', 'Toca al pato, no un agujero vacío.'],
+  odd: ['Zoek het piepkleine verschil in het patroon.', 'Find the tiny difference in the pattern.', 'Encuentra la pequeña diferencia en el patrón.'],
+  mole: ['Tik snel op de eend: hij verspringt vanzelf!', 'Tap the duck quickly: it moves on its own!', '¡Toca rápido al pato: se mueve solo!'],
   socks: ['Draai twee kaartjes om en vind de paren.', 'Turn over two cards and find the pairs.', 'Gira dos cartas y encuentra las parejas.'],
   maze: ['Vind de weg naar het feest rechtsonder.', 'Find your way to the party at the bottom right.', 'Encuentra el camino a la fiesta, abajo a la derecha.'],
   luggage: ['Zet de koffers van licht naar zwaar.', 'Arrange the suitcases from lightest to heaviest.', 'Ordena las maletas de la más ligera a la más pesada.'],
   sandwich: ['Volg het recept en tik het volgende ingrediënt.', 'Follow the recipe and tap the next ingredient.', 'Sigue la receta y toca el siguiente ingrediente.'],
-  price: ['Basisprijs plus extra, min korting. Schat het totaal in hele euro’s.', 'Base price plus extra, minus discount. Estimate the whole-euro total.', 'Precio base más extra, menos descuento. Calcula el total en euros enteros.'],
+  price: ['Bereken de totaalprijs: basisprijs + extra kosten − korting.', 'Work out the total: base price + extra charge − discount.', 'Calcula el total: precio base + suplemento − descuento.'],
   blitz: ['Zet de gebeurtenissen van vroeger naar later.', 'Order the events from earliest to latest.', 'Ordena los acontecimientos del más antiguo al más reciente.'],
 };
 
@@ -48,8 +83,8 @@ function Turnout({ game }: { game: Game }) {
   </div>;
 }
 
-export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRefresh }: {
-  game: Game; observedAt: number; remaining: number | null; busy: boolean;
+export function MiniGameRound({ game, screen, observedAt, remaining, busy, onPlay, onRefresh }: {
+  game: Game; screen: boolean; observedAt: number; remaining: number | null; busy: boolean;
   onPlay: (action: MiniGameAction) => Promise<boolean>; onRefresh: () => void;
 }) {
   const [joker, setJoker] = useState(false);
@@ -67,25 +102,32 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
     return () => window.clearInterval(timer);
   }, [signal, game.phase]);
   useEffect(() => {
-    if (signaled && game.phase === 'QuestionActive' && (view?.stage === 'memorize' || view?.stage === 'cover')) onRefresh();
-  }, [signaled, game.phase, view?.stage, onRefresh]);
+    if (signaled && game.phase === 'QuestionActive' &&
+      (view?.stage === 'memorize' || view?.stage === 'cover' || (view?.definition.id === 'mole' && view.stage === 'playing'))) onRefresh();
+  }, [signaled, game.phase, view?.stage, view?.definition.id, onRefresh]);
 
   if (!view) return <p role="status">{tr('Minigame laden...', 'Loading mini-game...', "Cargando minijuego...")}</p>;
   const { definition } = view;
   const active = game.phase === 'QuestionActive' && remaining !== 0;
-  const disabled = busy || !active || pendingStep === view.step;
+  const disabled = busy || !active || pendingStep === view.step || (view.definition.id === 'mole' && signaled);
   const results = game.phase === 'ResultsRevealed' ? game.result?.miniGame : null;
   const stage = view.stage;
   const playing = active && (stage === 'playing' || stage === 'memorize' || stage === 'cover');
   const wait = stage === 'memorize' || stage === 'cover';
   const defaultTitle = tr(definition.name, definition.englishName, definition.spanishName ?? definition.englishName);
+  const difficulty = view.difficulty ?? 'medium';
+  const levelInfo = definition.levels?.find(level => level.id === difficulty);
+  const difficultyName = tr(difficulty === 'easy' ? 'Basis' : difficulty === 'hard' ? 'Uitdagend' : 'Standaard',
+    difficulty === 'easy' ? 'Easy' : difficulty === 'hard' ? 'Challenging' : 'Standard',
+    difficulty === 'easy' ? 'Fácil' : difficulty === 'hard' ? 'Difícil' : 'Estándar');
+  const goal = view.goal || definition.goal;
   const title = !game.question || [definition.name, definition.englishName, definition.spanishName].includes(game.question)
     ? defaultTitle : game.question;
   const description = tr(definition.description, definition.englishDescription, definition.spanishDescription ?? definition.englishDescription);
   const [rule, more] = splitRules(description);
   const timer = game.phase === 'Paused' && game.pausedMilliseconds !== null ? Math.ceil(game.pausedMilliseconds / 1000) : remaining;
-  const hiddenClock = definition.id === 'clock' && Boolean(game.myPlayerId);
-  const showTimer = (game.phase === 'QuestionActive' || game.phase === 'Paused') && timer !== null && !hiddenClock;
+  const hiddenClock = definition.id === 'clock';
+  const showTimer = (game.phase === 'QuestionActive' || game.phase === 'Paused') && timer !== null && !hiddenClock && !game.miniGameBriefing;
   const fill = timer !== null && game.questionSeconds > 0 ? Math.max(0, Math.min(1, timer / game.questionSeconds)) : 0;
   const jokerOn = game.myJokerPlayed || (stage === 'ready' && joker);
   const maxPoints = 3 * game.multiplier * (game.doublePoints ? 2 : 1) * (jokerOn ? 2 : 1);
@@ -94,10 +136,12 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
   async function send(action: Omit<MiniGameAction, 'questionNumber' | 'step'>) {
     if (disabled || !view) return;
     setPendingStep(view.step);
-    if (!await onPlay({ ...action, questionNumber: game.questionNumber, step: view.step })) setPendingStep(null);
+    if (!await onPlay({ ...action, questionNumber: game.questionNumber, step: view.step,
+      ...(view.definition.id === 'mole' && action.action === 'choose' && view.signalUtc ? { signalUtc: view.signalUtc } : {}) })) setPendingStep(null);
   }
 
-  return <section className="panel mini-round" data-game={definition.id} data-stage={results ? 'results' : stage}>
+  return <section className="panel mini-round" data-game={definition.id} data-difficulty={difficulty} data-stage={results ? 'results' : stage}
+    data-briefing={game.miniGameBriefing || undefined}>
     <header className="mini-head">
       <div className="round-meta">
         <p className="eyebrow">{[tr('Minigame', 'Mini-game', "Minijuego"), game.roundName, `${game.questionNumber}/${game.questionCount}`].filter(Boolean).join(' · ')}</p>
@@ -115,8 +159,15 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
         `${results.completed} of ${results.participants} players finished the game`, `${results.completed} de ${results.participants} participantes han terminado el juego`)} · {
         results.points} {tr('punten verdiend', 'points earned', "puntos obtenidos")}</p>
       {game.myPlayerId && <p className="mini-award" role="status"><strong>+{game.myPoints}</strong> {tr('punten voor jou', 'points for you', "puntos para ti")}</p>}
-      {view.target != null && <p className="notice">{tr('Fictieve prijs', 'Fictional price', "Precio ficticio")}: €{view.target}
-        {view.estimate != null && <> · {tr('Jouw schatting', 'Your estimate', "Tu estimación")}: €{view.estimate}</>}</p>}
+      {view.target != null && <div className="mini-price-result notice">
+        <p><strong>{tr('Fictieve prijs', 'Fictional price', "Precio ficticio")}: €{view.target}</strong>
+          {view.estimate != null && <> · {tr('Jouw schatting', 'Your estimate', "Tu estimación")}: €{view.estimate}</>}</p>
+        {view.estimate != null && <p>{view.estimate === view.target
+          ? tr('Precies goed!', 'Exactly right!', '¡Exactamente!')
+          : tr(`Je zat er €${Math.abs(view.estimate - view.target)} naast.`,
+            `You were €${Math.abs(view.estimate - view.target)} off.`,
+            `Tu respuesta difería en ${Math.abs(view.estimate - view.target)} €.`)}</p>}
+      </div>}
       {view.correctOrder && <div className="notice"><strong>{tr('Juiste tijdlijn', 'Correct timeline', "Cronología correcta")}</strong>
         <ol>{view.correctOrder.map(clue => <li key={clue.dutch}>{tr(clue.dutch, clue.english, clue.spanish ?? clue.english)}</li>)}</ol></div>}
       <div className="mini-standings">
@@ -138,19 +189,34 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
       </div>
       <TeamScores rows={game.teamLeaderboard} />
     </> : <>
-      {!playing && stage !== 'done' && <p className="mini-rule">{rule}</p>}
+      {!playing && stage !== 'done' && <div className="mini-briefing-text">
+        <p className="mini-rule">{rule}</p>
+        {game.miniGameBriefing && more && <p className="mini-rule">{more}</p>}
+      </div>}
+      {game.miniGameBriefing && screen && <MiniGameExample id={definition.id} />}
       {playing && playingHints[definition.id] && <p className="mini-hint">{tr(...playingHints[definition.id])}</p>}
       <div className="chips mini-chips" aria-label={tr('Puntentelling', 'Scoring', "Puntuación")}>
         <span><strong>{tr(`Tot ${maxPoints} punten`, `Up to ${maxPoints} points`, `Hasta ${maxPoints} puntos`)}</strong></span>
+        <span>{tr('Niveau', 'Level', "Nivel")}: {difficultyName}</span>
         {game.multiplier > 1 && <span>{tr('Ronde', 'Round', "Ronda")} ×{game.multiplier}</span>}
         {game.doublePoints && <span>{tr('Dubbele punten', 'Double points', "Puntos dobles")}</span>}
         {game.myJokerPlayed && <span>{tr('Joker ingezet', 'Joker played', "Comodín usado")}</span>}
         {!game.myJokerPlayed && stage === 'ready' && joker && <span>{tr('Joker: dubbel', 'Joker: double', "Comodín: el doble")}</span>}
       </div>
-      {hiddenClock && <p className="mini-note">{tr('De klok blijft verborgen. Iedereen start op de eigen telefoon.', 'The clock stays hidden. Everyone starts on their own phone.', "El reloj permanece oculto. Cada uno empieza en su propio teléfono.")}</p>}
-      {stage === 'watch' && <MiniGameArt id={definition.id} className="mini-stage-art" />}
+      {levelInfo && view.stage !== 'watch' &&
+        <p className="mini-level-note">{tr(levelInfo.description.dutch, levelInfo.description.english, levelInfo.description.spanish)}</p>}
+      {hiddenClock && game.myPlayerId && <p className="mini-note">{tr('De klok blijft verborgen. Iedereen start op de eigen telefoon.', 'The clock stays hidden. Everyone starts on their own phone.', "El reloj permanece oculto. Cada uno empieza en su propio teléfono.")}</p>}
+      {definition.id === 'luggage' && (stage === 'watch' || stage === 'ready') && !(screen && game.miniGameBriefing) ? <LuggageScene />
+        : stage === 'watch' && <MiniGameArt id={definition.id} className="mini-stage-art" />}
       {!playing && <Turnout game={game} />}
-      {game.phase === 'Paused' ? <p className="notice">{tr('De quizmaster heeft gepauzeerd. Je poging blijft bewaard. Na vijf minuten sluit de ronde altijd.',
+      {game.miniGameBriefing ? <>
+        <p className="notice" role="status">{tr('De quizmaster legt het spel uit. Wacht tot het spel wordt gestart.',
+          'The quizmaster is explaining the game. Wait until it starts.',
+          'El anfitrión está explicando el juego. Espera a que empiece.')}</p>
+        {stage === 'ready' && <button className="button primary mini-start" disabled>
+          {tr('Start mijn spel', 'Start my game', 'Empezar mi juego')}
+        </button>}
+      </> : game.phase === 'Paused' ? <p className="notice">{tr('De quizmaster heeft gepauzeerd. Je poging blijft bewaard. Na vijf minuten sluit de ronde altijd.',
         'The quizmaster paused the game. Your attempt is saved. The round always closes after five minutes.', "El anfitrión ha pausado el juego. Tu intento se ha guardado. La ronda siempre se cierra a los cinco minutos.")}</p>
         : !active ? <p className="notice">{tr('Het spel is gesloten. Wacht op de onthulling.', 'The game is closed. Wait for the reveal.', "El juego ha terminado. Espera a que se revelen los resultados.")}</p>
           : stage === 'watch' ? <p className="notice">{game.myPlayerId && !game.mayVote
@@ -170,9 +236,9 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
                 'Done! Your attempt is saved. Points appear at the reveal.', "¡Terminado! Tu intento se ha guardado. Los puntos aparecerán al revelar los resultados.")}</p>
             </div>
               : <>
-                {definition.goal > 1 && definition.id !== 'luggage' && definition.id !== 'blitz' && <div className="mini-progress">
-                  <p><strong>{view.progress}/{definition.goal}</strong> · {view.correct} {tr('goed', 'correct', "aciertos")}</p>
-                  <span className="mini-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, view.progress / definition.goal * 100)}%` }} /></span>
+                {goal > 1 && definition.id !== 'luggage' && definition.id !== 'blitz' && <div className="mini-progress">
+                  <p><strong>{view.progress}/{goal}</strong> · {view.correct} {tr('goed', 'correct', "aciertos")}</p>
+                  <span className="mini-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, view.progress / goal * 100)}%` }} /></span>
                 </div>}
                 {definition.id === 'banana' ? <button className={`mini-reaction ${signaled ? 'go' : ''}`}
                   disabled={disabled} onClick={() => void send({ action: 'tap' })}>
@@ -200,20 +266,27 @@ export function MiniGameRound({ game, observedAt, remaining, busy, onPlay, onRef
                           </p>}
                           {wait && <p className="mini-cover" role="status">{tr('Onthoud ze… de kaartjes gaan weer dicht.', 'Remember them… the cards will turn over.', "Recuérdalas… las cartas se darán la vuelta.")}
                             {switchIn !== null && <span aria-hidden="true"> {tr(`Nog ${switchIn} s`, `${switchIn} s left`, `Quedan ${switchIn} s`)}</span>}</p>}
-                          {!(definition.id === 'parade' && stage === 'memorize') && <div className={`mini-grid ${definition.id === 'socks' ? 'pairs' : ''} ${definition.id === 'parade' || definition.id === 'sandwich' ? 'catalog' : ''}`}
+                          {!(definition.id === 'parade' && stage === 'memorize') && <div className={`mini-grid ${definition.id === 'socks' ? 'pairs' : ''} ${definition.id === 'parade' || definition.id === 'sandwich' ? 'catalog' : ''} ${definition.id === 'odd' ? 'odd' : ''} ${definition.id === 'mole' ? 'mole' : ''}`}
+                            style={definition.id === 'odd' || definition.id === 'mole'
+                              ? { gridTemplateColumns: `repeat(${view.boardSize || 4}, minmax(0, 1fr))` } : undefined}
+                            data-visual-variant={definition.id === 'odd' ? view.visualVariant : undefined}
                             aria-label={tr('Spelbord', 'Game board', "Tablero de juego")}>
                             {view.tiles?.map((value, index) => {
                               const matched = Boolean(view.matched?.includes(index));
+                              const odd = definition.id === 'odd' && view.oddTile === index;
                               return <button key={index} type="button" className="mini-tile" data-wait={wait || undefined} data-matched={matched || undefined}
+                                data-odd={odd || undefined}
                                 disabled={disabled || wait || matched}
                                 aria-label={definition.id === 'color' ? colors[value] : definition.id === 'socks'
                                   ? `${tr('Kaart', 'Card', "Carta")} ${index + 1}${value < 0 ? '' : ': ' + objectName(value)}`
-                                  : `${objectName(value)} ${index + 1}`}
+                                  : definition.id === 'odd' ? `${tr('Vakje', 'Tile', "Casilla")} ${index + 1}`
+                                    : `${objectName(value)} ${index + 1}`}
                                 onClick={() => void send({ action: 'choose', choice: definition.id === 'parade' ||
                                   definition.id === 'color' || definition.id === 'sandwich' ? value : index })}>
                                 {definition.id === 'color' ? <span className="mini-word">{colors[value]}</span>
+                                  : definition.id === 'odd' ? <OddPattern variant={view.visualVariant ?? 0} different={odd} />
                                   : <span className="mini-glyph">{value < 0 ? (definition.id === 'socks' ? '?' : '·') : objects[value][0]}</span>}
-                                {definition.id !== 'color' && value >= 0 && <small>{objectName(value)}</small>}
+                                {definition.id !== 'color' && definition.id !== 'odd' && value >= 0 && <small>{objectName(value)}</small>}
                                 {matched && <Check />}
                               </button>;
                             })}
@@ -243,7 +316,7 @@ function Maze({ view, me, disabled, choose }: { view: MiniGameView; me?: Player;
         borderBottomWidth: wall & 4 ? 3 : 0, borderLeftWidth: wall & 8 ? 3 : 0,
       }}>{view.position === index ? (me ? <AvatarIcon avatar={me.avatar} seed={me.id} size={40} /> : '🦆') : index === 24 ? '🎉' : ''}</span>)}
     </div>
-    <p className="mini-moves"><strong>{view.moves}</strong>/80 {tr('stappen', 'moves', "movimientos")}</p>
+    <p className="mini-moves"><strong>{view.moves}</strong>/{view.moveLimit || 80} {tr('stappen', 'moves', "movimientos")}</p>
     <div className="mini-directions">{directions.map((label, direction) => <button className="button" key={label}
       data-direction={['up', 'right', 'down', 'left'][direction]}
       disabled={disabled || !walls || Boolean(walls[view.position] & (1 << direction))}
@@ -258,38 +331,85 @@ function PriceGame({ view, disabled, submit }: { view: MiniGameView; disabled: b
     const amount = event.currentTarget.elements.namedItem('estimate');
     if (amount instanceof HTMLInputElement) submit(amount.valueAsNumber);
   }}>
-    <p className="mini-price-item">{clue && tr(clue.dutch, clue.english, clue.spanish ?? clue.english)}</p>
-    <p className="muted">{tr('Verzonnen feestwinkel, geen echte prijzen of aankopen.', 'Fictional party shop, no real prices or purchases.', "Tienda de fiesta ficticia, sin precios ni compras reales.")}</p>
-    <dl className="mini-price-clues">{view.tiles?.map((amount, index) => <div key={index}>
-      <dt>{[tr('Basisprijs', 'Base price', "Precio base"), tr('Extra', 'Extra', "Extra"), tr('Korting', 'Discount', "Descuento")][index]}</dt><dd>€{amount}</dd>
-    </div>)}</dl>
+    <div className="mini-price-product">
+      <MiniGameArt id="price" className="mini-price-tag" />
+      <div><p className="mini-price-kicker">{tr('De verzonnen feestwinkel', 'The fictional party shop', 'La tienda de fiesta ficticia')}</p>
+        <p className="mini-price-item">{clue && tr(clue.dutch, clue.english, clue.spanish ?? clue.english)}</p></div>
+    </div>
+    <div className="mini-price-receipt">
+      <p className="mini-price-receipt-title">{tr('Bereken het totaal', 'Work out the total', 'Calcula el total')}</p>
+      <dl className="mini-price-clues">{view.tiles?.map((amount, index) => <div key={index}>
+        <dt><span className="mini-price-sign" aria-hidden="true">{['€', '+', '−'][index]}</span>
+          {[tr('Basisprijs', 'Base price', 'Precio base'), tr('Extra kosten erbij', 'Add extra charge', 'Sumar suplemento'),
+            tr('Korting eraf', 'Subtract discount', 'Restar descuento')][index]}</dt>
+        <dd>€{amount}</dd>
+      </div>)}
+        <div className="mini-price-total"><dt>{tr('Totaal', 'Total', 'Total')}</dt><dd aria-hidden="true">€ ?</dd></div>
+      </dl>
+    </div>
     <label>{tr('Jouw schatting in euro’s', 'Your estimate in euros', "Tu estimación en euros")}
-      <input name="estimate" type="number" min={1} max={500} step={1} required disabled={disabled} inputMode="numeric" />
+      <input name="estimate" type="number" min={1} max={500} step={1} required disabled={disabled} inputMode="numeric" aria-describedby="mini-price-help" />
     </label>
+    <p id="mini-price-help" className="mini-price-help">{tr('Vul het totaal in hele euro’s in (1–500). Je kunt maar één keer insturen.',
+      'Enter the total in whole euros (1–500). You can submit only once.',
+      'Introduce el total en euros enteros (1–500). Solo puedes enviarlo una vez.')}</p>
     <button className="button primary" type="submit" disabled={disabled}>{tr('Prijs insturen', 'Submit estimate', "Enviar estimación")}</button>
+    <p className="mini-price-disclaimer">{tr('Verzonnen prijzen; je koopt niets.', 'Fictional prices; you are not buying anything.', 'Precios ficticios; no estás comprando nada.')}</p>
   </form>;
+}
+
+function Suitcase({ variant, weight }: { variant: number; weight?: number }) {
+  return <span className="mini-case" data-variant={variant % 3}>
+    <span className="mini-case-handle" aria-hidden="true" />
+    <span className="mini-case-shell">
+      <span className="mini-case-tag mini-weight">{weight === undefined ? <span aria-hidden="true">?</span> : <><b>{weight}</b> kg</>}</span>
+    </span>
+    <span className="mini-case-wheel" aria-hidden="true" />
+    <span className="mini-case-wheel" aria-hidden="true" />
+  </span>;
+}
+
+function LuggageScene() {
+  return <div className="mini-baggage-scene" aria-hidden="true">
+    {[0, 1, 2].map(variant => <Suitcase key={variant} variant={variant} />)}
+  </div>;
 }
 
 function OrderGame({ view, disabled, submit }: { view: MiniGameView; disabled: boolean; submit: (order: number[]) => void }) {
   const timeline = view.definition.id === 'blitz';
   const [order, setOrder] = useState(() => (timeline ? view.clues : view.tiles)?.map((_, index) => index) ?? []);
+  const [moved, setMoved] = useState<{ tile: number; position: number } | null>(null);
   function move(index: number, offset: number) {
+    if (disabled || index + offset < 0 || index + offset >= order.length) return;
     const next = [...order];
     [next[index], next[index + offset]] = [next[index + offset], next[index]];
     setOrder(next);
+    if (!timeline) setMoved({ tile: order[index], position: index + offset + 1 });
   }
-  return <div className="mini-board">
-    <ol className={`mini-luggage${timeline ? ' mini-timeline' : ''}`}>{order.map((tile, index) => {
+  return <div className={`mini-board${timeline ? '' : ' mini-baggage-board'}`}>
+    {!timeline && <div className="mini-baggage-heading">
+      <strong>{tr('Bagageband', 'Baggage belt', 'Cinta de equipaje')}</strong>
+      <span>{tr('Licht → zwaar', 'Light → heavy', 'Ligero → pesado')}</span>
+    </div>}
+    <ol className={`mini-luggage${timeline ? ' mini-timeline' : ' mini-conveyor'}`}
+      aria-label={timeline ? undefined : tr('Koffervolgorde van licht naar zwaar', 'Suitcases from lightest to heaviest', 'Maletas de la más ligera a la más pesada')}>{order.map((tile, index) => {
       const clue = view.clues?.[tile];
       const label = timeline ? clue && tr(clue.dutch, clue.english, clue.spanish ?? clue.english) : String(view.tiles?.[tile]);
-      return <li key={tile}>
+      return <li key={tile} data-moved={moved?.tile === tile || undefined}>
       <span className="mini-slot" aria-hidden="true">{index + 1}</span>
-      <span className="mini-weight">{timeline ? label : <><b>{label}</b> kg</>}</span>
-      <button className="button" disabled={disabled || index === 0} aria-label={timeline ? tr(`${label} omhoog`, `Move ${label} up`, `Subir ${label}`) : tr(`Koffer ${label} omhoog`, `Move suitcase ${label} up`, `Subir maleta ${label}`)}
+      {timeline ? <span className="mini-weight">{label}</span> : <Suitcase key={index} variant={tile} weight={view.tiles?.[tile]} />}
+      <button type="button" className="button" disabled={disabled || index === 0} aria-label={timeline ? tr(`${label} omhoog`, `Move ${label} up`, `Subir ${label}`) : tr(`Koffer ${label} omhoog`, `Move suitcase ${label} up`, `Subir maleta ${label}`)}
         onClick={() => move(index, -1)}><Chevron direction="up" /></button>
-      <button className="button" disabled={disabled || index === order.length - 1} aria-label={timeline ? tr(`${label} omlaag`, `Move ${label} down`, `Bajar ${label}`) : tr(`Koffer ${label} omlaag`, `Move suitcase ${label} down`, `Bajar maleta ${label}`)}
+      <button type="button" className="button" disabled={disabled || index === order.length - 1} aria-label={timeline ? tr(`${label} omlaag`, `Move ${label} down`, `Bajar ${label}`) : tr(`Koffer ${label} omlaag`, `Move suitcase ${label} down`, `Bajar maleta ${label}`)}
         onClick={() => move(index, 1)}><Chevron direction="down" /></button>
     </li>; })}</ol>
-    <button className="button primary mini-submit" disabled={disabled} onClick={() => submit(order)}>{timeline ? tr('Tijdlijn insturen', 'Submit timeline', "Enviar cronología") : tr('Koffers insturen', 'Submit suitcases', "Enviar maletas")}</button>
+    {!timeline && <p className="mini-baggage-feedback" role="status">{moved
+      ? tr(`Koffer ${view.tiles?.[moved.tile]} kg staat nu op plek ${moved.position}.`,
+        `Suitcase ${view.tiles?.[moved.tile]} kg is now in position ${moved.position}.`,
+        `La maleta de ${view.tiles?.[moved.tile]} kg está ahora en la posición ${moved.position}.`)
+      : tr('Verplaats de koffers met de pijlen. Klaar? Stuur je volgorde in.',
+        'Move the suitcases with the arrows. Ready? Submit your order.',
+        'Mueve las maletas con las flechas. ¿Listo? Envía tu orden.')}</p>}
+    <button type="button" className="button primary mini-submit" disabled={disabled} onClick={() => submit(order)}>{timeline ? tr('Tijdlijn insturen', 'Submit timeline', "Enviar cronología") : tr('Koffers insturen', 'Submit suitcases', "Enviar maletas")}</button>
   </div>;
 }

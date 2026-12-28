@@ -1,0 +1,20 @@
+/* The "leave your email address" card at the end of a quiz, and the pages behind the links in the mails about it. */
+.contact-card { display: grid; gap: .9rem; margin-top: 1.5rem; padding: 1.25rem; border: 2px solid var(--cp-border-strong); border-radius: var(--r-card);
+  background: var(--cp-surface-soft); color: var(--cp-text); text-align: left; overflow-wrap: anywhere; }
+.contact-card h2, .contact-card p, .contact-card legend { margin: 0; }
+/* Balanced lines keep "e-mailadres" in one piece on a narrow phone instead of breaking after "e-". */
+.contact-card h2, .contact-card summary, .contact-card .error, .contact-page h1 { text-wrap: balance; }
+.contact-card form { display: grid; gap: 1rem; }
+.contact-card fieldset { display: grid; gap: .5rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.contact-card legend { padding: 0; margin-bottom: .25rem; font-weight: 600; }
+.contact-check { display: grid; gap: .1rem; }
+.contact-check label.check { align-items: flex-start; padding-block: .4rem; font-weight: 600; line-height: 1.35; }
+.contact-check input { flex: none; margin-top: .05rem; }
+.contact-check small { margin-left: 1.9rem; color: var(--muted); font-size: .875rem; line-height: 1.45; }
+.contact-card details p { margin-top: .5rem; color: var(--muted); font-size: .9375rem; line-height: 1.5; }
+.contact-card summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+
+.contact-page { display: grid; gap: 1rem; align-content: start; }
+.contact-page h1, .contact-page p { margin: 0; }
+.contact-page .actions { margin-top: .5rem; flex-wrap: wrap; }
+.contact-page .text-link { margin-top: 0; }

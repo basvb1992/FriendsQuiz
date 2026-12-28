@@ -1,0 +1,114 @@
+// A tiny stand-in for the Azure OpenAI chat completions endpoint, used only by the Playwright suite.
+// The last user message picks the behaviour: DRAFT, INVALID, REVISE, REVISEBAD (a revision that is repaired after a rejection),
+// ERROR, SLOW, HEAVY (a very large token bill), CONTEXT, or an echo.
+import { createServer } from 'node:http';
+
+const port = Number(process.argv[2]);
+const requests = [];
+
+const quiz = (correctAnswer) => JSON.stringify({
+  title: 'Mock verjaardagsquiz',
+  rounds: [
+    {
+      name: 'Opwarmer',
+      description: 'Rustig beginnen',
+      multiplier: 1,
+      questions: [
+        { text: 'Wie komt altijd te laat?', mode: 'majority' },
+        { text: 'Hoeveel poten heeft een spin?', mode: 'trivia', answers: ['6', '8', '10'], correctAnswer },
+        { text: 'Zet de seizoenen op volgorde', mode: 'ranking', answers: ['Lente', 'Zomer', 'Herfst'] },
+      ],
+    },
+    {
+      name: 'Spelletjes',
+      description: 'Even bewegen',
+      multiplier: 2,
+      questions: [{ text: 'Stop de klok', mode: 'minigame', miniGame: 'clock', miniGameDifficulty: 'easy' }],
+    },
+  ],
+});
+
+// Changes to the quiz that assistant.spec.ts opens in the editor: question 1 gets new wording and more time, question 2 a fourth
+// answer, question 3 is dropped and a new question joins round 1. Round 2 stays as it is. A kept question number that does not
+// exist makes the server reject the revision.
+const changes = (keep) => JSON.stringify({
+  rounds: [
+    {
+      keepRound: 1,
+      questions: [
+        { keep, text: 'Welk dier maakt dit geluid?', seconds: 30 },
+        { keep: 2, answers: ['4', '6', '8', '10'], correctAnswer: '8' },
+        { text: 'Hoeveel hartjes heeft een octopus?', mode: 'trivia', answers: ['1', '2', '3'], correctAnswer: '3' },
+      ],
+    },
+    { keepRound: 2 },
+  ],
+});
+
+const usage = { prompt_tokens: 120, completion_tokens: 40, completion_tokens_details: { reasoning_tokens: 0 } };
+const reply = (message) => ({ choices: [{ index: 0, message: { role: 'assistant', ...message }, finish_reason: 'stop' }], usage });
+const text = (content) => reply({ content });
+const call = (name, args) => reply({
+  content: null,
+  tool_calls: [{ id: 'call_mock', type: 'function', function: { name, arguments: args } }],
+});
+const proposal = (args) => call('propose_quiz', args);
+const revision = (args) => call('revise_quiz', args);
+
+function answer(body) {
+  const messages = body.messages ?? [];
+  const last = messages.at(-1);
+  const system = messages.filter(message => message.role === 'system');
+  const language = /Answer in (\w+)/.exec(system[0]?.content ?? '')?.[1] ?? 'Dutch';
+  if (last.role === 'tool') {
+    if (last.content.startsWith('The quiz was rejected')) return proposal(quiz('8'));
+    if (last.content.startsWith('The revision was rejected')) return revision(changes(1));
+    return last.content.startsWith('The revision passed')
+      ? text(`Klaar! Dit zijn de wijzigingen (${language}). Er is nog niets opgeslagen.`)
+      : text(`Klaar! Dit is je concept (${language}). Controleer de feiten voordat je publiceert.`);
+  }
+  const question = last.content ?? '';
+  if (question.includes('HEAVY')) return { ...text('Een uitgebreid antwoord.'), usage: { prompt_tokens: 20000, completion_tokens: 5000 } };
+  if (question.includes('INVALID')) return proposal(quiz('twaalf'));
+  if (question.includes('DRAFT')) return proposal(quiz('8'));
+  if (question.includes('REVISEBAD')) return revision(changes(99));
+  if (question.includes('REVISE')) return revision(changes(1));
+  if (question.includes('CONTEXT')) {
+    const open = system.find(message => message.content.startsWith('The quiz currently open'));
+    return text(`De geopende quiz heet ${open?.content.match(/^Quiz "([^"]*)"/m)?.[1] ?? 'onbekend'}.`);
+  }
+  return text(`**Antwoord** in ${language}:\n- eerste tip\n- tweede tip\n\nJe vroeg: ${question}`);
+}
+
+createServer((request, response) => {
+  const chunks = [];
+  request.on('data', chunk => chunks.push(chunk));
+  request.on('end', async () => {
+    if (request.method === 'GET' && request.url === '/__requests') {
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(requests));
+      return;
+    }
+    if (request.method === 'POST' && request.url === '/__reset') {
+      requests.length = 0;
+      response.writeHead(204).end();
+      return;
+    }
+    if (request.method !== 'POST' || request.url !== '/openai/v1/chat/completions') {
+      response.writeHead(404).end();
+      return;
+    }
+    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    requests.push({
+      authorization: request.headers.authorization ?? null, model: body.model, reasoning: body.reasoning_effort,
+      maxTokens: body.max_completion_tokens, toolChoice: body.tool_choice, tools: (body.tools ?? []).map(tool => tool.function.name),
+      messages: body.messages.map(message => ({ role: message.role, content: String(message.content ?? '') })),
+    });
+    const last = body.messages.at(-1);
+    if (last.role === 'user' && last.content.includes('SLOW')) await new Promise(resolve => setTimeout(resolve, 1500));
+    if (last.role === 'user' && last.content.includes('ERROR')) {
+      response.writeHead(500, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { message: 'model exploded' } }));
+      return;
+    }
+    response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(answer(body)));
+  });
+}).listen(port, '127.0.0.1');

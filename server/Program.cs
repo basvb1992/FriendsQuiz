@@ -20,6 +20,10 @@ var quizSharesTable = tables.GetTableClient("FriendsQuizQuizShares");
 var feedbackTable = tables.GetTableClient("FriendsQuizFeedback");
 var hostsTable = tables.GetTableClient("FriendsQuizHosts");
 var settingsTable = tables.GetTableClient("FriendsQuizSettings");
+var assistantUsageTable = tables.GetTableClient("FriendsQuizAssistantUsage");
+var contactsTable = tables.GetTableClient("FriendsQuizContacts");
+var assistantUsage = new AssistantUsageStore(assistantUsageTable, AssistantLimits.From(builder.Configuration));
+var hourlyMail = ContactRules.HourlyMail(builder.Configuration);
 builder.Services.AddSingleton(hostAccess);
 builder.Services.AddSingleton(new GameStore(gamesTable));
 builder.Services.AddSingleton(new QuizStore(quizzesTable, quizSharesTable));
@@ -28,6 +32,12 @@ builder.Services.AddSingleton(new HostAccountStore(hostsTable));
 builder.Services.AddSingleton(new AppearanceStore(settingsTable));
 builder.Services.AddSingleton(new AccessSettings(settingsTable));
 builder.Services.AddSingleton(new InvitationEmail(builder.Configuration));
+builder.Services.AddSingleton(assistantUsage);
+builder.Services.AddSingleton(new ContactStore(contactsTable));
+builder.Services.AddSingleton(new MailBudget(hourlyMail, ContactRules.MailGap(hourlyMail)));
+builder.Services.AddSingleton<ContactMailer>();
+builder.Services.AddHostedService(services => services.GetRequiredService<ContactMailer>());
+builder.Services.AddSingleton(new QuizAssistant(builder.Configuration, builder.Environment, assistantUsage));
 builder.Services.AddSingleton<RoomPresence>();
 builder.Services.AddHostedService<GameRetention>();
 builder.Services.AddAuthentication(HostAccess.Cookie).AddCookie(HostAccess.Cookie, options =>
@@ -62,6 +72,8 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("hostrequest", context => Limit(context, 4, development));
     options.AddPolicy("inviteemail", context => Limit(context, 6, development));
     options.AddPolicy("feedback", context => Limit(context, 6, development));
+    options.AddPolicy("assistant", context => Limit(context, 12, development));
+    options.AddPolicy("contact", context => Limit(context, 20, development));
     options.AddPolicy("screenpair", context => Limit(context, 12, development));
     options.AddPolicy("vote", context => Limit(context, 240, development));
     options.AddPolicy("reactions", context =>
@@ -86,7 +98,7 @@ builder.Services.AddRateLimiter(options =>
 var app = builder.Build();
 await Task.WhenAll(gamesTable.CreateIfNotExistsAsync(), quizzesTable.CreateIfNotExistsAsync(),
     quizSharesTable.CreateIfNotExistsAsync(), feedbackTable.CreateIfNotExistsAsync(), hostsTable.CreateIfNotExistsAsync(),
-    settingsTable.CreateIfNotExistsAsync());
+    settingsTable.CreateIfNotExistsAsync(), assistantUsageTable.CreateIfNotExistsAsync(), contactsTable.CreateIfNotExistsAsync());
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
     StatusCodeSelector = exception => exception is BadHttpRequestException request
@@ -113,7 +125,8 @@ app.Use(async (context, next) =>
     }
     catch (GameError error)
     {
-        await Results.Problem(title: error.Message, statusCode: error.Status).ExecuteAsync(context);
+        await Results.Problem(title: error.Message, statusCode: error.Status,
+            extensions: error.Code is null ? null : new Dictionary<string, object?> { ["code"] = error.Code }).ExecuteAsync(context);
     }
 });
 
@@ -128,6 +141,7 @@ HostEndpoints.Map(app);
 CastConfig.Map(app);
 ScoreboardEndpoints.Map(app);
 ReactionEndpoints.Map(app);
+ContactEndpoints.Map(app);
 app.MapGet("/api/appearance", async (AppearanceStore store, CancellationToken ct) => Results.Ok(await store.Read(ct)));
 
 app.MapPost("/api/rooms", async (CreateRequest request, HttpContext context, GameStore store, HostAccess access, CancellationToken ct) =>
@@ -333,7 +347,7 @@ app.MapPost("/api/rooms/{code}/control", async (string code, ControlRequest requ
         var viewer = game.Authorize(token);
         if (viewer.Audience == Audience.Host && (game.Quiz is not null || !access.Development))
             HostEndpoints.RequireRoomOwner(context, access, game);
-        game.Control(viewer, request.Action, DateTimeOffset.UtcNow, request.Target, request.Name);
+        game.Control(viewer, request.Action, DateTimeOffset.UtcNow, request.Target, request.Name, request.QuestionNumber);
     }, ct);
     await Notify(hub, code);
     return Results.NoContent();
@@ -342,8 +356,9 @@ app.MapPost("/api/rooms/{code}/control", async (string code, ControlRequest requ
 app.Map("/api/{**path}", () => Results.NotFound());
 if (!hostAccess.Development)
 {
-    // The promo page is its own Vite entry; without this route the generic fallback would serve the app shell for /ontdek/.
+    // The promo pages are their own Vite entries; without these routes the generic fallback would serve the app shell for them.
     app.MapFallbackToFile("ontdek/{**path:nonfile}", "ontdek/index.html");
+    app.MapFallbackToFile("borrel/{**path:nonfile}", "borrel/index.html");
     app.MapFallbackToFile("index.html");
 }
 await app.RunAsync();
@@ -383,7 +398,7 @@ internal sealed record ReadyRequest(bool? Ready);
 internal sealed record SuggestionRequest(string? Text);
 internal sealed record PairScreenRequest(string? PairingCode);
 internal sealed record ScreenApprovalRequest(string? Approval);
-internal sealed record ControlRequest(string? Action, Guid? Target, string? Name);
+internal sealed record ControlRequest(string? Action, Guid? Target, string? Name, int? QuestionNumber = null);
 internal sealed record BonusAwardRequest(Guid? PlayerId, int? Points);
 
 internal sealed class GameHub(GameStore store, RoomPresence presence) : Hub

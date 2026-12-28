@@ -1,11 +1,14 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import type { HostAccount, SavedQuiz, Session } from '../client/src/api';
-import { quizTemplates, quizTemplateTopics } from '../client/src/quizTemplates';
+import { quizTemplatesFor, quizTemplateTopics } from '../client/src/quizTemplates';
+import { regularTemplatesPerTopic, socialTemplateCount, templatesPerLanguage } from '../client/src/templateCounts';
+import { sampleQuiz } from '../client/src/sample';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
 const password = 'a sufficiently long test password';
 const unique = (prefix: string) => `${prefix}-${Math.random().toString(36).slice(2, 8)}`;
+const templatesIn = (topic: string) => topic === 'social' ? socialTemplateCount : regularTemplatesPerTopic;
 
 let adminSession: Awaited<ReturnType<APIRequestContext['storageState']>>;
 
@@ -25,32 +28,56 @@ async function removeAccount(admin: APIRequestContext, name: string) {
   await admin.delete(`/api/host/accounts/${name}/data`, { headers: csrf });
 }
 
-test('all 25 examples have distinct questions, five per topic, independent copies and publishable content', async ({ playwright, baseURL }) => {
+test('all examples in each language preserve question structure, correct answers and independent playable copies', async ({ playwright, baseURL }) => {
   const request = await playwright.request.newContext({ baseURL, storageState: adminSession });
   const ids: string[] = [];
   try {
-    expect(quizTemplates).toHaveLength(25);
-    for (const topic of quizTemplateTopics) expect(quizTemplates.filter(template => template.topic === topic.id)).toHaveLength(5);
-    const quizzes = quizTemplates.map(template => template.create());
-    expect(new Set(quizzes.map(quiz => quiz.title)).size).toBe(25);
-    const questions = quizzes.flatMap(quiz => quiz.rounds.flatMap(round => round.questions));
-    expect(questions).toHaveLength(240);
-    expect(new Set(questions.map(question => question.text)).size).toBe(240);
-    for (const [index, template] of quizTemplates.entries()) {
-      const quiz = quizzes[index];
-      expect(quiz.rounds).toHaveLength(3);
-      expect(quiz.rounds.every(round => round.questions.length === (template.topic === 'social' ? 4 : 3))).toBe(true);
-      expect(Boolean(quiz.socialMode)).toBe(template.topic === 'social');
-      const original = structuredClone(quiz);
-      quiz.rounds[0].questions[0].text = 'Een wijziging voor mijn eigen avond';
-      quiz.rounds[0].questions[0].answers.push('Een eigen antwoord');
-      expect(template.create()).toEqual(original);
-      const response = await request.post('/api/host/quizzes', { headers: csrf, data: { ...original, draft: false } });
-      expect(response.status(), original.title).toBe(200);
-      const saved: SavedQuiz = await response.json();
-      ids.push(saved.id);
-      expect(saved.quiz.title).toBe(original.title);
-      expect(saved.quiz.draft).toBe(false);
+    const sources = quizTemplatesFor('nl').map(template => template.create());
+    for (const language of ['nl', 'en', 'es'] as const) {
+      const templates = quizTemplatesFor(language);
+      expect(templates).toHaveLength(templatesPerLanguage);
+      for (const topic of quizTemplateTopics) expect(templates.filter(template => template.topic === topic.id)).toHaveLength(templatesIn(topic.id));
+      const quizzes = templates.map(template => template.create());
+      expect(new Set(quizzes.map(quiz => quiz.title)).size).toBe(templatesPerLanguage);
+      expect(quizzes.flatMap(quiz => quiz.rounds.flatMap(round => round.questions)))
+        .toHaveLength((templatesPerLanguage - socialTemplateCount) * 9 + socialTemplateCount * 12);
+      expect(quizzes.filter(quiz => quiz.socialMode).map(quiz => quiz.socialLevel).sort()).toEqual([1, 1, 1, 1, 1, 2, 2, 3, 3]);
+      for (const [index, template] of templates.entries()) {
+        const quiz = quizzes[index];
+        expect(quiz.language).toBe(language);
+        expect(quiz.socialLevel).toBe(sources[index].socialLevel);
+        expect(quiz.rounds).toHaveLength(3);
+        expect(quiz.rounds.every(round => round.questions.length === (template.topic === 'social' ? 4 : 3))).toBe(true);
+        expect(Boolean(quiz.socialMode)).toBe(template.topic === 'social');
+        if (language !== 'nl') {
+          const texts = quiz.rounds.flatMap(round => round.questions.map(question => question.text));
+          const originalTexts = sources[index].rounds.flatMap(round => round.questions.map(question => question.text));
+          expect(texts.filter((text, position) => text !== originalTexts[position]).length).toBeGreaterThanOrEqual(Math.ceil(texts.length * .8));
+        }
+        quiz.rounds.forEach((round, ri) => round.questions.forEach((question, qi) => {
+          const source = sources[index].rounds[ri].questions[qi];
+          expect(question.mode).toBe(source.mode);
+          expect(question.answers).toHaveLength(source.answers.length);
+          if (source.correctAnswer) expect(question.answers.indexOf(question.correctAnswer!)).toBe(source.answers.indexOf(source.correctAnswer));
+        }));
+        const original = structuredClone(quiz);
+        quiz.rounds[0].questions[0].text = 'Edited question';
+        quiz.rounds[0].questions[0].answers.push('Edited answer');
+        expect(template.create()).toEqual(original);
+        const response = await request.post('/api/host/quizzes', { headers: csrf, data: { ...original, draft: false } });
+        expect(response.status(), `${language}: ${original.title}: ${await response.text()}`).toBe(200);
+        const saved: SavedQuiz = await response.json();
+        ids.push(saved.id);
+        expect(saved.quiz.language).toBe(language);
+        expect(saved.quiz.draft).toBe(false);
+      }
+      const sample = sampleQuiz(language);
+      expect(sample.language).toBe(language);
+      expect(sample.rounds).toHaveLength(5);
+      expect(sample.rounds.flatMap(round => round.questions)).toHaveLength(50);
+      const response = await request.post('/api/host/quizzes', { headers: csrf, data: { ...sample, draft: false } });
+      expect(response.status(), `${language} sample: ${await response.text()}`).toBe(200);
+      ids.push((await response.json() as SavedQuiz).id);
     }
   } finally {
     for (const id of ids) expect((await request.delete(`/api/host/quizzes/${id}`, { headers: csrf })).status()).toBe(204);
@@ -59,7 +86,7 @@ test('all 25 examples have distinct questions, five per topic, independent copie
 });
 
 for (const language of ['nl', 'en'] as const) {
-  test(`the mobile ${language} library filters five examples per topic and opens an editable copy`, async ({ page, context }, testInfo) => {
+  test(`the mobile ${language} library filters the examples per topic and opens an editable copy`, async ({ page, context }, testInfo) => {
     await context.addInitScript(language => localStorage.setItem('friendsquiz:language', language), language);
     await context.addCookies(adminSession.cookies);
     await page.setViewportSize({ width: 375, height: 812 });
@@ -68,20 +95,20 @@ for (const language of ['nl', 'en'] as const) {
     await page.getByText(en ? 'Choose a quiz template' : 'Kies een quizsjabloon', { exact: true }).click();
     const chooser = page.locator('#quiz-templates');
     const useButtons = chooser.getByRole('button', { name: en ? /^Use / : /^Gebruik / });
-    await expect(useButtons).toHaveCount(25);
+    await expect(useButtons).toHaveCount(templatesPerLanguage);
     const filter = chooser.getByLabel(en ? 'Topic' : 'Onderwerp');
     for (const topic of quizTemplateTopics) {
       await filter.selectOption(topic.id);
       await expect(chooser.getByRole('region')).toHaveCount(1);
       const group = chooser.getByRole('region', { name: en ? topic.labelEn : topic.label, exact: true });
-      await expect(group.getByRole('button')).toHaveCount(5);
-      await expect(useButtons).toHaveCount(5);
+      await expect(group.getByRole('button')).toHaveCount(templatesIn(topic.id));
+      await expect(useButtons).toHaveCount(templatesIn(topic.id));
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
     const screenshot = testInfo.outputPath(`example-library-${language}.png`);
     await page.screenshot({ path: screenshot, fullPage: true });
     await testInfo.attach('example-library', { path: screenshot, contentType: 'image/png' });
-    const template = quizTemplates.filter(template => template.topic === 'social').at(-1)!.create();
+    const template = quizTemplatesFor(language).filter(template => template.topic === 'social').at(-1)!.create();
     const use = chooser.getByRole('button', { name: `${en ? 'Use' : 'Gebruik'} ${template.title}`, exact: true });
     await use.click();
     await expect(page.getByLabel(en ? 'Quiz title' : 'Quiztitel', { exact: true })).toHaveValue(template.title);
@@ -89,7 +116,51 @@ for (const language of ['nl', 'en'] as const) {
     await expect(page.getByLabel(en ? 'Social edition (18+)' : 'Borrelspel (18+)', { exact: true })).toBeChecked();
     await expect(page.getByRole('button', { name: en ? 'Publish' : 'Publiceren', exact: true })).toBeEnabled();
     await filter.selectOption('all');
-    await expect(useButtons).toHaveCount(25);
+    await expect(useButtons).toHaveCount(templatesPerLanguage);
+  });
+}
+
+for (const [interfaceLanguage, label, topicLabel, use, titleLabel, quizLanguageLabel] of [
+  ['nl', 'Quiztaal', 'Onderwerp', 'Gebruik', 'Quiztitel', 'Quiztaal voor tv en scorebord'],
+  ['en', 'Quiz language', 'Topic', 'Use', 'Quiz title', 'Quiz language for TV and scoreboard'],
+  ['es', 'Idioma del concurso', 'Tema', 'Usar', 'Título del concurso', 'Idioma del concurso para TV y marcador'],
+] as const) {
+  test(`template language and topic filters are independent of the ${interfaceLanguage} interface`, async ({ page }) => {
+    await page.addInitScript(value => localStorage.setItem('friendsquiz:language', value), interfaceLanguage);
+    await page.context().addCookies(adminSession.cookies);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/?host=dashboard');
+    const chooser = page.locator('#quiz-templates');
+    await chooser.locator('summary').click();
+    const languageFilter = chooser.getByRole('combobox', { name: label, exact: true });
+    const topicFilter = chooser.getByRole('combobox', { name: topicLabel, exact: true });
+    await expect(languageFilter).toHaveValue(interfaceLanguage);
+    const buttons = chooser.getByRole('button', { name: new RegExp(`^${use} `) });
+    await expect(buttons).toHaveCount(templatesPerLanguage);
+    await languageFilter.selectOption('all');
+    await expect(buttons).toHaveCount(templatesPerLanguage * 3);
+    await topicFilter.selectOption('friends');
+    await expect(buttons).toHaveCount(15);
+    for (const languageName of ['Nederlands', 'English', 'Español']) {
+      await expect(chooser.getByRole('button', { name: new RegExp(`^${use} .*\\(${languageName}\\)$`) })).toHaveCount(5);
+      await expect(chooser.getByRole('button', { name: new RegExp(`(?:Open voorbeeld|Open example|Abrir ejemplo) \\(${languageName}\\)`) })).toHaveCount(1);
+    }
+    for (const quizLanguage of ['nl', 'en', 'es'] as const) {
+      await languageFilter.selectOption(quizLanguage);
+      await expect(buttons).toHaveCount(5);
+      const example = quizTemplatesFor(quizLanguage).find(template => template.topic === 'friends')!.create();
+      await chooser.getByRole('button', { name: `${use} ${example.title}`, exact: true }).click();
+      await expect(page.getByLabel(titleLabel, { exact: true })).toHaveValue(example.title);
+      await expect(page.getByRole('combobox', { name: quizLanguageLabel })).toHaveValue(quizLanguage);
+    }
+    await topicFilter.selectOption('all');
+    await languageFilter.selectOption('es');
+    await chooser.getByRole('button', { name: /(?:Open voorbeeld|Open example|Abrir ejemplo) \(Español\)/ }).click();
+    const sample = sampleQuiz('es');
+    await expect(page.getByLabel(titleLabel, { exact: true })).toHaveValue(sample.title);
+    await expect(page.getByRole('combobox', { name: quizLanguageLabel })).toHaveValue('es');
+    await expect(page.getByLabel(interfaceLanguage === 'nl' ? 'Vraagtype' : interfaceLanguage === 'en' ? 'Question type' : 'Tipo de pregunta')).toHaveCount(50);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
 

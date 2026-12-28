@@ -1,0 +1,6 @@
+.music-fragment { margin-top: 1rem; display: grid; gap: .75rem; }
+.music-fragment .actions { align-items: end; }
+.music-fragment h2 { font-size: 1.25rem; }
+.music-fragment .fragment-youtube { width: min(100%, 50rem); }
+.music-fragment iframe { width: 100%; min-height: 200px; }
+.music-fragment p { overflow-wrap: anywhere; }

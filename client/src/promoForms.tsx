@@ -1,10 +1,46 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, errorMessage, hostApi } from './api';
+import { useContactSignup } from './useContactSignup';
 import { hostNameHint, hostNamePattern } from './hostNames';
 import { tr } from './language';
 
 const login = '/?host=dashboard';
+
+/** The sign-up at the bottom of the site. Submitting it is the request for news; a confirmation mail follows before anything else is sent. */
+export function NewsForm() {
+  const { busy, error, done, note, submit } = useContactSignup('website');
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    await submit({ email: String(data.get('email')), accountInterest: false, marketing: true, leaveEmpty: String(data.get('leave_empty') ?? '') });
+  }
+
+  return (
+    <div className="promo-news-box">
+      {!done && (
+        <form className="promo-news-form" onSubmit={event => void save(event)}>
+          <div className="promo-field">
+            <label htmlFor="news-email">{tr('E-mailadres', 'Email address', 'Correo electrónico')}</label>
+            <input id="news-email" name="email" type="email" inputMode="email" autoComplete="email" maxLength={254} required aria-describedby="news-consent" />
+          </div>
+          <p className="promo-small" id="news-consent">{tr(
+            'Met je aanmelding vraag je Roundmates om je af en toe nieuws, tips en aanbiedingen per e-mail te sturen. Je krijgt eerst een bevestigingsmail en kunt je altijd afmelden of je gegevens laten verwijderen.',
+            'By signing up you ask Roundmates to send you occasional news, tips and offers by email. You first get a confirmation email, and you can unsubscribe or have your data deleted at any time.',
+            'Al suscribirte pides a Roundmates que te envíe de vez en cuando novedades, consejos y ofertas por correo. Primero recibirás un correo de confirmación y puedes darte de baja o borrar tus datos cuando quieras.')}</p>
+          <div className="promo-trap" aria-hidden="true"><label htmlFor="news-leave-empty">{tr('Laat dit leeg', 'Leave this empty', 'Deja este campo vacío')}</label><input id="news-leave-empty" name="leave_empty" tabIndex={-1} autoComplete="off" /></div>
+          {error && <p className="promo-error" role="alert">{error}</p>}
+          <button type="submit" className="promo-button promo-primary" disabled={busy}>{tr('Aanmelden', 'Sign up', 'Suscribirme')}</button>
+        </form>
+      )}
+      <div role="status">{done && <>
+        <h3>{tr('Bedankt!', 'Thank you!', '¡Gracias!')}</h3>
+        <p>{note}</p>
+      </>}</div>
+    </div>
+  );
+}
 
 /** A plain GET form to /?room=CODE, so joining works the same as scanning the QR code. */
 export function JoinCodeForm({ id, label }: { id: string; label: string }) {

@@ -15,19 +15,66 @@ internal static class HostEndpoints
         });
 
         host.MapGet("/auth", async (HttpContext http, HostAccess access, InvitationEmail email, HostAccountStore accounts,
-            AccessSettings settings, CancellationToken ct) =>
+            AccessSettings settings, QuizAssistant assistant, CancellationToken ct) =>
         {
             var administrator = access.GetAdministrator(http) is not null;
+            var owner = access.GetOwner(http);
             return Results.Ok(new
             {
-                authenticated = access.GetOwner(http) is not null,
+                authenticated = owner is not null,
                 development = access.Development,
                 administrator,
                 invitationEmail = email.Enabled && administrator,
+                assistant = assistant.Enabled,
                 requestsOpen = await settings.RequestsOpen(ct),
                 pendingRequests = administrator ? await accounts.CountRequests(ct) : (int?)null,
+                profile = !administrator && owner is not null ? await accounts.Profile(http.User.Identity?.Name, owner, ct) : null,
             });
         });
+        host.MapPost("/assistant", async (AssistantRequest request, HttpContext http, HostAccess access,
+            QuizAssistant assistant, QuizStore quizzes, GameStore games, ILogger<QuizAssistant> logger, CancellationToken ct) =>
+            Results.Ok(await assistant.Ask(access.RequireOwner(http), request, quizzes, games, logger, ct))).RequireRateLimiting("assistant");
+        host.MapGet("/assistant/usage", async (HttpContext http, HostAccess access, QuizAssistant assistant, CancellationToken ct) =>
+            Results.Ok(await assistant.Quota(access.RequireOwner(http), ct))).RequireRateLimiting("hostmanage");
+        host.MapGet("/admin/assistant", async (HttpContext http, HostAccess access, HostAccountStore accounts,
+            AssistantUsageStore usage, QuizAssistant assistant, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            return Results.Ok(await AssistantMonitor.Build(access, accounts, usage, assistant.Enabled, ct));
+        }).RequireRateLimiting("hostmanage");
+        host.MapGet("/admin/contacts", async (HttpContext http, HostAccess access, ContactStore contacts, InvitationEmail email,
+            MailBudget budget, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            return Results.Ok(await contacts.Summary(email.Enabled, budget.PerHour, ct));
+        }).RequireRateLimiting("hostmanage");
+        host.MapGet("/admin/contacts/export", async (string? audience, HttpContext http, HostAccess access, ContactStore contacts,
+            CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            var marketing = audience switch
+            {
+                "marketing" => true,
+                "accounts" => false,
+                _ => throw new GameError(400, "Kies welke lijst je wilt exporteren."),
+            };
+            var csv = new StringBuilder("email,language,marketing,marketing_source,marketing_confirmed_utc,consent_version,account_interest,account_utc\r\n");
+            foreach (var person in await contacts.Export(marketing, ct))
+                csv.Append(Csv(person.Email)).Append(',').Append(Csv(person.Language)).Append(',').Append(Csv(person.MarketingStatus)).Append(',')
+                    .Append(Csv(person.MarketingSource)).Append(',').Append(Csv(Utc(person.MarketingConfirmedUtc))).Append(',')
+                    .Append(Csv(person.ConsentVersion)).Append(',').Append(person.AccountInterest ? "true" : "false").Append(',')
+                    .Append(Csv(Utc(person.AccountUtc))).Append("\r\n");
+            return Results.File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv; charset=utf-8",
+                $"roundmates-{audience}-{DateTimeOffset.UtcNow:yyyy-MM-dd}.csv");
+        }).RequireRateLimiting("hostmanage");
+        host.MapPost("/admin/contacts/delete", async (ContactDelete request, HttpContext http, HostAccess access, ContactStore contacts,
+            CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            var address = ContactRules.Email(request.Email) ?? throw new GameError(400, "Vul één geldig e-mailadres in.");
+            return await contacts.EraseByEmail(address, ct) ? Results.NoContent()
+                : throw new GameError(404, "Dit e-mailadres staat niet op de lijst.");
+        }).RequireRateLimiting("hostmanage");
         host.MapGet("/minigames", (HttpContext http, HostAccess access) =>
         {
             access.RequireOwner(http);
@@ -57,7 +104,7 @@ internal static class HostEndpoints
         }).RequireRateLimiting("hostauth");
         host.MapPost("/account/redeem", async (AccountRedeem request, HostAccountStore accounts, CancellationToken ct) =>
         {
-            await accounts.Redeem(request.Code, request.Password, ct);
+            await accounts.Redeem(request.Code, request.Password, request.DisplayName, ct);
             return Results.NoContent();
         }).RequireRateLimiting("hostredeem");
         host.MapPost("/account/request", async (AccountRequest request, HostAccountStore accounts, AccessSettings settings,
@@ -66,9 +113,13 @@ internal static class HostEndpoints
             if (!await settings.RequestsOpen(ct)) throw new GameError(403, "Aanvragen zijn momenteel gesloten.");
             // A filled-in honeypot field means a bot: pretend it worked without storing anything.
             if (!string.IsNullOrWhiteSpace(request.LeaveEmpty)) return Results.NoContent();
-            await accounts.Request(request.Name, request.Password, request.Message, request.Contact, ct);
+            await accounts.Request(request.Name, request.DisplayName, request.Password, request.Message, request.Contact, ct);
             return Results.NoContent();
         }).RequireRateLimiting("hostrequest");
+        host.MapPut("/account/profile", async (AccountProfile request, HttpContext http, HostAccess access,
+            HostAccountStore accounts, CancellationToken ct) =>
+            Results.Ok(await accounts.UpdateProfile(http.User.Identity?.Name, access.RequireOwner(http), request.DisplayName, ct)))
+            .RequireRateLimiting("hostmanage");
         host.MapPut("/access", async (AccessUpdate update, HttpContext http, HostAccess access, AccessSettings settings,
             CancellationToken ct) =>
         {
@@ -106,7 +157,7 @@ internal static class HostEndpoints
         });
         host.MapPost("/accounts", async (AccountCreate request, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
         {
-            return Results.Ok(await accounts.Create(request.Name, access.RequireAdministrator(http), ct));
+            return Results.Ok(await accounts.Create(request.Name, request.DisplayName, access.RequireAdministrator(http), ct));
         }).RequireRateLimiting("hostmanage");
         host.MapPost("/accounts/email", async (InviteEmailRequest request, HttpContext http, HostAccess access,
             HostAccountStore accounts, InvitationEmail email, ILogger<InvitationEmail> logger, CancellationToken ct) =>
@@ -207,7 +258,7 @@ internal static class HostEndpoints
             var hostToken = Tokens.Generate();
             var screenToken = Tokens.Generate();
             var game = new Game(first.Text, first.Seconds, first.DoublePoints, first.UnanimityBonus,
-                Tokens.Hash(hostToken), Tokens.Hash(screenToken)) { Owner = owner, Quiz = quiz };
+                Tokens.Hash(hostToken), Tokens.Hash(screenToken)) { Owner = owner, Quiz = quiz, QuizId = id };
             var code = await games.Create(game, ct);
             return Results.Ok(new { code, hostToken, screenToken });
         }).RequireRateLimiting("create");
@@ -287,13 +338,18 @@ internal static class HostEndpoints
     private static string Csv(string value) =>
         $"\"{(value.Length > 0 && value[0] is '=' or '+' or '-' or '@' ? "'" : "")}{value.Replace("\"", "\"\"")}\"";
 
+    private static string Utc(DateTimeOffset? value) => value is { } moment ? moment.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture) : "";
+
+    private sealed record ContactDelete(string? Email);
+
     private sealed record LoginRequest(string? Key);
     private sealed record AccountLogin(string? Name, string? Password);
-    private sealed record AccountRedeem(string? Code, string? Password);
-    private sealed record AccountRequest(string? Name, string? Password, string? Message, string? Contact, string? LeaveEmpty);
+    private sealed record AccountRedeem(string? Code, string? Password, string? DisplayName);
+    private sealed record AccountRequest(string? Name, string? Password, string? Message, string? Contact, string? LeaveEmpty, string? DisplayName);
+    private sealed record AccountProfile(string? DisplayName);
     private sealed record AccessUpdate(bool RequestsOpen);
     private sealed record InviteEmailRequest(string? Code, string? Recipient, bool English = false, string? Language = null);
-    private sealed record AccountCreate(string? Name);
+    private sealed record AccountCreate(string? Name, string? DisplayName);
     private sealed record ShareQuizRequest(string? Name);
     private sealed record FeedbackRequest(string? Category, string? Title, string? Details);
     private sealed record FeedbackStatusRequest(string? Status);

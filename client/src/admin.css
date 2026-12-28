@@ -33,6 +33,7 @@
 .admin .admin-kpi { display: grid; align-content: start; justify-items: start; gap: .2rem; padding: 1rem 1.1rem; border: 1px solid var(--cp-border); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
 .admin .admin-kpi dt { font-size: .9375rem; font-weight: 700; color: var(--cp-text-muted); }
 .admin .admin-kpi dd { margin: 0; font: 800 2.25rem/1.1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--cp-text); }
+.admin .admin-kpi dd.admin-kpi-note { font: inherit; font-variant-numeric: normal; color: inherit; }
 .admin .admin-kpi small { font-size: .875rem; }
 .admin .admin-kpi[data-attention] { border: 2px solid var(--cp-accent); background: var(--cp-accent-soft); }
 .admin .admin-tag { padding: .1rem .65rem; border-radius: var(--r-pill); background: var(--cp-accent); color: var(--cp-accent-fg); font-weight: 800; }
@@ -70,6 +71,13 @@
 .admin .admin-badge[data-state=pending] { --badge: var(--cp-you); }
 .admin .admin-badge[data-state=requested] { --badge: var(--cp-lamp); }
 .admin .admin-badge[data-state=declined] { --badge: var(--cp-bad); }
+.admin .admin-badge[data-usage=normal] { --badge: var(--cp-ok); }
+.admin .admin-badge[data-usage=high] { --badge: var(--cp-lamp); }
+.admin .admin-badge[data-usage=limited] { --badge: var(--cp-bad); }
+.admin .admin-table[data-usage] { min-width: 54rem; }
+.admin .admin-table[data-usage] :is(td, th):nth-child(n + 3):nth-child(-n + 7) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin .admin-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
+.admin .admin-panel-head h2 { margin: 0; }
 
 /* Requests */
 .admin .admin-switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; margin-top: 1rem; padding: .85rem 1.1rem; border: 1px solid var(--cp-border); border-left: 6px solid var(--cp-ok); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
@@ -92,17 +100,24 @@
 .admin .admin-row-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .admin .admin-log .admin-row { justify-content: flex-start; gap: .25rem 1rem; }
 .admin .admin-log time { margin-left: auto; color: var(--cp-text-muted); font-size: .9375rem; }
-.admin .admin-invite { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "hint" "send"; gap: .5rem; margin-top: 1rem; }
-.admin .admin-invite > label { grid-area: name; }
-.admin .admin-invite > small { grid-area: hint; }
+.admin .admin-invite { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "hint" "display" "displayhint" "send"; gap: .5rem; margin-top: 1rem; }
+.admin .admin-invite > label:first-of-type { grid-area: name; }
+.admin .admin-invite > label:nth-of-type(2) { grid-area: display; }
+.admin .admin-invite > #invite-name-hint { grid-area: hint; }
+.admin .admin-invite > #invite-display-hint { grid-area: displayhint; }
 .admin .admin-invite > .button { grid-area: send; }
-@media (min-width: 36rem) {
-  .admin .admin-invite { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name send" "hint hint"; align-items: end; column-gap: 1rem; }
+@media (min-width: 48rem) {
+  .admin .admin-invite { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "name display send" "hint displayhint ."; align-items: end; column-gap: 1rem; }
 }
 @media (max-width: 36rem) { .admin .admin-row-actions { width: 100%; } .admin .admin-row-actions .button { flex: 1 1 auto; } }
 
 .admin .admin-empty { display: grid; gap: .25rem; margin-top: 1rem; padding: 1.25rem; border: 1px dashed var(--cp-border-strong); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
 .admin .admin-empty p { margin: 0; }
+
+/* Contacts: deleting an address by hand */
+.admin .admin-erase { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; max-width: 40rem; margin-top: 1rem; }
+.admin .admin-erase .button { justify-self: start; }
+@media (min-width: 40rem) { .admin .admin-erase { grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 1rem; } }
 
 @media (forced-colors: active) {
   .admin .admin-bar { background: Highlight; }

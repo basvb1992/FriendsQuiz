@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta name="theme-color" content="#FBF3E4" />
+    <script>
+      (() => {
+        let theme = "light";
+        try { if (localStorage.getItem("roundmates:color-mode") === "dark") theme = "dark"; }
+        catch (error) { console.warn("Could not load appearance preference.", error); }
+        document.documentElement.setAttribute("data-theme", theme);
+        document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#2A1230" : "#FBF3E4";
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="same-origin" />
+    <meta name="description" content="De borrelquiz van Roundmates voor volwassenen (18+): groepsvragen en kleine tafelrituelen op tv en telefoon. Met of zonder alcohol, zonder drinkstraffen en zonder app of account voor spelers." />
+    <link rel="canonical" href="https://friendsquiz-basvb1992.azurewebsites.net/borrel/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://friendsquiz-basvb1992.azurewebsites.net/borrel/" />
+    <meta property="og:site_name" content="Roundmates" />
+    <meta property="og:title" content="Roundmates Borrelspel (18+) — Een quiz met tafelrituelen, met of zonder alcohol" />
+    <meta property="og:description" content="De borrelquiz van Roundmates voor volwassenen (18+): groepsvragen en kleine tafelrituelen op tv en telefoon. Met of zonder alcohol, zonder drinkstraffen en zonder app of account voor spelers." />
+    <meta property="og:locale" content="nl_NL" />
+    <meta property="og:image" content="https://friendsquiz-basvb1992.azurewebsites.net/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Roundmates: een quiz over jullie groep. Eén tv, ieders telefoon. Geen app of account voor spelers." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Roundmates Borrelspel (18+) — Een quiz met tafelrituelen, met of zonder alcohol" />
+    <meta name="twitter:description" content="De borrelquiz van Roundmates voor volwassenen (18+): groepsvragen en kleine tafelrituelen op tv en telefoon. Met of zonder alcohol, zonder drinkstraffen en zonder app of account voor spelers." />
+    <meta name="twitter:image" content="https://friendsquiz-basvb1992.azurewebsites.net/og-image.png" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180.png" />
+    <title>Roundmates Borrelspel (18+) — Een quiz met tafelrituelen, met of zonder alcohol</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/borrel-main.tsx"></script>
+  </body>
+</html>

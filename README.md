@@ -2,13 +2,15 @@
 
 **A quiz game for groups of friends.** Formerly Friends Quiz; existing room links, browser identities, exported template versions, accounts and Azure resource names remain compatible. The product name changes, not the underlying storage keys or API authentication headers.
 
-A mobile-first party game where friends decide the winning answer. The public home introduces the game for friends' gatherings throughout the year; prepare quizzes in the host library, invite players by QR code, and optionally open the synchronized TV screen. A quizmaster account requires an administrator's invitation or approval; players do not need an account.
+A mobile-first party game where friends decide the winning answer. The public home introduces the game for friends' gatherings throughout the year; prepare quizzes in the host library, invite players by QR code, and optionally open the synchronized TV screen. A quizmaster account requires an administrator's invitation or approval; players do not need an account, but can optionally leave an email address after a quiz (see [Email opt-ins](#email-opt-ins)).
 
 On the hosted HTTPS site, use your browser's **Install app** or **Add to Home Screen** menu where supported. The shortcut opens the Roundmates home page, not a private room. Installation is optional and a connection is still required to play.
 
 ## Share the promotional website
 
-The root `/` is the mobile-first promotional onepager; `/ontdek/` serves the same content as a second Vite entry on the existing App Service. Share the root link before a quiz night. The page explains what the game is, how an evening runs in three steps, the four question types with their scoring rules, the twelve mini-games with their durations, the answer styles and reveal animations, what quizmasters and the administrator can do, and what Roundmates does *not* do (a Chromecast receiver exists but is not yet registered or tested on a real device, no AirPlay beyond screen mirroring, no offline play, no automatic translation of user-authored quizzes, tested with simulation rather than at a real event). It also has a participant checklist, a share button and an FAQ about privacy, retention and reconnecting. Dutch, English and Spanish are supported, with saved light or night appearance presets; there is no autoplay and no tracking, and sharing uses the native share sheet with a clipboard fallback and explicit error messages.
+The root `/` is the mobile-first promotional onepager; `/ontdek/` serves the same content as a second Vite entry on the existing App Service. Share the root link before a quiz night. The page explains what the game is, how an evening runs in three steps, the four question types with their scoring rules, the twelve mini-games with their durations, the answer styles and reveal animations, what quizmasters and the administrator can do, and what Roundmates does *not* do (a Chromecast receiver exists but is not yet registered or tested on a real device, no AirPlay beyond screen mirroring, no offline play, no automatic translation of user-authored quizzes, tested with simulation rather than at a real event). It also has a participant checklist, a share button, an FAQ about privacy, retention and reconnecting and, at the bottom, an optional [news sign-up](#email-opt-ins). Dutch, English and Spanish are supported, with saved light or night appearance presets; there is no autoplay and no tracking, and sharing uses the native share sheet with a clipboard fallback and explicit error messages.
+
+The drinking-game evening (the social edition, 18+) has its own one-pager at `/borrel/`, a third Vite entry on the same App Service, so its content stays off the regular page. A pill at the top of both pages, **Borrelspel (18+)** on the regular page and **Gewone quiz** on the social one, switches between them, and each footer links to the other; the regular page only keeps a pointer FAQ. The social page explains the evening in three steps, the three moods with their rituals, the house rules and an FAQ in Dutch, English and Spanish. Its button opens the existing quizmaster dashboard with the template chooser already on the social topic (`/?host=dashboard&topic=social`), so hosting, editing and languages stay in the shared screens.
 
 Share the [participants' guide](/#deelnemers) or [quizmaster guide](/#quizmastergids) directly. Both are public sections on the same site; their share buttons create clean links without room codes or TV credentials.
 
@@ -16,11 +18,11 @@ Share the [participants' guide](/#deelnemers) or [quizmaster guide](/#quizmaster
 
 ### Languages
 
-Use the **Taal / Language / Idioma** selector on the website and introductory screens, or the room's **More options** menu, to choose **Nederlands**, **English** or **Español**. The choice is stored as `friendsquiz:language` in that browser and takes effect through a page reload; your existing room identity is retained. Participants choose their interface language independently. The quizmaster selects the **quiz language for TV and scoreboard** in the quiz editor; the shared TV, Chromecast receiver and scoreboard follow that setting instead of the TV browser's preference. New blank quizzes start in the host's interface language. Old quizzes without a language default to Dutch; edit and save them to select another language. A running session keeps its quiz snapshot: start a new session to use a changed quiz language. Dutch remains the default and unsupported saved values fall back to Dutch.
+Use the flag buttons at the top of the website, introductory screens and personal room screens to choose **Nederlands**, **English** or **Español**. The choice is stored as `friendsquiz:language` in that browser and takes effect through a page reload; your existing room identity is retained. Participants choose their interface language independently. The quizmaster selects the **quiz language for TV and scoreboard** in the quiz editor; the shared TV, Chromecast receiver and scoreboard follow that setting instead of the TV browser's preference. New blank quizzes start in the host's interface language. Old quizzes without a language default to Dutch; edit and save them to select another language. A running session keeps its quiz snapshot: start a new session to use a changed quiz language. Dutch remains the default and unsupported saved values fall back to Dutch.
 
-Spanish covers the website and guides, quiz library/editor, administrator tools, invitations, game controls, mini-game rules and clues, conversation starters, TV, scoreboard, shared answer review and finales. Built-in library templates and the 50-question example open in Spanish when Spanish is selected, and otherwise contain Dutch questions. Existing/custom quiz titles, questions, answers, names and media remain as authored; changing either language setting does not translate or rewrite them. Previously recorded demonstration videos retain their original language. New interface translations require all three arguments to `tr(nl, en, es)`; legacy mini-game feedback recovers built-in translations without changing scored results.
+Spanish covers the website and guides, quiz library/editor, administrator tools, invitations, game controls, mini-game rules and clues, conversation starters, TV, scoreboard, shared answer review and finales. The built-in library templates and 50-question example are available in Dutch, English and Spanish; the library's quiz-language filter is independent of the interface language. Existing/custom quiz titles, questions, answers, names and media remain as authored; changing either language setting does not translate or rewrite them. Previously recorded demonstration videos retain their original language. New interface translations require all three arguments to `tr(nl, en, es)`; legacy mini-game feedback recovers built-in translations without changing scored results.
 
-Run `npm test -- --grep 'Spanish|direct invitation email'` for the Spanish-focused browser regression, including publishing all 25 templates and the 50-question sample, language persistence, invitation errors, and a complete game with ten independent player windows plus host, TV and scoreboard. The narrowest phone is 320 pixels wide and the TV is 1280 by 720; this is a browser simulation, not native-speaker or real-device validation.
+Run `npm test -- --grep 'Spanish|direct invitation email'` for the Spanish-focused browser regression, including publishing all 29 templates and the 50-question sample, language persistence, invitation errors, and a complete game with ten independent player windows plus host, TV and scoreboard. The narrowest phone is 320 pixels wide and the TV is 1280 by 720; this is a browser simulation, not native-speaker or real-device validation.
 
 ### Room effects
 
@@ -49,18 +51,24 @@ To rerun the ten-player browser rehearsal in isolation, run `npx playwright test
 - [docs/design-direction.md](docs/design-direction.md): the design review and the visual identity "De Ronde Tafel". Waves 1–3 are built (tokens, fonts, mark, phone, TV stage, host cockpit, reveal and finale moments, mini-game screens, editor publish bar, sign-in and promo rebuild) and the UX review that followed is recorded in section 21; wave 4 is planned.
 - [docs/chromecast.md](docs/chromecast.md): the Google Cast receiver, its contract and the owner's setup steps.
 - [docs/tv-casting-research.md](docs/tv-casting-research.md): Chromecast and AirPlay research.
-- [docs/borrelquiz.md](docs/borrelquiz.md): social-game research, the Borrelavond (18+) template, house rules and browser rehearsal.
+- [docs/borrelquiz.md](docs/borrelquiz.md): social-game research, the nine social templates and three moods, the separate `/borrel/` page, house rules and browser rehearsal.
 - [docs/expert-review-roundmates.md](docs/expert-review-roundmates.md): ten-perspective review, improvements and remaining limitations.
 - [docs/hosting-research.md](docs/hosting-research.md): official-app research and the host/participant facilitation pack.
 - [BEOORDELING.md](BEOORDELING.md): the architecture and marketing assessment.
 
 ## Customize the appearance
 
-Administrators can open **Huisstijl aanpassen** in the quiz library. Choose a preset or set background, panel, text, secondary text, accent, accent-text and border colors; select Segoe UI, Georgia or Trebuchet MS, corners from 0 to 24 pixels and comfortable or compact spacing. The scoped preview does not change visitors' pages. **Huisstijl opslaan** persists the global settings in the `FriendsQuizSettings` Azure Table and applies them to newly opened introductory, player, host and TV pages. Existing open pages do not receive a live appearance update. Quiz-specific neon, classic, high-contrast and Lounge themes preserve their own readable colors.
+Administrators can open **Huisstijl aanpassen** in the quiz library. Choose a preset or set background, panel, text, secondary text, accent, accent-text and border colors; select Segoe UI, Georgia or Trebuchet MS, corners from 0 to 24 pixels and comfortable or compact spacing. The scoped preview does not change visitors' pages. **Huisstijl opslaan** persists the global settings in the `FriendsQuizSettings` Azure Table. Existing open pages do not receive a live appearance update. Quiz-specific neon, classic, high-contrast and Lounge themes keep their own colors on host and TV screens.
+
+The homepage and participant view default to light, independently of the device's system setting. Participants can choose **Weergave → Licht / Donker** beside their name when joining, and change it again in the in-game menu. The homepage has the same choice. It is saved in that browser, not sent to the server, and does not change anyone else's screen. On the homepage and participant screens the chosen light or dark palette takes precedence over quiz and administrator colors; administrator font, corner and density settings still apply.
 
 The quiz editor also offers **Late night**, **Huisfeest** and **Retro TV** style presets, each previewed on phone and TV before it is applied. Applying one changes the quiz theme and its default answer/reveal styles; question-specific overrides remain intact. The high-contrast theme, reduced-motion behavior and administrator appearance are not replaced, and custom CSS is not supported.
 
 Only administrators can write `/api/host/appearance`; same-origin checks and the current `If-Match` version are required. `/api/appearance` is public and not cached. A concurrent change requires refreshing before saving again. Invalid fonts/colors and insufficient contrast are rejected by the server: text requires at least 4.5:1, and the accent against the background and panels at least 3:1. **Standaard herstellen** prepares a reset that still requires saving. Arbitrary CSS, scripts and externally loaded fonts are not supported.
+
+Small accent labels and links use a readable text color when a custom accent is suitable for controls but not for text. Success/error colors adapt to the saved palette. Quiz themes keep their own colors, including nested phone/TV previews. Submitted answers remain legible: the selected choice has its own marker rather than fading the other choices. Bubbles grow to keep wrapped answers and selection markers inside their background; the TV layout fits four standard choices beside the join panel.
+
+Run `npm test -- theme-contrast.spec.ts` for the rendered contrast matrix across all five quiz themes, host/player/TV screens, answer styles, mini-games, results and management pages. It checks WCAG AA text contrast (4.5:1 for normal text, 3:1 for large text); gradient backgrounds need screenshot-based checks in addition to axe. This is a browser regression, not a complete accessibility certification or a physical-TV assessment.
 
 The design research used the public documentation of [Impeccable](https://github.com/pbakaus/impeccable), [Taste](https://github.com/Leonxlnx/taste-skill), [React Bits](https://github.com/DavidHDev/react-bits), [Magic UI](https://github.com/magicuidesign/magicui) and [Awesome Design MD](https://github.com/VoltAgent/awesome-design-md) for layout, typography and restraint. No third-party components or additional runtime dependencies were copied into this release.
 
@@ -80,7 +88,7 @@ Install the .NET 10 SDK and Node.js 22.12+ (or Node.js 24+), then run `npm ci` i
    ```
 
 3. In a third terminal, run `npm run dev`. Open `http://localhost:5173/?host=dashboard` and sign in with that key.
-4. Choose **Nieuwe quiz**, load the 50-question example, or select **Kies een quizsjabloon**. Its **Onderwerp** filter groups 25 examples: five each for **Vriendenavond**, **Wereldreis**, **Muziek & film**, **Feestdagen**, and **Borrelavond (18+)**. Every template has three rounds with nine questions, or twelve for the social edition; Spanish examples follow your interface language. Each opens as an editable copy and isn't saved until you save or publish it. You can change its visual theme independently of its topic. Then choose **Publiceren → Spelen**. In the lobby, choose **Open tv-scherm** and have players join.
+4. Choose **Nieuwe quiz**, load the 50-question example, or select **Kies een quizsjabloon**. The **Quiztaal** filter selects Dutch, English, Spanish or all languages independently of your interface language; **Onderwerp** filters the 29 examples per language: five for each of the four regular topics and nine for the social edition. Every template has three rounds with nine questions, or twelve for the social edition. The 50-question example is also available in each language in the chooser. Each opens as an editable copy and isn't saved until you save or publish it. You can change its visual theme independently of its topic. Then choose **Publiceren → Spelen**. In the lobby, choose **Open tv-scherm** and have players join.
 
 To try separate phones on a trusted local network, run `npm run dev -- --host 0.0.0.0` and open the host view at the computer's LAN IP instead of `localhost`. The QR code uses the host page's address. Do not expose the development preview publicly. Use separate browser profiles if testing multiple players on one computer.
 
@@ -88,7 +96,7 @@ To try separate phones on a trusted local network, run `npm run dev -- --host 0.
 
 ### New social games and privacy
 
-- The social edition offers six optional, score-free rituals under **Meer opties > Borrelrituelen (18+)**: a fictional toast, experience prediction, dilemma, funny greeting, cafe fantasy and saying cheers without a drinking instruction. Phones and TV stay synchronized; reloading restores the activity and the next question clears it. No participation or consumption tracking, penalties, timer or points; alcohol-free or no drink works too.
+- The social edition offers up to fourteen optional, score-free rituals under **Meer opties > Borrelrituelen (18+)**. The **Sfeer van de avond** chosen in the editor decides how many: **Gezellig** (eight: a fictional toast, experience prediction, dilemma, funny greeting, cafe fantasy, saying cheers without a drinking instruction, a water round and an agreement on getting home safely), **Speels** (eleven: adds compliments, two truths and a lie about a made-up character and a banned word) and **Gewaagd** (fourteen: adds hot takes, red and green flags and a restaurant review of the evening). A bolder mood only adds rituals, stays mild, and the server refuses a ritual above the chosen mood. Phones and TV stay synchronized; reloading restores the activity and the next question clears it. No participation or consumption tracking, penalties, timer or points; alcohol-free or no drink works too.
 - **Prijsgevoel** estimates a fictional item's price from a base price, extra and discount. Errors within 10%, 25% or 50% earn 3, 2 or 1 base points; larger errors earn zero. **Bliksemrangschikking** orders three historical events with arrow buttons: three correct positions earn 3 base points and one correct position earns 1. Existing multipliers and jokers apply. The owner of an attempt sees the target price or correct timeline only after reveal; host and TV see aggregate participation and points.
 - The per-question **Geen persoonlijke uitlichting bij deze vraag** checkbox hides voter names, voter avatars and personal callouts, including the answer recap. Answer names and the scoreboard remain visible and scoring is unchanged. It cannot weaken quiz-wide anonymity; imports and old quizzes keep existing defaults.
 - After the finale, explicitly copy an **anonymous evening card** containing only player and question/game counts, combined points and the public Roundmates link. No quiz title, names, answers, individual scores or room credentials. Clipboard errors are visible and the text remains selectable.
@@ -96,7 +104,7 @@ To try separate phones on a trusted local network, run `npm run dev -- --host 0.
 - **Authoring:** the host library supports up to 12 rounds and 60 questions per quiz, drafts, publishing, previews, duplication, themes, and drag-and-drop or keyboard-accessible move buttons. Quiz owners can share a quiz with another active quizmaster for co-editing. If another editor saves first, your work stays in the editor: choose **Bewaar mijn versie als concept** to save an independent draft in your own library, or **Laad nieuwste versie** to discard your unsaved edits after confirmation. Editing a template does not change a session already created from it.
 - **Question types:** use player names or a custom majority poll, mark a correct trivia answer, collect moderated open answers, or ask players to arrange 3–6 items. A ranking scores only when the entire order is correct. Optional trivia speed scoring adds one point for a correct answer submitted in the first half of the voting time, before multipliers. Pausing does not count against that time.
 - **Reveal and finale moments:** after a majority or trivia question the phone shows a **Jij vs groep** card (**Met de groep** or **Eigenwijs**; **Goed** or **Helaas** in trivia). In open-voting rooms the reveal shows who voted for what as small faces, and a single person who picked an option alone is named once (**Buitenbeentje**), at most twice per player per evening. Anonymous quizzes show none of this and never store who voted for what. Leaderboards read ties as shared places (competition ranking, so 1, 1, 3), show rank movement as text, and mark your own row. The finale opens with **Jouw avond** (place, points, percentage with the group, number of bold picks) before the podium of avatar circles with shared steps for ties.
-- **Optional extras:** the editor can enable audience reactions between questions, a playful hidden duck with no points, and a comeback mention on the final podium. A separate scoreboard in the room menu shows only results and scores already revealed; its screen key grants access to the room's TV view as well, so share the link only with trusted people. The key stays in the link fragment rather than the query string.
+- **Optional extras:** the editor can enable audience reactions between questions, a playful hidden duck with no points, and a comeback mention on the final podium. A separate scoreboard in the room menu shows only results and scores already revealed; its screen key grants access to the room's TV view as well, so share the link only with trusted people. The key stays in the link fragment rather than the query string. Table headings, ranks and points stay on one line on narrow screens; long player and team names wrap without truncation.
 - **Hosting and joining:** share the public [participants' guide](/#deelnemers) or [quizmaster guide](/#quizmastergids); these links contain no room credentials. In **Meer opties**, the quizmaster has a private Backstage checklist and, for prepared quizzes, a run sheet of upcoming questions. The answer-window total is not an estimate of the whole evening. Hosts can block new joins without preventing existing players from returning in the same browser profile, and show one of eight optional conversation starters on phones and TV between questions. Opening a question clears the conversation; it never affects scoring. In the lobby, participants can try a local, retryable practice answer with no points or network vote, then optionally mark themselves ready or revoke that signal. Readiness is not connection status and does not gate starting. See the [research and hosting guide](docs/hosting-research.md).
 - **Two optional finales:** **Geheime finale met aanwijzingen** appends numbered clues to existing round introductions and adds an ordinary final trivia question. The editor previews the changes and requires confirmation; save or publish afterwards. If double-final scoring is enabled, it moves to the new final question. A separate **Creatieve bonusfinale** asks everyone to do a task outside the app. The quizmaster can skip it or confirm 0–10 points per eligible player, once each, without jokers or multipliers. Points stay hidden from players, TV and the scoreboard until the final podium; confirmations cannot be changed afterwards.
 - **Correcting player names:** in the host room, open **⋯ Meer opties → Spelers beheren → Naam wijzigen**. The corrected name appears on players' phones and on the TV without changing their votes or points. Names must be unique in the room. Name changes are unavailable on the results screen and after the game ends; earlier results stay as recorded.
@@ -110,29 +118,30 @@ To try separate phones on a trusted local network, run `npm run dev -- --host 0.
 
 ## Borrelavond / social edition (18+)
 
-The five social examples are **Borrelavond (18+)**, **Borrel: de huiskamerclub (18+)**, **Borrel: op avontuur (18+)**, **Borrel: café op de hoek (18+)**, and **Borrel: de finale (18+)**. They have different questions, not just renamed copies.
+The nine social examples per language are **Borrelavond (18+)**, **Borrel: de huiskamerclub (18+)**, **Borrel: op avontuur (18+)**, **Borrel: café op de hoek (18+)**, **Borrel: de finale (18+)** (mood **Gezellig**), **Borrel: speelse keuzes (18+)**, **Borrel: feestkenners (18+)** (**Speels**), **Borrel: late avond (18+)** and **Borrel: hete meningen (18+)** (**Gewaagd**), with English and Spanish titles in those languages. They have different questions, not just renamed copies, and each template sets its own mood. The mood is stored as `socialLevel` (1–3, default 1 for older quizzes) and survives saving, duplication and template import/export.
 
 In **Kies een quizsjabloon**, select **Gebruik Borrelavond (18+)** for twelve editable questions: who fits the prompt, experience predictions, dilemmas and an invented toast. Alcohol-free participation works identically; the game never awards points for drinking or prescribes drinking penalties or quantities.
 
 The **Borrelspel (18+)** checkbox is independent of **Thema → Lounge**. It adds house rules to the editor, lobby and room menu without rewriting existing questions or changing scoring. Enabling it switches voting to anonymous; the host can deliberately choose open voting afterwards. Lounge adds a dark-blue, mint and cream palette to phone and TV views, even in a regular quiz. Settings survive saving, duplication and template import/export. The 18+ label describes the intended audience, not verified ages.
 
-For experience prompts, predict the group's answer rather than disclose a personal fact. Players may let questions expire without losing existing points; the quizmaster can pause, close a question or stop the evening. Agree on boundaries and do not pressure anyone. See the [research and organizer guide](docs/borrelquiz.md). Run `npx playwright test tests/borrel.spec.ts` for the twelve-question, ten-player rehearsal.
+For experience prompts, predict the group's answer rather than disclose a personal fact. Players may let questions expire without losing existing points; the quizmaster can pause, close a question or stop the evening. Agree on boundaries and do not pressure anyone. See the [research and organizer guide](docs/borrelquiz.md). Run `npx playwright test tests/borrel.spec.ts tests/borrel-page.spec.ts` for the twelve-question, ten-player rehearsal and the checks of the moods, the rituals and the separate `/borrel/` page.
 
-## Lobby music
+## Background and lobby music
 
 Every lobby offers the original **Aan tafel / At the table** Roundmates melody,
 a quiet 16-second instrumental loop. No third-party recording or streaming
 subscription is needed. In the quiz editor under **Muziek tijdens het wachten**,
 the quizmaster chooses the default, a custom direct public HTTPS audio link,
-or no music. Saving, duplication and template exports preserve that choice.
+an external Spotify playlist link, or no music. Saving, duplication and template exports preserve that choice.
 Under **Meer opties > Wachtmuziek instellen**, the host can override it for the
-current room while the lobby is open; this does not edit the saved quiz.
+current room, including during the quiz; this does not edit the saved quiz.
 
 Select **Speel wachtmuziek** on either the TV or the quizmaster's device, not
 both. Participant phones never start music. Browsers require a deliberate click:
 neither selecting a track nor a remote host action starts sound on the TV.
 Playback has its own pause and volume controls and is separate from quiz sound
-effects. It stops at quiz start, after a track change, on reload, on leaving the
+effects, which can play over the quiet loop. Music continues across quiz phases,
+including pauses and the final scores. It stops after a track change, on reload, on leaving the
 page, or when the page becomes hidden. Returning requires another click.
 
 Custom tracks are fetched directly by the selected browser only after clicking
@@ -142,48 +151,171 @@ are not audio files. Playback failures are shown explicitly; replace the link,
 choose the default or continue in silence. No uploads or synchronized playback
 across devices are implemented.
 
+Spotify links are bookmarks, not a streaming integration. Paste an
+`https://open.spotify.com/playlist/...` link or `spotify:playlist:...` URI.
+Roundmates stores a canonical playlist link, without sharing it with participants
+or making background Spotify requests. **Open playlist in Spotify** opens Spotify
+in another tab; playback, account requirements and volume are controlled there,
+not by Roundmates. Selecting this option does not also play the default loop.
+With no configured playlist/custom audio, the original melody is the default;
+it still needs a click, and **Geen muziek** remains an explicit opt-out.
+No Spotify SDK, embedded player, audio extraction or automatic mixing is used:
+[Spotify's widget terms](https://developer.spotify.com/personal/documentation/embeds/terms)
+(section IV, games/trivia) require written approval for Spotify content inside games.
+
 Regenerate the original audio with `npm run music:assets`; the source composition
 and synthesizer are in `scripts/render-lobby-music.mjs`. Focused browser tests:
-`npm test -- tests/hosting.spec.ts -g "lobby music|failed track"`.
+`npm test -- hosting.spec.ts room-effects.spec.ts`.
+
+## Music fragment questions
+
+In an editor round, choose **Muziekvraag toevoegen / Add music question**. This
+adds a draft trivia question: enter the prompt, at least two answers, the correct
+answer and a single YouTube video link. **15-second music fragment** is enabled
+automatically. A timestamp such as `?t=42` or `?t=1m30s` is copied into the start
+field; change it if needed. Existing **Audio** or **YouTube** questions can enable
+the same option. The start must be a whole number from 0 to 7200 seconds; playback
+ends at start + 15 seconds. Normal media questions keep their existing behaviour.
+
+No excerpt file is created, downloaded or stored. YouTube uses its official IFrame
+Player API (`cueVideoById`, `loadVideoById`, `startSeconds`, `endSeconds`) inside a
+visible privacy-enhanced embed. Direct audio uses the browser media player with a
+bounded media fragment and an additional playback-position check. Use music you
+have permission to play; 15 seconds is not a general copyright exemption.
+
+1. Open the music question: its answer timer starts **paused**.
+2. On the paired TV select **Prepare music on this TV**. Nothing plays automatically.
+   YouTube preparation loads Google's player and shares device data; the UI links
+   its terms and privacy policy. Alternatively prepare the quizmaster's device.
+3. The quizmaster selects **TV screen** or **This device** and presses **Play 15 seconds**.
+   The request is room-scoped and only the quizmaster can send it. No authentication
+   tokens are sent to YouTube; player phones receive neither the source URL nor a player.
+4. Select **Resume** to open voting. Replay and Stop do not change votes or scores.
+   Pause, closing voting, revealing, advancing or finishing stops playback.
+
+Some browsers require another **Play fragment here** click on the playback device;
+remote control cannot grant browser autoplay permission. A refreshed or late-arriving
+TV does not replay an old request automatically: ask the host to replay. Prepare and
+rehearse on the actual TV/browser. Native lobby music pauses during this question and
+does not resume automatically; pause any external Spotify playback yourself.
+
+**Provider limitations:** YouTube must remain visible, including its title, branding,
+controls and advertisements. These can reveal the answer. Embedding, age, territory,
+ads, buffering and keyframe seeking affect playback; a clean, sample-exact 15 seconds
+is not guaranteed. For blind guessing use a permitted direct audio file (MP3/PCM WAV)
+of sufficient length, not a streaming-service web page. The source must support
+seeking (normally through HTTP byte-range responses). If the selected start position
+cannot be reached, the player reports an error rather than playing the wrong excerpt.
+
+**Why not Spotify/Hitster integration?** Spotify's published developer policy explicitly
+prohibits games including trivia quizzes; Premium does not remove this restriction.
+Its Web Playback SDK would also require Spotify OAuth and Premium on the playback
+device. There is no documented song-link parameter that grants an arbitrary 15-second
+clip. Hitster's existence is not permission for another app. Spotify remains an external
+playlist bookmark, not an embedded quiz provider; a Spotify partnership/approval and
+the applicable music rights would need separate investigation before adding it.
+
+Official references:
+- [Spotify developer policy](https://developer.spotify.com/policy), section III.2.
+- [Spotify Web Playback SDK](https://developer.spotify.com/documentation/web-playback-sdk).
+- [Spotify response about Hitster-like board games](https://community.spotify.com/t5/Spotify-for-Developers/use-of-the-API-for-a-board-game/td-p/6731152).
+- [YouTube start/end parameters](https://developers.google.com/youtube/player_parameters).
+- [YouTube IFrame player API](https://developers.google.com/youtube/iframe_api_reference).
+- [YouTube minimum functionality](https://developers.google.com/youtube/terms/required-minimum-functionality).
+- [YouTube developer policies](https://developers.google.com/youtube/terms/developer-policies).
+
+No Azure resources, API keys, new subscriptions, Spotify/Google OAuth or additional
+packages are needed. The implementation is local until explicitly deployed.
 
 ## Mini-game library
 
 In each editor round, open **Minigame toevoegen**, choose a game and insert it before the first question, after any question, or at the end. Use the existing up/down buttons or drag handle to reorder it. A slot's **Vraagtype → Minigame** also converts an existing question. Mini-games survive saving, duplication and version-1 JSON template exports/imports; the 60-slot quiz limit includes them. Authorizing a quizmaster does not require giving them administrator-only account or appearance privileges.
 
+Each mini-game question has its own **Basis**, **Standaard** or **Uitdagend** selector. The editor explains the selected variant in Dutch, English or Spanish; the same choice and explanation appear during play. Standard preserves the original rules for older quizzes. Levels change each game's actual challenge (such as board size, number of steps, memory time, move limit or scoring tolerance), not just its label.
+
 | Game | Interaction | Default duration |
 | --- | --- | --- |
 | Banaanreflex / Banana reflex | One tap after a randomized signal; false starts score zero | 30s |
 | Zeven seconden zen / Seven seconds of zen | Stop a hidden stopwatch near seven seconds | 30s |
-| De gekke optocht / The silly parade | Memorize six objects for five seconds, then repeat their order | 60s |
-| Kleurkolder / Color chaos | Choose ink color rather than the misleading word, eight times | 60s |
-| De vreemde eend / The odd duck | Find the different object in eight randomized grids | 60s |
-| Eend meppen / Duck-a-tap | Hit the moving duck rather than empty holes, ten times | 45s |
-| Sokkenchaos / Lost socks | Find six memory pairs with at most 24 flips | 90s |
-| Verdwaalde feestganger / Lost party guest | Navigate a generated maze with at most 80 moves | 90s |
-| Kofferkomedie / Luggage shuffle | Arrange eight suitcase weights with accessible move buttons | 60s |
-| Broodje bizar / Absurd sandwich | Assemble eight imaginary ingredients following a silly recipe | 60s |
+| De gekke optocht / The silly parade | Memorize objects, then repeat their order | 60s |
+| Kleurkolder / Color chaos | Choose ink color rather than the misleading word | 60s |
+| De vreemde eend / The odd duck | Find subtle differences across randomly selected monochrome patterns | 75s |
+| Eend meppen / Duck-a-tap | Hit the moving duck rather than empty holes | 45s |
+| Sokkenchaos / Lost socks | Find memory pairs before you run out of flips | 90s |
+| Verdwaalde feestganger / Lost party guest | Navigate a generated maze within the move limit | 90s |
+| Kofferkomedie / Luggage shuffle | Reorder illustrated suitcases with weight tags on a baggage belt using accessible move buttons | 60s |
+| Broodje bizar / Absurd sandwich | Assemble imaginary ingredients following a silly recipe | 60s |
 | Prijsgevoel / Price sense | Estimate a fictional price from base price, extra and discount | 45s |
-| Bliksemrangschikking / Lightning timeline | Order three historical events from earliest to latest with arrow buttons | 60s |
+| Bliksemrangschikking / Lightning timeline | Order historical events from earliest to latest with arrow buttons | 60s |
 
-Each eligible player reads the instructions and selects **Start mijn spel**. A short reminder stays visible during play, and each game has its own illustration and board style. There is one persisted attempt per player per slot, not unlimited retries. Reloading the same browser restores it. TV viewers and nonparticipating hosts see only the instructions and completion count, never other players' boards or pre-reveal points. Color chaos requires color recognition; hosts can omit it for groups where that is unsuitable. All games use touch/keyboard buttons rather than requiring dragging, sound or physical challenges.
+The level selector changes each game as follows:
 
-The configured active time is 5–180 seconds (at least 15 for the hidden stopwatch and parade). It starts when the host opens the slot and includes reading time. Pause/resume freezes attempt timing, but a hard five-minute wall-clock deadline from opening includes all pauses and survives persistence/restarts. Expired/closed slots reject further actions; reveal awards points exactly once. Ending the entire quiz early never awards an unrevealed slot.
+| Game | Basis | Standaard | Uitdagend |
+| --- | --- | --- | --- |
+| Banana reflex | 2.5–5s signal delay | 2–4s | 1–2.5s |
+| Seven seconds of zen | ±1.5 / 2.5 / 4s scoring windows | ±0.7 / 1.4 / 2.5s | ±0.35 / 0.7 / 1.2s |
+| Silly parade | 4 items, 8s to study | 6 items, 5s | 8 items, 3.5s |
+| Color chaos | 4 prompts | 8 prompts | 12 prompts |
+| Odd duck | 6 patterns on 3×3 | 10 on 4×4 | 12 on 5×5 |
+| Duck-a-tap | 3×3, duck stays 3–5s | 4×4, 1–5s | 5×5, 1–3s |
+| Lost socks | 3 pairs / 12 flips | 6 / 24 | 8 / 32 |
+| Lost party guest | Up to 100 moves | 80 moves | 45 moves |
+| Luggage shuffle | 5 suitcases | 8 | 10 |
+| Absurd sandwich | 5 ingredients | 8 | 10 |
+| Price sense | 3/2/1 points within 15/35/60% | 10/25/50% | 5/15/30% |
+| Lightning timeline | 2 events | 3 | 5 |
 
-Scores are 0–3 **base points**. In the parade, color, odd-object, duck, pair, suitcase and sandwich games: all required answers/pairs correct gives 3; at least 70% gives 2; at least 30% gives 1; otherwise 0. Correct progress also counts if time expires or a player finishes early. Banana reflex gives 3/2/1 for a reaction within 1.5/2.5/4 seconds of the signal, and zero for an early or slower tap. The stopwatch gives 3/2/1 when the absolute error from seven seconds is at most 0.7/1.4/2.5 seconds. Maze completion gives 3 within four moves of the shortest route, 2 within twelve, otherwise 1; an unfinished maze gives zero.
+Opening a mini-game first pauses for an explanation without starting the clock: participants see the full rules and selected level on their phones, while the TV shows a clearly labelled, illustrative example unrelated to any player's actual board. The quizmaster explains the game and selects **Start minigame**; each eligible player then selects **Start mijn spel**. The example disappears and the real individual game appears only after these starts. A short reminder stays visible during play, and each game has its own illustration and board style. There is one persisted attempt per player per slot, not unlimited retries. Reloading the same browser restores it. TV viewers and nonparticipating hosts see only the instructions and completion count, never other players' boards or pre-reveal points. The seven-second game hides the timer on all screens. Color chaos requires color recognition; hosts can omit it for groups where that is unsuitable. All games use touch/keyboard buttons rather than requiring dragging, sound or physical challenges.
+
+Luggage shuffle shows illustrated suitcases with handles, wheels and readable weight tags on a baggage belt. Each suitcase keeps its colour when moved; colours and shapes do not indicate the correct order. Arrow buttons work with touch and keyboard, with a highlighted moved suitcase and a localized position announcement. The briefing and TV show decorative luggage only, never a player's weights. Reorder animations follow the optional screen-transitions setting and the device's reduced-motion preference.
+
+The configured active time is 5–180 seconds (at least 15 for the hidden stopwatch and parade). It starts when the host starts the mini-game after the briefing. Pause/resume freezes attempt timing, but a hard five-minute wall-clock deadline from that start includes subsequent pauses and survives persistence/restarts. Expired/closed slots reject further actions; reveal awards points exactly once. Ending the entire quiz early never awards an unrevealed slot.
+
+Scores are 0–3 **base points**. In the parade, color, odd-object, duck, pair, suitcase, sandwich and timeline games, all required answers/pairs/positions correct gives 3; at least 70% gives 2; at least 30% gives 1; otherwise 0. Correct progress also counts if time expires or a player finishes early. Banana reflex, stopwatch and price-estimation scoring windows vary by the selected difficulty; the editor shows the exact rules. Maze completion gives 3 within four moves of the shortest route, 2 within twelve, otherwise 1; an unfinished maze gives zero.
 
 Round multipliers, question/finale doubling (not stacked) and an optional joker committed at **Start mijn spel** apply to earned base points. No unanimity or trivia speed bonus applies. Individual and team totals share the normal scoreboard. Revealed mini-game recaps report attempts, completions and total awarded points, not fabricated votes or majority winners. Attempts do not inflate the evening's vote count.
 
-Price sense accepts one integer estimate from 1 to 500 euros: an error within 10%, 25% or 50% of the fictional target earns 3, 2 or 1 base points. Lightning timeline earns 3 for three correct positions, 1 for one correct position, otherwise zero. After reveal only the attempt's owner sees their target/estimate or correct timeline; raw attempts are discarded and private feedback is cleared at the next question or when the game finishes.
+Price sense presents a fictional item and a receipt: add the extra charge to the base price, then subtract the discount. An example in the briefing explains the calculation; the receipt never calculates the answer for the player. Submit one integer amount from 1 to 500 euros, once. After reveal, the attempt's owner sees the correct price, their answer and the difference; other players and the TV cannot see those private values. Raw attempts are discarded and private feedback is cleared at the next question or when the game finishes.
 
-`GET /api/host/minigames` returns the authenticated host catalog. Room-scoped `POST /api/rooms/{code}/minigame` accepts only a slot number, expected step and legal start/tap/choice/estimate/permutation/finish action, never a client score or client timestamp. Stale or duplicate actions fail with 409. A per-room-credential limit allows 120 actions per minute without penalizing everyone behind the same Wi-Fi IP. Private moves refresh their sender; only completion changes trigger room-wide notifications. These are friendly party games, not bot-proof competitive contests: a determined participant can inspect information delivered to their own browser.
+`GET /api/host/minigames` returns the authenticated host catalog, including the three localized difficulty descriptions for each game. Room-scoped `POST /api/rooms/{code}/minigame` accepts a slot number, expected step and legal start/tap/choice/estimate/permutation/finish action; for the moving duck it also verifies the server-issued movement time so a stale tap cannot score. The server never accepts a client score. Stale or duplicate actions fail with 409. A per-room-credential limit allows 120 actions per minute without penalizing everyone behind the same Wi-Fi IP. Private moves refresh their sender; only completion changes trigger room-wide notifications. These are friendly party games, not bot-proof competitive contests: a determined participant can inspect information delivered to their own browser.
+
+## Assistmate (AI quiz helper for quizmasters)
+
+Signed-in quizmasters see a floating **Assistmate** button (with a localized quiz-helper label). It opens a chat that knows how Roundmates works, suggests questions, can turn a request into a complete **draft** quiz and can **change a quiz that was opened in the editor and has not been started**. A draft is validated with the same rules as the editor, shown as a card, and only becomes a new quiz when the quizmaster chooses **Openen als concept**. The assistant cannot save, publish or delete anything and never browses the quiz library: it only proposes, and the quizmaster decides what is stored. It only sees the quiz open in the editor, and only when the quizmaster leaves **share the open quiz** checked, as text without media addresses. The conversation is kept in the browser tab (`sessionStorage`) and is never logged by the server; the server only logs token counts.
+
+**Changing a quiz that has not started.** With a quiz open in the editor and **share the open quiz** checked, the quizmaster can ask for a change ("make the questions harder", "replace question 3", "add a round about food"). The model reads the quiz as a numbered outline (settings, rounds, questions and answers) and may answer with a revision instead of a new draft. A revision names the rounds and questions to keep by number and only gives new content for what changes, so everything it does not mention stays as it is, including media, answers, correct answers, times and bonus settings. The result goes through the same validation as a draft (a published quiz as strictly as the editor requires, a draft as leniently), and a rejected revision is returned to the model with the reason so it can correct itself.
+
+- **Nothing is saved by the assistant.** The answer is a card that lists what changes (**Wat verandert er?**, for example "Ronde 1, vraag 1 “Welk dier hoor je?”: tekst, tijd 20 → 30 s", plus new and removed questions). **Toepassen in de editor** puts the revised quiz in the editor as unsaved changes. The quizmaster reviews it and saves it as a draft or publishes it, so the usual **Niet opgeslagen** state, the warning before discarding and the version check against overwriting another editor's work all apply. If the quiz changes after the proposal, the card is marked as outdated (**De quiz is veranderd sinds dit voorstel**) and the question has to be asked again.
+- **A quiz that was started is never changed.** A saved quiz is locked as soon as a quiz night of it moved past the lobby (a room that is only waiting for players does not count), so results always match the questions the players saw. A room opened from the library stores the id of its quiz; rooms from before that was recorded are recognised by quiz title and the account that opened them. Deleting the session, or the automatic cleanup of old sessions, unlocks the quiz again. The assistant is told why a quiz is locked and points to **Dupliceren** in the quiz library, because a copy can always be changed. A quiz that was deleted or is no longer available to the account is locked in the same way, since there is nothing left to revise. This is a product safeguard for consistent results, not a security boundary: quizmasters can always change their own quizzes in the editor. A new quiz that was never saved is always open for revision.
+- **Limits.** The assistant can change the title, language, theme, the rules (anonymous votes, double finale, jokers, teams, answer and reveal style, social mode and its mood), and the rounds with their questions. It cannot read, change or add media, and the settings it does not know (host votes, mascot, reactions, comeback spotlight, lobby music, bonus finale) are preserved. A quiz that is too large to hand over in one go (an outline of about 40,000 characters) is not revised. A revision counts as one question towards the daily allowance.
+
+It uses an Azure OpenAI chat deployment of **gpt-5-nano**, the cheapest generally available chat model: about USD 0.05 per million input tokens and USD 0.40 per million output tokens, so a typical question costs a fraction of a cent and a full quiz draft at most about half a cent. The app authenticates with its system-assigned managed identity (role **Cognitive Services OpenAI User**); the account has local key authentication disabled, so no key exists.
+
+- `infra/assistant.bicep` provisions the Azure OpenAI account, the model deployment and the role assignment for an existing App Service: `az deployment group create -g <resource-group> --template-file infra/assistant.bicep --parameters appName=<app>`. `deploymentSku` defaults to `GlobalStandard` (cheapest; processing may happen in any Azure region). Use `DataZoneStandard` (about 10% more) to keep processing in the EU data zone. `capacity` (thousands of tokens per minute) is also a hard spending ceiling.
+- Set the App Service settings `FRIENDSQUIZ_ASSISTANT_ENDPOINT` (the template's `endpoint` output, HTTPS) and `FRIENDSQUIZ_ASSISTANT_DEPLOYMENT` (its `deployment` output). Leave both unset to hide the assistant. A partial or invalid pair stops the app at startup. For local development the assistant uses your `az login` identity; the Playwright suite points it at a loopback mock in `tests/support/mock-assistant-model.mjs`.
+- Optional settings: `FRIENDSQUIZ_ASSISTANT_REASONING` (`minimal`, `low`, `medium` (default), `high`; live tests showed `low` answers in about 10 seconds but writes weaker trivia, while `medium` takes 10-40 seconds for a full draft). The endpoint also has the usual per-IP rate limit (12 per minute).
+- **Daily limits keep the cost predictable.** Every account has its own allowance per UTC day (midnight to midnight), and all quizmasters together have a second one. Both are counted in requests and tokens (prompt plus completion), and a request that would go over either is refused before the model is called. Tokens are the real cost driver, so long conversations are trimmed to about 24,000 characters and a draft that needs several model calls stops once the account's token budget for the day is spent. An account can also have only one question in flight, so parallel scripts cannot multiply its use; the extra request is refused without being counted.
+
+  | Setting | Default | Meaning |
+  | --- | --- | --- |
+  | `FRIENDSQUIZ_ASSISTANT_DAILY_LIMIT` | 30 | Questions per account per day |
+  | `FRIENDSQUIZ_ASSISTANT_DAILY_TOKENS` | 400000 | Tokens per account per day |
+  | `FRIENDSQUIZ_ASSISTANT_GLOBAL_LIMIT` | 500 | Questions for all accounts together per day |
+  | `FRIENDSQUIZ_ASSISTANT_GLOBAL_TOKENS` | 4000000 | Tokens for all accounts together per day |
+
+  Invalid values stop the app at startup instead of silently removing a limit. The counters are stored in the `FriendsQuizAssistantUsage` Azure Table (partition = UTC day, row = account), so they survive restarts and scale-out; rows older than 35 days are deleted. Only numbers are stored, never conversation content. A refusal is an HTTP 429 problem response with a `code` of `daily`, `tokens`, `global` or `busy`. The chat shows the remaining questions (**Nog 29 van 30 vragen vandaag**), explains the refusal with the time the allowance returns and disables sending while it is used up. `GET /api/host/assistant/usage` returns the account's own allowance.
+- **Monitoring for the administrator:** the **Assistmate** tab of the [administrator console](#administrator-console) shows today's questions, tokens, active quizmasters, limit hits and failed questions, a 14-day chart and one row per account. An account is marked **Hoog gebruik** from 80% of either daily allowance and **Limiet bereikt** once a question was refused; the **Opvallende accounts** figure counts both so excessive use stands out. The **Quizmasters vandaag** figure also notes how many quiz proposals (new drafts and revisions) were made. The tab has no conversation content. For the real spending, use Azure Cost Management on the OpenAI account: the tokens shown here are the same ones that are billed.
+- The assistant's knowledge is `server/Assistant/knowledge.md`, embedded in the app. **Update it whenever a feature, label or limit changes**, so the answers stay correct.
 
 ## Administrator console
 
-The configured administrator controls who may host quizzes from `/?host=admin` (the **Beheerpaneel** link in the quiz library). The console has five tabs, kept in the URL as `?tab=`:
+The configured administrator controls who may host quizzes from `/?host=admin` (the **Beheerpaneel** link in the quiz library). The console has seven tabs, kept in the URL as `?tab=`:
 
 - **Overzicht:** aggregate counts only: quizmasters, open requests, quizzes, sessions, players, live sessions, new feedback and per-quizmaster activity. It never shows quiz titles, questions, player names, room codes or tokens.
 - **Aanvragen:** approve or decline quizmaster requests. Approving activates the account immediately; the applicant signs in with the password they chose. **Aanvragen sluiten/openen** switches the public request form off and on.
 - **Quizmasters:** invite, reset, revoke and delete accounts (see below).
+- **Assistmate:** usage of the AI helper per day and per account, with the limits and the accounts that are close to or over them (see [Assistmate](#assistmate-ai-quiz-helper-for-quizmasters)).
+- **Contacten:** counts of email opt-ins (people who left an address, interest in an account, confirmed, pending and unsubscribed news, mails waiting, origin and language, a 14-day chart), a warning when email is not configured, the two CSV downloads and **Adres verwijderen** for one address (see [Email opt-ins](#email-opt-ins)). Addresses leave the page only through the downloads.
 - **Weergave:** the global appearance editor.
 - **Activiteit:** the latest 50 account-management actions.
 
@@ -193,11 +325,13 @@ Visitors request access by opening **Ik wil een avond organiseren**, giving a na
 
 ## Invite a quizmaster
 
-The configured Microsoft administrator can open **Quizmasters** in the administrator console (or follow **Inloggen** on the home page to the **Beheerpaneel** link), then create an account name and a one-time invitation code. If Azure Email is configured, **Verstuur uitnodiging** sends the code and instructions to one recipient; creating or resetting an account never sends email automatically. Azure's send confirmation does not guarantee inbox delivery. Roundmates does not store the recipient address. **Open uitnodigingsmail** opens a draft in your email app, and **Kopieer uitnodiging** copies the instructions. Both remain available without Azure Email.
+Quizmaster accounts have a unique **Gebruikersnaam / Username / Nombre de usuario** for signing in (3-32 A-Z letters, digits, hyphens or underscores; **no spaces or email addresses**, case-insensitive) and a separate **Weergavenaam / Display name / Nombre para mostrar** (1-60 characters; spaces and accents allowed). Account requests ask for both. Signed-in quizmasters can change their display name under **Mijn profiel / My profile / Mi perfil**; the username stays fixed. Existing accounts without a display name use their username, without migration or changes to ownership. The admin lists show the display name and username together.
+
+The configured Microsoft administrator can open **Quizmasters** in the administrator console (or follow **Inloggen** on the home page to the **Beheerpaneel** link), then create a username, optional display name and a one-time invitation code. The invitee can set a display name when activating the account. If Azure Email is configured, **Verstuur uitnodiging** sends the code and instructions to one recipient; creating or resetting an account never sends email automatically. Azure's send confirmation does not guarantee inbox delivery. Roundmates does not store the recipient address. **Open uitnodigingsmail** opens a draft in your email app, and **Kopieer uitnodiging** copies the instructions. Both remain available without Azure Email.
 
 Share the code and account name privately. It expires after seven days; **Nieuwe code** replaces an unused code. The recipient opens the quiz library, opens **Uitnodigingscode gebruiken**, and chooses a password of at least 12 characters. They then sign in with their account name and password under **Aanmelden**. These accounts use a separate app password, not Microsoft sign-in.
 
-To enable direct sending, link a verified sender domain (Azure-managed or custom) from Email Communication Services to an Azure Communication Services resource. Grant the App Service's system-assigned managed identity access at the Communication Services resource scope, using the [SDK managed identity sample's custom role permissions](https://learn.microsoft.com/en-us/samples/azure-samples/communication-services-dotnet-quickstarts/email-sample-send-email-with-managed-identity/). Set `FRIENDSQUIZ_EMAIL_ENDPOINT` to the Communication Services HTTPS endpoint, `FRIENDSQUIZ_EMAIL_SENDER` to the linked sender address, and `FRIENDSQUIZ_PUBLIC_ORIGIN` to the public Roundmates HTTPS origin with no path or query. Leave all three settings unset to disable direct email. No connection string is required.
+To enable direct sending, link a verified sender domain (Azure-managed or custom) from Email Communication Services to an Azure Communication Services resource. Grant the App Service's system-assigned managed identity access at the Communication Services resource scope, using the [SDK managed identity sample's custom role permissions](https://learn.microsoft.com/en-us/samples/azure-samples/communication-services-dotnet-quickstarts/email-sample-send-email-with-managed-identity/). Set `FRIENDSQUIZ_EMAIL_ENDPOINT` to the Communication Services HTTPS endpoint, `FRIENDSQUIZ_EMAIL_SENDER` to the linked sender address, and `FRIENDSQUIZ_PUBLIC_ORIGIN` to the public Roundmates HTTPS origin with no path or query. Leave all three settings unset to disable direct email. No connection string is required. The same settings also send the confirmation and receipt mails of the [email opt-ins](#email-opt-ins).
 
 For an existing Roundmates installation, `infra/invitation-email.bicep` provisions the email resources, Azure-managed domain, and scoped role assignment separately from the main app template. Use its `endpoint`, `sender`, and `publicOrigin` outputs for the three App Service settings. The template does not update the App Service settings or deploy application code.
 
@@ -206,6 +340,21 @@ Use a quizmaster name such as `quiz-host_1`, not an email address. Names must be
 Each invited quizmaster owns a separate library and can manage only their own quizzes and sessions, except for quizzes explicitly shared with them by another active quizmaster. Shared editors can update and play the quiz but cannot share or delete its source. Only the configured administrator can create, reset, revoke, or delete quizmaster accounts. **Wachtwoord herstellen** immediately invalidates the account's existing password and sign-ins and creates a new single-use code; the recipient redeems it to set a new password. Revocation blocks library and host-room access without deleting data. After revocation, **Account en gegevens verwijderen** permanently removes the account, its invitations, library, rooms, quiz shares, feedback, and participant data. The name can then be reused for a separate account. The administrator can view the latest 50 account-management actions; records keep the actor ID, account name, action, and timestamp, not passwords or codes.
 
 Keep invitation codes and passwords private. Invitation codes are shown once and only their hashes are stored; password hashes use ASP.NET Core Identity's password hasher. Local sign-in cookies last 12 hours and can be invalidated by an app restart.
+
+## Email opt-ins
+
+Roundmates captures two optional permissions, kept apart: **interest in a future Roundmates account** and **news, tips and offers**. This release only collects and stores them. There is no mailing tool and nothing is sent in bulk; the only mails are the confirmation and receipt mails below. Participant accounts do not exist yet, so the account interest is a list of people to approach once they do.
+
+- **Where people sign up.** After the finale, a participant's phone shows **Bewaar je e-mailadres** (*Save your email address*, *Guarda tu correo*): an email field and two unticked checkboxes, one for an account and one for news. At least one must be ticked. The card is never shown on the TV or the host screen. The website footer, **Blijf op de hoogte** (*Stay in the loop*, *Mantente al día*) on `/`, `/ontdek/` and `/borrel/`, offers only the news opt-in. Both follow the interface language.
+- **Kept apart from the game.** The address is not stored with the room, the player's name, the answers or the quizmaster's library, so quizmasters, the host screen and the TV never see it, and deleting a session does not touch it. A record holds the address (lower case), language, origin (`participant` or `website`), times and the consent version (`2026-12-28`; change `ContactRules.ConsentVersion` whenever the wording changes). It lives in the `FriendsQuizContacts` Azure Table under a hash key, so an address never appears in a key, a URL or a log.
+- **Double opt-in for news.** A news request stays *pending* until the person clicks the link in the confirmation mail. The link works for seven days after the mail was sent, and an unanswered request lapses after 14 (the address goes with it unless it is also kept for an account). Asking again never counts as new consent: it can only send the link again, at most three mails per request and not within an hour of the previous one. The thank-you message never reveals whether an address was already known.
+- **Account interest is not verified.** An address kept only for an account gets a receipt mail with a link to delete it again; asking again re-sends it within the same limits. Verify those addresses before ever mailing that list.
+- **Links in every mail.** Each mail links to confirm, unsubscribe and delete all data (`/?contact=confirm|unsubscribe|delete&token=…`, a random per-person token). Opening a link changes nothing, because mail scanners open links too: only a button press on that page confirms, unsubscribes or deletes. Unsubscribing drops an address that was only kept for news; an address that is also kept for an account stays until it is deleted.
+- **Retention.** Confirmed news consent stays until the person unsubscribes or deletes the data. An address kept only for an account and an unsubscribed marker (a hash without address) are removed after two years without activity. A cleanup runs every six hours and logs only counts.
+- **Sending and limits.** Mails go through a paced outbox (a hosted service that retries with growing pauses, up to five attempts) using the same `FRIENDSQUIZ_EMAIL_ENDPOINT`, `FRIENDSQUIZ_EMAIL_SENDER` and `FRIENDSQUIZ_PUBLIC_ORIGIN` settings as the invitation mails. When they are unset, sign-ups are still stored and the page says plainly that no mail can be sent. `FRIENDSQUIZ_CONTACT_HOURLY_MAIL` (1 to 1000, default 6) caps these mails per hour for the whole app; an invalid value stops the app at startup. **The Azure-managed email domain allows only 5 mails a minute and 10 an hour for the whole subscription**, so keep the default there and link a custom sender domain before raising it (above 10 an hour the pause between two mails shrinks from 12 to 2 seconds). The contact endpoints also allow 20 requests a minute per IP.
+- **Administrator.** The **Contacten** tab of the [administrator console](#administrator-console) shows counts only. Addresses leave the page through two CSV downloads: **Nieuwslijst** (confirmed news addresses only) and **Accountlijst** (everyone interested in an account, unverified). A cell that starts with `=`, `+`, `-` or `@` is prefixed with an apostrophe so spreadsheets do not run it, but the file is still personal data: store it securely and delete it afterwards. **Adres verwijderen** erases one address with all its consents for a data-erasure request. Quizmasters and visitors get HTTP 403 from these endpoints.
+- **API.** `POST /api/contacts` takes `email`, `language`, `source`, `accountInterest`, `marketing` and a hidden `leaveEmpty` spam trap. `POST /api/contacts/confirm`, `/unsubscribe` and `/delete` take a `token`. For the administrator: `GET /api/host/admin/contacts`, `GET /api/host/admin/contacts/export?audience=marketing|accounts` and `POST /api/host/admin/contacts/delete`. Every POST needs the same-origin `X-FriendsQuiz-Request: 1` header. Only in Development does the sign-up answer carry the link token (`devToken`), so browser tests can follow a link without an inbox; the Playwright suite blanks the email settings and never sends mail.
+- **Before you send marketing.** Someone can request a mail for another person's address; the per-IP limit, three mails per request and the hourly budget bound that, but ignoring such a mail does not delete the address when it was given for an account. Refresh consent before a campaign, send the confirmed list only, and put a working unsubscribe link in every mail (the stored token already allows one). The browser regression is `npx playwright test tests/contacts.spec.ts`; it is a simulation, not legal advice or a GDPR assessment.
 
 ## Set up the TV
 
@@ -315,4 +464,4 @@ az webapp config ssl create -g $group -n $app --hostname $domain            # fr
 az webapp config ssl bind -g $group -n $app --certificate-thumbprint <thumbprint> --ssl-type SNI
 ```
 
-Then update everything that names the old origin: add `https://roundmates.nl/.auth/login/aad/callback` as a Web redirect URI in the sign-in app registration (keep the `azurewebsites.net` one), set the GitHub environment variable `AZURE_WEBAPP_URL`, and set `FRIENDSQUIZ_PUBLIC_ORIGIN` if direct email invitations are enabled. Cast receiver URLs (see [docs/chromecast.md](docs/chromecast.md)) must use the new origin too. The Azure DNS zone and the managed certificate may add small monthly or per-query costs; check the Azure pricing page before buying.
+Then update everything that names the old origin: add `https://roundmates.nl/.auth/login/aad/callback` as a Web redirect URI in the sign-in app registration (keep the `azurewebsites.net` one), set the GitHub environment variable `AZURE_WEBAPP_URL`, and set `FRIENDSQUIZ_PUBLIC_ORIGIN` if direct email invitations are enabled. Cast receiver URLs (see [docs/chromecast.md](docs/chromecast.md)) must use the new origin too. A sender address on the new domain, verified in Email Communication Services, also lifts the Azure-managed email domain's limit of 5 mails a minute and 10 an hour (see [Email opt-ins](#email-opt-ins)). The Azure DNS zone and the managed certificate may add small monthly or per-query costs; check the Azure pricing page before buying.

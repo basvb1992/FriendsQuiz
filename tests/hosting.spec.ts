@@ -40,7 +40,7 @@ async function setup(request: APIRequestContext, content: Quiz = quiz) {
   } };
 }
 
-test('lobby music is validated, persisted and controlled only by the host before starting', async ({ request }) => {
+test('background music is validated, persisted and controlled only by the host throughout the quiz', async ({ request }) => {
   const first = await setup(request);
   const second = await setup(request, { ...quiz, lobbyMusic: { mode: 'off' } });
   try {
@@ -73,9 +73,11 @@ test('lobby music is validated, persisted and controlled only by the host before
     expect((await first.control('musicDefault')).status()).toBe(204);
     expect((await first.read(first.room.screenToken)).lobbyMusic).toEqual({ mode: 'default', url: null });
     expect((await first.control('start')).status()).toBe(204);
-    expect((await first.read(first.room.hostToken)).lobbyMusic).toBeNull();
+    expect((await first.read(first.room.hostToken)).lobbyMusic?.mode).toBe('default');
     for (const action of ['musicOff', 'musicDefault', 'musicCustom'])
-      expect((await first.control(action, first.room.hostToken, 'https://audio.example.com/a.mp3')).status()).toBe(409);
+      expect((await first.control(action, first.room.hostToken, 'https://audio.example.com/a.mp3')).status()).toBe(204);
+    expect((await first.read(first.room.screenToken)).lobbyMusic?.mode).toBe('custom');
+    expect((await first.control('musicOff', player)).status()).toBe(403);
     expect((await first.read(player)).voteCount).toBe(0);
   } finally {
     await first.cleanup(); await second.cleanup();
@@ -83,7 +85,7 @@ test('lobby music is validated, persisted and controlled only by the host before
 });
 
 for (const lang of ['nl', 'en'] as const) {
-  test(`lobby music plays, loops and stops on host and TV without player autoplay in ${lang}`, async ({ page, context, browser, baseURL }) => {
+  test(`background music plays, loops and continues on host and TV without player autoplay in ${lang}`, async ({ page, context, browser, baseURL }) => {
     const t = (nl: string, en: string) => lang === 'nl' ? nl : en;
     const game = await setup(page.request, { ...quiz, language: lang });
     const tvContext = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
@@ -167,7 +169,14 @@ for (const lang of ['nl', 'en'] as const) {
       expect(await screen.locator('.tv-corner').evaluate(element => element.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
       const playingAudio = await screen.locator('.lobby-music audio').elementHandle();
       if (!playingAudio) throw new Error('The playing TV audio element is missing.');
+      const beforeStart = await playingAudio.evaluate((element: HTMLAudioElement) => element.currentTime);
       expect((await game.control('start')).status()).toBe(204);
+      await expect(screen.locator('.tv-stage')).toHaveAttribute('data-phase', 'RoundIntroduction');
+      await expect(screen.locator('.lobby-music')).toHaveCount(1);
+      expect(await playingAudio.evaluate((element: HTMLAudioElement) => ({ paused: element.paused, src: element.getAttribute('src') })))
+        .toEqual({ paused: false, src: '/music/at-the-table.wav' });
+      await expect.poll(() => playingAudio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBeGreaterThan(beforeStart + .1);
+      expect((await game.control('musicOff')).status()).toBe(204);
       await expect(screen.locator('.lobby-music')).toHaveCount(0);
       expect(await playingAudio.evaluate((element: HTMLAudioElement) => ({ paused: element.paused, src: element.getAttribute('src') })))
         .toEqual({ paused: true, src: null });
@@ -218,6 +227,74 @@ test('the quiz editor saves custom lobby music and a failed track can be replace
   } finally {
     await game.cleanup();
   }
+});
+
+test('Spotify playlist links are canonical, private and never embedded or fetched automatically', async ({ page, context, browser, baseURL }) => {
+  const id = '37i9dQZF1DXcBWIGoYBM5M';
+  const canonical = `https://open.spotify.com/playlist/${id}`;
+  const game = await setup(page.request, { ...quiz, lobbyMusic: { mode: 'spotify', url: `spotify:playlist:${id}` } });
+  const tvContext = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
+  let spotifyRequests = 0;
+  const block = async (target: BrowserContext) => target.route('https://*.spotify.com/**', route => {
+    spotifyRequests++; return route.abort();
+  });
+  try {
+    await block(context); await block(tvContext);
+    expect(game.saved.quiz.lobbyMusic).toEqual({ mode: 'spotify', url: canonical });
+    const token = await game.join('Anna'); await game.join('Bo');
+    expect((await game.read(token)).lobbyMusic).toBeNull();
+    for (const url of ['', 'javascript:alert(1)', `http://open.spotify.com/playlist/${id}`,
+      `https://open.spotify.com.evil.test/playlist/${id}`, `https://user:password@open.spotify.com/playlist/${id}`,
+      `https://open.spotify.com:444/playlist/${id}`, `https://open.spotify.com/track/${id}`,
+      'https://open.spotify.com/playlist/not-a-playlist']) {
+      expect((await game.control('musicSpotify', game.room.hostToken, url)).status()).toBe(400);
+    }
+    expect((await game.control('musicSpotify', token, canonical)).status()).toBe(403);
+    expect((await game.control('musicSpotify', game.room.screenToken, canonical)).status()).toBe(403);
+    expect((await game.control('musicSpotify', game.room.hostToken, `https://open.spotify.com/intl-nl/playlist/${id}?si=share`)).status()).toBe(204);
+    expect((await game.read(game.room.screenToken)).lobbyMusic?.url).toBe(canonical);
+    await context.addInitScript(({ code, token }) => localStorage.setItem(`friendsquiz:host:${code}`, token),
+      { code: game.room.code, token: game.room.hostToken });
+    await page.goto(`/?host=${game.room.code}`);
+    const tv = await tvContext.newPage();
+    await tv.goto(`/?screen=${game.room.code}#${game.room.screenToken}`);
+    for (const view of [page, tv]) {
+      const link = view.getByRole('link', { name: 'Open playlist in Spotify', exact: true });
+      await expect(link).toHaveAttribute('href', canonical);
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      await expect(view.locator('.lobby-music audio, .lobby-music iframe')).toHaveCount(0);
+    }
+    expect(spotifyRequests).toBe(0);
+    expect((await game.control('start')).status()).toBe(204);
+    await expect(tv.getByRole('link', { name: 'Open playlist in Spotify', exact: true })).toBeVisible();
+    expect((await game.control('musicDefault')).status()).toBe(204);
+    await expect(tv.locator('.lobby-music audio')).toHaveCount(1);
+    expect(await tv.locator('.lobby-music audio').getAttribute('src')).toBeNull();
+    await tv.getByRole('button', { name: 'Speel wachtmuziek', exact: true }).click();
+    await expect.poll(() => tv.locator('.lobby-music audio').evaluate((node: HTMLAudioElement) => node.currentTime)).toBeGreaterThan(.1);
+    expect(spotifyRequests).toBe(0);
+  } finally { await tvContext.close(); await game.cleanup(); }
+});
+
+test('the quiz editor saves Spotify links and reports invalid playlists', async ({ page }) => {
+  const game = await setup(page.request);
+  try {
+    await page.goto('/?host=dashboard');
+    await page.getByRole('button', { name: 'Nieuwe quiz', exact: true }).click();
+    await page.getByLabel('Quiztitel', { exact: true }).fill('Spotify link rehearsal');
+    await page.getByRole('combobox', { name: 'Wachtmuziek', exact: true }).selectOption('spotify');
+    await page.getByLabel('Spotify-playlistlink', { exact: true }).fill('https://example.com/playlist/not-spotify');
+    await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
+    await expect(page.getByText('Gebruik een geldige Spotify-playlistlink.', { exact: false }).first()).toBeVisible();
+    const canonical = 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M';
+    await page.getByLabel('Spotify-playlistlink', { exact: true }).fill(`${canonical}?si=shared`);
+    await page.getByRole('button', { name: 'Concept opslaan', exact: true }).click();
+    await expect(page.getByText('Concept opgeslagen.', { exact: true })).toBeVisible();
+    const saved: SavedQuiz[] = await (await page.request.get('/api/host/quizzes')).json();
+    const created = saved.find(item => item.quiz.title === 'Spotify link rehearsal');
+    expect(created?.quiz.lobbyMusic).toEqual({ mode: 'spotify', url: canonical });
+    if (created) await page.request.delete(`/api/host/quizzes/${created.id}`, { headers: csrf });
+  } finally { await game.cleanup(); }
 });
 
 test('ready signals, locked joining and conversation starters are scoped and score-free', async ({ request, playwright, baseURL }) => {

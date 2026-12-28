@@ -22,11 +22,18 @@ const customFonts = {
   rounded: '"Trebuchet MS", "Segoe UI", sans-serif',
 };
 function colorStyle(settings: Appearance): Record<string, string> {
+  const semantic = (light: string, dark: string) => [light, dark].find(color =>
+    contrast(color, settings.background) >= 5 && contrast(color, settings.surface) >= 5) ?? settings.text;
   return {
     '--cp-bg': settings.background, '--cp-surface': settings.surface,
     '--cp-text': settings.text, '--cp-text-muted': settings.muted,
     '--cp-accent': settings.accent, '--cp-accent-fg': settings.accentText,
+    '--appearance-accent-ink': contrast(settings.accent, settings.background) >= 5 &&
+      contrast(settings.accent, settings.surface) >= 5 ? settings.accent : settings.text,
     '--cp-border': settings.border, '--cp-border-strong': settings.muted,
+    '--cp-ok': semantic('#0B7A4B', '#5BD39A'),
+    '--cp-bad': semantic('#AB2529', '#FF9A6B'),
+    '--cp-you': semantic('#3036B5', '#9AA5FF'),
     '--ctl-border': settings.text,
     'color-scheme': luminance(settings.background) < 0.2 ? 'dark' : 'light',
   };

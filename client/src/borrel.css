@@ -1,0 +1,37 @@
+/* The social (18+) one-pager. It builds on promotion.css and reuses its colours, cards and TV/phone mock-ups. */
+
+.borrel-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .35rem .75rem; padding: .75rem 1.25rem; background: var(--cp-lamp); color: #2A1230; text-align: center; font-size: .9375rem; font-weight: 600; line-height: 1.4; }
+.borrel-notice strong { padding: .05rem .65rem; border: 2px solid #2A1230; border-radius: 99px; font-weight: 800; }
+
+/* The ritual on the hero TV and on the phones */
+.borrel-chip { margin-left: auto; padding: .35cqw 1.8cqw; border-radius: 99px; background: var(--cp-lamp); color: #2A1230; font-size: max(.45rem, 2cqw); font-weight: 800; white-space: nowrap; }
+.borrel-ritual-text { max-width: 96%; margin-top: 4cqw; font-family: var(--font-display); font-size: max(.72rem, 4.2cqw); font-weight: 700; line-height: 1.14; letter-spacing: -.005em; text-wrap: balance; }
+.borrel-ritual-hint { max-width: 92%; margin-top: 2.6cqw; font-size: max(.5rem, 2.4cqw); font-weight: 600; color: var(--tv-muted); }
+.borrel-phone-eyebrow { align-self: flex-start; padding: .8cqw 3cqw; border-radius: 99px; background: var(--cp-lamp); color: #2A1230; font-size: 5.2cqw; font-weight: 800; line-height: 1.3; }
+
+/* Moods */
+.borrel-moods li { display: flex; flex-direction: column; }
+.borrel-example { flex: 1 1 auto; margin-top: 1.25rem; padding: .85rem 1rem; border-radius: var(--p-radius); background: var(--cp-accent-soft); color: var(--cp-text); }
+.borrel-example span { display: block; margin-bottom: .2rem; font-size: .8125rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.borrel-example strong { font-family: var(--font-display); font-size: 1.0625rem; font-weight: 700; line-height: 1.25; }
+.borrel-stats { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.borrel-stats span { padding: .2rem .8rem; border: 2px solid var(--p-ctl); border-radius: 99px; background: var(--cp-surface); font-size: .875rem; font-weight: 700; }
+.borrel-cta { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; margin-top: 2.5rem; }
+.borrel-cta .promo-small { max-width: 30rem; }
+@media (min-width: 64rem) { .borrel-moods { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Rituals, grouped by the mood that unlocks them */
+.borrel-group + .borrel-group { margin-top: clamp(2.5rem, 5vw, 3.5rem); }
+.promo .borrel-group .promo-group-title { margin: 0 0 1rem; }
+.borrel-rituals { display: grid; gap: 1rem; }
+.borrel-rituals li { padding: 1.25rem 1.25rem 1.35rem; border: var(--p-card-border); border-radius: var(--p-card-r); background: var(--cp-surface); box-shadow: var(--p-card-shadow); }
+.borrel-rituals h4 { margin-bottom: .4rem; font-size: 1.125rem; }
+.borrel-rituals p { font-size: .9375rem; line-height: 1.5; color: var(--cp-text-muted); }
+@media (min-width: 40rem) { .borrel-rituals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 64rem) {
+  .borrel-group[data-level="1"] .borrel-rituals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .borrel-group:not([data-level="1"]) .borrel-rituals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.borrel-more { margin-top: 1rem; }
+.borrel-more a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: underline; text-underline-offset: .2em; }

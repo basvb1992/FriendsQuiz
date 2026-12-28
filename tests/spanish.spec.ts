@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Game, Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
 import { buildSecretFinale } from '../client/src/SecretFinale';
+import { templatesPerLanguage } from '../client/src/templateCounts';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const roomHeaders = (token: string) => ({ ...csrf, 'X-FriendsQuiz-Room': token });
@@ -8,19 +9,47 @@ const selectSpanish = (page: Page) => page.addInitScript(() => localStorage.setI
 const expectFits = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
+test('flag language buttons are visible and usable at the top across personal screens', async ({ page }, info) => {
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const path of ['/', '/ontdek/', '/borrel/', '/?join=1', '/?tv=1', '/?tv=check', '/?host=dashboard', '/?host=admin']) {
+      await page.goto(path);
+      const selector = page.getByRole('group', { name: 'Taal kiezen' });
+      await expect(selector).toBeVisible();
+      await expect(selector.locator('svg.language-flag')).toHaveCount(3);
+      for (const name of ['Nederlands', 'English', 'Español']) {
+        const button = selector.getByRole('button', { name, exact: true });
+        await expect(button).toBeVisible();
+        const box = (await button.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.y + box.height).toBeLessThan(200);
+      }
+      await expect(selector.getByRole('button', { name: 'Nederlands' })).toHaveAttribute('aria-pressed', 'true');
+      await expectFits(page);
+      if (width === 320 && path === '/') await page.screenshot({ path: info.outputPath('language-home-mobile.png') });
+    }
+  }
+  await page.goto('/?join=1');
+  await page.getByRole('button', { name: 'Español' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('button', { name: 'Español' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Acércate a la mesa.' })).toBeVisible();
+});
+
 test('Spanish language selection persists across website, guides and joining and can return to English and Dutch', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('combobox', { name: 'Taal', exact: true }).selectOption('es');
+  await page.getByRole('button', { name: 'Español', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-  await expect(page.getByRole('combobox', { name: 'Idioma', exact: true })).toHaveValue('es');
+  await expect(page.getByRole('button', { name: 'Español', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('¿');
   await expect(page.locator('meta[name=description]')).not.toHaveAttribute('content', /De quiz|The quiz/);
   await expectFits(page);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
   await page.goto('/ontdek/#deelnemers');
-  await expect(page.getByRole('combobox', { name: 'Idioma', exact: true })).toHaveValue('es');
+  await expect(page.getByRole('button', { name: 'Español', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#deelnemers')).toContainText(/participante/i);
   await page.goto('/#quizmastergids');
   await expect(page.locator('#quizmastergids')).toContainText(/anfitrión/i);
@@ -31,10 +60,10 @@ test('Spanish language selection persists across website, guides and joining and
   await page.getByText('¿Qué pasa con mis datos?', { exact: true }).click();
   await expect(page.getByText('El anfitrión puede eliminar la sesión.', { exact: false })).toBeVisible();
   await expectFits(page);
-  await page.getByRole('combobox', { name: 'Idioma', exact: true }).selectOption('en');
+  await page.getByRole('button', { name: 'English', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Pull up a chair.' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('nl');
+  await page.getByRole('button', { name: 'Nederlands', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Schuif aan.' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
 });
@@ -57,7 +86,7 @@ test('Spanish errors, TV setup and account request screens are localized', async
   await expectFits(page);
 });
 
-test('all 25 Spanish templates and the 50-question sample preserve playable questions and can be published', async ({ page }) => {
+test(`all ${templatesPerLanguage} Spanish templates and the 50-question sample preserve playable questions and can be published`, async ({ page }) => {
   await selectSpanish(page);
   await page.goto('/');
   const templates: { topics: { id: string; label: string }[]; quizzes: { description: string; quiz: Quiz }[]; sample: Quiz } = await page.evaluate(async () => {
@@ -72,7 +101,7 @@ test('all 25 Spanish templates and the 50-question sample preserve playable ques
       sample: sampleQuiz(),
     };
   });
-  expect(templates.quizzes).toHaveLength(25);
+  expect(templates.quizzes).toHaveLength(templatesPerLanguage);
   expect(templates.topics).toHaveLength(5);
   expect(JSON.stringify(templates)).not.toMatch(/Wie zou|Voorspel|Welke|Vriendenavond|Wereldreis|Borrelavond|Aan tafel/);
   expect(templates.topics.map(topic => topic.label).join(' ')).toMatch(/amigos/i);
@@ -215,6 +244,8 @@ test('ten Spanish player windows, host, TV and scoreboard share trivia, mini-gam
     await expectFits(tv); await expectFits(players[0]);
     await command('closeAnswerReview'); await command('leaderboard'); await command('next'); await command('open');
     await expect(players[0].getByRole('heading', { name: 'Adivina el precio', exact: true })).toBeVisible();
+    await expect(players[0].getByText('El anfitrión está explicando el juego.', { exact: false })).toBeVisible();
+    await command('resume');
     await Promise.all(players.map(player => player.getByRole('button', { name: 'Empezar mi juego', exact: true }).click()));
     await Promise.all(players.map(async (player, index) => {
       await expect(player.getByLabel('Tu estimación en euros', { exact: true })).toBeVisible();

@@ -1,5 +1,6 @@
 import type { Quiz, QuizQuestion, QuizRound, Theme } from './api';
-import { spanish } from './language';
+import { language, spanish, type Language } from './language';
+import { englishQuizTemplates } from './englishQuizTemplates';
 
 function question(text: string, mode: QuizQuestion['mode'], answers: string[] = [], seconds = 30): QuizQuestion {
   return { text, mode, answers, seconds, doublePoints: false, unanimityBonus: false, excludedNames: [] };
@@ -22,8 +23,8 @@ function friendsQuiz(title: string, theme: Theme, ...rounds: QuizRound[]): Quiz 
   return { ...quiz(title, theme, ...rounds), anonymous: false };
 }
 
-function borrelQuiz(title: string, ...rounds: QuizRound[]): Quiz {
-  return { ...quiz(title, 'lounge', ...rounds), socialMode: true, answerStyle: 'classic', revealStyle: 'flip' };
+function borrelQuiz(title: string, socialLevel: 1 | 2 | 3, ...rounds: QuizRound[]): Quiz {
+  return { ...quiz(title, 'lounge', ...rounds), socialMode: true, socialLevel, answerStyle: 'classic', revealStyle: 'flip' };
 }
 
 export const quizTemplateTopics = [
@@ -64,6 +65,7 @@ const builtInTemplates = [
           question('Wat kiest de groep: een eigen foodtruck of een eigen muziekpodium?', 'poll', ['Foodtruck', 'Muziekpodium']),
           question('Bedenk een toast op onze groep, zonder iemand voor schut te zetten.', 'open', [], 45))),
       socialMode: true,
+      socialLevel: 1,
       answerStyle: 'classic',
       revealStyle: 'flip',
     }),
@@ -432,7 +434,7 @@ const builtInTemplates = [
     topic: 'social',
     description: 'Een alcoholvrije of gewone loungeavond met spelersrollen, kleine ervaringen en dilemma’s.',
     descriptionEn: 'An alcohol-free or regular lounge evening with roles, everyday experiences and dilemmas.',
-    create: () => borrelQuiz('Borrel: de huiskamerclub (18+)',
+    create: () => borrelQuiz('Borrel: de huiskamerclub (18+)', 1,
       round('De huiskamerclub', 'Stem op een vriend; gekozen worden is geen straf.',
         question('Wie kiest de beste achtergrondmuziek voor een ontspannen avond?', 'majority'),
         question('Wie maakt van een lege schaal nog een mooie tafeldecoratie?', 'majority'),
@@ -453,7 +455,7 @@ const builtInTemplates = [
     topic: 'social',
     description: 'Twaalf lichte vragen over avontuurlijke vrienden en denkbeeldige uitstapjes.',
     descriptionEn: 'Twelve light questions about adventurous friends and imaginary outings.',
-    create: () => borrelQuiz('Borrel: op avontuur (18+)',
+    create: () => borrelQuiz('Borrel: op avontuur (18+)', 1,
       round('Het avontuurteam', 'Kies iemand die de rol leuk zou kunnen invullen.',
         question('Wie zou de vriendelijkste gids zijn in een onbekende stad?', 'majority'),
         question('Wie vindt tijdens een wandeling de mooiste onverwachte pauzeplek?', 'majority'),
@@ -474,7 +476,7 @@ const builtInTemplates = [
     topic: 'social',
     description: 'Een denkbeeldig café met lichte groepsvragen, alledaagse missers en een eigen huisregel.',
     descriptionEn: 'An imaginary café with light group questions, everyday mishaps and your own house rule.',
-    create: () => borrelQuiz('Borrel: café op de hoek (18+)',
+    create: () => borrelQuiz('Borrel: café op de hoek (18+)', 1,
       round('Ons denkbeeldige café', 'Spelersnamen zijn opties; niemand krijgt een drinkstraf.',
         question('Wie zou gasten het beste aan elkaar voorstellen in ons café?', 'majority'),
         question('Wie bedenkt de origineelste alcoholvrije huisdrank?', 'majority'),
@@ -495,7 +497,7 @@ const builtInTemplates = [
     topic: 'social',
     description: 'Sluit een avond af met groepsvoorspellingen, onschuldige verhalen en een toast op elkaar.',
     descriptionEn: 'End an evening with group predictions, harmless stories and a toast to one another.',
-    create: () => borrelQuiz('Borrel: de finale (18+)',
+    create: () => borrelQuiz('Borrel: de finale (18+)', 1,
       round('De afsluitploeg', 'Kies een vriend; de quizpunten blijven de gewone quizpunten.',
         question('Wie zou de mooiste korte terugblik op een vriendenavond maken?', 'majority'),
         question('Wie kiest het beste laatste nummer voordat iedereen naar huis gaat?', 'majority'),
@@ -511,6 +513,90 @@ const builtInTemplates = [
         question('Welk aandenken kiest de meerderheid na een fijne avond?', 'poll', ['Een grappige groepsquote', 'Een gezamenlijke afspeellijst']),
         question('Wat vindt de groep een fijner slotmoment?', 'poll', ['Nog één korte ronde', 'Samen rustig napraten']),
         question('Bedenk een toast op wat onze groep bijzonder maakt, zonder iemand uit te sluiten.', 'open', [], 45))),
+  },
+  {
+    topic: 'social',
+    description: 'Speelse dilemma’s en onschuldige hete meningen voor een losse avond. Alles blijft vriendelijk; niemand hoeft uitleg te geven.',
+    descriptionEn: 'Playful dilemmas and harmless hot takes for a relaxed evening. Everything stays friendly; nobody has to explain themselves.',
+    create: () => borrelQuiz('Borrel: speelse keuzes (18+)', 2,
+      round('Wie van jullie durft?', 'Kies wie de uitdaging aan zou durven. Gekozen worden is een compliment; niemand hoeft het echt te doen.',
+        question('Wie durft als eerste de dansvloer te openen?', 'majority'),
+        question('Wie zou een hele avond volhouden als beroemde detective?', 'majority'),
+        question('Wie bestelt in een restaurant het gerecht dat niemand kan uitspreken?', 'majority'),
+        question('Wie organiseert een verrassingsfeest zonder dat de gast het merkt?', 'majority')),
+      round('Hete meningen', 'Voorspel wat de meerderheid vindt. Er zijn geen foute antwoorden en niemand hoeft zijn mening te verdedigen.',
+        question('Is een hotdog een broodje? Wat vindt de groep?', 'poll', ['Ja, een broodje', 'Nee, iets anders']),
+        question('Hoort ketchup op een omelet? Wat vindt de meerderheid?', 'poll', ['Ja, lekker', 'Nee, nooit']),
+        question('Kijkt de groep de aftiteling van een film altijd uit?', 'poll', ['Ja, altijd', 'Nee, meteen stoppen']),
+        question('Is een vakantie dichtbij net zo fijn als een vakantie ver weg?', 'poll', ['Ja, net zo fijn', 'Nee, ver weg wint'])),
+      round('Speelse dilemma’s', 'Voorspel de meerderheid en sluit af met een toast. Proeven of drinken hoeft niet.',
+        question('Wat kiest de groep: altijd te vroeg komen of altijd te laat?', 'poll', ['Altijd te vroeg', 'Altijd te laat']),
+        question('Wat kiest de groep: nooit meer scrollen of nooit meer series kijken?', 'poll', ['Nooit meer scrollen', 'Nooit meer series']),
+        question('Wat kiest de groep: een feest vol vrienden of vol onbekenden?', 'poll', ['Vol vrienden', 'Vol onbekenden']),
+        question('Bedenk een toast op de speelste keuze van vanavond, zonder iemand te noemen.', 'open', [], 45))),
+  },
+  {
+    topic: 'social',
+    description: 'Welke feestgast ben jij? Rollen, kleine feestmissers en keuzes voor een gezellige, speelse avond; nooit een drinkopdracht.',
+    descriptionEn: 'Which kind of party guest are you? Roles, small party slip-ups and choices for a cosy, playful evening; never a drinking task.',
+    create: () => borrelQuiz('Borrel: feestkenners (18+)', 2,
+      round('De feestrollen', 'Kies de vriend die de rol het beste invult. Gekozen worden is een compliment.',
+        question('Wie neemt altijd een eigen afspeellijst mee naar een feest?', 'majority'),
+        question('Wie biedt als eerste aan om de hapjes rond te brengen?', 'majority'),
+        question('Wie stelt iedereen aan elkaar voor zonder iemand te vergeten?', 'majority'),
+        question('Wie begint het laatste gesprek van de avond?', 'majority')),
+      round('Feestgedrag', 'Voorspel de groep. Je hoeft geen eigen ervaring te delen.',
+        question('Voorspel de groep: ik heb nog nooit een uitnodiging te lang onbeantwoord gelaten.', 'poll', ['Wel eens', 'Nog nooit']),
+        question('Voorspel de groep: ik heb nog nooit een naam vergeten direct nadat ik die hoorde.', 'poll', ['Wel eens', 'Nog nooit']),
+        question('Voorspel de groep: ik heb nog nooit gedaan alsof ik een liedje kende.', 'poll', ['Wel eens', 'Nog nooit']),
+        question('Voorspel de groep: ik heb nog nooit langer gebleven dan ik had gepland.', 'poll', ['Wel eens', 'Nog nooit'])),
+      round('Wat doe jij op een feest?', 'Voorspel de meerderheid en sluit af met een vriendelijke toast. Overslaan mag altijd.',
+        question('Waar staat de groep het liefst: in de keuken of bij de deur?', 'poll', ['In de keuken', 'Bij de deur']),
+        question('Wat kiest de meerderheid: dansen of kletsen?', 'poll', ['Dansen', 'Kletsen']),
+        question('Wat kiest de groep: nog één nummer of samen opruimen?', 'poll', ['Nog één nummer', 'Samen opruimen']),
+        question('Bedenk een toast op de perfecte feestgast, zonder naar iemand te wijzen.', 'open', [], 45))),
+  },
+  {
+    topic: 'social',
+    description: 'Voor als de avond doorgaat: gewaagde keuzes, verhalen van laat op de avond en een toast; zonder drinkopdrachten en zonder bekentenissen.',
+    descriptionEn: 'For when the evening keeps going: bold choices, late-night stories and a toast; without drinking tasks and without confessions.',
+    create: () => borrelQuiz('Borrel: late avond (18+)', 3,
+      round('De nachtploeg', 'Kies wie bij de nachtploeg hoort. Het blijft luchtig; niemand hoeft uitleg te geven.',
+        question('Wie praat de hele nacht door over een film die al zevenmaal is gezien?', 'majority'),
+        question('Wie verzint om middernacht een spontaan reisplan?', 'majority'),
+        question('Wie stapt zonder aarzelen het karaokepodium op?', 'majority'),
+        question('Wie heeft als laatste nog energie om een nieuw spel te verzinnen?', 'majority')),
+      round('Voorspel de nacht', 'Voorspel de groep; delen is niet nodig en overslaan mag altijd.',
+        question('Voorspel de groep: ik heb nog nooit midden in de nacht een recept opgezocht.', 'poll', ['Wel eens', 'Nog nooit']),
+        question('Voorspel de groep: ik heb nog nooit een avond verlengd voor een goed gesprek.', 'poll', ['Wel eens', 'Nog nooit']),
+        question('Voorspel de groep: ik heb nog nooit een groot plan de volgende ochtend vergeten.', 'poll', ['Wel eens', 'Nog nooit']),
+        question('Voorspel de groep: ik heb nog nooit op een feest mijn favoriete nummer ontdekt.', 'poll', ['Wel eens', 'Nog nooit'])),
+      round('Durf je te kiezen?', 'Voorspel de meerderheid en sluit af met een toast zonder namen. Proeven of drinken hoeft niet.',
+        question('Wat kiest de groep tot zonsopgang: dansen of praten?', 'poll', ['Dansen', 'Praten']),
+        question('Wat kiest de groep: een geheim nafeestje of een gezellig ontbijt?', 'poll', ['Geheim nafeestje', 'Gezellig ontbijt']),
+        question('Wat kiest de meerderheid: een avond zonder telefoons of alleen muziek van de gasten?', 'poll', ['Zonder telefoons', 'Muziek van de gasten']),
+        question('Bedenk een toast op de laatste ronde van de avond, zonder iemand te noemen.', 'open', [], 45))),
+  },
+  {
+    topic: 'social',
+    description: 'Rode of groene vlag? Stevige maar onschuldige meningen over feestgedrag; niemand hoeft zich te verdedigen en alles blijft vriendelijk.',
+    descriptionEn: 'Red or green flag? Bold but harmless opinions about party behaviour; nobody has to defend themselves and everything stays friendly.',
+    create: () => borrelQuiz('Borrel: hete meningen (18+)', 3,
+      round('Rode of groene vlag?', 'Voorspel wat de meerderheid vindt. Het gaat om gedrag, niet om een persoon.',
+        question('Een eigen speaker meenemen naar elk feest: wat vindt de groep?', 'poll', ['Groene vlag', 'Rode vlag']),
+        question('Elk verhaal van een ander overtreffen: wat vindt de groep?', 'poll', ['Groene vlag', 'Rode vlag']),
+        question('Als eerste beginnen met opruimen: wat vindt de groep?', 'poll', ['Groene vlag', 'Rode vlag']),
+        question('Elk feest afsluiten met een diep gesprek: wat vindt de groep?', 'poll', ['Groene vlag', 'Rode vlag'])),
+      round('Wie van jullie?', 'Kies wie bij de vraag past. Gekozen worden is een compliment; niemand hoeft uitleg te geven.',
+        question('Wie redt een feest met één briljant spelidee?', 'majority'),
+        question('Wie discussieert uren over de beste pizza?', 'majority'),
+        question('Wie heeft de stoutste filmmening en verdedigt die ook?', 'majority'),
+        question('Wie maakt na één gesprek met een vreemde al een nieuwe vriend?', 'majority')),
+      round('Hete meningen', 'Voorspel de meerderheid en sluit af met een toast. Niemand wordt voor schut gezet.',
+        question('Is een feest na middernacht beter dan ervoor?', 'poll', ['Ja, na middernacht', 'Nee, ervoor']),
+        question('Is pizza de volgende dag lekkerder?', 'poll', ['Ja, de volgende dag', 'Nee, vers']),
+        question('Zijn teamspellen leuker dan spellen waarbij je alleen speelt?', 'poll', ['Ja, teamspellen', 'Nee, alleen spelen']),
+        question('Bedenk een toast op de heetste mening van de avond, zonder iemand af te kraken.', 'open', [], 45))),
   },
 ] satisfies QuizTemplate[];
 
@@ -985,27 +1071,119 @@ const spanishTemplates: SpanishTemplate[] = [
         ['Inventa un brindis por lo que hace especial a nuestro grupo, sin excluir a nadie.']],
     ],
   },
+  {
+    description: 'Dilemas juguetones y opiniones polémicas inofensivas para una noche distendida. Todo sigue siendo amable; nadie tiene que dar explicaciones.',
+    title: 'Reunión: elecciones juguetonas (18+)',
+    rounds: [
+      ['¿Quién se atreve?', 'Elige quién aceptaría el reto. Que te elijan es un cumplido; nadie tiene que hacerlo de verdad.',
+        ['¿Quién se atreve a abrir la pista de baile el primero?'],
+        ['¿Quién aguantaría toda la noche en el papel de un detective famoso?'],
+        ['¿Quién pide en un restaurante el plato que nadie sabe pronunciar?'],
+        ['¿Quién organiza una fiesta sorpresa sin que el invitado lo note?']],
+      ['Opiniones polémicas', 'Predice qué piensa la mayoría. No hay respuestas incorrectas y nadie tiene que defender su opinión.',
+        ['¿Es un perrito caliente un bocadillo? ¿Qué opina el grupo?', 'Sí, un bocadillo', 'No, otra cosa'],
+        ['¿Va el kétchup en una tortilla francesa? ¿Qué opina la mayoría?', 'Sí, riquísimo', 'No, nunca'],
+        ['¿Ve el grupo los créditos finales de una película hasta el final?', 'Sí, siempre', 'No, paro enseguida'],
+        ['¿Unas vacaciones cerca de casa son tan buenas como unas lejanas?', 'Sí, igual de buenas', 'No, gana lo lejano']],
+      ['Dilemas juguetones', 'Predice la mayoría y termina con un brindis. No hace falta probar ni beber nada.',
+        ['¿Qué elige el grupo: llegar siempre demasiado pronto o siempre demasiado tarde?', 'Siempre pronto', 'Siempre tarde'],
+        ['¿Qué elige el grupo: no volver a hacer scroll o no volver a ver series?', 'No más scroll', 'No más series'],
+        ['¿Qué elige el grupo: una fiesta llena de amigos o llena de desconocidos?', 'Llena de amigos', 'Llena de desconocidos'],
+        ['Inventa un brindis por la elección más juguetona de esta noche, sin nombrar a nadie.']],
+    ],
+  },
+  {
+    description: '¿Qué tipo de invitado eres? Roles, pequeños despistes de fiesta y elecciones para una noche acogedora y juguetona; nunca un reto de beber.',
+    title: 'Reunión: expertos en fiestas (18+)',
+    rounds: [
+      ['Los roles de la fiesta', 'Elige al amigo que mejor encaje con el papel. Que te elijan es un cumplido.',
+        ['¿Quién lleva siempre su propia lista de reproducción a una fiesta?'],
+        ['¿Quién es el primero en ofrecerse a pasar los aperitivos?'],
+        ['¿Quién presenta a todos entre sí sin olvidarse de nadie?'],
+        ['¿Quién empieza la última conversación de la noche?']],
+      ['Comportamiento en la fiesta', 'Predice al grupo. No tienes que compartir tu propia experiencia.',
+        ['Predice al grupo: nunca he dejado una invitación sin responder demasiado tiempo.', 'Alguna vez', 'Nunca'],
+        ['Predice al grupo: nunca he olvidado un nombre justo después de oírlo.', 'Alguna vez', 'Nunca'],
+        ['Predice al grupo: nunca he fingido conocer una canción.', 'Alguna vez', 'Nunca'],
+        ['Predice al grupo: nunca me he quedado más tiempo del que había planeado.', 'Alguna vez', 'Nunca']],
+      ['¿Qué haces tú en una fiesta?', 'Predice la mayoría y termina con un brindis amable. Siempre se puede pasar.',
+        ['¿Dónde prefiere estar el grupo: en la cocina o junto a la puerta?', 'En la cocina', 'Junto a la puerta'],
+        ['¿Qué elige la mayoría: bailar o charlar?', 'Bailar', 'Charlar'],
+        ['¿Qué elige el grupo: una canción más o recoger juntos?', 'Una canción más', 'Recoger juntos'],
+        ['Inventa un brindis por el invitado perfecto, sin señalar a nadie.']],
+    ],
+  },
+  {
+    description: 'Para cuando la velada continúa: elecciones atrevidas, historias de madrugada y un brindis; sin retos de beber y sin confesiones.',
+    title: 'Reunión: noche tardía (18+)',
+    rounds: [
+      ['El equipo de la noche', 'Elige quién pertenece al equipo de la noche. Mantén un tono ligero; nadie tiene que dar explicaciones.',
+        ['¿Quién hablaría toda la noche de una película que ya se ha visto siete veces?'],
+        ['¿Quién inventa un plan de viaje espontáneo a medianoche?'],
+        ['¿Quién sube al escenario del karaoke sin dudarlo?'],
+        ['¿Quién es el último con energía para inventar un juego nuevo?']],
+      ['Predice la noche', 'Predice al grupo; no hace falta compartir nada y siempre se puede pasar.',
+        ['Predice al grupo: nunca he buscado una receta en plena noche.', 'Alguna vez', 'Nunca'],
+        ['Predice al grupo: nunca he alargado una velada por una buena conversación.', 'Alguna vez', 'Nunca'],
+        ['Predice al grupo: nunca he olvidado un gran plan a la mañana siguiente.', 'Alguna vez', 'Nunca'],
+        ['Predice al grupo: nunca he descubierto mi canción favorita en una fiesta.', 'Alguna vez', 'Nunca']],
+      ['¿Te atreves a elegir?', 'Predice la mayoría y termina con un brindis sin nombres. No hace falta probar ni beber nada.',
+        ['¿Qué elige el grupo hasta el amanecer: bailar o hablar?', 'Bailar', 'Hablar'],
+        ['¿Qué elige el grupo: una fiesta secreta posterior o un desayuno acogedor?', 'Fiesta secreta', 'Desayuno acogedor'],
+        ['¿Qué elige la mayoría: una noche sin teléfonos o solo música de los invitados?', 'Sin teléfonos', 'Música de los invitados'],
+        ['Inventa un brindis por la última ronda de la noche, sin nombrar a nadie.']],
+    ],
+  },
+  {
+    description: '¿Bandera roja o verde? Opiniones firmes pero inofensivas sobre el comportamiento en las fiestas; nadie tiene que defenderse y todo sigue siendo amable.',
+    title: 'Reunión: opiniones polémicas (18+)',
+    rounds: [
+      ['¿Bandera roja o verde?', 'Predice qué piensa la mayoría. Se trata de comportamientos, no de una persona.',
+        ['Llevar tu propio altavoz a todas las fiestas: ¿qué opina el grupo?', 'Bandera verde', 'Bandera roja'],
+        ['Superar siempre la historia de los demás: ¿qué opina el grupo?', 'Bandera verde', 'Bandera roja'],
+        ['Ser el primero en empezar a recoger: ¿qué opina el grupo?', 'Bandera verde', 'Bandera roja'],
+        ['Terminar cada fiesta con una conversación profunda: ¿qué opina el grupo?', 'Bandera verde', 'Bandera roja']],
+      ['¿Quién de vosotros?', 'Elige a quien encaje con la pregunta. Que te elijan es un cumplido; nadie tiene que dar explicaciones.',
+        ['¿Quién salva una fiesta con una brillante idea de juego?'],
+        ['¿Quién debate durante horas sobre la mejor pizza?'],
+        ['¿Quién tiene la opinión de cine más atrevida y además la defiende?'],
+        ['¿Quién hace un amigo nuevo tras una sola conversación con un desconocido?']],
+      ['Opiniones polémicas', 'Predice la mayoría y termina con un brindis. Nadie queda en ridículo.',
+        ['¿Es una fiesta mejor después de medianoche que antes?', 'Sí, después', 'No, antes'],
+        ['¿Está más rica la pizza al día siguiente?', 'Sí, al día siguiente', 'No, recién hecha'],
+        ['¿Son los juegos en equipo más divertidos que los juegos en solitario?', 'Sí, en equipo', 'No, en solitario'],
+        ['Inventa un brindis por la opinión más polémica de la noche, sin menospreciar a nadie.']],
+    ],
+  },
 ];
 
-function localizeBuiltInQuiz(value: Quiz, translation: SpanishTemplate): Quiz {
+function localizeBuiltInQuiz(value: Quiz, translation: { title: string; rounds: Array<[string, string, ...string[][]]> }, quizLanguage: Language): Quiz {
+  if (value.rounds.length !== translation.rounds.length)
+    throw new Error(`Incorrect ${quizLanguage} round count for ${value.title}.`);
   return {
     ...value,
-    language: 'es',
+    language: quizLanguage,
     title: translation.title,
     rounds: value.rounds.map((sourceRound, roundIndex) => {
       const [name, description, ...questions] = translation.rounds[roundIndex];
+      if (sourceRound.questions.length !== questions.length)
+        throw new Error(`Incorrect ${quizLanguage} question count for ${value.title}, round ${roundIndex + 1}.`);
       return {
         ...sourceRound,
         name,
         description,
         questions: sourceRound.questions.map((sourceQuestion, questionIndex) => {
           const [text, ...answers] = questions[questionIndex];
+          const correctIndex = sourceQuestion.correctAnswer == null ? -1 : sourceQuestion.answers.indexOf(sourceQuestion.correctAnswer);
+          if (!text || answers.length !== sourceQuestion.answers.length ||
+              (sourceQuestion.correctAnswer != null && correctIndex < 0))
+            throw new Error(`Invalid ${quizLanguage} translation for ${value.title}, round ${roundIndex + 1}, question ${questionIndex + 1}.`);
           return {
             ...sourceQuestion,
             text,
             answers,
             ...(sourceQuestion.correctAnswer != null
-              ? { correctAnswer: answers[sourceQuestion.answers.indexOf(sourceQuestion.correctAnswer)] }
+              ? { correctAnswer: answers[correctIndex] }
               : {}),
           };
         }),
@@ -1014,12 +1192,17 @@ function localizeBuiltInQuiz(value: Quiz, translation: SpanishTemplate): Quiz {
   };
 }
 
-export const quizTemplates: QuizTemplate[] = builtInTemplates.map((template, index) => {
-  if (!spanish) return template;
-  const translation = spanishTemplates[index];
-  return {
-    ...template,
-    description: translation.description,
-    create: () => localizeBuiltInQuiz(template.create(), translation),
-  };
-});
+export function quizTemplatesFor(quizLanguage: Language): QuizTemplate[] {
+  return builtInTemplates.map((template, index) => {
+    if (quizLanguage === 'nl') return template;
+    const translation = (quizLanguage === 'es' ? spanishTemplates : englishQuizTemplates)[index];
+    if (!translation) throw new Error(`Missing ${quizLanguage} translation for quiz template ${index + 1}.`);
+    return {
+      ...template,
+      description: translation.description,
+      create: () => localizeBuiltInQuiz(template.create(), translation, quizLanguage),
+    };
+  });
+}
+
+export const quizTemplates: QuizTemplate[] = quizTemplatesFor(language);

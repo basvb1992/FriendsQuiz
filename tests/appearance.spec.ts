@@ -1,7 +1,133 @@
 import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import type { SavedAppearance } from '../client/src/Appearance';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
+
+test('homepage and participant join default to light regardless of device mode, and the choice persists', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('.promo')).toHaveCSS('background-color', 'rgb(251, 243, 228)');
+  await expect(page.getByLabel('Weergave')).toHaveValue('light');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByLabel('Weergave').selectOption('dark');
+  await expect(page.locator('.promo')).toHaveCSS('background-color', 'rgb(42, 18, 48)');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#2A1230');
+  await page.reload();
+  await expect(page.getByLabel('Weergave')).toHaveValue('dark');
+  await page.goto('/ontdek/');
+  await expect(page.locator('.promo')).toHaveCSS('background-color', 'rgb(42, 18, 48)');
+  await page.goto('/?room=ABC234');
+  await expect(page.getByLabel('Weergave')).toHaveValue('dark');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(42, 18, 48)');
+  await page.getByLabel('Weergave').selectOption('light');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(251, 243, 228)');
+  await expect(page.getByLabel('Je naam')).toBeVisible();
+  expect((await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()).violations).toEqual([]);
+  await page.reload();
+  await expect(page.getByLabel('Weergave')).toHaveValue('light');
+  await page.goto('/');
+  await expect(page.locator('.promo')).toHaveCSS('background-color', 'rgb(251, 243, 228)');
+});
+
+test('participants keep a personal light or dark view in every quiz theme without changing the TV', async ({ page, browser, request, baseURL }) => {
+  expect((await request.post('/api/host/login', { headers: csrf, data: { key: process.env.FRIENDSQUIZ_E2E_HOST_KEY } })).status()).toBe(204);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const screen = await browser.newContext({ baseURL });
+  const tv = await screen.newPage();
+  try {
+    for (const [theme, tvBackground] of [
+      ['party', 'rgb(42, 18, 48)'], ['neon', 'rgb(29, 12, 36)'], ['classic', 'rgb(74, 13, 38)'],
+      ['contrast', 'rgb(0, 0, 0)'], ['lounge', 'rgb(20, 44, 53)'],
+    ]) {
+      const created = await request.post('/api/host/quizzes', { headers: csrf, data: {
+        title: `View ${theme}`, draft: false, theme, anonymous: true, hostVotes: false, doubleFinale: false,
+        rounds: [{ name: 'Friends', description: '', multiplier: 1, questions: [
+          { text: 'Who is it?', seconds: 60, doublePoints: false, unanimityBonus: false, answers: ['Anna', 'Bram'], excludedNames: [] },
+        ] }],
+      } });
+      expect(created.status()).toBe(200);
+      const { id } = await created.json();
+      const played = await request.post(`/api/host/quizzes/${id}/play`, { headers: csrf });
+      expect(played.status()).toBe(200);
+      const room = await played.json();
+      try {
+        await page.goto(`/?room=${room.code}`);
+        await expect(page.getByLabel('Weergave')).toHaveValue('light');
+        await page.getByLabel('Je naam').fill('Anna');
+        await page.getByRole('button', { name: 'Meedoen', exact: true }).click();
+        await expect(page.locator('main')).toHaveAttribute('data-theme', theme);
+        await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(251, 243, 228)');
+        await expect(page.locator('main')).toHaveCSS('color', 'rgb(42, 18, 48)');
+        await tv.goto(`/?screen=${room.code}#${room.screenToken}`);
+        await expect(tv.locator('body')).toHaveCSS('background-color', tvBackground);
+        await page.getByRole('button', { name: 'Menu', exact: true }).click();
+        await page.getByRole('dialog').getByLabel('Weergave').selectOption('dark');
+        await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(42, 18, 48)');
+        await expect(page.locator('main')).toHaveCSS('color', 'rgb(251, 243, 228)');
+        expect((await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()).violations).toEqual([]);
+        await expect(tv.locator('body')).toHaveCSS('background-color', tvBackground);
+        await page.reload();
+        await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(42, 18, 48)');
+        await page.getByRole('button', { name: 'Menu', exact: true }).click();
+        await expect(page.getByRole('dialog').getByLabel('Weergave')).toHaveValue('dark');
+        await page.getByRole('dialog').getByLabel('Weergave').selectOption('light');
+        await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(251, 243, 228)');
+        expect((await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()).violations).toEqual([]);
+      } finally {
+        expect((await request.delete(`/api/host/sessions/${room.code}`, { headers: csrf })).status()).toBe(204);
+        expect((await request.delete(`/api/host/quizzes/${id}`, { headers: csrf })).status()).toBe(204);
+      }
+    }
+  } finally { await screen.close(); }
+});
+
+test('participant appearance choices are translated', async ({ page }) => {
+  for (const [language, label, dark] of [
+    ['en', 'Appearance', 'Dark'], ['es', 'Apariencia', 'Oscuro'],
+  ] as const) {
+    await page.goto('/?join=1');
+    await page.evaluate(value => localStorage.setItem('friendsquiz:language', value), language);
+    await page.reload();
+    const selection = page.getByRole('combobox', { name: label, exact: true });
+    await expect(selection).toHaveValue('light');
+    await selection.selectOption({ label: dark });
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(42, 18, 48)');
+    await selection.selectOption('light');
+  }
+});
+
+test('accepted custom accents keep small text and hovered buttons readable', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  expect((await request.post('/api/host/login', { headers: csrf, data: { key: process.env.FRIENDSQUIZ_E2E_HOST_KEY } })).status()).toBe(204);
+  const original: SavedAppearance = await (await request.get('/api/appearance')).json();
+  const settings = { ...original.settings, accent: '#c06080', accentText: '#000000' };
+  try {
+    expect((await request.put('/api/host/appearance', { headers: { ...csrf, 'If-Match': original.version }, data: settings })).status()).toBe(200);
+    await page.goto('/?join=1');
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--cp-accent'))).toBe(settings.accent);
+    await expect.poll(() => page.locator('main').evaluate(node => getComputedStyle(node).getPropertyValue('--cp-accent-ink').trim().toLowerCase())).toBe('#b11f4b');
+    const normal = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+    expect(normal.violations).toEqual([]);
+    await page.getByRole('button', { name: 'Meedoen', exact: true }).hover();
+    await expect(page.getByRole('button', { name: 'Meedoen', exact: true })).toBeVisible();
+    const hovered = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+    expect(hovered.violations).toEqual([]);
+    await page.getByLabel('Weergave').selectOption('dark');
+    await expect.poll(() => page.locator('main').evaluate(node => getComputedStyle(node).getPropertyValue('--cp-accent-ink').trim().toLowerCase())).toBe('#ff7a98');
+    expect((await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()).violations).toEqual([]);
+    await page.goto('/');
+    await expect(page.locator('.promo')).toHaveCSS('background-color', 'rgb(42, 18, 48)');
+    await page.getByRole('combobox', { name: 'Weergave' }).selectOption('light');
+    await expect(page.locator('.promo')).toHaveCSS('background-color', 'rgb(251, 243, 228)');
+  } finally {
+    const latest: SavedAppearance = await (await request.get('/api/appearance')).json();
+    expect((await request.put('/api/host/appearance', { headers: { ...csrf, 'If-Match': latest.version }, data: original.settings })).status()).toBe(200);
+  }
+});
 
 test('global appearance is admin-only, contrast-checked, versioned and persisted across public and player pages', async ({ page, request, playwright, baseURL }) => {
   const anonymous = await playwright.request.newContext({ baseURL });
@@ -30,7 +156,7 @@ test('global appearance is admin-only, contrast-checked, versioned and persisted
     expect(updated.settings).toEqual(next);
     expect(await (await anonymous.get('/api/appearance')).json()).toEqual(updated);
     expect((await request.put('/api/host/appearance', { headers: { ...csrf, 'If-Match': current.version }, data: current.settings })).status()).toBe(409);
-    for (const path of ['/', '/ontdek/', '/?join=1', '/?tv=check']) {
+    for (const path of ['/', '/ontdek/', '/borrel/', '/?join=1', '/?tv=check']) {
       await page.goto(path);
       await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--cp-accent'))).toBe(next.accent);
     }
@@ -110,7 +236,7 @@ test('promo page is one honest page: own title, landmarks, a single h1, a code f
   }
   await expect(page).toHaveTitle('Roundmates — Wie kent jullie écht? Quiz op tv en telefoon');
   await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /geen account voor spelers/);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /geen app of account nodig/);
   await expect(page.getByRole('banner')).toHaveCount(1);
   await expect(page.getByRole('main')).toHaveCount(1);
   await expect(page.getByRole('contentinfo')).toHaveCount(1);

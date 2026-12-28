@@ -1,24 +1,26 @@
 <!doctype html>
 <html lang="nl">
   <head>
+    <meta name="theme-color" content="#FBF3E4" />
     <script>
       (() => {
-        const theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        let theme = "light";
+        try { if (localStorage.getItem("roundmates:color-mode") === "dark") theme = "dark"; }
+        catch (error) { console.warn("Could not load appearance preference.", error); }
         document.documentElement.setAttribute("data-theme", theme);
+        document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#2A1230" : "#FBF3E4";
       })();
     </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="same-origin" />
-    <meta name="theme-color" content="#FBF3E4" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#2A1230" media="(prefers-color-scheme: dark)" />
-    <meta name="description" content="Een quiz over jullie eigen groep. Eén tv, ieders telefoon: geen app, geen account voor spelers. Quizmasters zijn handmatig goedgekeurd. 2 tot 50 spelers." />
+    <meta name="description" content="Een quiz over jullie eigen groep. Eén tv, ieders telefoon: geen app of account nodig. Quizmasters zijn handmatig goedgekeurd. 2 tot 50 spelers." />
     <link rel="canonical" href="https://friendsquiz-basvb1992.azurewebsites.net/ontdek/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://friendsquiz-basvb1992.azurewebsites.net/ontdek/" />
     <meta property="og:site_name" content="Roundmates" />
     <meta property="og:title" content="Roundmates — Wie kent jullie écht? Quiz op tv en telefoon" />
-    <meta property="og:description" content="Een quiz over jullie eigen groep. Eén tv, ieders telefoon: geen app, geen account voor spelers. Quizmasters zijn handmatig goedgekeurd. 2 tot 50 spelers." />
+    <meta property="og:description" content="Een quiz over jullie eigen groep. Eén tv, ieders telefoon: geen app of account nodig. Quizmasters zijn handmatig goedgekeurd. 2 tot 50 spelers." />
     <meta property="og:locale" content="nl_NL" />
     <meta property="og:image" content="https://friendsquiz-basvb1992.azurewebsites.net/og-image.png" />
     <meta property="og:image:width" content="1200" />
@@ -26,7 +28,7 @@
     <meta property="og:image:alt" content="Roundmates: een quiz over jullie groep. Eén tv, ieders telefoon. Geen app of account voor spelers." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Roundmates — Wie kent jullie écht? Quiz op tv en telefoon" />
-    <meta name="twitter:description" content="Een quiz over jullie eigen groep. Eén tv, ieders telefoon: geen app, geen account voor spelers. Quizmasters zijn handmatig goedgekeurd. 2 tot 50 spelers." />
+    <meta name="twitter:description" content="Een quiz over jullie eigen groep. Eén tv, ieders telefoon: geen app of account nodig. Quizmasters zijn handmatig goedgekeurd. 2 tot 50 spelers." />
     <meta name="twitter:image" content="https://friendsquiz-basvb1992.azurewebsites.net/og-image.png" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
