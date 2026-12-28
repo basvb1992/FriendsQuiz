@@ -42,6 +42,8 @@ test('opt-in reactions stay between questions, reach the TV and are limited per 
     expect((await reaction(room.screenToken, 'clap')).status()).toBe(403);
     expect((await page.request.post(`${url}/reaction`, { headers: csrf, data: { kind: 'clap' } })).status()).toBe(401);
     await control('start');
+    // The TV drops reactions that arrive before it shows the round introduction.
+    await expect(tv.locator('.tv-stage')).toHaveAttribute('data-phase', 'RoundIntroduction');
     await expect(player.getByRole('button', { name: 'Applaus' })).toBeEnabled();
     await player.getByRole('button', { name: 'Applaus' }).click();
     await expect(tv.locator('.reaction-display')).toHaveText('👏');

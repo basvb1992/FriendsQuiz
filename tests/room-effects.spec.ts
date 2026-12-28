@@ -163,6 +163,8 @@ test('screen transitions are optional, local, persistent and respect reduced mot
     await expect(quiet.getByRole('button', { name: 'Schermovergangen' })).toHaveAttribute('aria-pressed', 'true');
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    // A screen that first loads mid-game has no earlier screen to animate from.
+    for (const screen of [tv, quiet]) await expect(screen.locator('.tv-stage')).toHaveAttribute('data-phase', 'Lobby');
     await command('start');
     await expect(tv.locator('.tv-stage')).toHaveAttribute('data-phase', 'QuestionActive');
     await expect(quiet.locator('.tv-stage')).toHaveAttribute('data-phase', 'QuestionActive');
