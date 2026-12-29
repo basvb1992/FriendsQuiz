@@ -173,6 +173,10 @@ body:has(.tv-stage) { overflow: hidden; }
 
 .tv-corner { display: grid; justify-items: center; align-content: start; gap: 1.4vh; min-width: 0; text-align: center; }
 .tv-qr { padding: 1vh; border-radius: 1.6vh; background: #fff; line-height: 0; }
+.tv-corner[hidden], .tv-music[hidden] { display: none; }
+.tv-music { display: contents; }
+.tv-stage[data-panel=off] { grid-template-columns: minmax(0, 1fr); }
+.tv-caption { margin: 0; font-size: 3vh; font-weight: 800; }
 .tv-qr svg { display: block; width: var(--qr); height: var(--qr); }
 .tv-corner .room-code { margin: 0; font-size: 5vh; line-height: 1; }
 .tv-stage[data-phase=Lobby] .tv-corner .room-code { font-size: 12vh; }

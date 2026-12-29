@@ -86,6 +86,7 @@ internal sealed record GameView(
     public bool ComebackSpotlight { get; init; }
     public BonusFinaleView? BonusFinale { get; init; }
     public bool JoiningLocked { get; init; }
+    public bool TvPanel { get; init; }
     public Guid[] ReadyPlayers { get; init; } = [];
     public HostQuestion[]? HostOutline { get; init; }
     public ConversationPrompt[]? ConversationPrompts { get; init; }
@@ -150,6 +151,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public Dictionary<Guid, int> BonusAwards { get; set; } = [];
     public bool BonusStarted { get; set; }
     public bool JoiningLocked { get; set; }
+    public bool TvPanel { get; set; }
     public HashSet<Guid> ReadyPlayers { get; set; } = [];
     public string? ConversationId { get; set; }
     public LobbyMusic? LobbyMusic { get; set; }
@@ -254,6 +256,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             Reactions = Quiz?.Reactions ?? false,
             ComebackSpotlight = Quiz?.ComebackSpotlight ?? false,
             JoiningLocked = JoiningLocked,
+            TvPanel = TvPanel && viewer.Audience is Audience.Host or Audience.Screen,
             ReadyPlayers = phase == Phase.Lobby ? ActivePlayers.Where(player => ReadyPlayers.Contains(player.Id)).Select(player => player.Id).ToArray() : [],
             HostOutline = viewer.Audience == Audience.Host && Quiz is { } outlineQuiz
                 ? outlineQuiz.Rounds.SelectMany((round, roundIndex) => round.Questions.Select(item => (round, roundIndex, item)))
@@ -474,6 +477,12 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 break;
             case "unlockJoining" when phase is not (Phase.GameFinished or Phase.Highlights or Phase.BonusFinale):
                 JoiningLocked = false;
+                break;
+            case "showTvPanel":
+                TvPanel = true;
+                break;
+            case "hideTvPanel":
+                TvPanel = false;
                 break;
             case "conversation" when Facilitation.BetweenQuestions(phase):
                 if (!ConversationOptions().Any(prompt => prompt.Id == name))

@@ -28,7 +28,7 @@ Run `npm test -- --grep 'Spanish|direct invitation email'` for the Spanish-focus
 
 ### Room effects
 
-On the TV use **Sound effects** or the S key; on the host or player device use the room menu. Effects are off until explicitly enabled on that device and play a short test sound when enabled. Enable them again after reloading. Check the device volume and browser audio permission if no test sound is heard. Lobby music has separate controls; avoid enabling audio on several devices at once.
+On the TV use **Sound effects** or the S key in the lobby, and the S key once the quiz has started (the TV then shows no buttons); on the host or player device use the room menu. Effects are off until explicitly enabled on that device and play a short test sound when enabled. Enable them again after reloading. Check the device volume and browser audio permission if no test sound is heard. Lobby music has separate controls; avoid enabling audio on several devices at once.
 
 **Screen transitions** are independently optional on the TV or in the room menu. The choice is stored per browser and defaults to off. System reduced-motion settings always suppress these transitions. Existing quiz-specific reveal animations remain separate.
 
@@ -170,7 +170,11 @@ Under **Meer opties > Wachtmuziek instellen**, the host can override it for the
 current room, including during the quiz; this does not edit the saved quiz.
 
 Select **Speel wachtmuziek** on either the TV or the quizmaster's device, not
-both. Participant phones never start music. Browsers require a deliberate click:
+both. The TV shows this button only in the lobby; once the quiz has started its
+side panel and all of its controls are hidden. Music that was already playing on
+the TV keeps running until it is switched off under **Meer opties > Wachtmuziek
+instellen**, and the quizmaster's own device keeps its player.
+Participant phones never start music. Browsers require a deliberate click:
 neither selecting a track nor a remote host action starts sound on the TV.
 Playback has its own pause and volume controls and is separate from quiz sound
 effects, which can play over the quiet loop. Music continues across quiz phases,
@@ -428,7 +432,7 @@ The in-app [start-up guide](#how-it-works) walks a quizmaster or administrator t
 2. Open `/?tv=1` (or the shorter `/tv`, which the start-up guide shows), enter the room code and select **Toon koppel-QR**. Scan the QR with the same browser/device that controls the room and approve the pairing. The request expires after five minutes and the TV gets read-only access.
 3. Without a camera, select **Tv-code maken** in the host room and use **Handmatig koppelen met tv-code** on the TV. The private eight-character code is valid for five minutes and works once. Generating a new manual code cancels the previous one.
 
-You can still use **Open tv-scherm** or **Kopieer tv-link** (host menu **⋯ Meer opties**), or mirror a computer's browser tab to the TV. The TV screen has no buttons: press **F** for fullscreen, **S** for sound cues (off by default, this device only) and **L** to switch to the light stage (a local choice that is not saved for the room). A small hint in the corner shows the three keys. Share only the player QR code or room code with players, not the TV link or TV code. The optional **Hoog contrast** quiz theme applies to the host room, players, and presentation.
+You can still use **Open tv-scherm** or **Kopieer tv-link** (host menu **⋯ Meer opties**), or mirror a computer's browser tab to the TV. The TV screen has no buttons: press **F** for fullscreen, **S** for sound cues (off by default, this device only) and **L** to switch to the light stage (a local choice that is not saved for the room). In the lobby a side panel in the corner shows the QR code, room code, connection status, the three key hints, the sound and transition buttons and the lobby music player. As soon as the quiz starts the TV shows only the quiz: the side panel and every setting disappear, in all phases and on a Chromecast receiver too, and only the F, S and L keys keep working. Latecomers can still join: under **⋯ Meer opties** the quizmaster can switch **Zijpaneel op tv tonen** on, which shows only a "Scan om mee te doen" caption, the QR code, the room code and the address in the corner (never any settings or buttons). The choice lives in the room on the server, so it reaches the TV immediately and survives a reload or reconnect of the TV; players never receive it, and the finale and highlights always use the full screen. The browser regression is `npx playwright test tests/tv-side-panel.spec.ts`. Share only the player QR code or room code with players, not the TV link or TV code. The optional **Hoog contrast** quiz theme applies to the host room, players, and presentation.
 
 **Chromecast, Google TV and Apple TV:** Roundmates has a Google Cast receiver (`/cast-receiver/`) and a **Cast naar tv** button in the host menu. The button only appears when the server has a Cast application ID (`Cast__ApplicationId`) and the browser is Chrome or Edge; see [docs/chromecast.md](docs/chromecast.md) for the setup, the device registration and publishing. **The receiver has only been tested against a simulated Cast framework, not on a physical Chromecast**, and until the application is published in the Cast console it only works on registered test devices, so rehearse before an event. Chromecasts with an old browser engine show a short notice instead of the quiz, and the host is told to cast a Chrome tab instead. Without a working Cast, mirror instead. With Chrome or Edge on a computer, open the TV page (`/?tv=1`, `/tv` or the private display link; the guide's **Open het tv-tabblad** button opens the private link), then choose the browser menu → **Cast…** → your device → **Sources → Cast tab**. From an iPhone, iPad or Mac, open the TV page, then use Control Center → **Screen Mirroring** → your Apple TV or AirPlay 2 TV. AirPlay cannot be integrated from a web page; the [casting research](docs/tv-casting-research.md) explains why. Keep the sending device awake and on the same network.
 

@@ -6,7 +6,7 @@ export type Phase = 'Lobby' | 'QuestionActive' | 'Paused' | 'VotingClosed' | 'Re
 export type Control = 'start' | 'pause' | 'resume' | 'close' | 'reveal' | 'open' | 'next' |
   'leaderboard' | 'finish' | 'highlights' | 'nextHighlight' | 'podium' | 'joinHost' | 'exclude' | 'remove' | 'rename' |
   'review' | 'removeSuggestion' | 'addSuggestion' | 'editSuggestion' | 'bonusFinale' |
-  'lockJoining' | 'unlockJoining' | 'conversation' | 'clearConversation' | 'musicDefault' | 'musicOff' | 'musicCustom' | 'musicSpotify' |
+  'lockJoining' | 'unlockJoining' | 'showTvPanel' | 'hideTvPanel' | 'conversation' | 'clearConversation' | 'musicDefault' | 'musicOff' | 'musicCustom' | 'musicSpotify' |
   'showAnswerReview' | 'closeAnswerReview' | 'reviewNextPage' | 'reviewPreviousPage' | 'previousHighlight' | 'playFragment' | 'stopFragment';
 export type FragmentTarget = 'screen' | 'host';
 export type FragmentPlayback = { revision: number; target: FragmentTarget; requestedUtc: string | null };
@@ -141,6 +141,7 @@ export type Game = {
   comebackSpotlight?: boolean;
   bonusFinale?: BonusFinaleView | null;
   joiningLocked: boolean;
+  tvPanel?: boolean;
   readyPlayers: string[];
   hostOutline: HostQuestion[] | null;
   conversationPrompts: ConversationPrompt[] | null;

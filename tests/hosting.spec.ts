@@ -266,12 +266,12 @@ test('Spotify playlist links are canonical, private and never embedded or fetche
     }
     expect(spotifyRequests).toBe(0);
     expect((await game.control('start')).status()).toBe(204);
-    await expect(tv.getByRole('link', { name: 'Open playlist in Spotify', exact: true })).toBeVisible();
+    await expect(tv.locator('.tv-stage')).toHaveAttribute('data-phase', 'RoundIntroduction');
+    await expect(tv.getByRole('link', { name: 'Open playlist in Spotify', exact: true })).toBeHidden();
     expect((await game.control('musicDefault')).status()).toBe(204);
     await expect(tv.locator('.lobby-music audio')).toHaveCount(1);
     expect(await tv.locator('.lobby-music audio').getAttribute('src')).toBeNull();
-    await tv.getByRole('button', { name: 'Speel wachtmuziek', exact: true }).click();
-    await expect.poll(() => tv.locator('.lobby-music audio').evaluate((node: HTMLAudioElement) => node.currentTime)).toBeGreaterThan(.1);
+    await expect(tv.getByRole('button', { name: 'Speel wachtmuziek', exact: true })).toBeHidden();
     expect(spotifyRequests).toBe(0);
   } finally { await tvContext.close(); await game.cleanup(); }
 });
