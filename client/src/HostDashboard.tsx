@@ -645,6 +645,7 @@ export function HostDashboard() {
             {(auth.pendingRequests ?? 0) > 0 && <span className="admin-count" aria-label={tr(`${auth.pendingRequests} openstaande aanvragen`,
               `${auth.pendingRequests} open requests`, `${auth.pendingRequests} solicitudes pendientes`)}>{auth.pendingRequests}</span>}
           </a>}
+          <a className="button" href="/?host=minigames">{tr('Minigames uitproberen', 'Try out mini-games', 'Probar minijuegos')}</a>
           <button className="button primary" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz: blankQuiz() }); }}>
             {tr('Nieuwe quiz', 'New quiz', 'Nuevo concurso')}
           </button>
@@ -1452,7 +1453,9 @@ function MiniGamePicker({ library, questions, disabled, insert }: {
     {definition && <div><p>{miniGameDescription(definition)}</p>
       <p className="muted mt-2">{tr('Moeilijkheid', 'Difficulty', 'Dificultad')}: {
         { easy: tr('Makkelijk', 'Easy', 'Fácil'), medium: tr('Gemiddeld', 'Medium', 'Media'), hard: tr('Uitdagend', 'Challenging', 'Difícil') }[definition.difficulty]
-      }. {tr('De bestaande verplaatsknoppen werken ook voor minigames.', 'The existing move buttons work for mini-games too.', 'Los botones para mover preguntas también funcionan con los minijuegos.')}</p></div>}
+      }. {tr('De bestaande verplaatsknoppen werken ook voor minigames.', 'The existing move buttons work for mini-games too.', 'Los botones para mover preguntas también funcionan con los minijuegos.')}</p>
+      <a className="text-link" href={`/?host=minigames&game=${definition.id}`} target="_blank" rel="noopener">
+        {tr('Probeer dit spel uit (nieuw tabblad)', 'Try this game out (new tab)', 'Probar este juego (pestaña nueva)')}</a></div>}
     <div><button type="button" className="button" disabled={disabled || !definition} onClick={() => {
       if (definition) insert(definition, position === 'end' ? questions.length : Math.min(Number(position), questions.length));
     }}>{tr('Voeg dit spel toe', 'Insert this game', 'Insertar este juego')}</button></div>

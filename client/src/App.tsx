@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react';
-import { type CSSProperties, type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type FormEvent, type ReactNode, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BorrelRules } from './BorrelRules';
 import { createPortal } from 'react-dom';
 import { ApiError, chooseTeam, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, joinRoom, playMiniGame, readRoom, setPlayerReady, suggestInRoom, typeAnswerInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
@@ -40,6 +40,9 @@ import { HerdForm, HerdVerdict } from './HerdAnswer';
 import { useRoomSound, useRoomTransitions } from './useRoomEffects';
 
 const paths = (code: string) => new URL(`/?room=${encodeURIComponent(code)}`, location.origin).href;
+const MiniGameLab = lazy(() => import('./MiniGameLab').then(module => ({ default: module.MiniGameLab })));
+const MiniGamePractice = lazy(() => import('./MiniGamePractice').then(module => ({ default: module.MiniGamePractice })));
+const lazyPage = (page: ReactNode) => <Shell participant><Suspense fallback={<p role="status" className="muted">{tr('Laden…', 'Loading…', 'Cargando…')}</p>}>{page}</Suspense></Shell>;
 const tokenKey = (role: Role, code: string) => `friendsquiz:${role}:${code}`;
 const awakeKey = 'roundmates:awake';
 
@@ -59,6 +62,8 @@ export function App() {
   if (route.get('tv') === 'approve' && room) return <Shell><TvApproval room={room} /></Shell>;
   if (host === 'dashboard') return <Shell><HostDashboard /></Shell>;
   if (host === 'admin') return <Shell><AdminConsole /></Shell>;
+  if (host === 'minigames') return lazyPage(<MiniGameLab />);
+  if (route.has('minigame')) return lazyPage(<MiniGamePractice />);
   if (host === 'new') return <StartForm mode="host" />;
   if (host) return <Room role="host" code={host.toUpperCase()} />;
   if (contact === 'confirm' || contact === 'unsubscribe' || contact === 'delete') {

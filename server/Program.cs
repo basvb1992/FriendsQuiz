@@ -126,6 +126,12 @@ app.Use(async (context, next) =>
             .Resolve(context.User, context.RequestAborted);
     await next(context);
 });
+app.Use(async (context, next) =>
+{
+    // The public mini-game practice page is for people holding a QR code, not for search results.
+    if (context.Request.Query.ContainsKey("minigame")) context.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+    await next(context);
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.Use(async (context, next) =>
