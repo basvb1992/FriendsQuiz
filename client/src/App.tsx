@@ -379,6 +379,11 @@ function Room({ role, code }: { role: Role; code: string }) {
   </> : undefined;
   const lobbyMusic = game?.lobbyMusic ?? { mode: 'default' as const };
   const musicKey = `${code}:${lobbyMusic.mode}:${lobbyMusic.url ?? ''}`;
+  const started = game !== undefined && game.phase !== 'Lobby';
+  const tvPanelAllowed = started && !gameEnded && game.phase !== 'BonusFinale';
+  const tvPanel = tvPanelAllowed && Boolean(game.tvPanel);
+  const showCorner = !started || tvPanel;
+  const tvPanelLabel = tr('Zijpaneel op tv tonen', 'Show side panel on TV', 'Mostrar panel lateral en la TV');
   const fragmentView = game?.musicFragment && game.media && !game.reviewAnswer && (host || screen)
     ? <MusicFragment key={`${code}:${game.questionNumber}`} game={game} role={screen ? 'screen' : 'host'}
       enabled={fragmentEnabled} onEnable={() => setFragmentEnabled(true)} busy={busy || Boolean(error)}
@@ -445,28 +450,35 @@ function Room({ role, code }: { role: Role; code: string }) {
   </>;
 
   if (screen) return <Shell screen bare theme={game?.theme} stage={lightStage ? 'light' : undefined}>
-    <div className="tv-stage" data-phase={game?.phase} data-review={game?.reviewAnswer ? '' : undefined}>
+    <div className="tv-stage" data-phase={game?.phase} data-review={game?.reviewAnswer ? '' : undefined} data-panel={showCorner ? undefined : 'off'}>
       <ReactionDisplay event={reaction} enabled={Boolean(game?.reactions && isReactionPhase(game.phase))} />
       <div className="tv-main">
         {statusBlocks}
         <div ref={phaseTarget} className="room-phase" data-transitions={transitions.enabled ? 'on' : 'off'}>{phaseView}{fragmentView}</div>
       </div>
-      <aside className="tv-corner" aria-label={tr('Meedoen', 'Join', "Entrar")}>
-        <div className="tv-qr"><QRCodeSVG value={paths(code)} size={160} marginSize={2} bgColor="#ffffff" fgColor="#2A1230"
-          title={tr('Scan om mee te doen', 'Scan to join', "Escanea para entrar")} /></div>
-        <p className="room-code">{code}</p>
-        <p className="tv-url">{location.host}</p>
-        <span className={`connection ${live ? 'live' : ''}`}><i aria-hidden="true" />{live ? tr('Live', 'Live', 'En directo') : tr('Opnieuw verbinden', 'Reconnecting', "Reconectando")}</span>
-        <p className="tv-hint">
-          <span>F {fullscreen ? tr('verlaat volledig scherm', 'exit fullscreen', "salir de pantalla completa") : tr('volledig scherm', 'fullscreen', "pantalla completa")}</span>
-          <span>S {sound.enabled ? tr('Geluid aan', 'Sound on', "Activar sonido") : tr('Geluid uit', 'Sound off', "Desactivar sonido")}</span>
-          <span>L {lightStage ? tr('donker', 'dark', "oscuro") : tr('licht', 'light', "claro")}</span>
-        </p>
-        <div className="tv-effects"><SoundButton sound={sound} /><TransitionButton transitions={transitions} /></div>
-        {sound.error && <p className="error" role="alert">{sound.error}</p>}
-        {prefersReducedMotion() && transitions.enabled && <p className="tv-hint">{tr('Minder beweging is actief op dit apparaat.', 'Reduced motion is active on this device.', 'La reducción de movimiento está activada en este dispositivo.')}</p>}
-        {!error && game && lobbyMusic.mode !== 'off' &&
-          <LobbyMusicPlayer key={musicKey} music={lobbyMusic} compact suspended={Boolean(game.musicFragment)} />}
+      <aside className="tv-corner" hidden={!showCorner} aria-label={tr('Meedoen', 'Join', "Entrar")}>
+        {showCorner && <>
+          {tvPanel && <p className="tv-caption">{tr('Scan om mee te doen', 'Scan to join', "Escanea para entrar")}</p>}
+          <div className="tv-qr"><QRCodeSVG value={paths(code)} size={160} marginSize={2} bgColor="#ffffff" fgColor="#2A1230"
+            title={tr('Scan om mee te doen', 'Scan to join', "Escanea para entrar")} /></div>
+          <p className="room-code">{code}</p>
+          <p className="tv-url">{location.host}</p>
+        </>}
+        {!started && <>
+          <span className={`connection ${live ? 'live' : ''}`}><i aria-hidden="true" />{live ? tr('Live', 'Live', 'En directo') : tr('Opnieuw verbinden', 'Reconnecting', "Reconectando")}</span>
+          <p className="tv-hint">
+            <span>F {fullscreen ? tr('verlaat volledig scherm', 'exit fullscreen', "salir de pantalla completa") : tr('volledig scherm', 'fullscreen', "pantalla completa")}</span>
+            <span>S {sound.enabled ? tr('Geluid aan', 'Sound on', "Activar sonido") : tr('Geluid uit', 'Sound off', "Desactivar sonido")}</span>
+            <span>L {lightStage ? tr('donker', 'dark', "oscuro") : tr('licht', 'light', "claro")}</span>
+          </p>
+          <div className="tv-effects"><SoundButton sound={sound} /><TransitionButton transitions={transitions} /></div>
+          {sound.error && <p className="error" role="alert">{sound.error}</p>}
+          {prefersReducedMotion() && transitions.enabled && <p className="tv-hint">{tr('Minder beweging is actief op dit apparaat.', 'Reduced motion is active on this device.', 'La reducción de movimiento está activada en este dispositivo.')}</p>}
+        </>}
+        <div className="tv-music" hidden={started}>
+          {!error && game && lobbyMusic.mode !== 'off' &&
+            <LobbyMusicPlayer key={musicKey} music={lobbyMusic} compact suspended={Boolean(game.musicFragment)} />}
+        </div>
       </aside>
     </div>
   </Shell>;
@@ -531,6 +543,15 @@ function Room({ role, code }: { role: Role; code: string }) {
           <p className="muted">{tr('Blokkeren houdt nieuwe spelers tegen. Bestaande spelers kunnen op hetzelfde browserprofiel terugkeren.',
             'Blocking prevents new players from joining. Existing players can return using the same browser profile.', "El bloqueo impide que entren nuevos participantes. Los que ya están pueden volver con el mismo perfil del navegador.")}</p>
           <ConversationControls game={game} busy={busy} onControl={(action, name) => void act(() => controlRoom(code, token, action, undefined, name))} />
+          {tvPanelAllowed && <>
+            <button className="button" type="button" disabled={busy || Boolean(error)} aria-pressed={Boolean(game.tvPanel)}
+              onClick={() => void act(() => controlRoom(code, token, game.tvPanel ? 'hideTvPanel' : 'showTvPanel'))}>
+              <span>{tvPanelLabel}<span aria-hidden="true">: {game.tvPanel ? tr('aan', 'on', 'activado') : tr('uit', 'off', 'desactivado')}</span></span>
+            </button>
+            <p className="muted">{tr('Na de start toont de tv alleen de quiz, zonder instellingen. Het zijpaneel toont de QR-code en kamercode voor laatkomers.',
+              'After the start the TV shows only the quiz, with no settings. The side panel shows the QR code and room code for latecomers.',
+              'Tras el inicio, la TV muestra solo el concurso, sin ajustes. El panel lateral muestra el código QR y el código de sala para quienes lleguen tarde.')}</p>
+          </>}
           {screenToken && <a className="button" href={`/?screen=${code}#${screenToken}`} target="_blank" rel="noreferrer" onClick={closeMenu}>
             {tr('Open tv-scherm', 'Open TV screen', "Abrir pantalla de TV")}
           </a>}

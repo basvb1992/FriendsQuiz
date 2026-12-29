@@ -59,7 +59,7 @@ async function instrument(context: BrowserContext, transitions = false) {
   }, transitions);
 }
 
-test('TV sound produces audio, can be switched off and reports interruptions', async ({ browser, request }) => {
+test('TV sound produces audio, can be switched off and is driven by the S key once the quiz has started', async ({ browser, request }) => {
   const game = await room(request);
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   await instrument(context);
@@ -85,22 +85,38 @@ test('TV sound produces audio, can be switched off and reports interruptions', a
     await expect.poll(() => tv.evaluate(() => window.__effectsProbe.peaks.length)).toBe(4);
     await expect.poll(() => music.evaluate((node: HTMLAudioElement) => node.currentTime)).toBeGreaterThan(musicTime + .1);
     expect(await music.evaluate((node: HTMLAudioElement) => ({ paused: node.paused, volume: node.volume }))).toEqual({ paused: false, volume: .25 });
-    await button.click();
-    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    // After the start the TV has no buttons; the S key still switches sound.
+    await expect(button).toHaveCount(0);
+    await tv.keyboard.press('s');
     expect(await music.evaluate((node: HTMLAudioElement) => node.paused)).toBe(false);
     await command('pause');
     await expect(tv.locator('.tv-stage')).toHaveAttribute('data-phase', 'Paused');
     await command('resume');
     await expect(tv.locator('.tv-stage')).toHaveAttribute('data-phase', 'QuestionActive');
     expect(await tv.evaluate(() => window.__effectsProbe.peaks.length)).toBe(4);
-    await button.click();
-    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await tv.keyboard.press('s');
     await expect.poll(() => tv.evaluate(() => window.__effectsProbe.peaks.length)).toBe(6);
     await command('close');
     await command('reveal');
     await expect(tv.locator('.tv-stage')).toHaveAttribute('data-phase', 'ResultsRevealed');
     await expect.poll(() => tv.evaluate(() => window.__effectsProbe.peaks.length)).toBe(9);
     await expect.poll(() => tv.evaluate(() => Math.max(0, ...window.__effectsProbe.peaks.slice(6)))).toBeGreaterThan(0.005);
+    await expect(tv.getByRole('alert')).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test('the lobby TV reports interrupted sound and lets the viewer switch it on again', async ({ browser, request }) => {
+  const game = await room(request);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  await instrument(context);
+  const tv = await context.newPage();
+  try {
+    await tv.goto(`/?screen=${game.code}#${game.screenToken}`);
+    const button = tv.getByRole('button', { name: 'Geluidseffecten' });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
     await tv.evaluate(() => window.__effectsProbe.audio!.suspend());
     await expect(button).toHaveAttribute('aria-pressed', 'false');
     await expect(tv.getByRole('alert')).toContainText('Geluid is onderbroken');
@@ -170,13 +186,12 @@ test('screen transitions are optional, local, persistent and respect reduced mot
     await expect(quiet.locator('.tv-stage')).toHaveAttribute('data-phase', 'QuestionActive');
     await expect.poll(() => tv.evaluate(() => window.__effectsProbe.animations)).toBe(1);
     expect(await quiet.evaluate(() => window.__effectsProbe.animations)).toBe(0);
-    await toggle.click();
+    // The switch is for setting up the TV in the lobby; once the quiz has started the choice stays and the TV shows no buttons.
+    await expect(toggle).toHaveCount(0);
     await command('close');
     await expect(tv.locator('.tv-stage')).toHaveAttribute('data-phase', 'VotingClosed');
-    expect(await tv.evaluate(() => window.__effectsProbe.animations)).toBe(1);
-    await toggle.click();
     await tv.reload();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(tv.locator('.room-phase')).toHaveAttribute('data-transitions', 'on');
     expect(await tv.evaluate(() => localStorage.getItem('roundmates:screen-transitions'))).toBe('1');
   } finally {
     await normal.close();

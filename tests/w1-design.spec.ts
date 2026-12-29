@@ -109,8 +109,7 @@ test('the TV is a chrome-free stage that fits a 1920x1080 screen in every phase'
     await expect(tv.locator('.timer-bar')).toBeVisible();
     await expect(tv.locator('.countdown')).toBeVisible();
     await expect(tv.locator('ul.answer-static li.answer')).toHaveCount(names.length);
-    const playQr = (await tv.locator('.tv-qr svg').boundingBox())!;
-    expect(playQr.height).toBeGreaterThanOrEqual(0.16 * 1080 - 1);
+    await expect(tv.locator('.tv-qr')).toHaveCount(0);
     await expectTvFits(tv, 'tv-question');
 
     const state: Game = await (await request.get(`/api/rooms/${room.code}`, { headers: headers(room.screenToken) })).json();
