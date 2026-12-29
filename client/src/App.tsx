@@ -45,6 +45,7 @@ const MiniGamePractice = lazy(() => import('./MiniGamePractice').then(module => 
 const lazyPage = (page: ReactNode) => <Shell participant><Suspense fallback={<p role="status" className="muted">{tr('Laden…', 'Loading…', 'Cargando…')}</p>}>{page}</Suspense></Shell>;
 const tokenKey = (role: Role, code: string) => `friendsquiz:${role}:${code}`;
 const awakeKey = 'roundmates:awake';
+export { Shell, Round, Results, Intro, FinalStandings, Lobby, Recap, OpenAnswers };
 
 export function App() {
   const route = new URLSearchParams(location.search);

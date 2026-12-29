@@ -1,4 +1,4 @@
-import { type DragEvent, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type DragEvent, type FormEvent, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { ApiError, clearAssistantHistory, enterHostRoom, errorMessage, hostApi, type AdminHelp, type Quiz, type QuizQuestion, type QuizRevision, type QuizRound, type SavedQuiz,
   type Session, type SessionDetail, type Theme, type QuestionMode,
   type FeedbackItem, type QuizCollaborator, type MiniGameDefinition, type SocialLevel } from './api';
@@ -27,6 +27,7 @@ import { hostDisplayNameHint, hostNameHint, hostNamePattern } from './hostNames'
 import './library.css';
 import './editor.css';
 
+const QuizPreview = lazy(() => import('./QuizPreview'));
 const formatWhen = (iso: string) => new Date(iso).toLocaleString(locale,
   { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 export const roundsLabel = (count: number) => tr(`${count} ${count === 1 ? 'ronde' : 'rondes'}`, `${count} ${count === 1 ? 'round' : 'rounds'}`, `${count} ${count === 1 ? 'ronda' : 'rondas'}`);
@@ -978,6 +979,7 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
     return () => { observer.disconnect(); root.removeProperty('--publish-bar-height'); };
   }, []);
   const [preview, setPreview] = useState(false);
+  const [dryRun, setDryRun] = useState<{ round: number; question: number } | null | false>(false);
   const [moving, setMoving] = useState<Move | null>(null);
   const [attempted, setAttempted] = useState(false);
   const total = countQuestions(quiz);
@@ -1165,6 +1167,8 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
             <span className="q-mode">{modeChips[currentMode]}</span>
             <div className="editor-tools">
               <span className="drag-handle" aria-hidden="true" draggable onDragStart={event => drag({ round: ri, question: qi }, event)} onDragEnd={() => setMoving(null)}>⠿</span>
+              <button type="button" className="button" aria-label={`${tr('Bekijk deze vraag', 'Preview this question', 'Ver esta pregunta')} ${qi + 1}`}
+                onClick={() => setDryRun({ round: ri, question: qi })}>{tr('Bekijk deze vraag', 'Preview this question', 'Ver esta pregunta')}</button>
               <button type="button" className="button" disabled={qi === 0} aria-label={`${tr('Vraag omhoog', 'Move question up', 'Subir pregunta')} ${qi + 1}`}
                 onClick={() => changeRound(ri, { ...round, questions: moved(round.questions, qi, qi - 1) })}><span aria-hidden="true">↑</span></button>
               <button type="button" className="button" disabled={qi === round.questions.length - 1} aria-label={`${tr('Vraag omlaag', 'Move question down', 'Bajar pregunta')} ${qi + 1}`}
@@ -1326,7 +1330,7 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
           {question.media?.kind === 'youtube' && <p className="muted mode-hint">{tr(
             'Plak een link naar één video die YouTube op andere websites mag afspelen, geen afspeellijst.',
             'Paste a link to one video that YouTube allows on other sites, not a playlist.', 'Pega un enlace a un único vídeo que YouTube permita reproducir en otros sitios, no a una lista de reproducción.')}</p>}
-          {currentMode !== 'minigame' && currentMode !== 'ranking' && <QuestionPresentation question={question} answerDisplay={currentMode !== 'herd'}
+          {currentMode !== 'minigame' && currentMode !== 'ranking' && <QuestionPresentation question={question} answerDisplay={currentMode !== 'herd'} quiz={quiz}
             change={next => changeQuestion(ri, qi, next)} />}
           {currentMode !== 'minigame' && <CheckRow id={`q-${ri}-${qi}-privacy`} checked={question.anonymousResults ?? false}
             label={tr('Geen persoonlijke uitlichting bij deze vraag', 'No personal callouts for this question', 'Sin menciones personales en esta pregunta')}
@@ -1389,7 +1393,11 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
         <button type="button" className="button" disabled={quiz.rounds.length >= 12 || total >= 60}
           onClick={() => setQuiz({ ...quiz, rounds: [...quiz.rounds, blankRound()] })}>{tr('Ronde toevoegen', 'Add round', 'Añadir ronda')}</button>
         <button type="button" className="button" aria-expanded={preview} onClick={() => setPreview(!preview)}>{tr('Voorbeeld', 'Preview', 'Vista previa')}</button>
+        <button type="button" className="button primary" onClick={() => setDryRun(null)}>{tr('Voorbeeld bekijken', 'Preview the quiz', 'Ver vista previa del concurso')}</button>
       </div>
+      {dryRun !== false && <Suspense fallback={null}>
+        <QuizPreview quiz={quiz} miniGames={miniGames} start={dryRun} onClose={() => setDryRun(false)} />
+      </Suspense>}
       {preview && <section aria-label={tr('Quizvoorbeeld', 'Quiz preview', 'Vista previa del concurso')} className="notice preview-region">
         <h3 className="text-xl font-bold">{quiz.title}</h3>
         {quiz.rounds.map((round, index) => <div className="mt-3" key={index}>

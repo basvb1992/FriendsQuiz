@@ -1,11 +1,27 @@
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { AnswerStyle, ConcreteAnswerStyle, ConcreteRevealStyle, Quiz, QuizQuestion, RevealStyle, Theme } from './api';
 import { AnswerDisplay } from './AnswerChoices';
 import { tr } from './language';
-import { answerStyleOptions, revealStyleOptions, sampleAnswers, sampleEntries } from './presentation';
-import { prefersReducedMotion, RevealStage, type StagedStyle } from './RevealStage';
+import { answerStyleOptions, revealStyleOptions, sampleAnswers } from './presentation';
 
-const stagedStyles: StagedStyle[] = ['drumroll', 'race', 'podium', 'flip', 'slots'];
+const StylePreview = lazy(() => import('./StylePreview'));
+
+// The preview frames load the whole app, so they only start once the preview is scrolled near the screen (and never while a closed section hides it).
+function LiveStyle({ quiz, question }: { quiz: Quiz; question?: QuizQuestion }) {
+  const slot = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const element = slot.current;
+    if (!element) return;
+    if (typeof IntersectionObserver === 'undefined') { setNear(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { setNear(true); observer.disconnect(); }
+    }, { rootMargin: '240px' });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return <div className="style-live-slot" ref={slot}>{near && <Suspense fallback={null}><StylePreview quiz={quiz} question={question} /></Suspense>}</div>;
+}
 
 type StylePreset = { id: string; label: string; description: string; theme: Theme; answerStyle: ConcreteAnswerStyle; revealStyle: ConcreteRevealStyle };
 
@@ -36,24 +52,6 @@ function PresetPreview({ preset }: { preset: StylePreset }) {
       <DevicePreview preset={preset} device="tv" />
     </div>
   </section>;
-}
-
-function Preview({ answerStyle, revealStyle }: { answerStyle: AnswerStyle; revealStyle: RevealStyle }) {
-  const [plays, setPlays] = useState(0);
-  const staged: StagedStyle | null = revealStyle === 'bars' ? null
-    : revealStyle === 'surprise' ? stagedStyles[plays % stagedStyles.length] : revealStyle;
-  const answers: ConcreteAnswerStyle = answerStyle === 'surprise' ? 'gameshow' : answerStyle;
-  const reduced = prefersReducedMotion();
-  return <div className="mt-3">
-    <AnswerDisplay style={answers} answers={sampleAnswers} />
-    {staged && !reduced && <div className="mt-3">
-      <button type="button" className="button" onClick={() => setPlays(current => current + 1)}>
-        {plays === 0 ? tr('Speel onthulling af', 'Play the reveal', "Reproducir revelación") : tr('Opnieuw afspelen', 'Replay', "Repetir")}</button>
-      {plays > 0 && <RevealStage key={plays} style={staged} entries={sampleEntries} trivia={false} onDone={() => undefined} />}
-    </div>}
-    {staged && reduced && <p className="muted mt-2">{tr('Je apparaat staat op minder beweging, dus onthullingen worden direct getoond.',
-      'Your device is set to reduced motion, so reveals are shown instantly.', "Tu dispositivo tiene activado el movimiento reducido, por lo que los resultados aparecen al instante.")}</p>}
-  </div>;
 }
 
 export function QuizPresentation({ quiz, setQuiz }: { quiz: Quiz; setQuiz: (quiz: Quiz) => void }) {
@@ -95,14 +93,14 @@ export function QuizPresentation({ quiz, setQuiz }: { quiz: Quiz; setQuiz: (quiz
       <p className="muted preset-note">{tr('Alleen de quizstandaard verandert; afwijkende instellingen per vraag blijven staan. Hoog contrast en je beheerdershuisstijl blijven beschikbaar.',
         'Only the quiz defaults change; per-question overrides stay in place. High contrast and your administrator appearance remain available.', "Solo cambian los ajustes predeterminados del concurso; los de cada pregunta se mantienen. El alto contraste y la apariencia del administrador siguen disponibles.")}</p>
     </div>
-    <Preview answerStyle={answerStyle} revealStyle={revealStyle} />
+    <LiveStyle quiz={quiz} />
     <p className="muted block-hint">{tr('Je kunt dit per vraag aanpassen. Minigames hebben hun eigen weergave.',
       'You can change this per question. Mini-games have their own look.', "Puedes cambiarlo por pregunta. Los minijuegos tienen su propio aspecto.")}</p>
   </fieldset>;
 }
 
-export function QuestionPresentation({ question, change, answerDisplay = true }: {
-  question: QuizQuestion; change: (question: QuizQuestion) => void; answerDisplay?: boolean;
+export function QuestionPresentation({ question, change, answerDisplay = true, quiz }: {
+  question: QuizQuestion; change: (question: QuizQuestion) => void; answerDisplay?: boolean; quiz?: Quiz;
 }) {
   return <details className="editor-more" open={Boolean(question.answerStyle || question.revealStyle) || undefined}>
     <summary>{answerDisplay ? tr('Weergave en onthulling van deze vraag', 'Display and reveal for this question', "Presentación y revelación de esta pregunta")
@@ -121,5 +119,15 @@ export function QuestionPresentation({ question, change, answerDisplay = true }:
         </select>
       </label>
     </div>
+    {quiz && <QuestionLive quiz={quiz} question={question} />}
   </details>;
+}
+
+function QuestionLive({ quiz, question }: { quiz: Quiz; question: QuizQuestion }) {
+  const [open, setOpen] = useState(false);
+  return <div className="more-body">
+    <button type="button" className="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {open ? tr('Verberg live voorbeeld', 'Hide live preview', 'Ocultar vista previa en vivo') : tr('Toon live voorbeeld', 'Show live preview', 'Mostrar vista previa en vivo')}</button>
+    {open && <LiveStyle quiz={quiz} question={question} />}
+  </div>;
 }
