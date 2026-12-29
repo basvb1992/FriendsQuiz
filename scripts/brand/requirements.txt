@@ -1,0 +1,5 @@
+# Python packages for the art pipeline: generate-art.py, validate-art.py and finalize-art.py.
+# Tested with Python 3.12, Pillow 12.3 (with WebP support), numpy 2.5 and requests 2.34.
+pillow
+numpy
+requests

@@ -13,6 +13,7 @@
     "test": "playwright test",
     "promo:videos": "node scripts/record-promo-videos.mjs",
     "brand:assets": "node scripts/render-brand-assets.mjs",
+    "brand:share": "node scripts/render-share-images.mjs",
     "music:assets": "node scripts/render-lobby-music.mjs"
   },
   "dependencies": {

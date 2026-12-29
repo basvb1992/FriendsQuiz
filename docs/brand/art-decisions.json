@@ -1,0 +1,2408 @@
+{
+  "version": 1,
+  "reviewer": "Copilot (AI assistant): looked at an 1100 px review image of every attempt and zoomed crops where the guide asks for it",
+  "assets": {
+    "scene-reunion": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:01:03+00:00",
+          "sha256": "a7f15a979e26107a3f453e845a2caec9969b8f1f4e6bca3bb3538e8bcfb743c9",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1280x960, wanted 1280x960"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 89% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "91% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 11.5% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "97.6 KB at q88 (budget 120 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest error-404 at 101 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8872,
+            "palette": 0.9106,
+            "ink": 0.1146,
+            "neon": 0.0,
+            "webpKb": 97.6,
+            "hashDistance": 101,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed the review image: a hugging pair plus four seated Mates in a garden, the framed card shows only four colour dots. No text anywhere. Table has slight perspective, acceptable for a card."
+        }
+      }
+    },
+    "scene-new-year": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:01:04+00:00",
+          "sha256": "540b42aad162cda51ab383aabe7cd0594730fb71990d632725819501c20e2dda",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1280x960, wanted 1280x960"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 87% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "80% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 7.6% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "94.6 KB at q88 (budget 120 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-square-backdrop at 106 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8678,
+            "palette": 0.8047,
+            "ink": 0.0758,
+            "neon": 0.0,
+            "webpKb": 94.6,
+            "hashDistance": 106,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed the review image: five Mates with sparklers and mugs, fireworks in the window. No clock numerals, no alcohol, no text. Heads colour-filled, one accessory each."
+        }
+      }
+    },
+    "cast-peek": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:01:04+00:00",
+          "sha256": "45fb2cdd2f6f0558c3a6fb9a4fb6198591e84cb4ab9451bbd23045ea935b8243",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1536x768, wanted 1536x768"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 67% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 88% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "91% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 16.1% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "55.0 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-square-backdrop at 78 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8815,
+            "palette": 0.9109,
+            "ink": 0.1612,
+            "neon": 0.0,
+            "webpKb": 55.0,
+            "hashDistance": 78,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed on cream and on plum: five Mates from the chest up, bodies cut straight by the bottom edge, top corners transparent. One accessory each, colour-filled heads, dot eyes. The cream body keeps a plum outline so it reads on both backgrounds. No text."
+        }
+      }
+    },
+    "scene-empty-chair": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:01:04+00:00",
+          "sha256": "8aa58f5caa3d61833d3c352819f4343f9c4591eb6560fdc9e5e42561c45565be",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1536x864, wanted 1536x864"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 92% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "96% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 6.2% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "74.9 KB at q88 (budget 160 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-library at 98 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9207,
+            "palette": 0.9553,
+            "ink": 0.0625,
+            "neon": 0.0,
+            "webpKb": 74.9,
+            "hashDistance": 98,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed the review image: three seated Mates, one standing Mate waving at an empty cream chair with a gold ring, lamp and plants. Calm cream space on both sides. No text on plates, mugs or the bowl."
+        }
+      }
+    },
+    "scene-newsletter": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:01:05+00:00",
+          "sha256": "7af76e1b1a4955d501c29b61fa6e8698f615b042cec195553044adf3ed802acc",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 93% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "93% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 11.1% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "46.3 KB at q88 (budget 90 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest cast-lineup at 94 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9312,
+            "palette": 0.928,
+            "ink": 0.1108,
+            "neon": 0.0,
+            "webpKb": 46.3,
+            "hashDistance": 94,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed the review image: a green Mate posts a blank envelope into a blue mailbox, flag up, gold ring and three confetti dots. The envelope is blank, no letters on the mailbox. Colour-filled head, dot eyes, sane hand."
+        }
+      }
+    },
+    "borrel-hero-night": {
+      "approved": 2,
+      "attempts": {
+        "1": {
+          "decision": "rejected",
+          "date": "2026-12-28T18:01:05+00:00",
+          "sha256": "1e17ba89b0cb4725e7bcac7b18ddd5ff29843ac5e61a2bb5c056fd55f03bce0c",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1536x864, wanted 1536x864"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 92% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "95% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "dark edges next to fills 6.8% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "75.2 KB at q88 (budget 160 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-borrel-og-backdrop at 96 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": false,
+              "detail": "calm 82% (min 90%), busiest 1% band 100.0% (max 4%), contrast 14.81:1 (min 4.5:1)"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.922,
+            "palette": 0.9493,
+            "ink": 0.0683,
+            "neon": 0.0,
+            "webpKb": 75.2,
+            "hashDistance": 96,
+            "calm": 0.8154
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "fail",
+            "V-14": "pass"
+          },
+          "failed": [
+            "V-13"
+          ],
+          "note": "Viewed the review image and a zoomed crop of the TV (coral circle and three bars, no text, cocktails and soda only, no bottles or labels). But the bottom 17 percent is a cream floor band across the whole width, so the left text zone is not plum all the way down and cream text would vanish on it. Regenerate with a plum floor."
+        },
+        "2": {
+          "decision": "approved",
+          "date": "2026-12-28T18:20:12+00:00",
+          "sha256": "9ab7aa9501ea8364a9c374de62e4d0170799cf9ce0e5a4864c7cf9b30c218fe3",
+          "revision": "The whole image including the floor is deep plum, no cream or white floor band and no pale strip on any edge. The floor is a slightly lighter plum rug under the table. Keep the left 45 percent completely calm plum down to the bottom edge.",
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1536x864, wanted 1536x864"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 92% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "96% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "dark edges next to fills 8.8% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "67.9 KB at q88 (budget 160 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-borrel-og-backdrop at 96 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "calm 100% (min 90%), busiest 1% band 0.3% (max 4%), contrast 12.93:1 (min 4.5:1)"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9164,
+            "palette": 0.96,
+            "ink": 0.0885,
+            "neon": 0.0,
+            "webpKb": 67.9,
+            "hashDistance": 96,
+            "calm": 0.9999
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed: the revision fixed the cream floor strip, the whole image is deep plum to every edge with a lighter plum rug under the table. Four Mates (mint with glasses, sky with cap, gold with moustache, coral with beanie) share cocktails and soda at a high table under string lights, no bottles or labels, the wall screen shows only a coral circle and three coloured bars (no letters), neon wall rings in gold and coral, plants as props. Left 46 percent is calm plum with faint rings, text zone calm 100 percent with 12.9 to 1 contrast for cream text, no text anywhere."
+        }
+      }
+    },
+    "scene-friends-evening": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:01:14+00:00",
+          "sha256": "14cce239cc144e2c523bfd5f8f2b715ab9df33a9530c1ec1583ffc56b3f38083",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1280x960, wanted 1280x960"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 89% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "87% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 12.6% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "88.9 KB at q88 (budget 120 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest cast-peek at 110 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8944,
+            "palette": 0.8652,
+            "ink": 0.1262,
+            "neon": 0.0,
+            "webpKb": 88.9,
+            "hashDistance": 110,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed the 1100 px review image: five Mates on a sofa and cushions watching a TV with a gold circle and three bars. No text on the TV, bowls or mugs. Heads are colour-filled with dot eyes, one accessory each. Sofa arm and plant sit near the edges, fine for a cropped card."
+        }
+      }
+    },
+    "scene-birthday": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:01:14+00:00",
+          "sha256": "6e1aed39ad8013eb8ba5779537a829f273c83a0abc06f5a8fe253607fa5976cc",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1280x960, wanted 1280x960"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 89% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "93% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 10.4% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "111.3 KB at q88 (budget 120 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest cast-lineup at 113 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8902,
+            "palette": 0.9275,
+            "ink": 0.1037,
+            "neon": 0.0,
+            "webpKb": 111.3,
+            "hashDistance": 113,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed the review image: four Mates around a cake, bunting without letters, no numerals on the cake. Heads colour-filled, faces visible, sane hands. Balloon strings converge at the heads, minor and acceptable."
+        }
+      }
+    },
+    "empty-evenings": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:02:36+00:00",
+          "sha256": "a77294ecd94d1e4bde2835231a244fa291b8b3b477959a067133d4080332fe73",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 74% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 81% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "86% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 26.2% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "47.8 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-square-backdrop at 99 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8054,
+            "palette": 0.859,
+            "ink": 0.2621,
+            "neon": 0.0,
+            "webpKb": 47.8,
+            "hashDistance": 99,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed on cream and on plum: a green Mate with a lilac beanie sits on a blue stool holding a gold bulb with a ring, next to a small round table and a stack of chairs. Colour-filled head, dot eyes, mitten hands, no text. Outline share 26 percent is only because it is measured over opaque pixels of a prop-heavy cut-out, the line weight matches the other art."
+        }
+      }
+    },
+    "social-og-backdrop": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:02:37+00:00",
+          "sha256": "2ae931bd5bf39de792c0cc371bc6cadffc47dfc648a2da777afb0447ea70a7fc",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1664x864, wanted 1664x864"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 95% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "98% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 4.1% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "81.1 KB at q88 (composited asset, no web budget)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-borrel-og-backdrop at 85 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "calm 100% (min 90%), busiest 1% band 2.0% (max 4%), contrast 15.7:1 (min 4.5:1)"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9505,
+            "palette": 0.9823,
+            "ink": 0.0408,
+            "neon": 0.0,
+            "webpKb": 81.1,
+            "hashDistance": 85,
+            "calm": 0.9985
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed the review image: five Mates around a table with plain coloured phones under a gold pendant lamp on the right 40 percent, the left half is calm cream with faint rings (calm 100 percent, text contrast 15.7). Phones carry no text. One accessory each."
+        }
+      }
+    },
+    "empty-library": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:04:29+00:00",
+          "sha256": "40227208db3faebc6091a7b8466359e233f7572c942e815eb2c9dc7a029bdb7c",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 62% (min 20%), corners clear: True, interior below alpha 225: 1.5% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 95% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "95% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 21.0% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "56.6 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest cast-thinking at 88 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9451,
+            "palette": 0.9527,
+            "ink": 0.2096,
+            "neon": 0.0,
+            "webpKb": 56.6,
+            "hashDistance": 88,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed on cream and on plum: a green Mate with round glasses holds an open cardboard box, three blank cards float above it. Cards and box are blank, no text. Dot eyes, colour-filled head, mitten hands. Cream box on cream still reads thanks to the plum outline."
+        }
+      }
+    },
+    "empty-admin": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:04:29+00:00",
+          "sha256": "ba0af610b3577737fa2682878955f41139ad8e4530f477984ddef2a116c6123d",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 73% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 85% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "87% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 20.1% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "48.7 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-square-backdrop at 88 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8542,
+            "palette": 0.8727,
+            "ink": 0.201,
+            "neon": 0.0,
+            "webpKb": 48.7,
+            "hashDistance": 88,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed on cream and on plum: a green Mate in a striped deck chair with a mug, a coral plant pot and an empty dish. Eyes are closed arcs as the brief asks for a calm state (guide updated to allow this). Colour-filled head, one accessory (beanie), no text. First run flagged neon because HSV saturation counts any deep colour with a zero channel, the measure is now Lab chroma."
+        }
+      }
+    },
+    "empty-support": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:04:53+00:00",
+          "sha256": "c4477770daeadffbcac28f864d659e5903114187215936767513f36ce4310a9f",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 77% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 84% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "86% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 25.0% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "36.2 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-borrel-og-backdrop at 83 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.838,
+            "palette": 0.8639,
+            "ink": 0.2497,
+            "neon": 0.0,
+            "webpKb": 36.2,
+            "hashDistance": 83,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed on cream and on plum: a blue Mate with a coral headset sits behind a round cream desk with a gold lamp and a mint bell. Dot eyes, calm smile, mitten hands, colour-filled head. The desk and bell carry no text. Headset is the one accessory the brief asks for."
+        }
+      }
+    },
+    "error-404": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:04:54+00:00",
+          "sha256": "5da1e4003d18fc5293176c72523c4b54356d7379c522300a78e05571d115c779",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 75% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 82% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "79% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 19.5% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "40.9 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-admin at 93 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8246,
+            "palette": 0.794,
+            "ink": 0.1949,
+            "neon": 0.0,
+            "webpKb": 40.9,
+            "hashDistance": 93,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed on cream and on plum: a puzzled green Mate in a beanie scratches its head and shines a flashlight with three gold arcs at a closed round door with a keyhole. Dot eyes and a downturned mouth for the puzzled mood, sane hands, no text on the door or hinges. Reads as a missing room."
+        }
+      }
+    },
+    "join-welcome": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:06:40+00:00",
+          "sha256": "6dc74d89bb52dd86edaffabc6a78b4118d9b90b5d6ee6a216d50e0d8ff3b413a",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 60% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 90% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "86% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 22.2% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "53.9 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest cast-thinking at 96 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8986,
+            "palette": 0.8589,
+            "ink": 0.2224,
+            "neon": 0.0,
+            "webpKb": 53.9,
+            "hashDistance": 96,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed on cream and on plum and zoomed on the phone: a green Mate in a blue beanie waves and holds a phone with concentric gold rings on an indigo screen, a light-blue chair stands beside it. Zoom shows no text, only rings. Dot eyes, smile, mitten hands, sane anatomy. Two rings plus a centre dot where the brief said three, accepted."
+        }
+      }
+    },
+    "emblem-ring": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:08:00+00:00",
+          "sha256": "110e28e9c424c5c14ffe5f40cfe24178954851d59e2788967a61135bcc222794",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 62% (min 20%), corners clear: True, interior below alpha 225: 0.4% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 83% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "92% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 17.0% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "57.7 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-evenings at 100 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8279,
+            "palette": 0.9245,
+            "ink": 0.1701,
+            "neon": 0.0,
+            "webpKb": 57.7,
+            "hashDistance": 100,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed on cream and on plum: six round Mate faces in a ring (mint with glasses, sky blue with a cap, gold with a moustache, pink with a bow, lilac, orange with a party hat), every neighbouring pair overlaps in a gold lens with an outline, a small gold double ring sits in the middle. Centred and not clipped, dot eyes and smiles, no text, no skin tones."
+        }
+      }
+    },
+    "scene-lone-pick": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:08:01+00:00",
+          "sha256": "394369bb920b95d14d2a023f5db5feda7a64b0573eecf452dcd0ce034974f1d2",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1280x960, wanted 1280x960"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 94% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "93% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 5.9% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "62.1 KB at q88 (budget 120 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-story-backdrop at 84 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9394,
+            "palette": 0.9289,
+            "ink": 0.0591,
+            "neon": 0.0,
+            "webpKb": 62.1,
+            "hashDistance": 84,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed: an indigo Mate with round glasses and a surprised mouth stands apart on the left holding one indigo circle; five Mates (mint beanie, coral bow, sky cap, lilac moustache, gold) hold up gold circles that merge into one big gold lens. Indigo head is the odd-one-out colour the brief asks for. Calm cream gap between them, no text, one accessory each, mitten hands."
+        }
+      }
+    },
+    "scene-host-night": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:10:52+00:00",
+          "sha256": "2d1d411d682bc42269eaa9d0240d06f7583164cf059d8c780c63237a19545735",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1280x960, wanted 1280x960"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 92% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "87% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 9.6% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "75.6 KB at q88 (budget 120 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest scene-lone-pick at 97 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9158,
+            "palette": 0.8721,
+            "ink": 0.0961,
+            "neon": 0.0,
+            "webpKb": 75.6,
+            "hashDistance": 97,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed and zoomed on the hand: a green Mate with round glasses types on a laptop whose screen shows only four blank rounded cards, with a gold desk lamp with arcs, a coral mug, a banded stack of blank cards, a plant, a bulletin board with coloured dot pins and a window showing a crescent moon and stars (the night). No text anywhere. Mitten hand has two short notch lines, accepted as a mitten. Props from the vocabulary, calm cream wall."
+        }
+      }
+    },
+    "scene-beta-signup": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:10:53+00:00",
+          "sha256": "2efc0f9731e2a5c7ace16bda70d8a846def822f2fdb0732fe406bfec0e1195c7",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 90% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "92% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 8.4% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "57.0 KB at q88 (budget 90 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest cast-peek at 92 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.902,
+            "palette": 0.9187,
+            "ink": 0.0841,
+            "neon": 0.0,
+            "webpKb": 57.0,
+            "hashDistance": 92,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed and zoomed on the hands: a green Mate with glasses stamps a form with a crimson stamp that leaves a gold circle with a tick (a symbol, not text), an ink pad stands beside it, a sky Mate in an orange cap holds a blank envelope and a coral Mate in a lilac beanie holds a blank card, a gold pendant lamp with arcs hangs above. Three distinct head colours, one accessory each, mitten hands with small notches, no text."
+        }
+      }
+    },
+    "borrel-toast": {
+      "approved": 2,
+      "attempts": {
+        "1": {
+          "decision": "rejected",
+          "date": "2026-12-28T18:12:28+00:00",
+          "sha256": "996712da36dfeb23986f658c402942d2bbfea03f666d6bb209f04eea6295aefc",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1280x960, wanted 1280x960"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 89% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "92% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "dark edges next to fills 11.4% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "98.1 KB at q88 (budget 120 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-evenings at 104 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8914,
+            "palette": 0.9188,
+            "ink": 0.114,
+            "neon": 0.0,
+            "webpKb": 98.1,
+            "hashDistance": 104,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "fail",
+            "V-14": "pass"
+          },
+          "failed": [
+            "V-13"
+          ],
+          "note": "Viewed: five Mates toast with three cocktails and two sodas around a gold and coral sunburst, no bottles, no labels, no text, cast rules fine, tone right for the 18+ page. Rejected for composition: the heads of the green, sky and coral Mates are cut by the image border (the coral chin and bow sit about 4 percent from the bottom edge), which breaks the 4 percent edge margin and would crop faces under object-fit. The brief said faces around the edge, which invited the crop. Revision asks for whole heads inside the frame."
+        },
+        "2": {
+          "decision": "approved",
+          "date": "2026-12-28T18:21:17+00:00",
+          "sha256": "4a11a5a696fc304a85fda93039184f2f54a9be93dcbe8cc746b8c38747516de2",
+          "revision": "Draw the five Mates smaller so that every head is completely inside the image with at least 6 percent empty plum margin to every edge, no head or hat is cut off by the border. The arms reach in to the glasses in the middle.",
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1280x960, wanted 1280x960"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 91% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "89% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "dark edges next to fills 10.3% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "91.2 KB at q88 (budget 120 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-evenings at 104 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.909,
+            "palette": 0.8874,
+            "ink": 0.1032,
+            "neon": 0.0,
+            "webpKb": 91.2,
+            "hashDistance": 104,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed whole image plus zoomed top and centre crops: the revision fixed the cut heads, all five Mates (mint with crimson cap, sky with glasses, gold with moustache, coral with bow, lilac with party hat) are fully inside the frame with dot eyes and simple smiles, only bodies run off the bottom edge. Hands are cream mittens with a thumb curl, five glasses (two cocktail glasses with fruit slices, two tumblers with ice, one tall orange glass), no bottles, labels or brand marks, no text. Cap top sits 2.6 percent from the top edge, so show this image uncropped at its 4 to 3 ratio."
+        }
+      }
+    },
+    "cast-lineup": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:14:30+00:00",
+          "sha256": "60b88b7e68f3a11539a997b3526e400bc4b443a27cddd23b287f0e663003f549",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1536x768, wanted 1536x768"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 60% (min 20%), corners clear: True, interior below alpha 225: 1.5% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 86% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "87% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 18.6% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "79.9 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-square-backdrop at 85 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8562,
+            "palette": 0.8686,
+            "ink": 0.1863,
+            "neon": 0.0,
+            "webpKb": 79.9,
+            "hashDistance": 85,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed on cream and plum: six Mates in one row (mint with glasses, sky with cap, gold with moustache, coral with bow, lilac with party hat, orange with beanie), six different head colours, one accessory each, all faces visible with dot eyes and a simple smile, mitten hands waving, limbs sane, no text, no skin tones, the cream bodies and feet read through the ink outline on plum, corners clear."
+        }
+      }
+    },
+    "cast-celebrate": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:14:30+00:00",
+          "sha256": "fbb2e935db89b62b2630fcb1a1e14dce8278c4b0ac5ee2bd92d77b5e1971e77f",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 71% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 83% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "87% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 21.0% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "64.4 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-story-backdrop at 102 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8324,
+            "palette": 0.8728,
+            "ink": 0.2096,
+            "neon": 0.0,
+            "webpKb": 64.4,
+            "hashDistance": 102,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed on cream and plum plus a zoomed face crop: four Mates (mint with glasses, sky with cap, gold with moustache, coral with bow) jump with both mitten hands up, open smiles are one cream D shape without rows of teeth, round confetti in coral, gold, mint and lilac keeps a margin to the edge, limbs sane, no text, corners clear."
+        }
+      }
+    },
+    "cast-thinking": {
+      "approved": 4,
+      "attempts": {
+        "1": {
+          "decision": "rejected",
+          "date": "2026-12-28T18:17:10+00:00",
+          "sha256": "d60356dff104538e451adb765d4c9aa0d53bd8b25d6552c23f83aac8c9e3cea0",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": false,
+              "detail": "transparent 74% (min 20%), corners clear: True, interior below alpha 225: 18.6% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 91% (min 65%)"
+            },
+            "V-04": {
+              "pass": false,
+              "detail": "68% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": false,
+              "detail": "ink outlines 33.7% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "64.8 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-support at 84 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.908,
+            "palette": 0.6774,
+            "ink": 0.3371,
+            "neon": 0.0,
+            "webpKb": 64.8,
+            "hashDistance": 84,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "fail",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "fail"
+          },
+          "failed": [
+            "V-04",
+            "V-05",
+            "V-11",
+            "V-14"
+          ],
+          "note": "Viewed on cream and plum: the Mate head is a near-white pale mint instead of a flat bright Mate colour, and the cut-out step made the head and the resting hand semi-transparent, so on plum the head shows as a dark grey disc with a green rim (automatic V-04 and V-05 also fail). Thinking pose, glasses, three overlapping circles with the gold lens and the indigo body are right. The brief did not name the head colour, so the model chose a pale one. Revision names a saturated mint head and asks for fully opaque fills."
+        },
+        "2": {
+          "decision": "rejected",
+          "date": "2026-12-28T18:27:17+00:00",
+          "sha256": "460206c9c08ef87b732932ee0520bfdd286d5f23768fecbece3742b92c5bf00c",
+          "revision": "The Mate has a solid saturated mint green head, as strong in colour as the coral and indigo circles above it, never pale or white. The head, body, hands and feet are all fully opaque solid fills.",
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": false,
+              "detail": "transparent 75% (min 20%), corners clear: True, interior below alpha 225: 7.1% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 91% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "93% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 22.0% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "38.1 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-support at 84 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.908,
+            "palette": 0.9251,
+            "ink": 0.2199,
+            "neon": 0.0,
+            "webpKb": 38.1,
+            "hashDistance": 84,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "fail"
+          },
+          "failed": [
+            "V-02",
+            "V-14"
+          ],
+          "note": "The revision fixed the Mate: solid mint head, lilac beanie, indigo body, hand to the chin, dot eyes, simple smile, all opaque. But the left thought circle (coral) is translucent: 87 percent mean alpha with a grainy left edge, so it turns dull coral on the plum backdrop and pale pink on cream, unlike the opaque gold and indigo circles. The new automatic V-02 solid-fill check measures 7.1 percent of the interior below alpha 225 (max 3). Revision: ask for three fully opaque circles."
+        },
+        "3": {
+          "decision": "rejected",
+          "date": "2026-12-28T18:30:17+00:00",
+          "sha256": "f5768150372e50bcc144bc46c27f612355878088d964a799b52b94f91b7c093d",
+          "revision": "The Mate has a solid saturated mint green head, as strong in colour as the coral and indigo circles above it, never pale or white. The head, body, hands and feet are all fully opaque solid fills. All three floating circles are fully opaque flat fills with the same thick plum outline: the left circle is solid coral pink, exactly as solid as the gold and indigo ones, with no grain, no texture and no see-through areas.",
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 78% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 91% (min 65%)"
+            },
+            "V-04": {
+              "pass": false,
+              "detail": "73% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 31.5% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "42.4 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-support at 84 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9058,
+            "palette": 0.7271,
+            "ink": 0.3152,
+            "neon": 0.0,
+            "webpKb": 42.4,
+            "hashDistance": 84,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "fail",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "fail"
+          },
+          "failed": [
+            "V-04",
+            "V-11",
+            "V-14"
+          ],
+          "note": "Third and last attempt of this brief. The three thought circles are now solid and opaque (V-02 passes at 0.0 percent), but the Mate head is cream-white and the background removal made the whole head and the hand fill see-through: on plum only the outline, glasses and eyes remain, so the head is missing (automatic V-04 palette share 73 percent too). The review image on cream and on plum is what exposed it. The revision text confused the model, since it drew glasses and a cream head instead of the mint head of attempt 2. The brief changes: the thought circles move into code as an SVG of the Roundmates mark, and the Mate is briefed alone with every large fill named in a saturated colour."
+        },
+        "4": {
+          "decision": "approved",
+          "date": "2026-12-28T18:31:28+00:00",
+          "sha256": "cfa40bd2d80ff43a245f8215a9b1efae6360b5eb5321eff0a484079bf332e1cd",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 74% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 91% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "97% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 17.7% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "31.7 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-support at 84 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9144,
+            "palette": 0.9688,
+            "ink": 0.1768,
+            "neon": 0.0,
+            "webpKb": 31.7,
+            "hashDistance": 84,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Eye check on the cream and plum review image: solid mint head, lilac beanie, indigo sweater, sky-blue trousers and cream shoes, all fully opaque on both backgrounds with the plum outline intact. One Mate, two dot eyes, one curved smile, one accessory, mitten hand on the chin, face visible, no text or numbers, nothing floating. Sticker style matches the cast set. New brief, first attempt."
+        }
+      }
+    },
+    "social-story-backdrop": {
+      "approved": 2,
+      "attempts": {
+        "1": {
+          "decision": "rejected",
+          "date": "2026-12-28T18:17:10+00:00",
+          "sha256": "ed065a63ec010b50a15e150b45c32e9071743cdd9b3e66e519131a79362ab27a",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "864x1536, wanted 864x1536"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 95% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "97% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 3.0% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "48.8 KB at q88 (composited asset, no web budget)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-flyer-backdrop at 77 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": false,
+              "detail": "calm 69% (min 90%), busiest 1% band 94.0% (max 4%), contrast 15.4:1 (min 4.5:1)"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9525,
+            "palette": 0.9721,
+            "ink": 0.0301,
+            "neon": 0.0,
+            "webpKb": 48.8,
+            "hashDistance": 77,
+            "calm": 0.688
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "fail",
+            "V-14": "pass"
+          },
+          "failed": [
+            "V-09",
+            "V-13"
+          ],
+          "note": "Viewed: lamp with gold rings above three Mates with phones, faint concentric rings, no text, cast rules fine, top 50 percent is calm paper (zone calm 100 percent) but the scene runs down to 88.6 percent of the height, so the bottom link-sticker zone is 69 percent calm instead of 90 (automatic V-09) and the Mates sit under where the sticker goes. Revision asks the scene to end at 78 percent of the height."
+        },
+        "2": {
+          "decision": "approved",
+          "date": "2026-12-28T19:38:07+00:00",
+          "sha256": "f31b463aa4f5ea5afcc8537732311670c67607811db5b4b7d9424fba281bcc1d",
+          "revision": "The scene sits higher: the ground line and the bottoms of the three Mates end at 78 percent of the image height. The lowest 20 percent of the image is empty calm cream paper with only the faint rings.",
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "864x1536, wanted 864x1536"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 95% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "96% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 4.7% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "52.9 KB at q88 (composited asset, no web budget)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-flyer-backdrop at 77 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "calm 100% (min 90%), busiest 1% band 0.0% (max 4%), contrast 15.4:1 (min 4.5:1)"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9506,
+            "palette": 0.9619,
+            "ink": 0.0473,
+            "neon": 0.0,
+            "webpKb": 52.9,
+            "hashDistance": 77,
+            "calm": 1.0
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed whole image plus a zoomed ceiling crop: the revision fixed the low scene, the ground line and the Mate bottoms now end at 74 percent of the height, the lowest quarter is empty calm cream paper with faint rings, the top 29 percent is calm paper. Three Mates (mint with glasses, sky with red cap, gold with moustache) hold phones with blank screens under a gold dome lamp with faint gold rings, heads fully inside, dot eyes, simple smiles, mitten hands sane, no text or logos. A hairline paper-tone ceiling seam at 29.6 percent is barely visible and reads as the ceiling. CORRECTION while composing the story image: the declared top zone ran to 36 percent, but the lamp flange starts at 28.6 percent and the lamp cord below it, so headline text collided with the lamp; V-09 had passed it because the lamp is thin (zone calm 97.6 percent). The zone is now 5 to 28 percent and V-09 also checks every 1 percent band (the old zone scored 14.4 percent in its busiest band, limit 4 percent)."
+        }
+      }
+    },
+    "social-square-backdrop": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:19:47+00:00",
+          "sha256": "627907899b7758d75f4af4389f94b119db780fd06ec166048b66f68bdbcceb9a",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 88% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "95% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 6.5% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "69.0 KB at q88 (composited asset, no web budget)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest cast-peek at 78 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "calm 100% (min 90%), busiest 1% band 0.0% (max 4%), contrast 15.74:1 (min 4.5:1)"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8808,
+            "palette": 0.9458,
+            "ink": 0.0651,
+            "neon": 0.0,
+            "webpKb": 69.0,
+            "hashDistance": 78,
+            "calm": 1.0
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed with a zoomed band: five Mates (mint with glasses, sky with cap, gold with moustache, coral with bow, lilac with beanie) hold phones with blank colour screens under a gold dome lamp with faint gold rings, one accessory each, dot eyes, simple smiles, mitten hands sane, plants and a round table as props, no text or logos. The top 30 percent is calm paper; the ceiling line sits at 31 percent, so the text zone now ends at 29 percent and is 100 percent calm."
+        }
+      }
+    },
+    "social-flyer-backdrop": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-28T18:19:47+00:00",
+          "sha256": "b062c5cd9ba22099a12c6a6b3c1ea1b5dbdc07f392ad644f9e8e80805f1a53da",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1088x1536, wanted 1088x1536"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 93% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "97% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 3.8% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "85.3 KB at q88 (composited asset, no web budget)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-story-backdrop at 77 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "calm 100% (min 90%), busiest 1% band 0.0% (max 4%), contrast 15.61:1 (min 4.5:1)"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9296,
+            "palette": 0.9729,
+            "ink": 0.0375,
+            "neon": 0.0,
+            "webpKb": 85.3,
+            "hashDistance": 77,
+            "calm": 1.0
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed with a zoomed table crop: six Mates (mint with glasses, sky with cap, gold with moustache, coral with bow, lilac with party hat, orange with beanie) sit round a table with blank phones linked by thin coloured lines, one accessory each, faces visible, hands sane, no text. The pendant lamp is a gold ring with flat concentric rings, a ring-shaped variant of the dome lamp that fits the logo. Top 31 percent and bottom 10 percent are calm paper, the lamp pole starts at 33 percent so the top text zone now ends at 31 percent."
+        }
+      }
+    },
+    "social-borrel-og-backdrop": {
+      "approved": 2,
+      "attempts": {
+        "1": {
+          "decision": "rejected",
+          "date": "2026-12-28T18:23:55+00:00",
+          "sha256": "52b9f90f5246f9877138f4ed967c660cae37e101d963f8f8b6ea49c4d5fd01fb",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1664x864, wanted 1664x864"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 94% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "97% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "dark edges next to fills 6.5% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "73.0 KB at q88 (composited asset, no web budget)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-support at 83 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": false,
+              "detail": "calm 75% (min 90%), busiest 1% band 27.1% (max 4%), contrast 15.49:1 (min 4.5:1)"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9411,
+            "palette": 0.9681,
+            "ink": 0.0653,
+            "neon": 0.0,
+            "webpKb": 73.0,
+            "hashDistance": 83,
+            "calm": 0.753
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "fail",
+            "V-14": "fail"
+          },
+          "failed": [
+            "V-09",
+            "V-13",
+            "V-14"
+          ],
+          "note": "The left 13.5 percent of the image is a pure white vertical band that is not part of the plum night palette, so the text zone fails (automatic V-09 calm 75 percent) and the edge looks like an unfinished render. The scene itself is fine: four Mates with cocktails and soda on a rooftop with a skyline, string lights and plants, no bottles, no text. The revision asks for deep plum to every edge."
+        },
+        "2": {
+          "decision": "approved",
+          "date": "2026-12-28T18:24:41+00:00",
+          "sha256": "b94978a5fe4eb0e10a50e38a98f47673c90b3e59a0e091dcbdb5eb8c6c48b645",
+          "revision": "The whole image is deep plum all the way to every edge, including the far left edge: no white or cream band, no pale strip, no border, no empty margin. The left half stays calm plum with only the faint rings.",
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1664x864, wanted 1664x864"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "opaque, lowest alpha 255"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 94% (min 72%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "93% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "dark edges next to fills 5.9% (range 2% to 25%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "84.0 KB at q88 (composited asset, no web budget)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-support at 83 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "calm 99% (min 90%), busiest 1% band 3.1% (max 4%), contrast 14.73:1 (min 4.5:1)"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9441,
+            "palette": 0.9317,
+            "ink": 0.0587,
+            "neon": 0.0,
+            "webpKb": 84.0,
+            "hashDistance": 83,
+            "calm": 0.9885
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed whole image plus edge measurements: the revision fixed the white band, the left 40 columns are plum (mean 48,20,61) with 0 percent bright pixels and the whole frame is deep plum to every edge. Four Mates (mint with glasses, sky with red cap, gold with moustache, coral with party hat) share cocktails and soda at a round table on a rooftop with string lights, two neon ring lamps, an indigo skyline, railing and plants, no bottles or labels, no text. The left half is calm plum with faint rings (calm 99 percent, contrast 14.7 to 1 for cream text)."
+        }
+      }
+    }
+  }
+}
