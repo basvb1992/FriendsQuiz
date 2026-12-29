@@ -7,8 +7,8 @@
 .spreadsheet-step, .spreadsheet-preview { display: grid; align-content: start; gap: .75rem; min-width: 0; padding: 1rem;
   border: 1px solid var(--cp-border-strong); border-radius: var(--app-radius); background: var(--cp-surface-soft); color: var(--cp-text); }
 .spreadsheet-preview { margin-top: 1rem; border-width: 2px; border-color: var(--cp-accent); }
-.spreadsheet-step h3, .spreadsheet-preview h3 { display: flex; align-items: center; gap: .6rem; margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
-.spreadsheet-step h3 > span { display: inline-grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: var(--r-pill);
+.spreadsheet-step h2, .spreadsheet-preview h3 { display: flex; align-items: center; gap: .6rem; margin: 0; font-size: 1.05rem; line-height: 1.15; font-weight: 700; overflow-wrap: anywhere; }
+.spreadsheet-step h2 > span { display: inline-grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: var(--r-pill);
   background: var(--cp-accent); color: var(--cp-accent-fg, #fff); font-size: .9rem; }
 .spreadsheet-step p, .spreadsheet-preview p { margin: 0; }
 .spreadsheet-step .actions, .spreadsheet-preview .actions { margin-top: 0; }

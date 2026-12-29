@@ -67,7 +67,7 @@ export function SpreadsheetImport({ miniGames, busy, assistant, onCreate }: {
       'Rellena tus rondas y preguntas en una hoja de cálculo y vuelve a leer el archivo. Primero verás una comprobación y luego se crea un borrador que aún puedes ajustar.')}</p>
     <div className="spreadsheet-steps">
       <section className="spreadsheet-step" aria-labelledby={`${id}-download`}>
-        <h3 id={`${id}-download`}><span aria-hidden="true">1</span> {tr('Download het sjabloon', 'Download the template', 'Descarga la plantilla')}</h3>
+        <h2 id={`${id}-download`}><span aria-hidden="true">1</span> {tr('Download het sjabloon', 'Download the template', 'Descarga la plantilla')}</h2>
         <label>{tr('Taal van het bestand', 'File language', 'Idioma del archivo')}
           <select value={fileLanguage} onChange={event => setFileLanguage(event.target.value as Language)}>
             {languages.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
@@ -82,7 +82,7 @@ export function SpreadsheetImport({ miniGames, busy, assistant, onCreate }: {
           'La plantilla de Excel tiene listas desplegables, instrucciones y un concurso de ejemplo. Descarga un concurso que ya tengas con ⋯ en el concurso para editarlo en una hoja de cálculo.')}</p>
       </section>
       <section className="spreadsheet-step" aria-labelledby={`${id}-upload`}>
-        <h3 id={`${id}-upload`}><span aria-hidden="true">2</span> {tr('Upload je bestand', 'Upload your file', 'Sube tu archivo')}</h3>
+        <h2 id={`${id}-upload`}><span aria-hidden="true">2</span> {tr('Upload je bestand', 'Upload your file', 'Sube tu archivo')}</h2>
         <label>{tr('Ingevuld bestand (.xlsx of .csv, maximaal 2 MB)', 'Filled-in file (.xlsx or .csv, at most 2 MB)', 'Archivo rellenado (.xlsx o .csv, máximo 2 MB)')}
           <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={disabled} onChange={event => {
             const file = event.target.files?.[0];

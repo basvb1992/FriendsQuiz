@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type { Quiz, SavedQuiz } from '../client/src/api';
 import { ContrastAudit } from './contrast-helper';
-import { csrf, key, overflowOf, question, unique } from './builder-helpers';
+import { approvedQuizmaster, csrf, key, overflowOf, question, quizOf, removeAccount, saveQuiz, unique, type Session } from './builder-helpers';
 
 const mock = `http://127.0.0.1:${process.env.FRIENDSQUIZ_E2E_ASSISTANT_PORT}`;
 const prefix = 'Sheet ';
@@ -19,8 +19,11 @@ const labels: Record<Language, Labels> = {
     create: 'Crear borrador', clean: 'no se encontraron problemas', title: 'Título del concurso' },
 };
 
-let adminSession: Awaited<ReturnType<APIRequestContext['storageState']>>;
+let adminSession: Session;
 let admin: APIRequestContext;
+// The tests that ask the model use their own account: the administrator's daily Assistmate allowance is shared with the other specs.
+const quizmasterName = unique('sheet');
+let quizmasterSession: Session;
 
 test.beforeAll(async ({ playwright, baseURL }) => {
   const login = await playwright.request.newContext({ baseURL });
@@ -29,9 +32,13 @@ test.beforeAll(async ({ playwright, baseURL }) => {
     adminSession = await login.storageState();
   } finally { await login.dispose(); }
   admin = await playwright.request.newContext({ baseURL, storageState: adminSession });
+  quizmasterSession = await approvedQuizmaster(playwright, baseURL, admin, quizmasterName);
 });
 
-test.afterAll(async () => { await admin.dispose(); });
+test.afterAll(async () => {
+  await removeAccount(admin, quizmasterName);
+  await admin.dispose();
+});
 
 test.beforeEach(async ({ request }) => {
   expect((await request.post(`${mock}/__reset`)).status()).toBe(204);
@@ -46,9 +53,9 @@ async function library() {
   return await (await admin.get('/api/host/quizzes')).json() as SavedQuiz[];
 }
 
-async function dashboard(page: Page, language: Language = 'nl') {
+async function dashboard(page: Page, language: Language = 'nl', session: Session = adminSession) {
   await page.context().addInitScript(value => localStorage.setItem('friendsquiz:language', value), language);
-  await page.context().addCookies(adminSession.cookies);
+  await page.context().addCookies(session.cookies);
   await page.goto('/?host=dashboard');
 }
 
@@ -56,7 +63,7 @@ const panelOf = (page: Page) => page.locator('#quiz-spreadsheet');
 
 async function openPanel(page: Page, language: Language = 'nl') {
   await panelOf(page).getByText(labels[language].summary, { exact: true }).click();
-  await expect(panelOf(page).getByRole('heading', { level: 3 }).first()).toBeVisible();
+  await expect(panelOf(page).getByRole('heading', { level: 2 }).first()).toBeVisible();
 }
 
 async function upload(page: Page, file: string | { name: string; mimeType: string; buffer: Buffer }) {
@@ -302,7 +309,7 @@ test('Assistmate checks an attached file locally and opens it as a draft without
 });
 
 test('asking for feedback opens the draft and sends Assistmate a short request about that quiz, not the file or the check', async ({ page, request }) => {
-  await dashboard(page);
+  await dashboard(page, 'nl', quizmasterSession);
   await launcher(page).click();
   await assistant(page).locator('.assistant-attach input[type=file]').setInputFiles(attachment);
   const turn = assistant(page).locator('.assistant-turn[data-local=true]');
@@ -335,7 +342,7 @@ test('asking for feedback opens the draft and sends Assistmate a short request a
 });
 
 test('the Excel suggestion answers from the knowledge base and an unreadable attachment is reported in the chat', async ({ page, request }) => {
-  await dashboard(page);
+  await dashboard(page, 'nl', quizmasterSession);
   await launcher(page).click();
   await assistant(page).getByRole('button', { name: 'Hoe vul ik een quiz in met Excel?' }).click();
   await expect(assistant(page).getByRole('log')).toContainText('Je vroeg: Hoe vul ik een quiz in met Excel?');
@@ -351,6 +358,8 @@ test('the Excel suggestion answers from the knowledge base and an unreadable att
 for (const width of [320, 375, 430]) {
   test(`the spreadsheet panel and the file check fit a ${width}px phone and stay accessible`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 740 });
+    // With a quiz in the library the panel follows the page title directly, which is where the heading order is tested.
+    await saveQuiz(admin, quizOf(unique(`${prefix}bibliotheek`)));
     await dashboard(page);
     await openPanel(page);
     const audit = new ContrastAudit(testInfo);
