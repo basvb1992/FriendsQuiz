@@ -275,9 +275,13 @@ test('quizmasters pick, preview and save presentation styles per quiz and per qu
   await expect(page.getByLabel('Antwoordweergave').first()).toHaveValue('arcade');
   await expect(page.getByLabel('Onthulanimatie').first()).toHaveValue('slots');
   await pickStyles(page, 'gameshow', 'podium');
-  await expect(page.locator('ul.answer-static.answer-gameshow li.answer')).toHaveCount(4);
-  await page.getByRole('button', { name: 'Speel onthulling af' }).click();
-  await expect(page.locator('.reveal-stage.reveal-podium')).toBeVisible();
+  await page.locator('.style-live-slot').first().scrollIntoViewIfNeeded();
+  const live = page.locator('.style-live').first();
+  const liveTv = live.frameLocator('iframe[title^="Voorbeeld van het tv"]');
+  await live.getByRole('button', { name: 'Toon vraag' }).click();
+  await expect(liveTv.locator('ul.answer-static.answer-gameshow li.answer')).toHaveCount(4);
+  await live.getByRole('button', { name: 'Speel onthulling af' }).click();
+  await expect(liveTv.locator('.reveal-stage.reveal-podium')).toBeVisible();
   await page.getByLabel('Vraag 1', { exact: true }).fill('Wat eten we?');
   await page.getByRole('checkbox', { name: 'Geen persoonlijke uitlichting bij deze vraag', exact: true }).check();
   await page.getByText('Weergave en onthulling van deze vraag').click();

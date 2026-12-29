@@ -42,6 +42,7 @@ import { useRoomSound, useRoomTransitions } from './useRoomEffects';
 const paths = (code: string) => new URL(`/?room=${encodeURIComponent(code)}`, location.origin).href;
 const tokenKey = (role: Role, code: string) => `friendsquiz:${role}:${code}`;
 const awakeKey = 'roundmates:awake';
+export { Shell, Round, Results, Intro, FinalStandings, Lobby, Recap, OpenAnswers };
 
 export function App() {
   const route = new URLSearchParams(location.search);
