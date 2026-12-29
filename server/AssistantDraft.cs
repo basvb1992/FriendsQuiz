@@ -205,6 +205,16 @@ internal static class AssistantDraft
             top.CorrectAnswer ?? basis.CorrectAnswer, top.DoublePoints ?? basis.DoublePoints, top.UnanimityBonus ?? basis.UnanimityBonus,
             top.SpeedBonus ?? basis.SpeedBonus, top.MiniGame ?? basis.MiniGame, top.MiniGameDifficulty ?? basis.MiniGameDifficulty);
 
+    // The complete form of a revision: settings plus every round with its kept questions, as JSON. edit_quiz builds the same
+    // thing from small operations; the engine checks exercise this form directly.
+    internal static QuizRevision Revise(string? arguments, Quiz open)
+    {
+        Revision? revision;
+        try { revision = JsonSerializer.Deserialize<Revision>(arguments ?? "", Web); }
+        catch (JsonException) { throw new GameError(400, "De wijziging was geen geldige JSON."); }
+        return Revise(revision ?? throw new GameError(400, "De wijziging was leeg."), open);
+    }
+
     // Applies the changes to the quiz that is open in the editor. Whatever is left out stays as it was, so a small request cannot
     // silently rewrite the rest of the quiz. Media is left out of the result: a stub could not pass the strict rules, and the
     // client restores the real media from the sources of the kept questions.

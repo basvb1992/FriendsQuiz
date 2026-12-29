@@ -72,7 +72,7 @@ internal static class QuizReview
             !item.Answers.Contains(item.Question.CorrectAnswer ?? "", StringComparer.OrdinalIgnoreCase)).Select(item => item.Number).ToArray();
         if (noCorrect.Length > 0) notes.Add($"{Numbers(noCorrect)} (trivia) has no correct answer that is one of its answers.");
 
-        var tooFew = items.Where(item => item.Mode is "trivia" or "ranking" && item.Answers.Length < 3 ||
+        var tooFew = items.Where(item => item.Mode == "trivia" && item.Answers.Length < 2 || item.Mode == "ranking" && item.Answers.Length < 3 ||
             item.Mode == "poll" && item.Answers.Length < 2).Select(item => item.Number).ToArray();
         if (tooFew.Length > 0) notes.Add($"{Numbers(tooFew)} has too few answers for its type.");
     }

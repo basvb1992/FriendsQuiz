@@ -597,6 +597,61 @@ Check(sparseComplete && sparseOutline.Contains("Round 1: \"Los\"") && sparseOutl
     AssistantDraft.Revise("""{"title":"Nieuw"}""", sparseQuiz) is { Sources: [1], RoundSources: [1] },
     "A quiz from the client with missing parts must be numbered and revised the same way, without failing.");
 
+// edit_quiz: operations are numbered by the quiz as it was opened, however much earlier operations moved or removed.
+var edited = AssistantDraft.Edit("""
+    {"settings":{"title":"Nieuw"},"operations":[
+      {"op":"move_question","question":5,"round":1,"position":1},
+      {"op":"update_round","round":1,"name":"Warming-up","multiplier":2},
+      {"op":"remove_question","question":2},
+      {"op":"update_question","question":3,"fields":{"seconds":40}},
+      {"op":"update_question","question":3,"fields":{"text":"Hoeveel poten heeft een kreeft?"}},
+      {"op":"add_round","name":"Finale","multiplier":3,"questions":[{"text":"Wie lacht het hardst?","mode":"majority"}]},
+      {"op":"remove_round","round":2}]}
+    """, familyQuiz);
+var editedQuestions = edited.Quiz.Rounds.SelectMany(round => round.Questions).ToArray();
+Check(edited.Quiz.Title == "Nieuw" && edited.Sources.SequenceEqual([5, 1, 3, 0]) && edited.RoundSources.SequenceEqual([1, 0]) &&
+    edited.Quiz.Rounds.Select(round => round.Name).SequenceEqual(["Warming-up", "Finale"]) && edited.Quiz.Rounds[0].Multiplier == 2 &&
+    editedQuestions[0].MiniGame == "clock" && editedQuestions[2] is { Text: "Hoeveel poten heeft een kreeft?", Seconds: 40, CorrectAnswer: "8", DoublePoints: true },
+    "edit_quiz must apply its operations to the quiz as it was opened and let later changes to a question add up.");
+Check(AssistantDraft.Edit("""{"operations":[{"op":"add_question","fields":{"text":"Wat is jouw favoriete kleur?","mode":"open"}}]}""", familyQuiz) is
+    { Sources: [1, 2, 3, 4, 5, 0], RoundSources: [1, 2] } added && added.Quiz.Rounds[1].Questions.Length == 3 &&
+    AssistantDraft.Edit("""{"operations":[{"op":"move_round","round":2,"position":1}]}""", familyQuiz) is { Sources: [4, 5, 1, 2, 3], RoundSources: [2, 1] },
+    "A new question without a round joins the last round, and a moved round takes its questions along.");
+foreach (var bad in new[]
+{
+    "{}", "{\"operations\":[]}", "{\"operations\":[{\"op\":\"shuffle\"}]}", "{\"operations\":[{\"op\":\"update_question\"}]}",
+    "{\"operations\":[{\"op\":\"update_question\",\"question\":1}]}", "{\"operations\":[{\"op\":\"update_question\",\"question\":99,\"fields\":{\"seconds\":30}}]}",
+    "{\"operations\":[{\"op\":\"remove_question\",\"question\":2},{\"op\":\"update_question\",\"question\":2,\"fields\":{\"seconds\":30}}]}",
+    "{\"operations\":[{\"op\":\"update_round\",\"round\":3,\"name\":\"X\"}]}", "{\"operations\":[{\"op\":\"update_round\",\"round\":1}]}",
+    "{\"operations\":[{\"op\":\"remove_round\",\"round\":1},{\"op\":\"remove_round\",\"round\":2}]}",
+    "{\"operations\":[{\"op\":\"update_question\",\"question\":3,\"fields\":{\"correctAnswer\":\"9\"}}]}",
+    "{\"operations\":[{\"op\":\"remove_question\",\"question\":4},{\"op\":\"remove_question\",\"question\":5}]}",
+    "not json", "",
+})
+    Reject(400, () => AssistantDraft.Edit(bad, familyQuiz));
+Reject(400, () => AssistantDraft.Edit(null, familyQuiz));
+Reject(400, () => AssistantDraft.Edit($"{{\"operations\":[{string.Join(",", Enumerable.Repeat("{\"op\":\"move_round\",\"round\":1}", 81))}]}}", familyQuiz));
+
+// The automatic review costs no tokens and has to stay quiet about a healthy quiz and name what is really wrong.
+var reviewed = QuizReview.Notes(familyQuiz);
+Check(reviewed.Length > 0 && reviewed[^1] == "Info: Estimated play time: about 4 minutes for 5 questions in 2 rounds." && !reviewed.Any(note => note.StartsWith("Problem:")),
+    "The review of a sound quiz must report the play time and no problem: " + string.Join(" | ", reviewed));
+var flawed = familyQuiz with { Title = "Kapot", Draft = true, Rounds =
+[
+    new("Ronde", "", 1,
+    [
+        new("Hoeveel poten heeft een spin?", 20, false, false, ["6", "8", "10"], [], "trivia", CorrectAnswer: "8"),
+        new("Hoeveel poten heeft een spin?", 20, false, false, ["6", "8", "10"], [], "trivia", CorrectAnswer: "9"),
+        new("", 20, false, false, [], [], "majority"),
+    ]),
+] };
+var flaws = QuizReview.Notes(flawed);
+Check(flaws.Contains("Problem: Questions 1 and 2 are the same or very similar.") && flaws.Contains("Problem: question 3 has no text.") &&
+    flaws.Contains("Problem: question 2 (trivia) has no correct answer that is one of its answers.") &&
+    QuizReview.Notes(familyQuiz with { Rounds = [] }).SequenceEqual(["Problem: The quiz has no questions yet."]) &&
+    QuizReview.Notes(sparseQuiz).Length > 0,
+    "The review must name duplicates and unfinished questions of a draft, and must not fail on a quiz with missing parts.");
+
 var openedFrom = Guid.NewGuid();
 var linked = new Game("link", 30, false, false, "host", "screen") { QuizId = openedFrom };
 Check(JsonSerializer.Deserialize<Game>(JsonSerializer.Serialize(linked))!.QuizId == openedFrom,
