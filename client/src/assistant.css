@@ -39,6 +39,11 @@ body:has(.publish-bar) .assistant-launcher { bottom: calc(max(1rem, env(safe-are
 
 .assistant-draft { display: grid; gap: .4rem; margin-top: .35rem; padding: .7rem; border: 2px solid var(--cp-accent); border-radius: var(--app-radius); background: var(--cp-surface); }
 .assistant-draft .button { justify-self: start; min-height: 2.75rem; }
+.assistant-draft-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.assistant-draft-actions .button { min-height: 2.75rem; }
+.assistant-turn[data-local=true] { border-style: dashed; }
+.assistant-attach { display: flex; }
+.assistant-attach .button { min-height: 2.75rem; font-weight: 600; }
 
 .assistant-revision { display: grid; gap: .4rem; margin-top: .35rem; padding: .7rem; border: 2px solid var(--cp-accent); border-radius: var(--app-radius); background: var(--cp-surface); }
 .assistant-revision p { margin: 0; }

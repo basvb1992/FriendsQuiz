@@ -1,14 +1,20 @@
-import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { type AdminProposal, ApiError, assistantStorageKey, type AssistantQuota, errorMessage, hostApi, type Quiz, type QuizRevision } from './api';
+import { type ChangeEvent, type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type AdminProposal, ApiError, assistantStorageKey, type AssistantQuota, errorMessage, hostApi, type MiniGameDefinition, type Quiz, type QuizRevision } from './api';
 import { fingerprint, forAssistant, isRevision, isTarget, type RevisionTarget, summarize } from './assistantRevision';
 import { language, tr } from './language';
 import { CutOut } from './BrandArt';
 import './assistant.css';
 
-type Turn = { role: 'user' | 'assistant'; content: string; draft?: Quiz; opened?: boolean;
+// `local` turns are written by the app (a checked spreadsheet), not by the model; they are never sent to the assistant.
+type Turn = { role: 'user' | 'assistant'; content: string; draft?: Quiz; opened?: boolean; local?: boolean; ask?: string;
   revision?: QuizRevision; target?: RevisionTarget; applied?: boolean; proposal?: AdminProposal; resolved?: 'done' | 'dismissed' };
 
+// A saved draft can come with a first question for the assistant; it is sent once that draft is open in the editor.
+export type AssistantRequest = { id: number; text: string; contextId: string };
+export type DraftOptions = { ask?: string; file?: boolean };
+
 const maxLength = 2000;
+const listedFileIssues = 4;
 
 const isProposal = (value: unknown): value is AdminProposal => value !== null && typeof value === 'object' &&
   'action' in value && (value.action === 'approve' || value.action === 'decline') &&
@@ -212,22 +218,26 @@ function AssistmateMark() {
   </svg>;
 }
 
-export function Assistant({ account, context = null, contextId, baseOf, onOpenDraft, onApplyRevision, administrator = false, support = null, onAdminAction }: {
+export function Assistant({ account, context = null, contextId, baseOf, onOpenDraft, onApplyRevision, administrator = false, support = null, onAdminAction, request = null, miniGames = [] }: {
   account: string; context?: Quiz | null; contextId?: string; baseOf?: (id?: string) => Quiz | null;
-  onOpenDraft: (quiz: Quiz) => Promise<boolean>; onApplyRevision?: (revision: QuizRevision, target: RevisionTarget) => boolean;
+  onOpenDraft: (quiz: Quiz, options?: DraftOptions) => Promise<boolean>; onApplyRevision?: (revision: QuizRevision, target: RevisionTarget) => boolean;
   administrator?: boolean; support?: { owner: string; label: string } | null; onAdminAction?: (proposal: AdminProposal) => Promise<void>;
+  request?: AssistantRequest | null; miniGames?: MiniGameDefinition[];
 }) {
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>(() => restore(account));
   const [text, setText] = useState('');
   const [pending, setPending] = useState(false);
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
   const [share, setShare] = useState(true);
   const [quota, setQuota] = useState<AssistantQuota | null>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const wasOpen = useRef(false);
+  const handled = useRef(0);
 
   useEffect(() => {
     try { sessionStorage.setItem(assistantStorageKey, JSON.stringify({ account, turns })); } catch { /* storage may be unavailable */ }
@@ -247,7 +257,16 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
     return () => { current = false; };
   }, [open]);
 
-  async function send(message: string) {
+  // Waits for the new draft to be the open quiz, so Assistmate reviews the quiz that was just made.
+  useEffect(() => {
+    if (!request || request.id === handled.current || pending || !context || contextId !== request.contextId) return;
+    handled.current = request.id;
+    setShare(true);
+    setOpen(true);
+    void send(request.text, true);
+  }, [request, context, contextId, pending]);
+
+  async function send(message: string, forceShare = false) {
     const content = message.trim();
     if (!content || pending || exhausted(quota)) return;
     const next: Turn[] = [...turns, { role: 'user', content }];
@@ -257,11 +276,11 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
     setPending(true);
     // The send button and a clicked suggestion are disabled or removed right away, which would drop the focus out of the panel.
     input.current?.focus();
-    const shared = context && share ? context : null;
+    const shared = context && (share || forceShare) ? context : null;
     const target: RevisionTarget | null = shared ? { id: contextId, fingerprint: fingerprint(shared) } : null;
     try {
       const answer = await hostApi.assistant({
-        messages: next.slice(-20).map(({ role, content: body }) => ({ role, content: body })),
+        messages: next.filter(turn => !turn.local).slice(-20).map(({ role, content: body }) => ({ role, content: body })),
         language,
         assistantSession: account,
         context: shared ? forAssistant(shared) : undefined,
@@ -292,10 +311,39 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
     }
   }
 
-  async function openDraft(index: number, quiz: Quiz) {
-    if (!await onOpenDraft(quiz)) return;
+  async function openDraft(index: number, quiz: Quiz, options: DraftOptions = {}) {
+    if (!await onOpenDraft(quiz, options)) return;
     setTurns(current => current.map((turn, position) => position === index ? { ...turn, opened: true } : turn));
-    setOpen(false);
+    // A review request reopens the panel itself once the draft is in the editor.
+    if (!options.ask) setOpen(false);
+  }
+
+  async function attach(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || reading) return;
+    setError('');
+    setReading(true);
+    try {
+      const sheets = await import('./quizSpreadsheet');
+      const parsed = await sheets.readSpreadsheetFile(file, miniGames, language);
+      const skipped = parsed.issues.filter(issue => issue.level === 'error').length;
+      const listed = parsed.issues.slice(0, listedFileIssues).map(issue => `- ${sheets.describeIssue(issue)}`);
+      const more = parsed.issues.length - listed.length;
+      const content = [
+        tr(`Ik heb ${file.name} ingelezen: ${parsed.rounds} rondes en ${parsed.questions} vragen${skipped ? `, ${skipped} rijen overgeslagen` : ''}.`,
+          `I read ${file.name}: ${parsed.rounds} rounds and ${parsed.questions} questions${skipped ? `, ${skipped} rows skipped` : ''}.`,
+          `He leído ${file.name}: ${parsed.rounds} rondas y ${parsed.questions} preguntas${skipped ? `, ${skipped} filas omitidas` : ''}.`),
+        parsed.issues.length ? tr('Dit viel de controle op:', 'The check noticed this:', 'La comprobación detectó esto:') : tr('De controle vond geen problemen.', 'The check found no problems.', 'La comprobación no encontró problemas.'),
+        ...listed,
+        ...more > 0 ? [tr(`… en nog ${more} andere opmerkingen.`, `… and ${more} more notes.`, `… y ${more} notas más.`)] : [],
+        tr('Wil je er een concept van maken? Ik kan hem daarna nalezen op fouten en onduidelijke vragen.',
+          'Want to turn it into a draft? I can then review it for mistakes and unclear questions.',
+          '¿Quieres convertirlo en un borrador? Después puedo revisarlo en busca de errores y preguntas poco claras.'),
+      ].join('\n');
+      setTurns(current => [...current, { role: 'assistant', local: true, content, draft: { ...parsed.quiz, draft: true }, ask: sheets.feedbackPrompt(parsed) }]);
+    } catch (reason) { setError(errorMessage(reason)); }
+    finally { setReading(false); }
   }
 
   function applyRevision(index: number, revision: QuizRevision, target: RevisionTarget) {
@@ -323,6 +371,7 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
     tr('Bedenk 5 leuke vragen voor ons team uitje', 'Suggest 5 fun questions for our team outing', 'Propón 5 preguntas divertidas para nuestra salida de equipo'),
     tr('Hoe laat ik de deelnemers op teams spelen?', 'How do I let participants play in teams?', '¿Cómo hago que los participantes jueguen por equipos?'),
     tr('Welke minigames zijn er en welke is makkelijk?', 'Which mini-games exist and which is easy?', '¿Qué minijuegos hay y cuál es fácil?'),
+    tr('Hoe vul ik een quiz in met Excel?', 'How do I fill in a quiz with Excel?', '¿Cómo relleno un concurso con Excel?'),
     ...(context && share ? [tr('Maak de vragen in mijn quiz wat moeilijker', 'Make the questions in my quiz a bit harder', 'Haz las preguntas de mi concurso un poco más difíciles')] : []),
   ];
 
@@ -364,18 +413,24 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
             <button type="button" className="button" disabled={pending || exhausted(quota)} onClick={() => void send(suggestion)}>{suggestion}</button>
           </li>)}</ul>
         </div>}
-        {turns.map((turn, index) => <div key={index} className="assistant-turn" data-role={turn.role}>
-          <span className="assistant-who">{turn.role === 'user' ? tr('Jij', 'You', 'Tú') : 'Assistmate'}</span>
+        {turns.map((turn, index) => <div key={index} className="assistant-turn" data-role={turn.role} data-local={turn.local ? 'true' : undefined}>
+          <span className="assistant-who">{turn.role === 'user' ? tr('Jij', 'You', 'Tú') : turn.local ? tr('Bestandscontrole', 'File check', 'Revisión del archivo') : 'Assistmate'}</span>
           <div className="assistant-text">{turn.role === 'user' ? <p>{turn.content}</p> : <Prose text={turn.content} />}</div>
           {turn.draft && <div className="assistant-draft">
             <strong>{turn.draft.title}</strong>
             <span className="muted">{tr(`${turn.draft.rounds.length} rondes · ${countQuestions(turn.draft)} vragen`,
               `${turn.draft.rounds.length} rounds · ${countQuestions(turn.draft)} questions`,
               `${turn.draft.rounds.length} rondas · ${countQuestions(turn.draft)} preguntas`)}</span>
-            <button type="button" className="button primary" disabled={pending} onClick={() => void openDraft(index, turn.draft!)}>
-              {turn.opened ? tr('Opnieuw openen als concept', 'Open again as draft', 'Abrir de nuevo como borrador')
-                : tr('Openen als concept', 'Open as draft', 'Abrir como borrador')}
-            </button>
+            <div className="assistant-draft-actions">
+              <button type="button" className="button primary" disabled={pending} onClick={() => void openDraft(index, turn.draft!, turn.local ? { file: true } : {})}>
+                {turn.opened ? tr('Opnieuw openen als concept', 'Open again as draft', 'Abrir de nuevo como borrador')
+                  : tr('Openen als concept', 'Open as draft', 'Abrir como borrador')}
+              </button>
+              {turn.local && turn.ask && <button type="button" className="button" disabled={pending || exhausted(quota)}
+                onClick={() => void openDraft(index, turn.draft!, { file: true, ask: turn.ask })}>
+                {tr('Openen en feedback vragen', 'Open and ask for feedback', 'Abrir y pedir comentarios')}
+              </button>}
+            </div>
           </div>}
           {turn.revision && turn.target && <RevisionCard revision={turn.revision} target={turn.target} applied={turn.applied === true} support={support !== null}
             base={onApplyRevision ? baseOf?.(turn.target.id) ?? null : null} busy={pending} apply={() => applyRevision(index, turn.revision!, turn.target!)} />}
@@ -389,6 +444,12 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
         </p>}
       </div>
       {error && <p className="error assistant-error" role="alert">{error}</p>}
+      {!administrator && !support && <div className="assistant-attach">
+        <input ref={fileInput} type="file" hidden accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={event => void attach(event)} />
+        <button type="button" className="button" disabled={pending || reading} onClick={() => fileInput.current?.click()}>
+          <span aria-hidden="true">📎</span> {reading ? tr('Bestand wordt gelezen…', 'Reading the file…', 'Leyendo el archivo…') : tr('Excel of CSV laten controleren', 'Have an Excel or CSV file checked', 'Revisar un archivo de Excel o CSV')}
+        </button>
+      </div>}
       <form className="assistant-form" onSubmit={submit}>
         {context && <label className="assistant-share"><input type="checkbox" checked={share} onChange={event => setShare(event.target.checked)} />
           <span>{support

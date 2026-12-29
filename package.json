@@ -21,6 +21,7 @@
     "@fontsource/atkinson-hyperlegible-mono": "^5.3.1",
     "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
     "@microsoft/signalr": "10.0.0",
+    "fflate": "^0.8.4",
     "qrcode.react": "4.2.0",
     "react": "19.2.7",
     "react-dom": "19.2.7"

@@ -13,7 +13,8 @@ import { AnswerHistory } from './AnswerHistory';
 import { MemoryPhoto } from './MemoryPhoto';
 import { QuestionPresentation, QuizPresentation } from './PresentationEditor';
 import { SecretFinale } from './SecretFinale';
-import { Assistant } from './Assistant';
+import { Assistant, type AssistantRequest, type DraftOptions } from './Assistant';
+import { SpreadsheetImport } from './SpreadsheetImport';
 import { AdminHelpSwitch } from './AdminHelpSwitch';
 import { EmptyArt } from './BrandArt';
 import { applyRevision, fingerprint, type RevisionTarget } from './assistantRevision';
@@ -225,6 +226,7 @@ export function HostDashboard() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [initialQuiz, setInitialQuiz] = useState<Quiz | null>(null);
   const [editorKey, setEditorKey] = useState(0);
+  const [assistantRequest, setAssistantRequest] = useState<AssistantRequest | null>(null);
   const [reveal, setReveal] = useState(0);
   const [editConflict, setEditConflict] = useState(false);
   const [detail, setDetail] = useState<SessionDetail | null>(null);
@@ -270,6 +272,8 @@ export function HostDashboard() {
     section?.scrollIntoView({ block: 'start' });
     document.getElementById('editor-title')?.focus({ preventScroll: true });
   }, [reveal]);
+
+  useEffect(() => { if (!editing) setAssistantRequest(null); }, [editing]);
 
   // Success messages fade after a while; errors stay until the next action.
   function flash(text: string) {
@@ -487,17 +491,30 @@ export function HostDashboard() {
     await load();
   }
 
-  async function openAssistantDraft(quiz: Quiz) {
+  async function openAssistantDraft(quiz: Quiz, options: DraftOptions = {}) {
     if (!mayLeave()) return false;
     let opened = false;
     await act(async () => {
-      startEditing(await hostApi.importTemplate({ version: 1, quiz: { ...quiz, draft: true } }));
-      flash(tr('Assistmate heeft een concept klaargezet. Controleer de vragen voordat je publiceert.',
-        'Assistmate prepared a draft. Check the questions before you publish.', 'Assistmate ha preparado un borrador. Revisa las preguntas antes de publicar.'));
+      const saved = await hostApi.importTemplate({ version: 1, quiz: { ...quiz, draft: true } });
+      startEditing(saved);
+      if (options.ask) setAssistantRequest({ id: Date.now(), text: options.ask, contextId: saved.id });
+      flash(options.file
+        ? tr('Het bestand is ingelezen als concept. Controleer de vragen voordat je publiceert.',
+          'The file was imported as a draft. Check the questions before you publish.', 'El archivo se importó como borrador. Revisa las preguntas antes de publicar.')
+        : tr('Assistmate heeft een concept klaargezet. Controleer de vragen voordat je publiceert.',
+          'Assistmate prepared a draft. Check the questions before you publish.', 'Assistmate ha preparado un borrador. Revisa las preguntas antes de publicar.'));
       opened = true;
       await load();
     });
     return opened;
+  }
+
+  async function exportQuiz(quiz: Quiz, format: 'xlsx' | 'csv') {
+    const spreadsheets = await import('./quizSpreadsheet');
+    spreadsheets.downloadQuiz(quiz, format, language, miniGames);
+    const photos = spreadsheets.countMemoryPhotos(quiz);
+    if (photos > 0) flash(tr(`Let op: de ${photos} herinneringsfoto’s zitten niet in het bestand.`,
+      `Note: the ${photos} memory photos are not in the file.`, `Atención: las ${photos} fotos de recuerdo no están en el archivo.`));
   }
 
   // The quiz a revision from Assistmate was prepared for: the one in the editor, or else its saved version in the library.
@@ -728,6 +745,8 @@ export function HostDashboard() {
             }} />
           </label>
         </details>
+        <SpreadsheetImport miniGames={miniGames} busy={busy} assistant={Boolean(auth?.assistant && auth.assistantSession)}
+          onCreate={(quiz, ask) => openAssistantDraft(quiz, { ask, file: true })} />
         <ul className="library-list quiz-grid">{quizzes.map(({ id, quiz, sharedWithMe, adminHelp, version, updatedUtc }) => <li key={id} className="quiz-card" aria-labelledby={`quiz-title-${id}`}>
           <div className="quiz-card-heading">
             <div className="quiz-card-tags">
@@ -755,6 +774,8 @@ export function HostDashboard() {
                 if (mayLeave()) void act(async () => { startEditing(await hostApi.duplicate(id)); await load(); });
               }}>{tr('Dupliceren', 'Duplicate', 'Duplicar')}</button>
               {!sharedWithMe && <button className="button" disabled={busy} onClick={() => downloadTemplate(quiz)}>{tr('Download sjabloon', 'Download template', 'Descargar plantilla')}</button>}
+              {!sharedWithMe && <button className="button" disabled={busy} onClick={() => void act(() => exportQuiz(quiz, 'xlsx'))}>{tr('Download als Excel', 'Download as Excel', 'Descargar como Excel')}</button>}
+              {!sharedWithMe && <button className="button" disabled={busy} onClick={() => void act(() => exportQuiz(quiz, 'csv'))}>{tr('Download als CSV', 'Download as CSV', 'Descargar como CSV')}</button>}
               {!sharedWithMe && <button className="button danger" disabled={busy} onClick={() => {
                 if (!window.confirm(tr('Deze quiz verwijderen?', 'Delete this quiz?', '¿Eliminar este concurso?'))) return;
                 void act(async () => { await hostApi.deleteQuiz(id); if (editing?.id === id) openEditor(null); await load(); });
@@ -846,7 +867,7 @@ export function HostDashboard() {
       </details>
     </>}
     {auth?.authenticated && auth.assistant && auth.assistantSession && <Assistant key={auth.assistantSession} account={auth.assistantSession} context={editing?.quiz ?? null} contextId={editing?.id} baseOf={revisionBase}
-      onOpenDraft={openAssistantDraft} onApplyRevision={applyAssistantRevision} />}
+          onOpenDraft={openAssistantDraft} onApplyRevision={applyAssistantRevision} request={assistantRequest} miniGames={miniGames} />}
   </>;
 }
 
