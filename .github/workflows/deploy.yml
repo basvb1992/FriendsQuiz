@@ -71,6 +71,9 @@ jobs:
           curl --fail --silent --show-error "$base/manifest.webmanifest" |
             jq -e '.start_url == "/" and .display == "standalone"' >/dev/null
           curl --fail --silent --show-error "$base/app-icon.svg" | grep -q '<svg '
+          curl --fail --silent --show-error "$base/cast-receiver/" | grep -q 'castMediaElement'
+          curl --fail --silent --show-error "$base/api/cast/config" |
+            jq -e '.namespace == "urn:x-cast:app.roundmates.pairing" and (.enabled | type == "boolean")' >/dev/null
           for demo in join-and-vote minigames reveal-and-recap reveal-styles editor admin; do
             media=$(media_range "$demo")
             [[ "$media" == '206 video/mp4 1024' ]] || { echo "$demo.mp4 range check failed: $media"; exit 1; }

@@ -137,21 +137,45 @@ html[data-theme="dark"] .promo {
 /* The switch between the regular and the social (18+) one-pager; it stays visible at every width. */
 .promo-switch { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: .85rem; border: var(--p-ctl-w) solid var(--p-ctl); border-radius: var(--p-pill); background: var(--cp-accent-soft); color: var(--cp-text); font-weight: 700; font-size: .9375rem; line-height: 1.2; text-align: center; text-decoration: none; }
 .promo-switch:hover { background: var(--cp-accent); color: var(--cp-accent-fg); }
-/* Phones: the nav joins the header row, so the rows are logo + sign-in, switch + appearance, then the flags. */
+/* The pinned bar holds the logo and the main links. Guides, appearance and language sit in the quiet row under it
+   (.promo-utility), which scrolls away, so the pinned bar is one row (about 65 px) instead of three (153 px).
+   Below 48rem the bottom bar carries the call to action and the header is not pinned at all: one pinned call
+   to action at every width. */
+.promo-header .promo-nav-cta { display: none; }
+/* The quiet row: guides on the left (from 64rem), appearance and language on the right. */
+.promo-utility { background: var(--cp-bg); }
+.promo-utility-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; padding-block: .25rem; }
+.promo-guides { display: none; align-items: center; gap: .25rem; }
+.promo-guides a { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: .5rem; color: var(--cp-text-muted); font-size: .875rem; font-weight: 600; text-decoration: none; }
+.promo-guides a:hover { color: var(--cp-accent-ink); text-decoration: underline; text-underline-offset: .2em; }
+.promo-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem 1.25rem; margin-left: auto; }
+.promo-utility .theme-selector { font-size: .875rem; }
+@media (min-width: 48rem) { .promo-header .promo-nav-cta { display: inline-flex; } }
+@media (min-width: 64rem) { .promo-header nav { gap: .75rem; } .promo-guides { display: flex; } }
+@media (min-width: 72rem) { .promo-nav-detail { display: inline-flex; } }
+@media (max-width: 47.999rem) {
+  html { scroll-padding-top: 1rem; }
+  .promo-header { position: static; border-bottom: 0; }
+  .promo-utility { border-bottom: 1px solid var(--cp-border); }
+}
+/* Phones: the nav joins the header row, so the rows are logo + sign-in, switch, then appearance + flags. */
 @media (max-width: 39.999rem) {
   .promo-header-inner { flex-wrap: wrap; padding-block: .5rem; }
   .promo-header nav { display: contents; }
   .promo-logo { order: 1; margin-right: auto; }
   .promo-login { order: 2; }
   .promo-switch { order: 3; margin-right: auto; }
-  .promo-header .theme-selector { order: 4; margin-left: auto; }
-  .promo-header .theme-selector span { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .promo-utility .theme-selector span, .promo-utility .language-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 }
-.promo-header .promo-nav-cta { display: none; }
-@media (min-width: 40rem) { .promo-header .promo-nav-cta { display: inline-flex; } }
-@media (min-width: 64rem) { .promo-nav-detail { display: inline-flex; } .promo-header nav { gap: .75rem; } }
-@media (min-width: 64rem) { .promo-nav-guide { display: none; } }
-@media (min-width: 80rem) { .promo-nav-guide { display: inline-flex; } }
+/* 320 px: a slightly smaller wordmark keeps the logo and sign-in on one row in every language, and tighter flag
+   buttons keep appearance and language on one row (the flags stay at the top of the page). */
+@media (max-width: 22.499rem) {
+  .promo-logo .wordmark { --wordmark-size: 1.2rem; }
+  .promo-login { padding-inline: .25rem; font-size: .875rem; }
+  .promo-tools { column-gap: .25rem; }
+  .promo-utility .language-option { min-width: 0; gap: .2rem; padding-inline: .2rem; }
+  .promo-utility .theme-selector select { padding-inline: .5rem; }
+}
 
 /* Buttons: the sticker style of the app */
 .promo-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: .5rem 1.25rem; border: var(--p-ctl-w) solid var(--p-ctl); border-radius: var(--p-pill); background: var(--cp-surface); color: var(--cp-text); font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none; box-shadow: var(--p-press); transition: background-color var(--t-tick, 120ms) var(--ease-out, ease-out), transform var(--t-tick, 120ms) var(--ease-out, ease-out), box-shadow var(--t-tick, 120ms) var(--ease-out, ease-out); }
@@ -370,7 +394,12 @@ html[data-theme="dark"] .promo {
 .promo-example { margin: 1rem 0 .6rem; font-family: var(--font-display); font-size: 1.3125rem; font-weight: 700; line-height: 1.15; }
 .promo-question-types li > p:last-child { color: var(--cp-text-muted); }
 @media (min-width: 40rem) { .promo-question-types { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 64rem) { .promo-question-types { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 40rem) and (max-width: 63.99rem) { .promo-question-types li:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (min-width: 64rem) {
+  .promo-question-types { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .promo-question-types li { grid-column: span 2; }
+  .promo-question-types li:nth-child(n+4) { grid-column: span 3; }
+}
 
 .promo-game-list { display: grid; gap: 1rem; }
 .promo-game-list li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); overflow: hidden; border: var(--p-card-border); border-radius: var(--p-card-r); background: var(--cp-surface); box-shadow: var(--p-card-shadow); }
@@ -498,6 +527,55 @@ html[data-theme="dark"] .promo {
 /* Mobile action bar */
 .promo-bar { position: fixed; inset: auto 0 0 0; z-index: 40; display: flex; gap: .75rem; padding: .75rem max(1rem, env(safe-area-inset-right)) calc(.75rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); background: var(--cp-bg); border-top: 1px solid var(--cp-border); transition: transform var(--t-move, 320ms) var(--ease-out, ease-out), opacity var(--t-move, 320ms) var(--ease-out, ease-out), visibility 0s linear 0s; }
 .promo-bar .promo-button { flex: 1 1 0; padding-inline: .75rem; }
+/* On a phone the call to action takes the room and "join" only what its word needs, so "Organiseer een avond" stays on one line from 350px. */
+@media (max-width: 39.999rem) { .promo-bar .promo-button:not(.promo-primary) { flex: 0 0 auto; } }
 .promo-bar[data-hidden="true"] { visibility: hidden; opacity: 0; transform: translateY(100%); transition-delay: 0s, 0s, var(--t-move, 320ms); }
 @media (min-width: 48rem) { .promo-bar { display: none; } html { scroll-padding-bottom: 1rem; } }
 @media (prefers-reduced-motion: reduce) { .promo-bar { transition: none; } }
+
+/* Art placements (docs/brand/STYLEGUIDE.md section 9.5). All art here is decoration, so no text sits on it. */
+
+/* Hero: five Mates peek over a gold table edge that runs the full width of the page. */
+.promo-hero-peek { padding-bottom: 0; }
+.promo-peek { margin-top: clamp(1.5rem, 4vw, 3rem); }
+.promo-peek .brand-img { width: min(100%, 38rem); margin-inline: auto; }
+.promo-peek::after { content: ""; display: block; height: .875rem; border-block: 2px solid var(--cp-text); background: var(--cp-lamp); }
+
+/* Occasions: each card opens with its scene. */
+.promo-occasions.promo-scenes { gap: 1.5rem; padding-top: 0; }
+.promo-occasions.promo-scenes li { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.promo-scenes > li > .brand-img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-bottom: 2px solid var(--cp-text); background: #FBF3E4; }
+.promo-scene-body { padding: 1.25rem 1.5rem 1.5rem; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .promo-occasions.promo-scenes li { transition: transform var(--t-tick, 120ms) var(--ease-out, ease-out); }
+  .promo-occasions.promo-scenes li:hover { transform: translateY(-2px); }
+}
+
+/* Band: the band is always dark, so the frame line is paper and the caption is light. */
+.promo-band .promo-band-art { margin-top: 2rem; max-width: 26rem; --art-line: rgb(251 243 228 / .85); }
+.promo-band .promo-band-art figcaption { color: #D8C9E3; }
+
+/* Host guide: the scene sits above the checklist. */
+.promo-guide-side { display: grid; gap: 1.5rem; min-width: 0; }
+
+/* Line-up: six waving Mates stand on the top edge of the crimson section below. The image has 3 percent of transparent padding under the feet, which the negative margin takes back. */
+.promo-section-cast { padding-bottom: 0; }
+.promo-cast { margin-top: clamp(2.5rem, 6vw, 4.5rem); }
+.promo-cast .brand-img { width: min(100%, 36rem); margin-inline: auto; margin-bottom: calc(min(100%, 36rem) * -.03); }
+
+/* Final call: the empty chair on the crimson (or coral) section. */
+.promo-final .promo-final-art { margin-top: 2rem; max-width: 30rem; --art-line: #2A1230; }
+
+/* Quizmaster request: the beta sticker and the scene head the form. */
+.promo-request-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; }
+.promo-request-art { flex: none; width: 6rem; }
+.promo-request-title { display: grid; gap: .4rem; justify-items: start; min-width: 0; }
+
+/* Footer: a scene beside the newsletter pitch and the ring emblem above the wordmark. */
+.promo-news-art { width: 5.5rem; }
+@media (min-width: 40rem) {
+  .promo-news-copy:has(.promo-news-art) { grid-template-columns: 6.5rem minmax(0, 1fr); column-gap: 1.25rem; align-items: start; }
+  .promo-news-copy .promo-news-art { grid-column: 1; grid-row: 1 / span 2; width: 6.5rem; }
+  .promo-news-copy:has(.promo-news-art) > :not(.promo-news-art) { grid-column: 2; }
+}
+.promo-emblem { width: 4.5rem; justify-self: start; }

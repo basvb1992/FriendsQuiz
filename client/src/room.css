@@ -133,6 +133,13 @@ body:has(.tv-stage) { overflow: hidden; }
 .tv-stage .seats { grid-template-columns: repeat(auto-fill, minmax(32vh, 1fr)); gap: 1.4vh; margin-top: 2vh; }
 .tv-stage .seat { min-height: 8vh; padding: .8vh 2vh .8vh .8vh; font-size: 3.8vh; }
 .tv-stage .seat small { font-size: 2.4vh; }
+.tv-stage .seats[data-crowd] { display: flex; flex-wrap: wrap; gap: .8vh; margin-top: 1.2vh; }
+.tv-stage .seats[data-crowd] .seat { flex-wrap: nowrap; max-width: calc((100% - 1.6vh) / 3); min-height: 0; gap: 1vh; padding: .4vh 1.4vh .4vh .4vh; font-size: 2.7vh; }
+.tv-stage .seats[data-crowd] .avatar { width: 4.2vh; height: 4.2vh; }
+.tv-stage .seats[data-crowd] .seat-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tv-stage .seats[data-crowd] small { font-size: 2vh; }
+.tv-stage .seats[data-crowd=packed] .seat { max-width: calc((100% - 2.4vh) / 4); gap: .6vh; font-size: 2.2vh; }
+.tv-stage .seats[data-crowd=packed] .avatar { width: 3.3vh; height: 3.3vh; }
 .tv-stage .lobby-grid { margin-top: 1vh; }
 .tv-stage .answer-grid { margin-top: 2vh; gap: 1.4vh; }
 .tv-stage .answer { min-height: 0; font-size: 5.5vh; padding: 1.2vh 2.4vh; }
@@ -153,8 +160,11 @@ body:has(.tv-stage) { overflow: hidden; }
 .tv-stage .chart, .tv-stage .leaderboard { gap: 1vh; margin-top: 1.2vh; }
 .tv-stage .chart li { font-size: 3.4vh; }
 .tv-stage .bar { height: 1.6vh; }
-.tv-stage .leaderboard li { gap: 2vh; padding: .6vh 2vh; font-size: 3.8vh; }
+.tv-stage .leaderboard li { grid-template-columns: 5.5vh minmax(0, 1fr) auto; gap: 2vh; padding: .6vh 2vh; font-size: 3.8vh; }
 .tv-stage .leaderboard li strong { font-size: 4.2vh; }
+/* The finale stacks the podium above the other places, so those rows are tighter. */
+.tv-stage .final-stage .leaderboard li { padding-block: .4vh; font-size: 3.4vh; }
+.tv-stage .final-stage .leaderboard li strong { font-size: 3.6vh; }
 .tv-stage .recap-count { font-size: 14vh; margin-top: 2vh; }
 .tv-stage[data-phase=Highlights] .tv-main { align-self: center; }
 .tv-stage .recap-slide h1 { font-size: 9vh; }
@@ -171,6 +181,12 @@ body:has(.tv-stage) { overflow: hidden; }
 .tv-hint { display: grid; gap: .4vh; margin: 2vh 0 0; font-size: 2.4vh; color: var(--muted); }
 .tv-effects { display: flex; flex-wrap: wrap; justify-content: center; gap: .6vh; }
 .tv-effects .button { min-height: 3.5vh; padding: .5vh 1vh; font-size: clamp(.75rem, 1.8vh, 1.25rem); }
+
+/* The TV layout is sized by height for 16:9. On squarer screens (16:10 laptops, 4:3 projectors) the same layout is scaled down so nothing is cut off. */
+@media (max-aspect-ratio: 8/5) { .tv-stage { zoom: .92; } }
+@media (max-aspect-ratio: 3/2) { .tv-stage { zoom: .84; } }
+@media (max-aspect-ratio: 4/3) { .tv-stage { zoom: .74; } }
+@media (max-aspect-ratio: 5/4) { .tv-stage { zoom: .68; } }
 
 @media (prefers-reduced-motion: reduce) {
   .timer-bar > i, .icon-button, .sheet[open] { transition: none; animation: none; }

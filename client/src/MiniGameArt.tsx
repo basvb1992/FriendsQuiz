@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 const artwork: Record<string, ReactNode> = {
   banana: <><path d="M24 24c3 23 22 38 51 24-9 23-38 30-54 13-9-9-9-23 3-37Z" /><path d="m23 24 5-6M75 48l6-3" /></>,
@@ -17,6 +17,11 @@ const artwork: Record<string, ReactNode> = {
 };
 
 export function MiniGameArt({ id, className }: { id: string; className: string }) {
+  const [failedId, setFailedId] = useState<string | null>(null);
+  if (Object.hasOwn(artwork, id) && failedId !== id) {
+    return <img className={className} src={`${import.meta.env.BASE_URL}minigames/${id}.webp`}
+      width="512" height="512" alt="" aria-hidden="true" decoding="async" onError={() => setFailedId(id)} />;
+  }
   return <svg className={className} viewBox="0 0 100 100" fill="none" stroke="currentColor"
     strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
     {artwork[id]}

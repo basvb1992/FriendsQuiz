@@ -3,12 +3,20 @@ using Azure.Data.Tables;
 
 namespace FriendsQuiz;
 
-internal sealed record SavedQuiz(Guid Id, Quiz Quiz, DateTimeOffset UpdatedUtc, string Version, bool SharedWithMe = false);
+// Whether the owner lets administrators help with this quiz. Co-editors only learn that they can; the note and the time an
+// administrator last saved it belong to the owner.
+internal sealed record AdminHelpInfo(bool Enabled, string? Note = null, DateTimeOffset? SinceUtc = null, DateTimeOffset? EditedUtc = null);
+internal sealed record SavedQuiz(Guid Id, Quiz Quiz, DateTimeOffset UpdatedUtc, string Version, bool SharedWithMe = false,
+    AdminHelpInfo? AdminHelp = null);
 internal sealed record QuizCollaborator(string Name, DateTimeOffset SharedUtc);
 internal sealed record QuizCount(string Owner, int Count, DateTimeOffset LastUpdatedUtc);
+internal sealed record FlaggedQuiz(string Owner, SavedQuiz Saved);
 
 internal sealed class QuizStore(TableClient table, TableClient shares)
 {
+    public const int MaxHelpNote = 200;
+    private static readonly string[] HelpColumns = ["AdminHelp", "AdminHelpUtc", "AdminHelpNote", "AdminHelpEditedUtc"];
+
     public async Task<SavedQuiz[]> List(string owner, CancellationToken ct)
     {
         var quizzes = new List<SavedQuiz>();
@@ -56,6 +64,113 @@ internal sealed class QuizStore(TableClient table, TableClient shares)
         catch (RequestFailedException error) when (error.Status == 412) { throw ConcurrentEdit(); }
         var updated = (await table.GetEntityAsync<TableEntity>(entity.PartitionKey, entity.RowKey, cancellationToken: ct)).Value;
         return Read(updated, shared);
+    }
+
+    // The owner's switch. The flag lives on the quiz entity itself, outside the quiz payload, so a normal save can never change it
+    // and an administrator's write is conditional on the very version that carried the flag. Returns false for Changed when the
+    // switch already had the requested value.
+    public async Task<(SavedQuiz Saved, bool Changed)> SetAdminHelp(string owner, Guid id, bool enabled, string? note,
+        CancellationToken ct)
+    {
+        var cleaned = enabled ? HelpNote(note) : null;
+        for (var attempt = 0; ; attempt++)
+        {
+            var entity = await Load(owner, id, ct);
+            var was = entity.GetBoolean("AdminHelp") == true;
+            var previous = entity.GetString("AdminHelpNote");
+            if (enabled)
+            {
+                entity["AdminHelp"] = true;
+                if (!was) entity["AdminHelpUtc"] = DateTimeOffset.UtcNow;
+                if (cleaned is null) entity.Remove("AdminHelpNote"); else entity["AdminHelpNote"] = cleaned;
+            }
+            else
+            {
+                foreach (var column in HelpColumns) entity.Remove(column);
+            }
+            var changed = was != enabled || enabled && previous != cleaned;
+            if (!changed) return (Read(entity), false);
+            try { await table.UpdateEntityAsync(entity, entity.ETag, TableUpdateMode.Replace, ct); }
+            catch (RequestFailedException error) when (error.Status == 412 && attempt < 2) { continue; }
+            catch (RequestFailedException error) when (error.Status == 412) { throw ConcurrentEdit(); }
+            catch (RequestFailedException error) when (error.Status == 404) { throw NotFound(); }
+            var updated = (await table.GetEntityAsync<TableEntity>(owner, entity.RowKey, cancellationToken: ct)).Value;
+            return (Read(updated), was != enabled);
+        }
+    }
+
+    // Every quiz whose owner currently lets administrators help, with the owner's key.
+    public async Task<FlaggedQuiz[]> Flagged(CancellationToken ct)
+    {
+        var found = new List<FlaggedQuiz>();
+        await foreach (var entity in table.QueryAsync<TableEntity>(TableClient.CreateQueryFilter($"AdminHelp eq {true}"),
+            cancellationToken: ct))
+            if (entity.GetBoolean("AdminHelp") == true) found.Add(new(entity.PartitionKey, Read(entity)));
+        return [.. found];
+    }
+
+    // The owner's own view of one quiz, used for the activity line next to the switch. Co-editors never reach it.
+    public async Task<SavedQuiz> GetOwned(string owner, Guid id, CancellationToken ct) => Read(await Load(owner, id, ct));
+
+    // Withdraws every consent of one account, for instance when the account is revoked, so a later invitation starts clean.
+    public async Task ClearAdminHelp(string owner, CancellationToken ct)
+    {
+        var flagged = new List<TableEntity>();
+        await foreach (var entity in table.QueryAsync<TableEntity>(
+            TableClient.CreateQueryFilter($"PartitionKey eq {owner} and AdminHelp eq {true}"), cancellationToken: ct))
+            flagged.Add(entity);
+        foreach (var entity in flagged)
+        {
+            var current = entity;
+            for (var attempt = 0; ; attempt++)
+            {
+                foreach (var column in HelpColumns) current.Remove(column);
+                try { await table.UpdateEntityAsync(current, current.ETag, TableUpdateMode.Replace, ct); break; }
+                catch (RequestFailedException error) when (error.Status == 404) { break; }
+                catch (RequestFailedException error) when (error.Status == 412)
+                {
+                    // A write that keeps losing the race is left alone: administrators only reach active accounts anyway.
+                    var fresh = attempt < 2
+                        ? await table.GetEntityIfExistsAsync<TableEntity>(owner, entity.RowKey, cancellationToken: ct) : null;
+                    if (fresh is not { HasValue: true, Value: { } reloaded }) break;
+                    current = reloaded;
+                }
+            }
+        }
+    }
+
+    // The flag is checked on every read and write, so unticking the switch ends access at once.
+    public async Task<SavedQuiz> GetFlagged(string owner, Guid id, CancellationToken ct) => Read(await LoadFlagged(owner, id, ct));
+
+    public async Task<SavedQuiz> UpdateFlagged(string owner, Guid id, Quiz quiz, string? expectedVersion, CancellationToken ct)
+    {
+        var entity = await LoadFlagged(owner, id, ct);
+        if (expectedVersion is null) throw new GameError(428, "Vernieuw de quiz voordat je wijzigingen opslaat.");
+        if (entity.ETag.ToString() != expectedVersion) throw ConcurrentEdit();
+        // The owner alone decides when a quiz is published or goes back to draft.
+        var stored = TablePayload.Read<Quiz>(entity);
+        Write(entity, QuizRules.Validate(quiz with { Draft = stored.Draft }));
+        entity["AdminHelpEditedUtc"] = DateTimeOffset.UtcNow;
+        try { await table.UpdateEntityAsync(entity, entity.ETag, TableUpdateMode.Replace, ct); }
+        catch (RequestFailedException error) when (error.Status == 412) { throw ConcurrentEdit(); }
+        catch (RequestFailedException error) when (error.Status == 404) { throw NotShared(); }
+        var updated = (await table.GetEntityAsync<TableEntity>(owner, entity.RowKey, cancellationToken: ct)).Value;
+        return Read(updated);
+    }
+
+    private async Task<TableEntity> LoadFlagged(string owner, Guid id, CancellationToken ct)
+    {
+        var candidate = await table.GetEntityIfExistsAsync<TableEntity>(owner, id.ToString("N"), cancellationToken: ct);
+        return candidate.HasValue && candidate.Value is { } entity && entity.GetBoolean("AdminHelp") == true
+            ? entity : throw NotShared();
+    }
+
+    private static string? HelpNote(string? value)
+    {
+        var text = value is null ? "" : string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (text.Length > MaxHelpNote || text.Any(char.IsControl))
+            throw new GameError(400, $"Gebruik een toelichting van maximaal {MaxHelpNote} tekens.");
+        return text.Length == 0 ? null : text;
     }
 
     public async Task Delete(string owner, Guid id, CancellationToken ct)
@@ -193,8 +308,14 @@ internal sealed class QuizStore(TableClient table, TableClient shares)
 
     private static SavedQuiz Read(TableEntity entity, bool sharedWithMe = false) => new(Guid.ParseExact(entity.RowKey, "N"),
         TablePayload.Read<Quiz>(entity), entity.GetDateTimeOffset("UpdatedUtc") ?? DateTimeOffset.MinValue,
-        entity.ETag.ToString(), sharedWithMe);
+        entity.ETag.ToString(), sharedWithMe, Help(entity, sharedWithMe));
+
+    private static AdminHelpInfo Help(TableEntity entity, bool sharedWithMe) => entity.GetBoolean("AdminHelp") == true
+        ? new(true, sharedWithMe ? null : entity.GetString("AdminHelpNote"), entity.GetDateTimeOffset("AdminHelpUtc"),
+            sharedWithMe ? null : entity.GetDateTimeOffset("AdminHelpEditedUtc"))
+        : new(false);
 
     private static GameError NotFound() => new(404, "Quiz niet gevonden.");
+    private static GameError NotShared() => new(404, "Deze quiz wordt niet (meer) met beheerders gedeeld.");
     private static GameError ConcurrentEdit() => new(409, "De quiz is gewijzigd. Open de quiz opnieuw.");
 }

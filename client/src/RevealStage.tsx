@@ -26,12 +26,14 @@ function Confetti() {
 }
 
 // Everything below is decoration: the written result is shown by <Results> as soon as `onDone` fires.
-export function RevealStage({ style, entries, trivia, onDone }: {
-  style: StagedStyle; entries: Entry[]; trivia: boolean; onDone: () => void;
+export function RevealStage({ style, entries, trivia, herd = false, onDone }: {
+  style: StagedStyle; entries: Entry[]; trivia: boolean; herd?: boolean; onDone: () => void;
 }) {
   const ranked = useMemo(() => [...entries].sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name)).slice(0, 8), [entries]);
   const winners = entries.filter(entry => entry.winner).map(entry => entry.name).join(' & ');
-  const label = trivia ? tr('Het juiste antwoord is…', 'The correct answer is…', 'La respuesta correcta es…') : tr('De winnaar is…', 'And the winner is…', 'El ganador es…');
+  const label = trivia ? tr('Het juiste antwoord is…', 'The correct answer is…', 'La respuesta correcta es…')
+    : herd ? tr('Het meest gegeven antwoord is…', 'The most common answer is…', 'La respuesta más común es…')
+      : tr('De winnaar is…', 'And the winner is…', 'El ganador es…');
   const stage = { entries: ranked, onDone };
   return <div className={`reveal-stage reveal-${style}`} aria-hidden="true">
     {style === 'drumroll' && <Drumroll label={label} winners={winners} onDone={onDone} />}

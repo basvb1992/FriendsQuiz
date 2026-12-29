@@ -9,6 +9,7 @@ export const modeChips = {
   open: tr('Open vraag', 'Open question', 'Pregunta abierta'),
   ranking: tr('Volgorde', 'Ranking', 'Orden'),
   minigame: tr('Minigame', 'Mini-game', 'Minijuego'),
+  herd: tr('Zelfde antwoord', 'Same answer', 'Misma respuesta'),
 } satisfies Record<QuestionMode, string>;
 
 // A majority question that offers its own answers is played as a poll, and the editor shows it as one.

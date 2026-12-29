@@ -16,10 +16,87 @@
     <meta name="theme-color" content="#2A1230" />
     <link rel="icon" href="/app-icon.svg" type="image/svg+xml" />
     <title>Roundmates — Chromecast</title>
+    <style>
+      /* Notice for a Chromecast whose Chromium is too old for the quiz view. Plain CSS only: no layers, no inset, no clamp(). */
+      #cast-legacy[hidden] { display: none; }
+      html.cast-legacy, html.cast-legacy body { margin: 0; overflow: hidden; background: #2A1230; }
+      #cast-legacy {
+        position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center;
+        padding: 6vh 6vw; background: #2A1230; color: #FBF3E4; text-align: center;
+        font-family: Roboto, "Helvetica Neue", Arial, sans-serif; cursor: none;
+      }
+      #cast-legacy .brand { margin: 0 0 4vh; font-size: 2.4vw; font-weight: 800; letter-spacing: 0.2em; }
+      #cast-legacy .brand span { opacity: 0.7; }
+      #cast-legacy h1 { margin: 0 0 3vh; font-size: 5vw; font-weight: 800; line-height: 1.1; }
+      #cast-legacy .detail { margin: 0; font-size: 2.4vw; line-height: 1.4; opacity: 0.85; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="cast-legacy" hidden>
+      <div lang="nl">
+        <p class="brand">ROUND<span>MATES</span></p>
+        <h1>Deze Chromecast is te oud voor Roundmates</h1>
+        <p class="detail">Open de tv-link in een eigen Chrome-tabblad op je laptop en cast dat tabblad via het Chrome-menu.</p>
+      </div>
+      <div lang="en" hidden>
+        <p class="brand">ROUND<span>MATES</span></p>
+        <h1>This Chromecast is too old for Roundmates</h1>
+        <p class="detail">Open the TV link in its own Chrome tab on your laptop and cast that tab from the Chrome menu.</p>
+      </div>
+      <div lang="es" hidden>
+        <p class="brand">ROUND<span>MATES</span></p>
+        <h1>Este Chromecast es demasiado antiguo para Roundmates</h1>
+        <p class="detail">Abre el enlace de TV en una pestaña de Chrome en tu portátil y transmite esa pestaña desde el menú de Chrome.</p>
+      </div>
+    </div>
     <video class="castMediaElement" hidden></video>
+    <script>
+      // A Chromium without cascade layers (before version 99) cannot show the quiz view. Such a Chromecast says so on
+      // screen and tells the sender, which then explains how to cast a Chrome tab instead. ES5 only, on purpose.
+      (function () {
+        if (typeof window.CSSLayerBlockRule !== "undefined") return;
+        window.__castUnsupported = true;
+        var namespace = "urn:x-cast:app.roundmates.pairing";
+        var language = String(navigator.language || "nl").slice(0, 2).toLowerCase();
+        if (language !== "en" && language !== "es") language = "nl";
+        var notice = document.getElementById("cast-legacy");
+        var blocks = notice.children;
+        for (var i = 0; i < blocks.length; i++) blocks[i].hidden = blocks[i].getAttribute("lang") !== language;
+        notice.hidden = false;
+        document.documentElement.className += " cast-legacy";
+        document.documentElement.lang = language;
+
+        var script = document.createElement("script");
+        script.src = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
+        script.onload = function () {
+          try {
+            var framework = window.cast.framework;
+            var context = framework.CastReceiverContext.getInstance();
+            var reply = function (event) {
+              try {
+                context.sendCustomMessage(namespace, event && event.senderId, { type: "status", state: "unsupported" });
+              } catch (error) { /* the sender is gone */ }
+            };
+            var registered = false;
+            var register = function () {
+              if (registered) return;
+              try { context.addCustomMessageListener(namespace, reply); registered = true; } catch (error) { /* retried on READY */ }
+            };
+            register();
+            context.addEventListener(framework.system.EventType.READY, register);
+            context.addEventListener(framework.system.EventType.SENDER_CONNECTED, reply);
+            var options = new framework.CastReceiverOptions();
+            options.customNamespaces = {};
+            options.customNamespaces[namespace] = framework.system.MessageType.JSON;
+            options.skipPlayersLoad = true;
+            options.statusText = "Roundmates";
+            context.start(options);
+          } catch (error) { /* the notice stays on screen */ }
+        };
+        document.head.appendChild(script);
+      })();
+    </script>
     <script type="module" src="/src/cast-receiver.tsx"></script>
   </body>
 </html>

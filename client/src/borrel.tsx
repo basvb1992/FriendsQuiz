@@ -1,8 +1,7 @@
 import { Mate, MateSprite } from './Mates';
 import { Wordmark } from './Mark';
 import { tr } from './language';
-import { LanguageSelector } from './LanguageSelector';
-import { ThemeSelector } from './ThemeSelector';
+import { PromoUtility } from './PromoUtility';
 import { RitualScreen, SocialStageMock } from './borrelStage';
 import {
   faqs, moodCards, moodExample, pageDescription, pageTitle, regularPagePath, ritualGroupTitle, ritualParts, rituals, ritualsAt,
@@ -13,6 +12,7 @@ import { useActionBarHidden, usePageHead } from './promoHooks';
 import { joinPath, loginPath } from './promoPaths';
 import { cast, JoinScreen, LobbyScreen } from './promoStage';
 import { socialLevels, socialMoodHint, socialMoodName } from './socialMoods';
+import { ArtFrame, CutOut } from './BrandArt';
 import './promotion.css';
 import './borrel.css';
 
@@ -37,16 +37,13 @@ export function Borrel() {
           <a className="promo-nav-detail" href="#sfeer">{tr('Sfeer', 'Mood', 'Ambiente')}</a>
           <a className="promo-nav-detail" href="#rituelen">{tr('Rituelen', 'Rituals', 'Rituales')}</a>
           <a className="promo-nav-detail" href="#vragen">{tr('Vragen', 'Questions', 'Preguntas')}</a>
-          <a className="promo-nav-detail promo-nav-guide" href="/#deelnemers">{tr('Deelnemersgids', 'Player guide', 'Guía para participantes')}</a>
-          <a className="promo-nav-detail promo-nav-guide" href="/#quizmastergids">{tr('Quizmastergids', 'Host guide', 'Guía para anfitriones')}</a>
           <a className="promo-switch" href={regularPagePath}>{tr('Gewone quiz', 'Regular quiz', 'Concurso normal')}</a>
           <a className="promo-login" href={loginPath}>{tr('Inloggen', 'Sign in', 'Iniciar sesión')}</a>
-          <ThemeSelector />
           <a className="promo-button promo-primary promo-button-small promo-nav-cta" href="#organiseer">{tr('Organiseer een avond', 'Host a night', 'Organiza una velada')}</a>
         </nav>
       </div>
-      <LanguageSelector />
     </header>
+    <PromoUtility />
 
     <main id="inhoud">
       <div className="borrel-notice" role="note">
@@ -95,6 +92,15 @@ export function Borrel() {
           />
         </div>
       </section>
+
+      <div className="borrel-night">
+        <div className="promo-wrap">
+          <ArtFrame id="borrel-hero-night" decorative sizes="(min-width: 64rem) 60rem, calc(100vw - 2.5rem)"
+            caption={tr('Een hoge tafel, de tv aan de muur, ieders telefoon erbij. Met of zonder alcohol.',
+              'A high table, the TV on the wall, everyone’s phone out. With or without alcohol.',
+              'Una mesa alta, la tele en la pared, el móvil de cada persona. Con o sin alcohol.')} />
+        </div>
+      </div>
 
       <section className="promo-section" id="zo-werkt-het" aria-labelledby="stappen">
         <div className="promo-wrap">
@@ -150,10 +156,16 @@ export function Borrel() {
 
       <section className="promo-section" id="rituelen" aria-labelledby="rituelen-title">
         <div className="promo-wrap">
-          <h2 id="rituelen-title">{tr(`${rituals.length} rituelen voor tussen de vragen.`, `${rituals.length} rituals for between the questions.`, `${rituals.length} rituales para entre preguntas.`)}</h2>
-          <p className="promo-section-lead">{tr('Een ritueel verschijnt op de tv en de telefoons, levert geen punten op en verdwijnt zodra de volgende vraag opent. Elke sfeer bevat ook de rituelen van de vorige.',
-            'A ritual appears on the TV and the phones, earns no points and disappears as soon as the next question opens. Every mood also includes the rituals of the previous one.',
-            'Un ritual aparece en la tele y en los móviles, no da puntos y desaparece en cuanto se abre la siguiente pregunta. Cada ambiente incluye también los rituales del anterior.')}</p>
+          <div className="borrel-rituals-intro">
+            <div>
+              <h2 id="rituelen-title">{tr(`${rituals.length} rituelen voor tussen de vragen.`, `${rituals.length} rituals for between the questions.`, `${rituals.length} rituales para entre preguntas.`)}</h2>
+              <p className="promo-section-lead">{tr('Een ritueel verschijnt op de tv en de telefoons, levert geen punten op en verdwijnt zodra de volgende vraag opent. Elke sfeer bevat ook de rituelen van de vorige.',
+                'A ritual appears on the TV and the phones, earns no points and disappears as soon as the next question opens. Every mood also includes the rituals of the previous one.',
+                'Un ritual aparece en la tele y en los móviles, no da puntos y desaparece en cuanto se abre la siguiente pregunta. Cada ambiente incluye también los rituales del anterior.')}</p>
+            </div>
+            <ArtFrame id="borrel-toast" decorative sizes="(min-width: 48rem) 24rem, calc(100vw - 2.5rem)"
+              caption={tr('Proost, met of zonder.', 'Cheers, with or without.', 'Salud, con o sin alcohol.')} />
+          </div>
           {socialLevels.map(level => <div className="borrel-group" key={level} data-level={level}>
             <h3 className="promo-group-title">{ritualGroupTitle(level)}</h3>
             <ul className="borrel-rituals">
@@ -211,6 +223,7 @@ export function Borrel() {
     <footer className="promo-footer">
       <section className="promo-wrap promo-news" id="nieuws" aria-labelledby="news-title">
         <div className="promo-news-copy">
+          <ArtFrame id="scene-newsletter" decorative sizes="6.5rem" className="promo-news-art" />
           <h2 id="news-title">{tr('Blijf op de hoogte', 'Stay in the loop', 'Mantente al día')}</h2>
           <p className="promo-sub">{tr('Af en toe nieuws, tips en nieuwe spellen van Roundmates, rechtstreeks in je mailbox.',
             'Occasional news, tips and new games from Roundmates, straight to your inbox.',
@@ -220,6 +233,7 @@ export function Borrel() {
       </section>
       <div className="promo-wrap promo-footer-inner">
         <div className="promo-footer-brand">
+          <CutOut id="emblem-ring" decorative sizes="4.5rem" className="promo-emblem" />
           <Wordmark />
           <p>{tr('Een goede reden om weer af te spreken.', 'A good reason to get together again.', 'Un buen motivo para volver a reuniros.')}</p>
           <p className="promo-small">{tr('De demo’s en schermen op deze pagina bevatten fictieve spelers.', 'The demos and screens on this page use fictional players.', 'Las demos y las pantallas de esta página usan participantes ficticios.')}</p>

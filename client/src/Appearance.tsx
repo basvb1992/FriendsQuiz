@@ -80,27 +80,25 @@ function readable(settings: Appearance) {
     [contrast(settings.accent, settings.background), contrast(settings.accent, settings.surface)].every(ratio => ratio >= 3);
 }
 
-const AppearanceContext = createContext<{ saved: SavedAppearance | null; update(saved: SavedAppearance): void }>({ saved: null, update: () => {} });
+const AppearanceContext = createContext<{ saved: SavedAppearance | null; loadError: string; update(saved: SavedAppearance): void }>({ saved: null, loadError: '', update: () => {} });
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState<SavedAppearance | null>(null);
-  const [error, setError] = useState('');
-  function update(next: SavedAppearance) { setSaved(next); applyAppearance(next.settings); }
+  const [loadError, setLoadError] = useState('');
+  function update(next: SavedAppearance) { setSaved(next); setLoadError(''); applyAppearance(next.settings); }
   useEffect(() => {
     const controller = new AbortController();
     void hostApi.appearance(controller.signal).then(next => {
       if (!controller.signal.aborted) update(next);
     }).catch(reason => {
-      if (!controller.signal.aborted) setError(tr('Huisstijl laden is niet gelukt: ', 'Could not load appearance: ', "No se pudo cargar la apariencia: ") + errorMessage(reason));
+      if (!controller.signal.aborted) setLoadError(errorMessage(reason));
     });
     return () => controller.abort();
   }, []);
-  return <AppearanceContext.Provider value={{ saved, update }}>
-    {error && <p className="error appearance-error" role="alert">{error}</p>}{children}
-  </AppearanceContext.Provider>;
+  return <AppearanceContext.Provider value={{ saved, loadError, update }}>{children}</AppearanceContext.Provider>;
 }
 
 export function AppearanceEditor() {
-  const { saved, update } = useContext(AppearanceContext);
+  const { saved, loadError, update } = useContext(AppearanceContext);
   const [draft, setDraft] = useState<Appearance | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -145,7 +143,7 @@ export function AppearanceEditor() {
       <h2 className="mt-4">{tr('Jullie uitstraling, overal in de app', 'Your look, throughout the app', "Tu estilo en toda la aplicación")}</h2>
       <p className="muted mt-2">{tr('Alleen administrators kunnen de algemene stijl opslaan. Het voorbeeld is lokaal; bezoekers zien niets totdat je opslaat. Spelthema’s en hoog contrast behouden hun eigen accenten.',
         'Only administrators can save the global style. The preview is local; visitors see no changes until you save. Game themes and high contrast keep their own accents.', "Solo los administradores pueden guardar el estilo global. La vista previa es local; los visitantes no ven cambios hasta que guardes. Los temas de juego y el alto contraste mantienen sus propios acentos.")}</p>
-      {!saved && <p role="status">{tr('Huisstijl nog niet geladen. Gebruik Vernieuwen om opnieuw te proberen.', 'Appearance is not loaded yet. Use Refresh to retry.', "La apariencia aún no se ha cargado. Usa Actualizar para reintentarlo.")}</p>}
+      {!saved && <p role="status">{tr('Huisstijl nog niet geladen. Gebruik Vernieuwen om opnieuw te proberen.', 'Appearance is not loaded yet. Use Refresh to retry.', "La apariencia aún no se ha cargado. Usa Actualizar para reintentarlo.")}{loadError && ` ${tr('Reden: ', 'Reason: ', 'Motivo: ')}${loadError}`}</p>}
       <fieldset disabled={busy || !saved} className="appearance-form">
         <legend>{tr('Instellingen', 'Settings', "Configuración")}</legend>
         <label>{tr('Start met een stijl', 'Start with a preset', "Empezar con un ajuste predefinido")}<select value="" onChange={event => {

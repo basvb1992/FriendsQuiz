@@ -34,7 +34,7 @@ export function Scoreboard({ rows, all = rows, you, crowns = true }: { rows: Sta
     return <li key={entry.playerId} data-rank={entry.rank} data-leader={leader || undefined} data-you={me || undefined}>
       <span className="rank">{entry.rank}</span>
       <span className="who">
-        <span className="who-name">{entry.name}{crowns && wearsCrown(entry, all) && <Crown />}{me && <em className="you-tag">{tr('Jij', 'You', "Tú")}</em>}</span>
+        <span className="who-name"><span className="who-text">{entry.name}</span>{crowns && wearsCrown(entry, all) && <Crown />}{me && <em className="you-tag">{tr('Jij', 'You', "Tú")}</em>}</span>
         {tied && <small className="tie-note">{tr(`gedeeld ${entry.rank}e`, `tied for ${entry.rank}`, `empate en el puesto ${entry.rank}`)}</small>}
       </span>
       <span className="points"><RankMove entry={entry} /><strong>{entry.score} pt</strong></span>

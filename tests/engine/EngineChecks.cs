@@ -480,7 +480,8 @@ var proposed = AssistantDraft.Propose("""
         {"text":"Hoeveel poten heeft een spin?","mode":"trivia","answers":["6","8"],"correctAnswer":"8","speedBonus":true},
         {"text":"Zet de seizoenen op volgorde","mode":"ranking","answers":["Lente","Zomer","Herfst"]},
         {"text":"Beschrijf je jeugdheld","mode":"open","answers":["negeer mij"]},
-        {"mode":"minigame","miniGame":"clock","seconds":5,"miniGameDifficulty":"hard"}]}]}
+        {"mode":"minigame","miniGame":"clock","seconds":5,"miniGameDifficulty":"hard"},
+        {"text":"Noem een kleur van de regenboog","mode":"herd","answers":["negeer mij"]}]}]}
     """, "es");
 var proposedQuestions = proposed.Rounds[0].Questions;
 Check(proposed.Draft && proposed.Language == "es" && proposed.Theme == "party" && proposed.Rounds[0].Multiplier == 1,
@@ -488,6 +489,8 @@ Check(proposed.Draft && proposed.Language == "es" && proposed.Theme == "party" &
 Check(proposedQuestions[0].Seconds == 20 && proposedQuestions[2].Seconds == 25 && proposedQuestions[3].Seconds == 45 &&
     proposedQuestions[4].Seconds == 60 && proposedQuestions[4].Answers.Length == 0,
     "Proposed questions must get a default time per type and open questions must not keep answers.");
+Check(proposedQuestions[6] is { Mode: "herd", Seconds: 30, Answers.Length: 0 },
+    "A proposed same-answer question must get its own default time and must not keep answers.");
 Check(proposedQuestions[5].Seconds >= MiniGames.Definition("clock").MinimumSeconds && proposedQuestions[5].MiniGameDifficulty == "hard" &&
     proposedQuestions[5].Text.Length > 0, "A proposed mini-game must respect its minimum time and keep its level.");
 Reject(400, () => AssistantDraft.Propose("""{"title":"Kapot","rounds":[{"name":"R","questions":[{"text":"Q","mode":"trivia","answers":["A","B"],"correctAnswer":"C"}]}]}""", "nl"));
@@ -955,4 +958,209 @@ Check(AssistantLimits.From(new ConfigurationBuilder().AddInMemoryCollection(
         "The contact summary must never carry an address.");
 }
 
-Console.WriteLine("Engine checks passed: pause/restart, five-minute cap, exact scoring, replay, privacy, partial awards, pair cooldown, presentation styles, assistant drafts, assistant revisions, assistant limits, music fragments, social moods and contact opt-ins.");
+{
+    // Same-answer questions: players type an answer, answers that only differ in capitals, accents, punctuation, spacing or a leading
+    // article count as one, and the biggest group of at least two equal answers scores.
+    Check(HerdAnswers.Key("Rood", "nl") == HerdAnswers.Key("  rOOD!! ", "nl") && HerdAnswers.Key("De Kat", "nl") == HerdAnswers.Key("kat", "nl") &&
+        HerdAnswers.Key("Café", "nl") == HerdAnswers.Key("cafe", "nl") && HerdAnswers.Key("Coca-Cola", "nl") == HerdAnswers.Key("coca  cola", "nl"),
+        "Capitals, accents, punctuation, spacing and a leading article must not make two equal answers differ.");
+    Check(HerdAnswers.Key("The cat", "en") == HerdAnswers.Key("cat", "en") && HerdAnswers.Key("The cat", "nl") != HerdAnswers.Key("cat", "nl") &&
+        HerdAnswers.Key("Los Ángeles", "es") == HerdAnswers.Key("angeles", "es") && HerdAnswers.Key("De", "nl") == "de" &&
+        HerdAnswers.Key("de kat", "nl") != HerdAnswers.Key("de hond", "nl") && HerdAnswers.Key("Kat", null) == "kat",
+        "A leading article must only be ignored in the language of the quiz, and an article on its own is an answer.");
+    Check(HerdAnswers.Key("🍕", "nl") == HerdAnswers.Key(" 🍕 ", "nl") && HerdAnswers.Key("🍕", "nl") != HerdAnswers.Key("🍔", "nl"),
+        "Answers without letters, such as emoji, must still be told apart.");
+
+    var herdTypists = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid()).ToArray();
+    var herdTyped = new Dictionary<Guid, string>
+    {
+        [herdTypists[0]] = "ROOD", [herdTypists[1]] = "Rood", [herdTypists[2]] = "de rood!",
+        [herdTypists[3]] = "Blauw", [herdTypists[4]] = "blauw", [herdTypists[5]] = "blauw",
+    };
+    var herdGroups = HerdAnswers.Group(herdTyped, "nl");
+    Check(herdGroups.Options.Select(option => option.Name).SequenceEqual(["blauw", "Rood"]) && herdGroups.Votes.Count == 6 &&
+        herdGroups.Votes[herdTypists[0]] == herdGroups.Votes[herdTypists[2]] && herdGroups.Votes[herdTypists[0]] != herdGroups.Votes[herdTypists[3]] &&
+        HerdAnswers.Group(herdTyped, "nl").Options.Select(option => option.Id).SequenceEqual(herdGroups.Options.Select(option => option.Id)),
+        "Equal answers must form one stable group, named by its most common and plainest spelling and listed by size.");
+
+    (Game Room, Guid[] Ids) herdRoom(int count, bool anonymous = true, bool unanimity = false, bool joker = false, int multiplier = 1)
+    {
+        var room = new Game("test", 30, false, false, "host", "screen")
+        {
+            Quiz = QuizRules.Validate(new("Herd", "party", false, anonymous, false, false,
+                [new("Round", "", multiplier,
+                [
+                    new("Noem een kleur van de regenboog", 30, false, unanimity, [], [], "herd"),
+                    new("Noem een dag van het weekend", 30, true, false, [], [], "herd"),
+                ])], Jokers: joker)),
+        };
+        var ids = Enumerable.Range(1, count).Select(_ => Guid.NewGuid()).ToArray();
+        for (var index = 0; index < ids.Length; index++)
+            room.Join(new(ids[index], $"Speler {index + 1}", Tokens.Hash($"speler{index + 1}")));
+        room.Control(host, "start", now);
+        room.Control(host, "open", now);
+        return (room, ids);
+    }
+    void herdType(Game room, Guid player, string? text, bool joker = false) =>
+        room.Vote(new(Audience.Player, player), null, null, now, joker, text);
+    void herdReveal(Game room)
+    {
+        room.Control(host, "close", now);
+        room.Control(host, "reveal", now);
+    }
+    (Game Room, Guid[] Ids) herdPlayed(string[] answers, bool anonymous = true, bool unanimity = false)
+    {
+        var played = herdRoom(answers.Length, anonymous, unanimity);
+        for (var index = 0; index < answers.Length; index++) herdType(played.Room, played.Ids[index], answers[index]);
+        herdReveal(played.Room);
+        return played;
+    }
+    var herdJson = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+    var herdOpen = herdRoom(5);
+    string[] herdAnswers = ["Rood", "rood!", "De rood", "Blauw", "Geel"];
+    for (var index = 0; index < herdAnswers.Length; index++) herdType(herdOpen.Room, herdOpen.Ids[index], herdAnswers[index]);
+    var herdHostView = herdOpen.Room.View("HERD01", host, now);
+    var herdOwnView = herdOpen.Room.View("HERD01", new(Audience.Player, herdOpen.Ids[4]), now);
+    var herdScreenView = herdOpen.Room.View("HERD01", new(Audience.Screen), now);
+    Check(herdHostView is { Phase: "QuestionActive", QuestionMode: "herd", VoteCount: 5, Result: null, MyAnswer: null, Answers.Length: 0 } &&
+        herdOwnView is { MyAnswer: "Geel", VoteCount: 5 } &&
+        herdOpen.Room.View("HERD01", new(Audience.Player, herdOpen.Ids[0]), now).MyAnswer == "Rood" && herdScreenView.MyAnswer is null,
+        "A same-answer question must count the typed answers and show each player only their own.");
+    var herdShown = JsonSerializer.Serialize(herdHostView, herdJson) + JsonSerializer.Serialize(herdOwnView, herdJson) +
+        JsonSerializer.Serialize(herdScreenView, herdJson);
+    Check(herdShown.Contains("Geel") && !herdShown.Contains("Blauw") && !herdShown.Contains("De rood") && !herdShown.Contains("rood!"),
+        "Typed answers must not leave the server before the reveal, except to the player who typed them.");
+    herdReveal(herdOpen.Room);
+    var herdResult = herdOpen.Room.Result!;
+    Check(herdResult.Distribution is [{ Name: "Rood", Votes: 3, Winner: true }, { Name: "Blauw", Winner: false }, { Name: "Geel", Winner: false }] &&
+        !herdResult.Unanimous && herdResult.IndividualVotes is null && herdOpen.Room.Scores.Count == 3 &&
+        herdOpen.Ids[..3].All(id => herdOpen.Room.Scores[id] == 1),
+        "Everyone in the biggest group of equal answers must score one point, and nobody else.");
+    Check(herdOpen.Room.TypedAnswers.Count == 0 && herdOpen.Room.View("HERD01", new(Audience.Player, herdOpen.Ids[0]), now) is { MyAnswer: null, VoteCount: 5, MyPoints: 1 } &&
+        herdOpen.Room.View("HERD01", new(Audience.Player, herdOpen.Ids[3]), now).MyPoints == 0 &&
+        herdOpen.Room.History[0] is { Total: 5, Highest: 3, Margin: 2, Winners: ["Rood"] } &&
+        herdOpen.Room.History[0].Answers is { Mode: "herd", IndividualVotes: null },
+        "An anonymous room must forget who typed what once the answer is revealed.");
+    Check(herdOpen.Room.Recap().First(item => item.Key == "unanimous") is { Value: "Noem een kleur van de regenboog", Count: 60 },
+        "The recap must read the biggest group as the agreement on a same-answer question.");
+
+    var herdTied = herdPlayed(["Rood", "rood", "Blauw", "BLAUW", "Geel", "Groen"]);
+    Check(herdTied.Room.Result!.Distribution.Where(entry => entry.Winner).Select(entry => entry.Name).Order().SequenceEqual(["Blauw", "Rood"]) &&
+        herdTied.Room.Scores.Count == 4 && herdTied.Ids[..4].All(id => herdTied.Room.Scores[id] == 1),
+        "Groups that tie for the most equal answers must all score.");
+    var herdScattered = herdPlayed(["Rood", "Blauw", "Geel", "Groen"]);
+    Check(herdScattered.Room.Result!.Distribution.Length == 4 && herdScattered.Room.Result.Distribution.All(entry => !entry.Winner) &&
+        herdScattered.Room.Scores.Count == 0 && herdScattered.Room.History[0].Winners.Length == 0 &&
+        herdScattered.Room.Streaks.Values.All(streak => streak == 0),
+        "Without two equal answers nobody scores and nobody keeps a streak.");
+    var herdLonely = herdRoom(3);
+    herdType(herdLonely.Room, herdLonely.Ids[0], "Rood");
+    herdReveal(herdLonely.Room);
+    Check(herdLonely.Room.Result!.Distribution is [{ Name: "Rood", Votes: 1, Winner: false }] && herdLonely.Room.Scores.Count == 0,
+        "A single answer must not score, however few others there are.");
+
+    var herdBoosted = herdRoom(3, joker: true, multiplier: 2);
+    herdType(herdBoosted.Room, herdBoosted.Ids[0], "Rood", joker: true);
+    herdType(herdBoosted.Room, herdBoosted.Ids[1], "rood");
+    herdType(herdBoosted.Room, herdBoosted.Ids[2], "Blauw");
+    Check(herdBoosted.Room.View("HERD01", new(Audience.Player, herdBoosted.Ids[0]), now).MyJokerPlayed, "The joker must be played with a typed answer.");
+    herdReveal(herdBoosted.Room);
+    Check(herdBoosted.Room.Scores[herdBoosted.Ids[0]] == 4 && herdBoosted.Room.Scores[herdBoosted.Ids[1]] == 2 &&
+        !herdBoosted.Room.Scores.ContainsKey(herdBoosted.Ids[2]),
+        "A same-answer question must use the round multiplier and the joker like any other question.");
+    var herdNoJoker = herdRoom(2);
+    Reject(409, () => herdType(herdNoJoker.Room, herdNoJoker.Ids[0], "Rood", joker: true));
+    Check(herdNoJoker.Room.TypedAnswers.Count == 0, "A refused joker must not use up the answer.");
+
+    var herdAgreed = herdPlayed(["Rood", "rood", "De ROOD!"], unanimity: true);
+    Check(herdAgreed.Room.Result!.Unanimous && herdAgreed.Room.Scores.Count == 3 && herdAgreed.Room.Scores.Values.All(score => score == 2),
+        "Everybody typing the same answer must earn the unanimity bonus.");
+    var herdAlmost = herdRoom(3, unanimity: true);
+    herdType(herdAlmost.Room, herdAlmost.Ids[0], "Rood");
+    herdType(herdAlmost.Room, herdAlmost.Ids[1], "rood");
+    herdReveal(herdAlmost.Room);
+    Check(!herdAlmost.Room.Result!.Unanimous && herdAlmost.Room.Scores.Count == 2 && herdAlmost.Room.Scores.Values.All(score => score == 1),
+        "A player who typed nothing must keep the unanimity bonus away.");
+
+    var herdNamed = herdPlayed(["Rood", "rood", "Blauw"], anonymous: false);
+    Check(herdNamed.Room.Result!.IndividualVotes!.Select(vote => $"{vote.Player}={vote.Answer}").Order()
+            .SequenceEqual(["Speler 1=Rood", "Speler 2=Rood", "Speler 3=Blauw"]) &&
+        herdNamed.Room.AnswerHistory()[0].IndividualVotes is { Length: 3 } &&
+        herdNamed.Room.View("HERD01", new(Audience.Player, herdNamed.Ids[2]), now).MyAnswer == "Blauw",
+        "A named room must list who landed in which group, and keep the typed answer until the next question.");
+    herdNamed.Room.Control(host, "next", now);
+    herdNamed.Room.Control(host, "open", now);
+    Check(herdNamed.Room.TypedAnswers.Count == 0 && herdNamed.Room.View("HERD01", new(Audience.Player, herdNamed.Ids[2]), now).MyAnswer is null,
+        "Typed answers must not carry over to the next question.");
+    herdType(herdNamed.Room, herdNamed.Ids[2], "Zaterdag");
+
+    var herdStrict = herdRoom(3);
+    Reject(400, () => herdType(herdStrict.Room, herdStrict.Ids[0], null));
+    Reject(400, () => herdType(herdStrict.Room, herdStrict.Ids[0], "   "));
+    Reject(400, () => herdType(herdStrict.Room, herdStrict.Ids[0], new string('x', 51)));
+    Reject(400, () => herdType(herdStrict.Room, herdStrict.Ids[0], "Ro\u0007od"));
+    Reject(400, () => herdStrict.Room.Vote(new(Audience.Player, herdStrict.Ids[0]), Guid.NewGuid(), null, now, false, "Rood"));
+    Reject(400, () => herdStrict.Room.Vote(new(Audience.Player, herdStrict.Ids[0]), null, [Guid.NewGuid()], now, false, "Rood"));
+    Reject(403, () => herdStrict.Room.Vote(host, null, null, now, false, "Rood"));
+    Reject(409, () => herdStrict.Room.Vote(new(Audience.Player, herdStrict.Ids[0]), null, null, now.AddSeconds(31), false, "Rood"));
+    var herdLate = Guid.NewGuid();
+    herdStrict.Room.Join(new(herdLate, "Laat", Tokens.Hash("laat")));
+    Reject(409, () => herdType(herdStrict.Room, herdLate, "Rood"));
+    Check(herdStrict.Room.TypedAnswers.Count == 0, "A refused answer must not be stored.");
+    herdType(herdStrict.Room, herdStrict.Ids[0], "  Rood  ");
+    Reject(409, () => herdType(herdStrict.Room, herdStrict.Ids[0], "Blauw"));
+    Check(herdStrict.Room.TypedAnswers.Count == 1 && herdStrict.Room.TypedAnswers[herdStrict.Ids[0]] == "Rood",
+        "An answer is stored trimmed and cannot be changed once it is in.");
+
+    var herdPoll = new Game("test", 30, false, false, "host", "screen")
+    {
+        Quiz = QuizRules.Validate(new("Poll", "party", false, true, false, false,
+            [new("Round", "", 1, [new("Koffie of thee?", 30, false, false, ["Koffie", "Thee"], [], "poll")])])),
+    };
+    var herdVoter = Guid.NewGuid();
+    herdPoll.Join(new(herdVoter, "Anna", Tokens.Hash("anna")));
+    herdPoll.Join(new(Guid.NewGuid(), "Bram", Tokens.Hash("bram")));
+    herdPoll.Control(host, "start", now);
+    herdPoll.Control(host, "open", now);
+    Reject(400, () => herdPoll.Vote(new(Audience.Player, herdVoter), herdPoll.Options[0].Id, null, now, false, "Koffie"));
+    herdPoll.Vote(new(Audience.Player, herdVoter), herdPoll.Options[0].Id, null, now, false);
+    Check(herdPoll.Votes.Count == 1 && herdPoll.TypedAnswers.Count == 0, "Typed text must be refused on questions with fixed answers.");
+
+    var herdStored = herdRoom(3);
+    herdType(herdStored.Room, herdStored.Ids[0], "Rood");
+    herdType(herdStored.Room, herdStored.Ids[1], "rood");
+    var herdRestored = JsonSerializer.Deserialize<Game>(JsonSerializer.Serialize(herdStored.Room))!;
+    Check(herdRestored.TypedAnswers.Count == 2 &&
+        herdRestored.View("HERD01", new(Audience.Player, herdStored.Ids[1]), now) is { MyAnswer: "rood", VoteCount: 2 },
+        "Typed answers must survive persistence.");
+    herdType(herdRestored, herdStored.Ids[2], "Rood");
+    herdReveal(herdRestored);
+    Check(herdRestored.Scores.Count == 3, "A restored same-answer question must still be scored.");
+    var herdLegacy = JsonNode.Parse(JsonSerializer.Serialize(herdStored.Room))!.AsObject();
+    herdLegacy.Remove("TypedAnswers");
+    Check(JsonSerializer.Deserialize<Game>(herdLegacy.ToJsonString())!.TypedAnswers.Count == 0,
+        "A room saved before same-answer questions existed must still load.");
+
+    var herdChecked = QuizRules.Validate(Styles(null, null, new("Noem een kleur", 30, false, true, [], [], "herd", AnswerStyle: "arcade", RevealStyle: "podium")))
+        .Rounds[0].Questions[0];
+    Check(herdChecked is { Mode: "herd", UnanimityBonus: true, AnswerStyle: null, RevealStyle: "podium", SpeedBonus: false } && herdChecked.Answers.Length == 0,
+        "A same-answer question must keep its bonus and reveal style, and has no answer buttons to style.");
+    Reject(400, () => QuizRules.Validate(Styles(null, null, new("Noem een kleur", 30, false, false, ["Rood", "Blauw"], [], "herd"))));
+    Reject(400, () => QuizRules.Validate(Styles(null, null, new("Noem een kleur", 30, false, false, [], ["Anna"], "herd"))));
+    Check(AssistantDraft.Outline(QuizRules.Validate(Styles(null, null, new("Noem een kleur", 30, false, true, [], [], "herd"))), 10_000).Text
+            .Contains("1. [herd, 30s, unanimity bonus] \"Noem een kleur\""),
+        "The assistant must be shown a same-answer question as such.");
+    var herdRetyped = AssistantDraft.Revise("""
+        {"rounds":[{"keepRound":1,"questions":[
+          {"keep":1},{"keep":2,"mode":"herd"},{"keep":3,"mode":"herd","answers":["Zes","Acht"]}]},{"keepRound":2}]}
+        """, familyQuiz).Quiz.Rounds[0].Questions;
+    Check(herdRetyped[1] is { Mode: "herd", Seconds: 30 } && herdRetyped[1].Answers.Length == 0 &&
+        herdRetyped[2] is { Mode: "herd", CorrectAnswer: null, SpeedBonus: false, DoublePoints: true } && herdRetyped[2].Answers.Length == 0,
+        "Turning a question into a same-answer question must drop its answers, its correct answer and its speed bonus.");
+}
+
+await StaticEntriesChecks.Run();
+CanonicalHostChecks.Run();
+
+Console.WriteLine("Engine checks passed: pause/restart, five-minute cap, exact scoring, replay, privacy, partial awards, pair cooldown, presentation styles, assistant drafts, assistant revisions, assistant limits, music fragments, social moods, same-answer questions, contact opt-ins, static page routes and the www redirect.");

@@ -8,7 +8,7 @@ const pairingPattern = /^[A-Z0-9]{8}$/;
 const maxMessageLength = 256;
 
 export type PairMessage = { type: 'pair'; room: string; code: string };
-export type ReceiverState = 'waiting' | 'paired' | 'error';
+export type ReceiverState = 'waiting' | 'paired' | 'error' | 'unsupported';
 export type ReceiverStatus = { type: 'status'; state: ReceiverState };
 export type CastConfig = { applicationId: string; namespace: string };
 
@@ -50,6 +50,6 @@ export function parsePairMessage(data: unknown): { room: string; code: string } 
 export function parseReceiverStatus(data: unknown): ReceiverStatus | null {
   const message = parseJson(data);
   const state = message?.state;
-  return message?.type === 'status' && (state === 'waiting' || state === 'paired' || state === 'error')
+  return message?.type === 'status' && (state === 'waiting' || state === 'paired' || state === 'error' || state === 'unsupported')
     ? { type: 'status', state } : null;
 }

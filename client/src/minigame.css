@@ -9,6 +9,7 @@
 .mini-round .mini-mark { flex: none; width: 3.25rem; height: 3.25rem; padding: .35rem; border: 2px solid var(--cp-border-strong);
   border-radius: 50%; background: var(--cp-surface-soft); color: var(--cp-text); }
 .mini-round .mini-stage-art { display: none; }
+.mini-round img:is(.mini-mark, .mini-stage-art, .mini-price-tag) { object-fit: contain; }
 .mini-round h2 { margin: 0; }
 .mini-round h3 { margin: 0 0 .5rem; font-size: 1.125rem; }
 
@@ -267,7 +268,7 @@
 .tv-stage .mini-round[data-stage=watch] { grid-template-columns: minmax(0, 1fr) min(26vw, 34vh); }
 .tv-stage .mini-round[data-stage=watch] > :is(.mini-head, .mini-briefing-text, .mini-chips, .mini-note) { grid-column: 1 / -1; }
 .tv-stage .mini-round[data-stage=watch] > .mini-stage-art { display: block; grid-column: 2; grid-row: 4 / span 2;
-  align-self: center; width: 100%; padding: 2.5vh; color: var(--cp-text); border: .4vh solid var(--cp-border-strong);
+  align-self: center; width: 100%; height: auto; aspect-ratio: 1; padding: 2.5vh; color: var(--cp-text); border: .4vh solid var(--cp-border-strong);
   border-radius: 50%; background: var(--cp-surface-soft); }
 .tv-stage .mini-round[data-stage=watch] > :is(.mini-turnout, .notice) { grid-column: 1; }
 .tv-stage .mini-round[data-briefing] { grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); gap: 1.5vh 2vw; }

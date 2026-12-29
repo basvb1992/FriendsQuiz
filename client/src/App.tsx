@@ -2,12 +2,12 @@ import { QRCodeSVG } from 'qrcode.react';
 import { type CSSProperties, type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { BorrelRules } from './BorrelRules';
 import { createPortal } from 'react-dom';
-import { ApiError, chooseTeam, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, joinRoom, playMiniGame, readRoom, setPlayerReady, suggestInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
+import { ApiError, chooseTeam, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, joinRoom, playMiniGame, readRoom, setPlayerReady, suggestInRoom, typeAnswerInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
 import { MusicFragment } from './MusicFragment';
 import { useCountdown, useGame } from './useGame';
 import { HostDashboard } from './HostDashboard';
 import { AdminConsole } from './AdminConsole';
-import { locale, tr } from './language';
+import { tr } from './language';
 import { LanguageSelector } from './LanguageSelector';
 import { ThemeSelector } from './ThemeSelector';
 import { AnswerChoices, AnswerDisplay, AvatarIcon } from './AnswerChoices';
@@ -19,6 +19,7 @@ import { AnswerReview, AnswerSummary } from './AnswerReview';
 import { ProfilePhoto } from './ProfilePhoto';
 import { Promotion } from './promotion';
 import { ContactLink } from './ContactLink';
+import { AccountConfirmation } from './AccountConfirmation';
 import { ContactSignup } from './ContactSignup';
 import { MiniGameRound } from './MiniGameRound';
 import { DuckEasterEgg } from './DuckEasterEgg';
@@ -28,10 +29,14 @@ import { LobbyMusicPlayer, LobbyMusicSettings } from './LobbyMusic';
 import { ReactionBar, ReactionDisplay, isReactionPhase } from './Reactions';
 import { ScoreboardPage } from './ScoreboardPage';
 import { Wordmark } from './Mark';
+import { CutOut, EmptyArt } from './BrandArt';
+import { HostInvite } from './HostInvite';
 import { Mate, MateSprite, mateNames, playerFills } from './Mates';
 import { MenuSheet } from './MenuSheet';
 import { CastButton } from './cast/CastButton';
+import { PairingNotice, StartGuideSlot } from './StartGuide';
 import { Faces, LonePickCallout, MyNight, Podium, Scoreboard, VersusGroup, podiumShown, voterFaces } from './Moments';
+import { HerdForm, HerdVerdict } from './HerdAnswer';
 import { useRoomSound, useRoomTransitions } from './useRoomEffects';
 
 const paths = (code: string) => new URL(`/?room=${encodeURIComponent(code)}`, location.origin).href;
@@ -45,8 +50,10 @@ export function App() {
   const host = route.get('host');
   const room = route.get('room')?.toUpperCase();
   const contact = route.get('contact');
+  if (route.get('account') === 'confirm') return <Shell><AccountConfirmation /></Shell>;
   if (scoreboard) return <ScoreboardPage code={scoreboard} />;
   if (screen) return <Room role="screen" code={screen} />;
+  if (location.pathname.replace(/\/+$/, '') === '/tv') return <Shell><TvSetup /></Shell>;
   if (route.get('tv') === '1') return <Shell><TvSetup /></Shell>;
   if (route.get('tv') === 'check') return <Shell screen><TvCheck /></Shell>;
   if (route.get('tv') === 'approve' && room) return <Shell><TvApproval room={room} /></Shell>;
@@ -146,10 +153,17 @@ function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
 
   if (joinedRoom) return <Room role="player" code={joinedRoom} />;
 
+  const heading = <>
+    <p className="eyebrow">{host ? tr('Quizmaster', 'Quizmaster', 'Anfitrión') : tr('Aan tafel', 'Take a seat', "Siéntate a la mesa")}</p>
+    <h1>{host ? tr('Maak een kamer', 'Create a room', "Crea una sala") : tr('Schuif aan.', 'Pull up a chair.', "Acércate a la mesa.")}</h1>
+  </>;
+
   return <Shell participant={!host}>
     <section className={host ? 'panel intro' : 'panel intro join-page'}>
-      <p className="eyebrow">{host ? tr('Quizmaster', 'Quizmaster', 'Anfitrión') : tr('Aan tafel', 'Take a seat', "Siéntate a la mesa")}</p>
-      <h1>{host ? tr('Maak een kamer', 'Create a room', "Crea una sala") : tr('Schuif aan.', 'Pull up a chair.', "Acércate a la mesa.")}</h1>
+      {host ? heading : <div className="join-head">
+        <div>{heading}</div>
+        <CutOut id="join-welcome" decorative sizes="(min-width: 40rem) 7.5rem, 5.5rem" className="join-welcome" />
+      </div>}
       <p className="lead">{host
         ? tr('Bedenk een vraag en nodig je vrienden uit.', 'Write a question and invite your friends.', "Escribe una pregunta e invita a tus amigos.")
         : tr('Kies wie het beste bij de vraag past. Stem je met de grootste groep mee, dan scoor je.', 'Pick who fits the question best. Vote with the biggest group to score.', "Elige a quien mejor encaje con la pregunta. Vota con la mayoría para sumar puntos.")}</p>
@@ -306,7 +320,14 @@ function Room({ role, code }: { role: Role; code: string }) {
   }
 
   const screenToken = host ? localStorage.getItem(`friendsquiz:display:${code}`) : null;
+  const screenHref = screenToken ? `/?screen=${code}#${screenToken}` : null;
+  const issuePairing = async () => {
+    setPairing(null);
+    setPairing(await createPairingCode(code, token));
+  };
   const minigame = game?.questionMode === 'minigame';
+  const closeLabel = minigame ? tr('Spel sluiten', 'Close game', "Cerrar juego") : game?.questionMode === 'herd'
+    ? tr('Antwoorden sluiten', 'Close answers', "Cerrar respuestas") : tr('Stemmen sluiten', 'Close voting', "Cerrar votación");
   const lastQuestion = game ? game.questionNumber >= game.questionCount : false;
   type Step = { action: Control; label: string };
   const primary: Step | null = !game ? null
@@ -315,7 +336,7 @@ function Room({ role, code }: { role: Role; code: string }) {
       ? { action: 'open', label: minigame ? tr('Open minigame', 'Open mini-game', "Abrir minijuego") : tr('Open de vraag', 'Open the question', "Abrir pregunta") }
     : game.phase === 'CollectingAnswers' ? { action: 'review', label: tr('Antwoorden controleren', 'Review answers', "Revisar respuestas") }
     : game.phase === 'QuestionActive' && remaining !== 0
-      ? { action: 'close', label: minigame ? tr('Spel sluiten', 'Close game', "Cerrar juego") : tr('Stemmen sluiten', 'Close voting', "Cerrar votación") }
+      ? { action: 'close', label: closeLabel }
     : game.phase === 'Paused' ? { action: 'resume', label: game.miniGameBriefing
       ? tr('Start minigame', 'Start mini-game', 'Empezar minijuego')
       : tr('Verder spelen', 'Resume', "Reanudar") }
@@ -333,9 +354,7 @@ function Room({ role, code }: { role: Role; code: string }) {
     : null;
   const secondary: Step | null = game?.phase === 'Leaderboard' && lastQuestion && game.bonusFinale
     ? { action: 'finish', label: tr('Bonus overslaan', 'Skip bonus', "Omitir bonificación") }
-    : game?.phase === 'Paused' && !(game.questionMode === 'open' && game.answers.length === 0) ? { action: 'close', label: minigame
-      ? tr('Spel sluiten', 'Close game', 'Cerrar juego')
-      : tr('Stemmen sluiten', 'Close voting', "Cerrar votación") }
+    : game?.phase === 'Paused' && !(game.questionMode === 'open' && game.answers.length === 0) ? { action: 'close', label: closeLabel }
     : game?.phase === 'Highlights' ? { action: 'podium', label: tr('Naar het podium', 'To the podium', "Ir al podio") } : null;
   const canPause = game?.phase === 'QuestionActive' && remaining !== 0;
   const needsPlayers = game !== undefined && (game.phase === 'Lobby' || primary?.action === 'open') && game.players.length < 2;
@@ -392,25 +411,36 @@ function Room({ role, code }: { role: Role; code: string }) {
               observedAt={snapshot?.observedAt ?? 0} remaining={remaining} busy={busy || Boolean(error)}
               onRefresh={reload} onPlay={action => act(() => playMiniGame(code, token, action))} />
             : <Round key={game.questionNumber} game={game} role={role} remaining={remaining} busy={busy || Boolean(error)}
-              onVote={(id, joker) => void act(() => voteInRoom(code, token, id, joker))} />;
+              onVote={(id, joker) => void act(() => voteInRoom(code, token, id, joker))}
+              onType={(text, joker) => void act(() => typeAnswerInRoom(code, token, text, joker))} />;
+
+  const roomGone = role === 'player' && !game && errorStatus === 404;
+  const errorAlert = error && <p className="error" role="alert">{role === 'player' && !game && errorStatus === 401
+    ? tr('Je opgeslagen deelname is niet meer geldig. Je kunt opnieuw meedoen als de kamer nog open is.', 'Your saved player session is no longer valid. You can rejoin if the room is still open.', "Tu sesión de participante guardada ya no es válida. Puedes volver a entrar si la sala sigue abierta.")
+    : role === 'player' && !game && errorStatus === 403
+    ? tr('Je bent uit de kamer verwijderd. Je kunt opnieuw meedoen als de kamer nog open is.', 'You were removed from this room. You can rejoin if it is still open.', "Te han retirado de esta sala. Puedes volver a entrar si sigue abierta.")
+    : roomGone
+      ? tr('Deze kamer is niet meer beschikbaar. Controleer de kamercode.', 'This room is no longer available. Check the room code.', "Esta sala ya no está disponible. Comprueba el código de sala.")
+      : error}</p>;
+  const rejoinButton = role === 'player' && !game && errorStatus !== null && [401, 403, 404].includes(errorStatus) &&
+    <button className="button" onClick={() => {
+      localStorage.removeItem(tokenKey('player', code));
+      setToken('');
+      setRejoining(true);
+    }}>
+      {tr('Opnieuw deelnemen', 'Rejoin this game', "Volver a entrar en esta partida")}
+    </button>;
 
   const statusBlocks = <>
     {!token && <p className="error" role="alert">{tr('Deze sessie is niet toegankelijk vanaf dit scherm.', 'This session is not available on this screen.', "Esta sesión no está disponible en esta pantalla.")}</p>}
-    {error && <p className="error" role="alert">{role === 'player' && !game && errorStatus === 401
-      ? tr('Je opgeslagen deelname is niet meer geldig. Je kunt opnieuw meedoen als de kamer nog open is.', 'Your saved player session is no longer valid. You can rejoin if the room is still open.', "Tu sesión de participante guardada ya no es válida. Puedes volver a entrar si la sala sigue abierta.")
-      : role === 'player' && !game && errorStatus === 403
-      ? tr('Je bent uit de kamer verwijderd. Je kunt opnieuw meedoen als de kamer nog open is.', 'You were removed from this room. You can rejoin if it is still open.', "Te han retirado de esta sala. Puedes volver a entrar si sigue abierta.")
-      : role === 'player' && !game && errorStatus === 404
-        ? tr('Deze kamer is niet meer beschikbaar. Controleer de kamercode.', 'This room is no longer available. Check the room code.', "Esta sala ya no está disponible. Comprueba el código de sala.")
-        : error}</p>}
-    {role === 'player' && !game && errorStatus !== null && [401, 403, 404].includes(errorStatus) &&
-      <button className="button" onClick={() => {
-        localStorage.removeItem(tokenKey('player', code));
-        setToken('');
-        setRejoining(true);
-      }}>
-        {tr('Opnieuw deelnemen', 'Rejoin this game', "Volver a entrar en esta partida")}
-      </button>}
+    {roomGone
+      ? <div className="empty-art-row room-gone">
+        <EmptyArt id="error-404" />
+        <div>{errorAlert}
+          <p className="muted">{tr('Vraag de quizmaster om de code.', 'Ask the quizmaster for the code.', "Pide el código al anfitrión.")}</p>
+          {rejoinButton}</div>
+      </div>
+      : <>{errorAlert}{rejoinButton}</>}
     {token && !game && !error && <p role="status">{tr('Kamer laden...', 'Loading room...', "Cargando sala...")}</p>}
   </>;
 
@@ -444,6 +474,8 @@ function Room({ role, code }: { role: Role; code: string }) {
   return <Shell theme={game?.theme} participant={!host} bar={roomBar} compact={inRoom && host} onMenu={inRoom && !host ? () => setMenuOpen(true) : undefined}>
     {statusBlocks}
     {game && <>
+      {host && game.phase === 'Lobby' && <StartGuideSlot game={game} code={code} token={token} joinUrl={paths(code)} screenHref={screenHref}
+        pairing={pairing} onHidePairing={() => setPairing(null)} onCreatePairing={issuePairing} busy={busy} />}
       <div ref={phaseTarget} className="room-phase" data-transitions={transitions.enabled ? 'on' : 'off'}>{phaseView}{fragmentView}</div>
       {host && !error && lobbyMusic.mode !== 'off' &&
         <LobbyMusicPlayer key={musicKey} music={lobbyMusic} suspended={Boolean(game.musicFragment)} />}
@@ -455,12 +487,7 @@ function Room({ role, code }: { role: Role; code: string }) {
       {game.answerHistory && <AnswerHistory questions={game.answerHistory} finished={gameEnded}
         onShow={host && canReview ? number => void act(() => controlRoom(code, token, 'showAnswerReview', undefined, String(number))) : undefined}
         busy={busy || Boolean(error)} />}
-      {host && pairing && <div className="notice mt-4" role="status">
-        <p>{tr('Open op de tv', 'On the TV, open', "En el televisor, abre")} <a className="underline" href="/?tv=1" target="_blank" rel="noreferrer">{location.origin}/?tv=1</a>.</p>
-        <p>{tr('Kamercode', 'Room code', "Código de sala")}: <strong>{code}</strong> · {tr('Eenmalige tv-code', 'One-time TV code', "Código de TV de un solo uso")}: <strong>{pairing.pairingCode}</strong></p>
-        <p>{tr('Geldig tot', 'Expires at', "Caduca a las")} {new Date(pairing.expiresUtc).toLocaleTimeString(locale)}.</p>
-        <button className="button mt-2" onClick={() => setPairing(null)}>{tr('Code verbergen', 'Hide code', "Ocultar código")}</button>
-      </div>}
+      {host && pairing && game.phase !== 'Lobby' && <PairingNotice code={code} pairing={pairing} onHide={() => setPairing(null)} />}
       {host && game.phase === 'Lobby' && game.hostVotes && !game.myPlayerId &&
         <form className="actions items-end" onSubmit={event => {
           event.preventDefault(); void act(() => controlRoom(code, token, 'joinHost', undefined, hostName));
@@ -527,14 +554,13 @@ function Room({ role, code }: { role: Role; code: string }) {
               .catch(reason => setActionError(errorMessage(reason)));
           }}>{tr('Kopieer tv-link', 'Copy TV link', "Copiar enlace de TV")}</button>}
           <button type="button" className="button" disabled={busy} onClick={() => void act(async () => {
-            setPairing(null);
-            setPairing(await createPairingCode(code, token));
+            await issuePairing();
             closeMenu();
           })}>{tr('Tv-code maken', 'Create TV code', "Crear código de TV")}</button>
           <CastButton code={code} token={token} />
           <details>
             <summary>{tr('Tv koppelen met QR', 'Pair TV with QR', "Vincular TV con QR")}</summary>
-            <p className="mt-2">{tr('Open op de tv', 'On the TV, open', "En el televisor, abre")} {location.origin}/?tv=1. {tr(
+            <p className="mt-2">{tr('Open op de tv', 'On the TV, open', "En el televisor, abre")} {location.origin}/tv. {tr(
               `Vul ${code} in, toon de QR-code en scan die met dit toestel.`,
               `Enter ${code}, show the QR code, and scan it with this device.`, `Introduce ${code}, muestra el código QR y escanéalo con este dispositivo.`)}</p>
           </details>
@@ -825,6 +851,8 @@ function Lobby({ game, role, showCode, busy, onTeam }: { game: Game; role: Role;
   const localAddress = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
   const me = game.players.find(player => player.id === game.myPlayerId);
   const tv = role === 'screen';
+  // A TV can't scroll, so larger groups get compact seats to keep every name on screen.
+  const crowd = tv && game.players.length > 8 ? (game.players.length > 30 ? 'packed' : 'many') : undefined;
   return <section className="panel">
     <p className="eyebrow">{tr('Verzamel de groep', 'Gather the group', "Reúne al grupo")}</p>
     <h1>{role === 'player' ? tr('Je zit aan tafel.', 'You’re at the table.', "Ya estás a la mesa.") : tr('Wie zit er al aan tafel?', 'Who’s at the table?', "¿Quién está a la mesa?")}</h1>
@@ -841,7 +869,7 @@ function Lobby({ game, role, showCode, busy, onTeam }: { game: Game; role: Role;
             {game.joiningLocked && ` · ${tr('Nieuwe deelnemers geblokkeerd', 'New participants blocked', "Nuevos participantes bloqueados")}`}</span>
         </p>
         {game.players.length > 0
-          ? <ul className="seats">{game.players.map(player => <li key={player.id} className={`seat ${player.id === game.myPlayerId ? 'is-me' : ''}`}>
+          ? <ul className="seats" data-crowd={crowd}>{game.players.map(player => <li key={player.id} className={`seat ${player.id === game.myPlayerId ? 'is-me' : ''}`}>
             <AvatarIcon avatar={player.avatar} seed={player.id} size={44} />
             <span className="seat-name">{player.name}</span>
             {player.id === game.myPlayerId && <small className="seat-you">{tr('Jij', 'You', "Tú")}</small>}
@@ -850,7 +878,7 @@ function Lobby({ game, role, showCode, busy, onTeam }: { game: Game; role: Role;
             {game.connectedPlayers && <small className="muted">{game.connectedPlayers.includes(player.id) ? tr('online', 'online', "conectado") : tr('offline', 'offline', "desconectado")}</small>}
           </li>)}</ul>
           : <p className="muted mt-2">{tr('Er heeft nog niemand meegedaan.', 'No one has joined yet.', "Aún no ha entrado nadie.")}</p>}
-        <p className="muted mt-4">{tr('De quizmaster start zodra er minstens twee spelers zijn.', 'The quizmaster can start when at least two players have joined.', "El anfitrión puede empezar cuando hayan entrado al menos dos participantes.")}</p>
+        {!crowd && <p className="muted mt-4">{tr('De quizmaster start zodra er minstens twee spelers zijn.', 'The quizmaster can start when at least two players have joined.', "El anfitrión puede empezar cuando hayan entrado al menos dos participantes.")}</p>}
         {me && game.teams.length > 0 && <label className="mt-3">{tr('Jouw team', 'Your team', "Tu equipo")}
           <select value={me.team ?? ''} disabled={busy} onChange={event => onTeam(event.target.value)}>
             {game.teams.map(team => <option key={team}>{team}</option>)}
@@ -868,18 +896,21 @@ function Lobby({ game, role, showCode, busy, onTeam }: { game: Game; role: Role;
   </section>;
 }
 
-function Round({ game, role, remaining, busy, onVote }: {
+function Round({ game, role, remaining, busy, onVote, onType }: {
   game: Game; role: Role; remaining: number | null; busy: boolean; onVote: (choice: string | string[], joker: boolean) => void;
+  onType: (text: string, joker: boolean) => void;
 }) {
   const [joker, setJoker] = useState(false);
   const submitVote = (choice: string | string[]) => onVote(choice, joker && game.canUseJoker);
+  const herd = game.questionMode === 'herd';
   const player = role === 'player' || (role === 'host' && game.myPlayerId !== null);
   const answersOpen = game.phase === 'QuestionActive' && remaining !== 0;
   const chosen = game.answers.find(option => option.id === game.myVote);
   const timer = game.phase === 'Paused' && game.pausedMilliseconds !== null
     ? Math.ceil(game.pausedMilliseconds / 1_000) : remaining;
   const tv = role === 'screen';
-  const interactive = game.questionMode !== 'ranking' && player && game.mayVote && ((answersOpen && !chosen) || Boolean(chosen));
+  const interactive = game.questionMode !== 'ranking' && !herd && player && game.mayVote && ((answersOpen && !chosen) || Boolean(chosen));
+  const typing = herd && player && game.mayVote && !game.myAnswer && (game.phase === 'QuestionActive' || game.phase === 'Paused');
   const fill = timer !== null && game.questionSeconds > 0 ? Math.max(0, Math.min(1, timer / game.questionSeconds)) : 0;
 
   return <section className="panel">
@@ -894,12 +925,16 @@ function Round({ game, role, remaining, busy, onVote }: {
       'Listen to the fragment on the TV or the quizmaster’s device.', 'Escucha el fragmento en la TV o en el dispositivo del anfitrión.')}</p>}
     <div className="chips scoring-chips" aria-label={tr('Puntentelling', 'Scoring', "Puntuación")}>
       <span>{game.questionMode === 'ranking' ? tr('Alleen de exacte volgorde scoort', 'Only the exact order scores', "Solo puntúa el orden exacto")
-        : game.questionMode === 'trivia' ? tr('Goed antwoord scoort', 'Correct answer scores', "Puntúa la respuesta correcta") : tr('Meeste stemmen wint', 'Most votes wins', "Gana la opción más votada")}</span>
+        : game.questionMode === 'trivia' ? tr('Goed antwoord scoort', 'Correct answer scores', "Puntúa la respuesta correcta")
+          : herd ? tr('Meest gegeven antwoord scoort', 'Most common answer scores', 'Puntúa la respuesta más común')
+            : tr('Meeste stemmen wint', 'Most votes wins', "Gana la opción más votada")}</span>
       {game.speedBonus && <span>{tr('Bonus voor een juist antwoord in de eerste helft', 'Bonus for a correct answer in the first half', "Bonificación por acertar en la primera mitad del tiempo")}</span>}
       {game.doublePoints && <span>{tr('Dubbele punten', 'Double points', "Puntos dobles")}</span>}
       {game.unanimityBonus && <span>{tr('Unanimiteitsbonus', 'Unanimity bonus', "Bonificación por unanimidad")}</span>}
       {game.multiplier > 1 && <span>{game.multiplier}× {tr('rondepunten', 'round points', "puntos de ronda")}</span>}
-      {game.prepared && <span>{(game.anonymousResults ?? game.anonymous) ? tr('Anoniem', 'Anonymous', "Anónimo") : tr('Stemmen zichtbaar na de uitslag', 'Votes shown after reveal', "Votos visibles tras revelar resultados")}</span>}
+      {game.prepared && <span>{(game.anonymousResults ?? game.anonymous) ? tr('Anoniem', 'Anonymous', "Anónimo")
+        : herd ? tr('Antwoorden zichtbaar na de uitslag', 'Answers shown after reveal', 'Respuestas visibles tras revelar resultados')
+          : tr('Stemmen zichtbaar na de uitslag', 'Votes shown after reveal', "Votos visibles tras revelar resultados")}</span>}
       {game.socialMode && <span>{tr('Borrelquiz · alcoholvrij kan', 'Social quiz · alcohol optional', "Concurso social · alcohol opcional")}</span>}
     </div>
     {player && !game.result && <details className="scoring-help">
@@ -908,12 +943,22 @@ function Round({ game, role, remaining, busy, onVote }: {
         ? tr('Alleen de volledige juiste volgorde levert een punt op.', 'Only the complete correct order earns a point.', "Solo el orden completo correcto da un punto.")
         : game.questionMode === 'trivia'
           ? tr('Alleen het juiste antwoord levert een punt op.', 'Only the correct answer earns a point.', "Solo la respuesta correcta da un punto.")
+          : herd
+            ? tr('Typ een kort antwoord. Iedereen die hetzelfde typt als de grootste groep spelers, krijgt één punt. Hoofdletters, accenten, leestekens en een lidwoord vooraan tellen niet mee. Minstens twee spelers moeten hetzelfde hebben getypt; bij een gelijke stand scoren alle bovenste antwoorden.',
+              'Type a short answer. Everyone who types the same as the largest group of players earns one point. Capitals, accents, punctuation and a leading article do not matter. At least two players must have typed the same thing; all tied top answers score.',
+              'Escribe una respuesta corta. Todos los que escriben lo mismo que el grupo más numeroso suman un punto. Las mayúsculas, los acentos, los signos de puntuación y un artículo inicial no cuentan. Al menos dos participantes deben haber escrito lo mismo; si hay empate, puntúan todas las respuestas empatadas en primer lugar.')
           : tr('Kies een van de antwoorden met de meeste stemmen voor één punt. Bij een gelijke stand scoren alle bovenste antwoorden.',
             'Choose one of the answers with the most votes to earn one point. All tied top answers score.', "Elige una de las respuestas más votadas para sumar un punto. Todas las respuestas empatadas en primer lugar puntúan.")}</p>
-      <p>{tr('Je eerste stem staat vast. Zonder stem krijg je geen punten.',
-        'Your first vote is final. Without a vote, you earn no points.', "Tu primer voto es definitivo. Si no votas, no sumas puntos.")}</p>
-      {game.unanimityBonus && <p>{tr('Kiest iedereen hetzelfde en scoor je, dan krijg je één bonuspunt.',
-        'If everyone chooses the same answer and you score, you earn one bonus point.', "Si todos eligen la misma respuesta y tú puntúas, sumas un punto extra.")}</p>}
+      <p>{herd
+        ? tr('Je eerste antwoord staat vast. Zonder antwoord krijg je geen punten.',
+          'Your first answer is final. Without an answer, you earn no points.', 'Tu primera respuesta es definitiva. Si no respondes, no sumas puntos.')
+        : tr('Je eerste stem staat vast. Zonder stem krijg je geen punten.',
+          'Your first vote is final. Without a vote, you earn no points.', "Tu primer voto es definitivo. Si no votas, no sumas puntos.")}</p>
+      {game.unanimityBonus && <p>{herd
+        ? tr('Typt iedereen hetzelfde antwoord en scoor je, dan krijg je één bonuspunt.',
+          'If everyone types the same answer and you score, you earn one bonus point.', 'Si todos escriben la misma respuesta y tú puntúas, sumas un punto extra.')
+        : tr('Kiest iedereen hetzelfde en scoor je, dan krijg je één bonuspunt.',
+          'If everyone chooses the same answer and you score, you earn one bonus point.', "Si todos eligen la misma respuesta y tú puntúas, sumas un punto extra.")}</p>}
       {game.speedBonus && <p>{tr('Een juist antwoord in de eerste helft van de tijd levert één bonuspunt op.',
         'A correct answer in the first half of the time earns one bonus point.', "Una respuesta correcta en la primera mitad del tiempo da un punto extra.")}</p>}
       {(game.doublePoints || game.multiplier > 1) && <p>{tr('De getoonde vermenigvuldigers gelden ook voor bonuspunten.',
@@ -923,18 +968,27 @@ function Round({ game, role, remaining, busy, onVote }: {
     </details>}
     {game.phase === 'Paused' && <p className="notice" role="status">{tr('De vraag is gepauzeerd.', 'The question is paused.', "La pregunta está en pausa.")}</p>}
     {(game.phase === 'VotingClosed' || (game.phase === 'QuestionActive' && !answersOpen)) &&
-      <p className="notice" role="status">{tr('Stemmen gesloten. Wacht op de uitslag.', 'Voting is closed. Wait for the reveal.', "La votación ha terminado. Espera a que se revelen los resultados.")}</p>}
+      <p className="notice" role="status">{herd
+        ? tr('Antwoorden gesloten. Wacht op de uitslag.', 'Answers are closed. Wait for the reveal.', "Las respuestas han terminado. Espera a que se revelen los resultados.")
+        : tr('Stemmen gesloten. Wacht op de uitslag.', 'Voting is closed. Wait for the reveal.', "La votación ha terminado. Espera a que se revelen los resultados.")}</p>}
     {game.phase !== 'ResultsRevealed' && <div className="vote-progress">
       <span className="voter-dock" aria-hidden="true">{Array.from({ length: Math.min(game.eligibleCount, 24) }, (_, index) =>
         <i key={index} className={index < game.voteCount ? 'is-in' : undefined} />)}</span>
       <p className={tv ? 'vote-status' : 'muted'} role="status">
-        {tr(`${game.voteCount} van ${game.eligibleCount} stemmen binnen`, `${game.voteCount} of ${game.eligibleCount} votes received`, `${game.voteCount} de ${game.eligibleCount} votos recibidos`)}
+        {herd
+          ? tr(`${game.voteCount} van ${game.eligibleCount} antwoorden binnen`, `${game.voteCount} of ${game.eligibleCount} answers received`, `${game.voteCount} de ${game.eligibleCount} respuestas recibidas`)
+          : tr(`${game.voteCount} van ${game.eligibleCount} stemmen binnen`, `${game.voteCount} of ${game.eligibleCount} votes received`, `${game.voteCount} de ${game.eligibleCount} votos recibidos`)}
       </p>
     </div>}
     {player && chosen && <p className="notice" role="status">{tr(`Je koos ${chosen.name} ✓`, `You chose ${chosen.name} ✓`, `Has elegido ${chosen.name} ✓`)}</p>}
+    {player && herd && game.myAnswer && !game.result && <p className="notice" role="status">{tr(`Je antwoord: ${game.myAnswer} ✓`, `Your answer: ${game.myAnswer} ✓`, `Tu respuesta: ${game.myAnswer} ✓`)}</p>}
+    {herd && !player && (game.phase === 'QuestionActive' || game.phase === 'Paused') && <p className="lead mt-4">{tr(
+      'Typ op je telefoon een kort antwoord. Wie hetzelfde antwoord heeft als de meeste anderen, scoort.',
+      'Type a short answer on your phone. Everyone who matches the most common answer scores.',
+      'Escribe una respuesta corta en tu teléfono. Puntúan quienes coinciden con la respuesta más común.')}</p>}
     {player && game.hasRanked && <p className="notice" role="status">{tr('Je volgorde is ingestuurd.', 'Your order was submitted.', "Tu orden se ha enviado.")}</p>}
     {game.myJokerPlayed && <p className="notice" role="status">{tr('Joker ingezet voor deze vraag.', 'Joker played for this question.', "Comodín usado en esta pregunta.")}</p>}
-    {player && answersOpen && game.canUseJoker && !chosen && !game.hasRanked &&
+    {player && answersOpen && game.canUseJoker && !chosen && !game.hasRanked && !game.myAnswer &&
       <label className="check mt-4"><input type="checkbox" checked={joker} disabled={busy} onChange={event => setJoker(event.target.checked)} />
         {tr('Zet mijn joker in: verdubbel mijn punten op deze vraag. Ook bij een fout antwoord is de joker verbruikt.',
           'Play my joker: double my points on this question. A wrong answer also uses up the joker.', "Usar mi comodín: duplicar mis puntos en esta pregunta. También se consume si la respuesta es incorrecta.")}</label>}
@@ -942,6 +996,7 @@ function Round({ game, role, remaining, busy, onVote }: {
     {game.questionMode === 'ranking' && !game.result && (player && game.mayVote && !game.hasRanked
       ? <Ranking answers={game.answers} busy={busy || !answersOpen} onSubmit={submitVote} />
       : !player && <ul className="chips">{game.answers.map(answer => <li key={answer.id}>{answer.name}</li>)}</ul>)}
+    {typing && <HerdForm busy={busy || !answersOpen} onSubmit={text => onType(text, joker && game.canUseJoker)} />}
     {interactive &&
       <AnswerChoices style={game.answerStyle} answers={game.answers} busy={busy} chosenId={game.myVote ?? undefined} onPick={submitVote} />}
     {game.questionMode !== 'ranking' && !player && !game.result && game.answers.length > 0 &&
@@ -1009,19 +1064,29 @@ function Results({ game, result, tv }: { game: Game; result: NonNullable<Game['r
   const winners = result.distribution.filter(entry => entry.winner);
   const mine = result.leaderboard.find(entry => entry.playerId === game.myPlayerId);
   const style = game.revealStyle;
+  const herd = game.questionMode === 'herd';
   const [staged] = useState(() => style !== 'bars' && winners.length > 0 && !result.correctOrder && !prefersReducedMotion());
   const [phase, setPhase] = useState<'playing' | 'finished' | 'skipped'>(staged ? 'playing' : 'skipped');
   const playing = phase === 'playing';
   const finish = useCallback(() => setPhase(current => current === 'playing' ? 'finished' : current), []);
-  const distribution = tv ? result.distribution.slice(0, 5) : result.distribution;
+  const shownAnswers = herd ? Math.max(tv ? 5 : 8, winners.length) : tv ? 5 : result.distribution.length;
+  const distribution = result.distribution.slice(0, shownAnswers);
+  const hiddenAnswers = result.distribution.length - distribution.length;
   const standings = tv ? result.leaderboard.slice(0, 6) : result.leaderboard;
   const unseen = result.leaderboard.length - standings.length;
   const faces = voterFaces(result, game.players);
+  const winnerNames = winners.map(entry => entry.name).join(' & ');
+  const winnerLine = herd
+    ? winners.length > 0 ? `${tr('Meest gegeven antwoord', 'Most common answer', "Respuesta más común")}: ${winnerNames}`
+      : game.voteCount > 0 ? tr('Niemand had hetzelfde antwoord. Geen punten dit keer.', 'Nobody had the same answer. No points this time.', "Nadie coincidió. Sin puntos esta vez.")
+        : tr('Geen antwoorden, geen punten.', 'No answers, no points.', "Sin respuestas, sin puntos.")
+    : winners.length > 0 ? `${game.questionMode === 'trivia' ? tr('Juist antwoord', 'Correct answer', "Respuesta correcta") : tr('Winnaar', 'Winner', "Ganador")}: ${winnerNames}`
+      : tr('Geen stemmen, geen winnaar.', 'No votes, no winner.', "Sin votos, no hay ganador.");
   return <div className="results" data-playing={playing || undefined}>
     <div>
       <h2>{tr('De uitslag', 'Results', "Resultados")}</h2>
       {staged && style !== 'bars' && phase !== 'skipped' && <RevealStage style={style} entries={result.distribution}
-        trivia={game.questionMode === 'trivia'} onDone={finish} />}
+        trivia={game.questionMode === 'trivia'} herd={herd} onDone={finish} />}
       {playing && <>
         <p className="sr-only" role="status">{tr('De uitslag wordt onthuld…', 'The result is being revealed…', "Se está revelando el resultado…")}</p>
         {!tv && <button type="button" className="button mt-3" onClick={() => setPhase('skipped')}>{tr('Animatie overslaan', 'Skip animation', "Omitir animación")}</button>}
@@ -1032,12 +1097,15 @@ function Results({ game, result, tv }: { game: Game; result: NonNullable<Game['r
           <li key={answer} style={{ '--i': index } as CSSProperties}>{answer}</li>)}</ol>
         <p className="notice">{tr(`${result.correctCount} van ${game.voteCount} juist`, `${result.correctCount} of ${game.voteCount} correct`, `${result.correctCount} de ${game.voteCount} respuestas correctas`)}</p>
       </> : <>
-        <p className="notice winner-line">{winners.length > 0 ? `${game.questionMode === 'trivia' ? tr('Juist antwoord', 'Correct answer', "Respuesta correcta") : tr('Winnaar', 'Winner', "Ganador")}: ${winners.map(entry => entry.name).join(' & ')}` : tr('Geen stemmen, geen winnaar.', 'No votes, no winner.', "Sin votos, no hay ganador.")}</p>
-        {result.unanimous && <p className="mt-2">{tr('Iedereen koos hetzelfde. Bonus!', 'Everyone picked the same answer. Bonus!', "Todos eligieron la misma respuesta. ¡Bonificación!")}</p>}
+        <p className="notice winner-line">{winnerLine}</p>
+        {result.unanimous && <p className="mt-2">{herd
+          ? tr('Iedereen typte hetzelfde antwoord. Bonus!', 'Everyone typed the same answer. Bonus!', "Todos escribieron la misma respuesta. ¡Bonificación!")
+          : tr('Iedereen koos hetzelfde. Bonus!', 'Everyone picked the same answer. Bonus!', "Todos eligieron la misma respuesta. ¡Bonificación!")}</p>}
         {result.speedBonusCount > 0 && <p className="mt-2">{tr(`Snelheidsbonus toegekend: ${result.speedBonusCount}`, `Speed bonuses awarded: ${result.speedBonusCount}`, `Bonificaciones por rapidez: ${result.speedBonusCount}`)}</p>}
         <LonePickCallout game={game} result={result} tv={tv} />
         {!tv && <VersusGroup game={game} result={result} />}
-        <ul className="chart" aria-label={tr('Stemverdeling', 'Vote distribution', "Distribución de votos")}>
+        {!tv && herd && game.myPlayerId !== null && game.mayVote && game.voteCount > 0 && <HerdVerdict points={game.myPoints} />}
+        <ul className="chart" aria-label={herd ? tr('Antwoordverdeling', 'Answer distribution', "Distribución de respuestas") : tr('Stemverdeling', 'Vote distribution', "Distribución de votos")}>
           {distribution.map((entry, index) => <li key={entry.playerId}>
             <div className="flex justify-between gap-3"><span className="chart-name">{entry.name}<Faces people={faces.get(entry.name) ?? []} limit={tv ? 6 : 8} /></span><strong>{entry.votes}</strong></div>
             <div className="bar" aria-hidden="true">
@@ -1045,6 +1113,7 @@ function Results({ game, result, tv }: { game: Game; result: NonNullable<Game['r
             </div>
           </li>)}
         </ul>
+        {herd && hiddenAnswers > 0 && <p className="muted mt-2">{tr(`+${hiddenAnswers} andere antwoorden`, `+${hiddenAnswers} other answers`, `+${hiddenAnswers} respuestas más`)}</p>}
       </>)}
     </div>
     <div hidden={playing}>
@@ -1097,6 +1166,7 @@ function FinalStandings({ game, tv, player }: { game: Game; tv: boolean; player:
     {final && !tv && game.evening && <EveningOverview stats={game.evening} highlights={game.highlights ?? []} />}
     {final && !tv && game.evening && <FinaleCard stats={game.evening} />}
     {final && player && <ContactSignup />}
+    {final && player && <HostInvite />}
   </section>;
 }
 

@@ -188,7 +188,7 @@ internal sealed record SessionSummary(string Code, string Title, string Phase, D
 internal sealed record RoomActivity(string Owner, DateTimeOffset CreatedUtc, DateTimeOffset? FinishedUtc, int PlayerCount,
     DateTimeOffset LastActiveUtc);
 
-internal sealed class GameRetention(GameStore store, AssistantUsageStore assistantUsage, ContactStore contacts, ILogger<GameRetention> logger) : BackgroundService
+internal sealed class GameRetention(GameStore store, AssistantUsageStore assistantUsage, ContactStore contacts, HostAccountStore accounts, ILogger<GameRetention> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -207,6 +207,8 @@ internal sealed class GameRetention(GameStore store, AssistantUsageStore assista
                         purge.Removed, purge.Lapsed, purge.Orphans);
             }
             catch (RequestFailedException error) { logger.LogError(error, "Unable to apply retention to the contact list."); }
+            try { await accounts.PruneVerifications(DateTimeOffset.UtcNow, stoppingToken); }
+            catch (RequestFailedException error) { logger.LogError(error, "Unable to prune expired account verification links."); }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 }

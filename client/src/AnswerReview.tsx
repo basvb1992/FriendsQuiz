@@ -6,6 +6,7 @@ export function AnswerSummary({ answer, page = 0 }: { answer: AnswerRecap; page?
   const distribution = answer.distribution ?? [];
   const total = distribution.reduce((sum, item) => sum + item.votes, 0);
   const pages = Math.ceil(distribution.length / 4);
+  const herd = answer.mode === 'herd';
   return <div className="shared-answer-summary">
     {answer.miniGame ? <p>{tr(`${answer.miniGame.completed} van ${answer.miniGame.participants} spelers uitgespeeld`,
       `${answer.miniGame.completed} of ${answer.miniGame.participants} players finished`, `${answer.miniGame.completed} de ${answer.miniGame.participants} participantes han terminado`)} · {answer.miniGame.points} {tr('punten', 'points', "puntos")}</p>
@@ -13,12 +14,14 @@ export function AnswerSummary({ answer, page = 0 }: { answer: AnswerRecap; page?
         <p>{tr('Juiste volgorde', 'Correct order', "Orden correcto")} · {answer.correctCount ?? 0} {tr('goed', 'correct', "aciertos")}</p>
         <ol className="shared-order">{answer.correctOrder.map((item, index) => <li key={index}>{item}</li>)}</ol>
       </> : distribution.length ? <>
-        <p>{tr(`${total} ${total === 1 ? 'stem' : 'stemmen'}`, `${total} ${total === 1 ? 'vote' : 'votes'}`, `${total} voto${total === 1 ? '' : 's'}`)}{pages > 1 &&
+        <p>{herd
+          ? tr(`${total} ${total === 1 ? 'antwoord' : 'antwoorden'}`, `${total} ${total === 1 ? 'answer' : 'answers'}`, `${total} respuesta${total === 1 ? '' : 's'}`)
+          : tr(`${total} ${total === 1 ? 'stem' : 'stemmen'}`, `${total} ${total === 1 ? 'vote' : 'votes'}`, `${total} voto${total === 1 ? '' : 's'}`)}{pages > 1 &&
           ` · ${tr('Antwoorden', 'Answers', "Respuestas")} ${page * 4 + 1}–${Math.min((page + 1) * 4, distribution.length)} / ${distribution.length}`}</p>
-        <ul className="shared-chart" aria-label={tr('Stemverdeling', 'Vote distribution', "Distribución de votos")}>
+        <ul className="shared-chart" aria-label={herd ? tr('Antwoordverdeling', 'Answer distribution', "Distribución de respuestas") : tr('Stemverdeling', 'Vote distribution', "Distribución de votos")}>
           {distribution.slice(page * 4, (page + 1) * 4).map((item, index) => <li key={`${item.playerId}-${index}`}>
             <div><strong>{item.name}</strong><span>{item.votes} · {total ? Math.round(item.votes / total * 100) : 0}%
-              {item.winner && ` · ${answer.mode === 'trivia' ? tr('juist', 'correct', "aciertos") : tr('meeste stemmen', 'most votes', "más votos")}`}</span></div>
+              {item.winner && ` · ${answer.mode === 'trivia' ? tr('juist', 'correct', "aciertos") : herd ? tr('meest gegeven', 'most common', "más común") : tr('meeste stemmen', 'most votes', "más votos")}`}</span></div>
             <div className="shared-bar" aria-hidden="true"><span style={{ width: `${total ? item.votes / total * 100 : 0}%` }} /></div>
           </li>)}
         </ul>

@@ -1,4 +1,5 @@
 import type { Appearance, SavedAppearance } from './Appearance';
+import { offerStartGuide } from './startGuideState';
 
 export type Phase = 'Lobby' | 'QuestionActive' | 'Paused' | 'VotingClosed' | 'ResultsRevealed' |
   'RoundIntroduction' | 'QuestionReady' | 'Leaderboard' | 'GameFinished' | 'Highlights' | 'CollectingAnswers' | 'ReviewingAnswers' | 'BonusFinale';
@@ -26,7 +27,7 @@ export type ConversationPrompt = { id: string; dutch: string; english: string; s
 export type LobbyMusic = { mode: 'default' | 'custom' | 'spotify' | 'off'; url?: string | null };
 export type HostQuestion = { number: number; roundNumber: number; round: string; text: string;
   mode: QuestionMode; seconds: number; miniGame: string | null; mediaKind: string | null };
-export type QuestionMode = 'majority' | 'poll' | 'trivia' | 'open' | 'ranking' | 'minigame';
+export type QuestionMode = 'majority' | 'poll' | 'trivia' | 'open' | 'ranking' | 'minigame' | 'herd';
 export type MiniGameDefinition = {
   id: string; name: string; englishName: string; spanishName?: string | null;
   description: string; englishDescription: string; spanishDescription?: string | null;
@@ -114,6 +115,7 @@ export type Game = {
   suggestionCount: number;
   hasSubmitted: boolean;
   hasRanked: boolean;
+  myAnswer?: string | null;
   speedBonus: boolean;
   media: QuestionMedia | null;
   musicFragment?: boolean;
@@ -167,7 +169,21 @@ export type Quiz = { title: string; theme: Theme; draft: boolean; anonymous: boo
 // A change to the open quiz proposed by the assistant. sources and roundSources give, per question and per round of the result,
 // the 1-based number it had in the quiz that was open (0 for a new one). The result carries no media: the client restores it.
 export type QuizRevision = { quiz: Quiz; sources: number[]; roundSources: number[] };
-export type SavedQuiz = { id: string; quiz: Quiz; updatedUtc: string; version: string; sharedWithMe: boolean };
+// Whether a quizmaster allows administrators to help with a saved quiz, and the optional note they left for them.
+export type AdminHelp = { enabled: boolean; note?: string | null; sinceUtc?: string | null; editedUtc?: string | null };
+export type SavedQuiz = { id: string; quiz: Quiz; updatedUtc: string; version: string; sharedWithMe: boolean; adminHelp?: AdminHelp | null };
+// What a quizmaster sees about administrators' visits: when, never who.
+export type AdminHelpActivity = AdminHelp & { openedUtc?: string | null };
+export type SupportStatus = 'open' | 'done';
+// One quiz in the administrators' support queue: setup facts and work state, never players or results.
+export type SupportItem = { id: string; owner: string; ownerName: string; title: string; language: string; draft: boolean;
+  rounds: number; questions: number; complete: boolean; updatedUtc: string; sharedUtc: string | null; note: string | null;
+  openedUtc: string | null; openedByMe: boolean; editedUtc: string | null; status: SupportStatus };
+export type SupportQuiz = { owner: string; ownerName: string; status: SupportStatus; saved: SavedQuiz };
+export type SupportEvent = { occurredUtc: string; action: 'opened' | 'saved' | 'done' | 'reopened' | 'granted' | 'revoked';
+  title: string; account: string; via: 'editor' | 'assistant' | 'owner'; byMe: boolean };
+// An approve or decline that the assistant prepared for the administrator; it only happens when they confirm it.
+export type AdminProposal = { action: 'approve' | 'decline'; name: string; displayName: string };
 export type QuizCollaborator = { name: string; sharedUtc: string };
 export type FeedbackItem = { id: string; owner: string; category: 'idea' | 'bug' | 'other'; title: string; details: string;
   status: 'new' | 'backlog' | 'planned' | 'done' | 'declined'; createdUtc: string };
@@ -177,13 +193,15 @@ export type SessionDetail = { title: string; finishedUtc: string | null; leaderb
   teamLeaderboard: TeamStanding[]; evening: EveningStats | null;
   questions: AnswerRecap[] };
 export type HostAccount = { name: string; state: 'pending' | 'active' | 'revoked' | 'requested' | 'declined'; createdUtc: string;
-  message?: string | null; contact?: string | null; decidedUtc?: string | null; displayName?: string | null };
+  message?: string | null; contact?: string | null; decidedUtc?: string | null; displayName?: string | null;
+  email?: string | null; emailConfirmedUtc?: string | null; mailStatus?: 'queued' | 'sending' | 'accepted' | 'retry' | 'failed' | null };
 export type HostProfile = { username: string; displayName: string };
 export type HostInvite = { name: string; code: string; expiresUtc: string; displayName?: string | null };
 export type HostAudit = { occurredUtc: string; name: string; action: 'created' | 'reissued' | 'reset' | 'revoked' | 'deleted'
-  | 'requested' | 'approved' | 'declined'; actor: string };
+  | 'requested' | 'approved' | 'declined' | 'request-expired'; actor: string };
 export type HostAuth = { authenticated: boolean; development: boolean; administrator: boolean; invitationEmail: boolean;
-  assistant?: boolean; requestsOpen?: boolean; pendingRequests?: number | null; profile?: HostProfile | null };
+  assistant?: boolean; assistantSession?: string | null; accountEmail?: boolean; requestsOpen?: boolean; pendingRequests?: number | null; profile?: HostProfile | null };
+export type AccountRequestAnswer = { confirmation: 'queued' | 'unavailable'; devToken: string | null };
 export type AdminHost = { kind: 'administrator' | 'quizmaster' | 'unknown'; name: string | null; state: HostAccount['state'] | null;
   quizzes: number; sessions: number; players: number; lastActiveUtc: string | null; displayName?: string | null };
 export type AdminOverview = { generatedUtc: string; requestsOpen: boolean; activeHosts: number;
@@ -264,6 +282,10 @@ export async function voteInRoom(code: string, token: string, choice: string | s
     typeof choice === 'string' ? { answerId: choice, joker } : { order: choice, joker });
 }
 
+export async function typeAnswerInRoom(code: string, token: string, text: string, joker: boolean) {
+  await request(`/rooms/${encodeURIComponent(code)}/vote`, 'POST', token, { text, joker });
+}
+
 export async function playMiniGame(code: string, token: string, action: MiniGameAction) {
   await request(`/rooms/${encodeURIComponent(code)}/minigame`, 'POST', token, action);
 }
@@ -309,6 +331,11 @@ async function hostJson<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELET
   return (await request(`/host${path}`, method, undefined, data, undefined, ifMatch)).json();
 }
 
+export const assistantStorageKey = 'roundmates.assistant.v1';
+export function clearAssistantHistory() {
+  try { sessionStorage.removeItem(assistantStorageKey); } catch { /* storage may be unavailable */ }
+}
+
 export const hostApi = {
   appearance: async (signal?: AbortSignal): Promise<SavedAppearance> =>
     (await request('/appearance', 'GET', undefined, undefined, signal)).json(),
@@ -316,13 +343,15 @@ export const hostApi = {
     hostJson<SavedAppearance>('/appearance', 'PUT', settings, version),
   auth: () => hostJson<HostAuth>('/auth'),
   login: async (key: string) => { await request('/host/login', 'POST', undefined, { key }); },
-  logout: async () => { await request('/host/logout', 'POST'); },
+  logout: async () => { await request('/host/logout', 'POST'); clearAssistantHistory(); },
   accountLogin: async (name: string, password: string) => { await request('/host/account/login', 'POST', undefined, { name, password }); },
   redeem: async (code: string, password: string, displayName?: string) => { await request('/host/account/redeem', 'POST', undefined, { code, password, displayName }); },
   saveProfile: (displayName: string) => hostJson<HostProfile>('/account/profile', 'PUT', { displayName }),
-  requestAccess: async (data: { name: string; displayName?: string; password: string; message: string; contact: string; leaveEmpty: string }) => {
-    await request('/host/account/request', 'POST', undefined, data);
-  },
+  requestAccess: (data: { name: string; displayName?: string; password: string; message: string; email: string; language: string; leaveEmpty: string }) =>
+    hostJson<AccountRequestAnswer>('/account/request', 'POST', data),
+  confirmAccountEmail: (token: string) => hostJson<{ outcome: 'confirmed' | 'already' | 'expired' | 'unavailable' }>('/account/confirm', 'POST', { token }),
+  resendAccountEmail: (name: string, password: string) => hostJson<AccountRequestAnswer>('/account/resend', 'POST', { name, password }),
+  retryApprovalEmail: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}/retry-email`, 'POST'); },
   approveAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}/approve`, 'POST'); },
   declineAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}/decline`, 'POST'); },
   setRequestsOpen: async (requestsOpen: boolean) => { await request('/host/access', 'PUT', undefined, { requestsOpen }); },
@@ -339,8 +368,9 @@ export const hostApi = {
   deleteAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}/data`, 'DELETE'); },
   quizzes: () => hostJson<SavedQuiz[]>('/quizzes'),
   miniGames: () => hostJson<MiniGameDefinition[]>('/minigames'),
-  assistant: (data: { messages: { role: 'user' | 'assistant'; content: string }[]; language: string; context?: Quiz; contextId?: string }) =>
-    hostJson<{ reply: string; draft?: Quiz | null; revision?: QuizRevision | null; usage: AssistantQuota }>('/assistant', 'POST', data),
+  assistant: (data: { messages: { role: 'user' | 'assistant'; content: string }[]; language: string; assistantSession: string; context?: Quiz;
+    contextId?: string; supportFor?: string }) =>
+    hostJson<{ reply: string; draft?: Quiz | null; revision?: QuizRevision | null; proposal?: AdminProposal | null; usage: AssistantQuota }>('/assistant', 'POST', data),
   assistantUsage: () => hostJson<AssistantQuota>('/assistant/usage'),
   adminAssistant: () => hostJson<AssistantMonitor>('/admin/assistant'),
   adminContacts: () => hostJson<ContactSummary>('/admin/contacts'),
@@ -356,6 +386,16 @@ export const hostApi = {
   unshare: async (id: string, name: string) => {
     await request(`/host/quizzes/${id}/collaborators/${encodeURIComponent(name)}`, 'DELETE');
   },
+  adminHelp: (id: string) => hostJson<AdminHelpActivity>(`/quizzes/${id}/admin-help`),
+  setAdminHelp: (id: string, enabled: boolean, note?: string) =>
+    hostJson<SavedQuiz>(`/quizzes/${id}/admin-help`, 'PUT', { enabled, note }),
+  supportQuizzes: () => hostJson<SupportItem[]>('/admin/support'),
+  supportAudit: () => hostJson<SupportEvent[]>('/admin/support/audit'),
+  openSupport: (owner: string, id: string) => hostJson<SupportQuiz>(`/admin/support/${encodeURIComponent(owner)}/${id}`),
+  saveSupport: (owner: string, id: string, quiz: Quiz, version: string) =>
+    hostJson<SavedQuiz>(`/admin/support/${encodeURIComponent(owner)}/${id}`, 'PUT', quiz, version),
+  setSupportStatus: (owner: string, id: string, status: SupportStatus) =>
+    hostJson<SupportItem>(`/admin/support/${encodeURIComponent(owner)}/${id}/status`, 'PUT', { status }),
   feedback: () => hostJson<FeedbackItem[]>('/feedback'),
   submitFeedback: (category: FeedbackItem['category'], title: string, details: string) =>
     hostJson<FeedbackItem>('/feedback', 'POST', { category, title, details }),
@@ -381,6 +421,7 @@ export const contactApi = {
 export function enterHostRoom(room: RoomAccess) {
   localStorage.setItem(`friendsquiz:host:${room.code}`, room.hostToken);
   localStorage.setItem(`friendsquiz:display:${room.code}`, room.screenToken);
+  offerStartGuide(room.code);
   location.assign(`/?host=${room.code}`);
 }
 import { english, localizeError, tr } from './language';

@@ -22,6 +22,7 @@ var hostsTable = tables.GetTableClient("FriendsQuizHosts");
 var settingsTable = tables.GetTableClient("FriendsQuizSettings");
 var assistantUsageTable = tables.GetTableClient("FriendsQuizAssistantUsage");
 var contactsTable = tables.GetTableClient("FriendsQuizContacts");
+var supportTable = tables.GetTableClient("FriendsQuizSupport");
 var assistantUsage = new AssistantUsageStore(assistantUsageTable, AssistantLimits.From(builder.Configuration));
 var hourlyMail = ContactRules.HourlyMail(builder.Configuration);
 builder.Services.AddSingleton(hostAccess);
@@ -34,6 +35,9 @@ builder.Services.AddSingleton(new AccessSettings(settingsTable));
 builder.Services.AddSingleton(new InvitationEmail(builder.Configuration));
 builder.Services.AddSingleton(assistantUsage);
 builder.Services.AddSingleton(new ContactStore(contactsTable));
+builder.Services.AddSingleton(new SupportStore(supportTable));
+builder.Services.AddSingleton<SupportDesk>();
+builder.Services.AddSingleton<AdminAssistant>();
 builder.Services.AddSingleton(new MailBudget(hourlyMail, ContactRules.MailGap(hourlyMail)));
 builder.Services.AddSingleton<ContactMailer>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ContactMailer>());
@@ -98,7 +102,16 @@ builder.Services.AddRateLimiter(options =>
 var app = builder.Build();
 await Task.WhenAll(gamesTable.CreateIfNotExistsAsync(), quizzesTable.CreateIfNotExistsAsync(),
     quizSharesTable.CreateIfNotExistsAsync(), feedbackTable.CreateIfNotExistsAsync(), hostsTable.CreateIfNotExistsAsync(),
-    settingsTable.CreateIfNotExistsAsync(), assistantUsageTable.CreateIfNotExistsAsync(), contactsTable.CreateIfNotExistsAsync());
+    settingsTable.CreateIfNotExistsAsync(), assistantUsageTable.CreateIfNotExistsAsync(), contactsTable.CreateIfNotExistsAsync(),
+    supportTable.CreateIfNotExistsAsync());
+var canonicalHost = new CanonicalHost(builder.Configuration["FRIENDSQUIZ_PUBLIC_ORIGIN"]);
+app.Use(async (context, next) =>
+{
+    if (canonicalHost.RedirectTarget(context.Request) is { } target)
+        context.Response.Redirect(target, permanent: true, preserveMethod: true);
+    else
+        await next(context);
+});
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
     StatusCodeSelector = exception => exception is BadHttpRequestException request
@@ -193,7 +206,7 @@ app.MapPost("/api/rooms/{code}/vote", async (string code, VoteRequest request, H
     {
         var viewer = game.Authorize(token);
         if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
-        game.Vote(viewer, request.AnswerId, request.Order, DateTimeOffset.UtcNow, request.Joker);
+        game.Vote(viewer, request.AnswerId, request.Order, DateTimeOffset.UtcNow, request.Joker, request.Text);
     }, ct);
     await Notify(hub, code);
     return Results.NoContent();
@@ -354,13 +367,7 @@ app.MapPost("/api/rooms/{code}/control", async (string code, ControlRequest requ
 });
 
 app.Map("/api/{**path}", () => Results.NotFound());
-if (!hostAccess.Development)
-{
-    // The promo pages are their own Vite entries; without these routes the generic fallback would serve the app shell for them.
-    app.MapFallbackToFile("ontdek/{**path:nonfile}", "ontdek/index.html");
-    app.MapFallbackToFile("borrel/{**path:nonfile}", "borrel/index.html");
-    app.MapFallbackToFile("index.html");
-}
+if (!hostAccess.Development) StaticEntries.MapFallbacks(app, app.Environment.WebRootPath);
 await app.RunAsync();
 
 static Task Notify(IHubContext<GameHub> hub, string code) => hub.Clients.Group(code).SendAsync("GameChanged");
@@ -392,7 +399,7 @@ static string RoomToken(HttpContext context, HostAccess access)
 
 internal sealed record CreateRequest(string? Question, int Seconds, bool DoublePoints, bool UnanimityBonus);
 internal sealed record JoinRequest(string? Name, string? Avatar);
-internal sealed record VoteRequest(Guid? AnswerId, Guid[]? Order, bool Joker = false);
+internal sealed record VoteRequest(Guid? AnswerId, Guid[]? Order, bool Joker = false, string? Text = null);
 internal sealed record TeamRequest(string? Name);
 internal sealed record ReadyRequest(bool? Ready);
 internal sealed record SuggestionRequest(string? Text);

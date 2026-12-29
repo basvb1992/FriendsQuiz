@@ -58,4 +58,6 @@ interface Window {
   cast?: { framework?: Partial<CastSenderFramework> & Partial<CastReceiverFramework> };
   chrome?: { cast?: { AutoJoinPolicy?: { PAGE_SCOPED?: string } } };
   __roundmatesCastPair?: (message: { room: string; code: string }) => Promise<boolean>;
+  // Set by the inline script of cast-receiver/index.html on a Chromium that is too old for the quiz view.
+  __castUnsupported?: boolean;
 }

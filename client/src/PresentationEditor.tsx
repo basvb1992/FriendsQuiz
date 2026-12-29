@@ -101,16 +101,19 @@ export function QuizPresentation({ quiz, setQuiz }: { quiz: Quiz; setQuiz: (quiz
   </fieldset>;
 }
 
-export function QuestionPresentation({ question, change }: { question: QuizQuestion; change: (question: QuizQuestion) => void }) {
+export function QuestionPresentation({ question, change, answerDisplay = true }: {
+  question: QuizQuestion; change: (question: QuizQuestion) => void; answerDisplay?: boolean;
+}) {
   return <details className="editor-more" open={Boolean(question.answerStyle || question.revealStyle) || undefined}>
-    <summary>{tr('Weergave en onthulling van deze vraag', 'Display and reveal for this question', "Presentación y revelación de esta pregunta")}</summary>
+    <summary>{answerDisplay ? tr('Weergave en onthulling van deze vraag', 'Display and reveal for this question', "Presentación y revelación de esta pregunta")
+      : tr('Onthulling van deze vraag', 'Reveal for this question', "Revelación de esta pregunta")}</summary>
     <div className="editor-grid more-body">
-      <label>{tr('Antwoordweergave', 'Answer display', "Presentación de respuestas")}
+      {answerDisplay && <label>{tr('Antwoordweergave', 'Answer display', "Presentación de respuestas")}
         <select value={question.answerStyle ?? ''} onChange={event => change({ ...question, answerStyle: (event.target.value || null) as AnswerStyle | null })}>
           <option value="">{tr('Quizstandaard', 'Quiz default', "Predeterminado del concurso")}</option>
           {answerStyleOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
         </select>
-      </label>
+      </label>}
       <label>{tr('Onthulanimatie', 'Reveal animation', "Animación de revelación")}
         <select value={question.revealStyle ?? ''} onChange={event => change({ ...question, revealStyle: (event.target.value || null) as RevealStyle | null })}>
           <option value="">{tr('Quizstandaard', 'Quiz default', "Predeterminado del concurso")}</option>

@@ -99,7 +99,9 @@ Policy constraints from the Cast SDK Additional Terms and Design Checklist:
   names and avatars must not be logged.
 - Protect against screen burn-in (3.4.4): add a dimming/moving idle state to the receiver.
 - Must work on all Cast receivers (3.4.5), including older Chromecasts, so the
-  receiver bundle must stay lean and be tested on a low-end device.
+  receiver bundle must stay lean and be tested on a low-end device. In practice the
+  quiz view needs a Chromium of about version 99 or newer; an older Chromecast shows
+  a plain "too old" notice and tells the sender, see [chromecast.md](chromecast.md).
 - Registered test devices may only be used for development (3.5); publishing makes the
   receiver available to all devices. Google may de-register an application (2.4).
 - The Cast button must be top level and appear on every page that can cast (5.1).
@@ -165,7 +167,9 @@ could retrieve; test devices work before publishing.
 
 - Publishing review requirements and timing were not verifiable from the Google pages
   retrieved. Ask Cast Support or run the console flow before promising dates.
-- Receiver performance on older Chromecasts with a SignalR page and uploaded avatars.
+- Receiver performance on older Chromecasts with a SignalR page and uploaded avatars. Devices with an engine older
+  than about Chromium 99 get the "too old" notice (see [chromecast.md](chromecast.md)); the model-to-engine
+  mapping is not published by Google and still has to be learned from real devices.
 - Whether the venue network allows mDNS/device discovery (client isolation breaks
   Cast; the HDMI or TV-browser routes are the fallback).
 - The sender and receiver depend on third-party scripts from gstatic. Cast is optional and

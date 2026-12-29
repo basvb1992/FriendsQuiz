@@ -1,5 +1,5 @@
 import { type DragEvent, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { ApiError, enterHostRoom, errorMessage, hostApi, type Quiz, type QuizQuestion, type QuizRevision, type QuizRound, type SavedQuiz,
+import { ApiError, clearAssistantHistory, enterHostRoom, errorMessage, hostApi, type AdminHelp, type Quiz, type QuizQuestion, type QuizRevision, type QuizRound, type SavedQuiz,
   type Session, type SessionDetail, type Theme, type QuestionMode,
   type FeedbackItem, type QuizCollaborator, type MiniGameDefinition, type SocialLevel } from './api';
 import { language, locale, tr, type Language } from './language';
@@ -14,6 +14,8 @@ import { MemoryPhoto } from './MemoryPhoto';
 import { QuestionPresentation, QuizPresentation } from './PresentationEditor';
 import { SecretFinale } from './SecretFinale';
 import { Assistant } from './Assistant';
+import { AdminHelpSwitch } from './AdminHelpSwitch';
+import { EmptyArt } from './BrandArt';
 import { applyRevision, fingerprint, type RevisionTarget } from './assistantRevision';
 import { editorMode, modeChips } from './questionModes';
 import { EveningOverview, TeamScores } from './EveningOverview';
@@ -25,8 +27,8 @@ import './editor.css';
 
 const formatWhen = (iso: string) => new Date(iso).toLocaleString(locale,
   { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const roundsLabel = (count: number) => tr(`${count} ${count === 1 ? 'ronde' : 'rondes'}`, `${count} ${count === 1 ? 'round' : 'rounds'}`, `${count} ${count === 1 ? 'ronda' : 'rondas'}`);
-const questionsLabel = (count: number) => tr(`${count} ${count === 1 ? 'vraag' : 'vragen'}`, `${count} ${count === 1 ? 'question' : 'questions'}`, `${count} ${count === 1 ? 'pregunta' : 'preguntas'}`);
+export const roundsLabel = (count: number) => tr(`${count} ${count === 1 ? 'ronde' : 'rondes'}`, `${count} ${count === 1 ? 'round' : 'rounds'}`, `${count} ${count === 1 ? 'ronda' : 'rondas'}`);
+export const questionsLabel = (count: number) => tr(`${count} ${count === 1 ? 'vraag' : 'vragen'}`, `${count} ${count === 1 ? 'question' : 'questions'}`, `${count} ${count === 1 ? 'pregunta' : 'preguntas'}`);
 const miniGameName = (game: MiniGameDefinition) => tr(game.name, game.englishName, game.spanishName ?? game.englishName);
 const miniGameDescription = (game: MiniGameDefinition) => tr(game.description, game.englishDescription, game.spanishDescription ?? game.englishDescription);
 const difficultyName = (level: string) => ({
@@ -54,9 +56,11 @@ const questionModes = {
   trivia: tr('Kennisvraag: juist antwoord', 'Trivia: correct answer', 'Pregunta de conocimientos: respuesta correcta'),
   open: tr('Open antwoorden en stemmen', 'Open answers and voting', 'Respuestas abiertas y votación'),
   ranking: tr('Zet op volgorde', 'Put in order', 'Ordenar'),
+  herd: tr('Zelfde antwoord (spelers typen zelf)', 'Same answer (players type their own)', 'Misma respuesta (los participantes escriben la suya)'),
   minigame: tr('Minigame', 'Mini-game', 'Minijuego'),
 } satisfies Record<QuestionMode, string>;
-type Editing = { id?: string; version?: string; quiz: Quiz };
+// A saved quiz carries its stored state along (version, last change, consent for administrators) so the switch can act on it.
+export type Editing = { id?: string; version?: string; updatedUtc?: string; sharedWithMe?: boolean; adminHelp?: AdminHelp | null; quiz: Quiz };
 type Move = { round: number; question?: number };
 type Issue = { field: string; text: string };
 
@@ -145,6 +149,47 @@ function publishIssues(quiz: Quiz, miniGames: MiniGameDefinition[]): Issue[] {
   return issues;
 }
 
+function preparationSteps(quiz: Quiz, issues: Issue[], published: boolean) {
+  const details = Boolean(quiz.title.trim()) &&
+    !issues.some(issue => !issue.field.startsWith('round-') && !issue.field.startsWith('q-'));
+  const rounds = quiz.rounds.length > 0 && !issues.some(issue => issue.field.startsWith('round-'));
+  const questions = countQuestions(quiz) > 0 && !issues.some(issue => issue.field.startsWith('q-'));
+  return [
+    { label: tr('Quizdetails', 'Quiz details', 'Datos del concurso'), complete: details },
+    { label: tr('Rondes', 'Rounds', 'Rondas'), complete: rounds },
+    { label: tr('Vragen', 'Questions', 'Preguntas'), complete: questions },
+    { label: tr('Gepubliceerd', 'Published', 'Publicado'), complete: details && rounds && questions && published },
+  ];
+}
+
+function PreparationProgress({ quiz, issues, published, compact = false, next }: {
+  quiz: Quiz; issues: Issue[]; published: boolean; compact?: boolean; next?: () => void;
+}) {
+  const steps = preparationSteps(quiz, issues, published);
+  const complete = steps.filter(step => step.complete).length;
+  const count = tr(`${complete} van ${steps.length} stappen`, `${complete} of ${steps.length} steps`,
+    `${complete} de ${steps.length} pasos`);
+  const hint = complete === steps.length
+    ? tr('Gepubliceerd en klaar om te spelen.', 'Published and ready to play.', 'Publicado y listo para jugar.')
+    : issues.length > 0 ? issues[0].text
+      : tr('Controleer je quiz en publiceer om te kunnen spelen.', 'Review your quiz and publish before playing.',
+        'Revisa el concurso y publícalo antes de jugar.');
+  return <div className="quiz-preparation" data-compact={compact} data-complete={complete === steps.length}>
+    <div className="preparation-heading">
+      <strong>{tr('Voorbereiding', 'Preparation', 'Preparación')}</strong><span>{count}</span>
+    </div>
+    <progress max={steps.length} value={complete} aria-valuetext={count}
+      aria-label={tr('Voortgang van de voorbereiding', 'Preparation progress', 'Progreso de preparación')} />
+    {!compact && <ol className="preparation-steps" role="list">{steps.map((step, index) => <li key={index} data-complete={step.complete}>
+      <span className="preparation-marker" aria-hidden="true">{step.complete ? '✓' : index + 1}</span>
+      <span><span className="sr-only">{step.complete ? tr('Afgerond', 'Complete', 'Completado') : tr('Nog te doen', 'To do', 'Pendiente')}: </span>{step.label}</span>
+    </li>)}</ol>}
+    {!compact && next && issues.length > 0
+      ? <button type="button" className="preparation-next" onClick={next}>{hint}<span aria-hidden="true"> →</span></button>
+      : <p className="preparation-hint">{hint}</p>}
+  </div>;
+}
+
 function focusField(form: HTMLElement | null, field: string) {
   const target = form?.querySelector<HTMLElement>(`[data-field="${field}"]`);
   if (!target) return;
@@ -191,6 +236,7 @@ export function HostDashboard() {
     const topic = new URLSearchParams(location.search).get('topic');
     return quizTemplateTopics.some(entry => entry.id === topic) ? topic : null;
   });
+  const [startQuiz] = useState(() => new URLSearchParams(location.search).get('quiz'));
   const [templateTopic, setTemplateTopic] = useState(startTopic ?? 'all');
   const [templateLanguage, setTemplateLanguage] = useState<Language | 'all'>(language);
   const templateChooser = useRef<HTMLDetailsElement>(null);
@@ -271,10 +317,17 @@ export function HostDashboard() {
 
   useEffect(() => { void load().catch(reason => setError(errorMessage(reason))); }, []);
 
-  // A link such as /?host=dashboard&topic=social opens the template chooser on that topic once the library has loaded.
-  const deepLink = useRef(startTopic !== null);
+  // Open the requested quiz or template topic once the signed-in library has loaded.
+  const deepLink = useRef(startTopic !== null || startQuiz !== null);
   useEffect(() => {
-    if (loaded && deepLink.current) { deepLink.current = false; showTemplates(); }
+    if (!loaded || !deepLink.current) return;
+    deepLink.current = false;
+    if (startQuiz !== null) {
+      const saved = quizzes.find(quiz => quiz.id === startQuiz);
+      if (saved) startEditing(saved);
+      else setError(tr('Deze quiz is niet beschikbaar in je bibliotheek.', 'This quiz is not available in your library.',
+        'Este concurso no está disponible en tu biblioteca.'));
+    } else showTemplates();
   }, [loaded]);
 
   async function act(action: () => Promise<void>) {
@@ -335,11 +388,16 @@ export function HostDashboard() {
       return;
     }
     await act(async () => {
-      await hostApi.requestAccess({ name: String(data.get('name')), displayName: String(data.get('displayName')), password, message: String(data.get('message')),
-        contact: String(data.get('contact')), leaveEmpty: String(data.get('leave_empty')) });
+      const result = await hostApi.requestAccess({ name: String(data.get('name')), displayName: String(data.get('displayName')), password, message: String(data.get('message')),
+        email: String(data.get('email')), language, leaveEmpty: String(data.get('leave_empty')) });
       form.reset();
-      setMessage(tr('Je aanvraag is verstuurd. Zodra de beheerder hem goedkeurt, kun je aanmelden met je gebruikersnaam en wachtwoord.',
-        'Your request was sent. Once the administrator approves it, you can sign in with your username and password.', 'Tu solicitud se ha enviado. Cuando el administrador la apruebe, podrás iniciar sesión con tu nombre de usuario y contraseña.'));
+      setMessage(result.confirmation === 'queued'
+        ? tr('Je aanvraag is ontvangen. Controleer je inbox en spammap en bevestig je e-mailadres. Daarna beoordeelt de beheerder je aanvraag; bij goedkeuring ontvang je een e-mail.',
+          'Your request was received. Check your inbox and spam folder and confirm your email address. The administrator then reviews your request; you receive an email when approved.',
+          'Tu solicitud se ha recibido. Revisa tu bandeja de entrada y el correo no deseado y confirma tu correo. Después el administrador la revisa; recibirás un correo si se aprueba.')
+        : tr('Je aanvraag is opgeslagen, maar in deze ontwikkelomgeving wordt geen e-mail verstuurd.',
+          'Your request was saved, but this development environment does not send email.',
+          'Tu solicitud se ha guardado, pero este entorno de desarrollo no envía correos.'));
     });
   }
 
@@ -379,6 +437,26 @@ export function HostDashboard() {
       flash(tr('Je wijzigingen staan in een eigen concept. De oorspronkelijke quiz is niet gewijzigd.',
         'Your changes are saved in your own draft. The original quiz was not changed.', 'Tus cambios se han guardado en un borrador propio. El concurso original no se ha modificado.'));
       await load();
+    });
+  }
+
+  // The switch acts on the stored quiz at once, which gives it a new version. That version is only adopted when nobody saved in between;
+  // otherwise the editor keeps its old one, so the next save still reports the conflict instead of overwriting the other change.
+  function changeAdminHelp(enabled: boolean, note?: string) {
+    if (!editing?.id) return Promise.resolve();
+    const { id, updatedUtc } = editing;
+    return act(async () => {
+      const saved = await hostApi.setAdminHelp(id, enabled, note);
+      const unchanged = saved.updatedUtc === updatedUtc;
+      setEditing(latest => latest && latest.id === id
+        ? { ...latest, adminHelp: saved.adminHelp, ...(unchanged ? { version: saved.version } : {}) } : latest);
+      if (!unchanged) setEditConflict(true);
+      setQuizzes(list => list.map(item => item.id === id ? saved : item));
+      flash(!enabled
+        ? tr('Beheerders hebben geen toegang meer tot deze quiz.', 'Administrators no longer have access to this quiz.', 'Los administradores ya no tienen acceso a este concurso.')
+        : note === undefined
+          ? tr('Alle beheerders kunnen nu meehelpen met deze quiz.', 'All administrators can now help with this quiz.', 'Todos los administradores ya pueden ayudar con este concurso.')
+          : tr('Opmerking opgeslagen.', 'Note saved.', 'Nota guardada.'));
     });
   }
 
@@ -437,7 +515,7 @@ export function HostDashboard() {
     else {
       const saved = quizzes.find(item => item.id === target.id);
       if (!saved || !mayLeave()) return false;
-      setEditing({ id: saved.id, version: saved.version, quiz: revised });
+      setEditing({ ...saved, quiz: revised });
       setInitialQuiz(saved.quiz);
       setEditConflict(false);
     }
@@ -483,9 +561,9 @@ export function HostDashboard() {
       </details>
       {auth.requestsOpen !== false && <details className="mt-4" open={requesting || undefined}>
         <summary>{tr('Ik wil een avond organiseren', 'I want to host a quiz night', 'Quiero organizar una noche de concursos')}</summary>
-        <p className="muted mt-3">{tr('Kies een weergavenaam, een gebruikersnaam zonder spaties en een wachtwoord. Vertel kort waarom je quizzen wilt organiseren. De beheerder beslist; je krijgt geen e-mail, probeer later gewoon aan te melden.',
-          'Choose a display name, a username without spaces and a password. Briefly say why you want to host quizzes. The administrator decides; you will not get an email, just try signing in later.',
-          'Elige un nombre para mostrar, un nombre de usuario sin espacios y una contraseña. Explica brevemente por qué quieres organizar concursos. El administrador decide; no recibirás un correo, simplemente intenta iniciar sesión más tarde.')}</p>
+        <p className="muted mt-3">{tr('Roundmates is in bèta. We keuren quizmasteraanvragen handmatig goed. Kies een weergavenaam, een gebruikersnaam zonder spaties en een wachtwoord. Bevestig je e-mailadres via de mail die je ontvangt; daarna beoordelen we je aanvraag en krijg je bericht als je bent goedgekeurd. Dit meldt je niet aan voor marketing.',
+          'Roundmates is in beta. We review and approve quizmaster requests by hand. Choose a display name, a username without spaces and a password. Confirm your email address using the email we send; we then review your request and let you know if it is approved. This does not subscribe you to marketing.',
+          'Roundmates está en fase beta. Revisamos y aprobamos manualmente las solicitudes de anfitrión. Elige un nombre para mostrar, un nombre de usuario sin espacios y una contraseña. Confirma tu correo con el mensaje que recibirás; después revisaremos tu solicitud y te avisaremos si se aprueba. Esto no te suscribe a publicidad.')}</p>
         <form className="grid gap-4 mt-4" onSubmit={requestAccess}>
           <label>{tr('Weergavenaam', 'Display name', 'Nombre para mostrar')}
             <input name="displayName" required maxLength={60} autoComplete="nickname" aria-describedby="request-display-hint" />
@@ -501,12 +579,18 @@ export function HostDashboard() {
           <label>{tr('Waarom wil je quizzen organiseren?', 'Why do you want to host quizzes?', '¿Por qué quieres organizar concursos?')}
             <textarea name="message" required minLength={10} maxLength={300} rows={3} />
           </label>
-          <label>{tr('Contact (optioneel, alleen zichtbaar voor de beheerder)', 'Contact (optional, only visible to the administrator)', 'Contacto (opcional, solo visible para el administrador)')}
-            <input name="contact" maxLength={120} autoComplete="off" />
+          <label>{tr('E-mailadres', 'Email address', 'Correo electrónico')}
+            <input name="email" type="email" required maxLength={254} autoComplete="email" aria-describedby="request-email-hint" />
           </label>
+          <small id="request-email-hint" className="muted">{tr('Verplicht voor bevestiging en accountmeldingen. Niet zichtbaar voor deelnemers.',
+            'Required for verification and account notifications. Not visible to players.',
+            'Obligatorio para verificar la cuenta y recibir avisos. No es visible para los participantes.')}</small>
           <div className="hp-field" aria-hidden="true"><label>{tr('Leave this empty', 'Leave this empty', 'Deja este campo vacío')}<input name="leave_empty" tabIndex={-1} autoComplete="off" /></label></div>
-          <button className="button primary" disabled={busy}>{tr('Aanvraag versturen', 'Send request', 'Enviar solicitud')}</button>
+          {!auth.development && !auth.accountEmail && <p role="status">{tr('Aanmelden is tijdelijk niet beschikbaar: e-mail is niet ingesteld.',
+            'Sign-up is temporarily unavailable: email is not configured.', 'El registro no está disponible temporalmente: el correo no está configurado.')}</p>}
+          <button className="button primary" disabled={busy || !auth.development && !auth.accountEmail}>{tr('Aanvraag versturen', 'Send request', 'Enviar solicitud')}</button>
         </form>
+        <a className="text-link" href="/?account=confirm">{tr('Geen bevestigingsmail ontvangen?', 'No confirmation email received?', '¿No has recibido el correo de confirmación?')}</a>
       </details>}
       <details className="mt-4" open={inviting || undefined}>
         <summary>{tr('Ik ben de beheerder', 'I am the administrator', 'Soy el administrador')}</summary>
@@ -545,7 +629,7 @@ export function HostDashboard() {
             }}>
               {tr('Afmelden', 'Sign out', 'Cerrar sesión')}
             </button>
-            : <a className="button" href="/.auth/logout?post_logout_redirect_uri=%2F">{tr('Afmelden', 'Sign out', 'Cerrar sesión')}</a>}
+            : <a className="button" href="/.auth/logout?post_logout_redirect_uri=%2F" onClick={clearAssistantHistory}>{tr('Afmelden', 'Sign out', 'Cerrar sesión')}</a>}
         </div>
         {auth.profile && <details className="mt-4" id="host-profile">
           <summary>{tr('Mijn profiel', 'My profile', 'Mi perfil')}</summary>
@@ -570,10 +654,13 @@ export function HostDashboard() {
             <button className="button" disabled={busy}>{tr('Weergavenaam opslaan', 'Save display name', 'Guardar nombre para mostrar')}</button>
           </form>
         </details>}
-        {loaded && quizzes.length === 0 && <div className="empty-state">
-          <h2>{tr('Nog geen quizzen.', 'No quizzes yet.', 'Todavía no hay concursos.')}</h2>
-          <p className="muted">{tr('Je eerste staat in één klik klaar.', 'Your first one is ready in one click.', 'Tu primer concurso estará listo con un clic.')}</p>
-          <button className="button primary" disabled={busy} onClick={showTemplates}>{tr('Kies een sjabloon', 'Choose a template', 'Elegir una plantilla')}</button>
+        {loaded && quizzes.length === 0 && <div className="empty-state empty-art-row">
+          <EmptyArt id="empty-library" />
+          <div>
+            <h2>{tr('Nog geen quizzen.', 'No quizzes yet.', 'Todavía no hay concursos.')}</h2>
+            <p className="muted">{tr('Je eerste staat in één klik klaar.', 'Your first one is ready in one click.', 'Tu primer concurso estará listo con un clic.')}</p>
+            <button className="button primary" disabled={busy} onClick={showTemplates}>{tr('Kies een sjabloon', 'Choose a template', 'Elegir una plantilla')}</button>
+          </div>
         </div>}
         <details className="mt-4" id="quiz-templates" ref={templateChooser}><summary>{tr('Kies een quizsjabloon', 'Choose a quiz template', 'Elegir una plantilla de concurso')}</summary>
           <p className="muted mt-3">{tr(`${templatesPerLanguage} voorbeeldquizzen per taal: ${regularTemplatesPerTopic} per onderwerp en ${socialTemplateCount} voor de borrelavond (18+). Kies de taal van de quiz los van je eigen schermtaal. Pas een kopie aan voordat je hem opslaat.`,
@@ -641,30 +728,38 @@ export function HostDashboard() {
             }} />
           </label>
         </details>
-        <ul className="library-list">{quizzes.map(({ id, quiz, sharedWithMe }) => <li key={id}>
-          <div className="min-w-0">
-            <h2>{quiz.title}</h2>
-              <p className="muted">{roundsLabel(quiz.rounds.length)} · {questionsLabel(countQuestions(quiz))} · {quiz.draft ? tr('Concept', 'Draft', 'Borrador') : tr('Gepubliceerd', 'Published', 'Publicado')}
-                {quiz.socialMode && <> · {tr('Borrelspel (18+)', 'Social edition (18+)', 'Edición social (18+)')} · {socialMoodName(quiz.socialLevel)}</>}
-                {sharedWithMe && <> · <strong>{tr('Met mij gedeeld', 'Shared with me', 'Compartido conmigo')}</strong></>}</p>
+        <ul className="library-list quiz-grid">{quizzes.map(({ id, quiz, sharedWithMe, adminHelp, version, updatedUtc }) => <li key={id} className="quiz-card" aria-labelledby={`quiz-title-${id}`}>
+          <div className="quiz-card-heading">
+            <div className="quiz-card-tags">
+              <span className="quiz-status" data-draft={quiz.draft}>{quiz.draft ? tr('Concept', 'Draft', 'Borrador') : tr('Gepubliceerd', 'Published', 'Publicado')}</span>
+              <span className="quiz-language">{quiz.language === 'en' ? '🇬🇧' : quiz.language === 'es' ? '🇪🇸' : '🇳🇱'} {languageLabel(quiz.language ?? 'nl')}</span>
+            </div>
+            <h2 id={`quiz-title-${id}`}>{quiz.title}</h2>
+            <p className="muted">{roundsLabel(quiz.rounds.length)} · {questionsLabel(countQuestions(quiz))}</p>
+            {quiz.socialMode && <p className="quiz-context">{tr('Borrelspel (18+)', 'Social edition (18+)', 'Edición social (18+)')} · {socialMoodName(quiz.socialLevel)}</p>}
+            {sharedWithMe && <p className="quiz-context"><strong>{tr('Met mij gedeeld', 'Shared with me', 'Compartido conmigo')}</strong></p>}
+            {adminHelp?.enabled && <span className="quiz-help">{tr('Beheerders mogen meekijken', 'Administrators may look along', 'Los administradores pueden ver')}</span>}
           </div>
-          <div className="actions">
-            <button className="button primary" disabled={busy || quiz.draft} onClick={() => {
+          <PreparationProgress quiz={quiz} issues={publishIssues(quiz, miniGames)} published={!quiz.draft} compact />
+          <div className="quiz-actions">
+            <button className={`button${quiz.draft ? '' : ' primary'}`} disabled={busy || quiz.draft} onClick={() => {
               if (mayLeave()) void act(async () => { const room = await hostApi.play(id); openEditor(null); enterHostRoom(room); });
             }}>
               {tr('Spelen', 'Play', 'Jugar')}
             </button>
-            <button className="button" disabled={busy} onClick={() => {
-              if (mayLeave()) startEditing({ id, version: quizzes.find(saved => saved.id === id)?.version, quiz });
+            <button className={`button${quiz.draft ? ' primary' : ''}`} disabled={busy} onClick={() => {
+              if (mayLeave()) startEditing({ id, version, updatedUtc, quiz, sharedWithMe, adminHelp });
             }}>{tr('Bewerken', 'Edit', 'Editar')}</button>
-            <button className="button" disabled={busy} onClick={() => {
-              if (mayLeave()) void act(async () => { startEditing(await hostApi.duplicate(id)); await load(); });
-            }}>{tr('Dupliceren', 'Duplicate', 'Duplicar')}</button>
-            {!sharedWithMe && <button className="button" disabled={busy} onClick={() => downloadTemplate(quiz)}>{tr('Download sjabloon', 'Download template', 'Descargar plantilla')}</button>}
-            {!sharedWithMe && <button className="button danger" disabled={busy} onClick={() => {
-              if (!window.confirm(tr('Deze quiz verwijderen?', 'Delete this quiz?', '¿Eliminar este concurso?'))) return;
-              void act(async () => { await hostApi.deleteQuiz(id); if (editing?.id === id) openEditor(null); await load(); });
-            }}>{tr('Verwijderen', 'Delete', 'Eliminar')}</button>}
+            <RowMenu label={tr(`Meer acties voor ${quiz.title}`, `More actions for ${quiz.title}`, `Más acciones para ${quiz.title}`)}>
+              <button className="button" disabled={busy} onClick={() => {
+                if (mayLeave()) void act(async () => { startEditing(await hostApi.duplicate(id)); await load(); });
+              }}>{tr('Dupliceren', 'Duplicate', 'Duplicar')}</button>
+              {!sharedWithMe && <button className="button" disabled={busy} onClick={() => downloadTemplate(quiz)}>{tr('Download sjabloon', 'Download template', 'Descargar plantilla')}</button>}
+              {!sharedWithMe && <button className="button danger" disabled={busy} onClick={() => {
+                if (!window.confirm(tr('Deze quiz verwijderen?', 'Delete this quiz?', '¿Eliminar este concurso?'))) return;
+                void act(async () => { await hostApi.deleteQuiz(id); if (editing?.id === id) openEditor(null); await load(); });
+              }}>{tr('Verwijderen', 'Delete', 'Eliminar')}</button>}
+            </RowMenu>
           </div>
           {!sharedWithMe && <SharingControls id={id} busy={busy} act={act} />}
         </li>)}</ul>
@@ -672,10 +767,14 @@ export function HostDashboard() {
       {editing && <QuizEditor key={editorKey} editing={editing} miniGames={miniGames} dirty={dirty}
         setQuiz={quiz => setEditing(current => current ? { ...current, quiz } : null)} save={save}
         close={() => { if (mayLeave()) openEditor(null); }} busy={busy}
+        help={auth?.administrator ? undefined : changeAdminHelp}
         conflict={editConflict ? { reload: reloadQuiz, copy: saveDraftCopy } : undefined} />}
       {(sessions.length > 0 || quizzes.length > 0) && <section className="panel mt-5">
         <h2>{tr('Spelgeschiedenis', 'Game history', 'Historial de partidas')}</h2>
-        {sessions.length === 0 && <p className="muted mt-4">{tr('Nog geen avonden gespeeld. Druk bij een quiz op Spelen.', 'No evenings played yet. Press Play on a quiz.', 'Todavía no se ha jugado ninguna sesión. Pulsa Jugar en un concurso.')}</p>}
+        {sessions.length === 0 && <div className="empty-art-row mt-4">
+          <EmptyArt id="empty-evenings" />
+          <div><p className="muted">{tr('Nog geen avonden gespeeld. Druk bij een quiz op Spelen.', 'No evenings played yet. Press Play on a quiz.', 'Todavía no se ha jugado ninguna sesión. Pulsa Jugar en un concurso.')}</p></div>
+        </div>}
         <ul className="library-list">{sessions.map(session => <li key={session.code}>
           <div><h3 className="font-bold">{session.title}</h3>
             <p className="muted">{session.code} · <time dateTime={session.createdUtc}>{formatWhen(session.createdUtc)}</time> · {session.playerCount} {tr('spelers', 'players', 'participantes')}</p></div>
@@ -746,7 +845,7 @@ export function HostDashboard() {
         </li>)}</ul>
       </details>
     </>}
-    {auth?.authenticated && auth.assistant && <Assistant context={editing?.quiz ?? null} contextId={editing?.id} baseOf={revisionBase}
+    {auth?.authenticated && auth.assistant && auth.assistantSession && <Assistant key={auth.assistantSession} account={auth.assistantSession} context={editing?.quiz ?? null} contextId={editing?.id} baseOf={revisionBase}
       onOpenDraft={openAssistantDraft} onApplyRevision={applyAssistantRevision} />}
   </>;
 }
@@ -811,10 +910,13 @@ function SharingControls({ id, busy, act }: { id: string; busy: boolean; act: (a
   </details>;
 }
 
-function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, dirty }: {
+// With `support`, an administrator edits a quiz its quizmaster chose to share: the same editor, but saving only stores the setup.
+export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, dirty, help, support }: {
   editing: Editing; setQuiz: (quiz: Quiz) => void; save: (draft: boolean) => void; close: () => void; busy: boolean;
   miniGames: MiniGameDefinition[]; dirty: boolean;
-  conflict?: { reload: () => void; copy: () => void };
+  conflict?: { reload: () => void; copy?: () => void };
+  help?: (enabled: boolean, note?: string) => Promise<void>;
+  support?: { ownerName: string };
 }) {
   const { quiz } = editing;
   const form = useRef<HTMLDivElement>(null);
@@ -867,10 +969,12 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
 
   return <section className="panel editor" id="quiz-editor" aria-labelledby="editor-title">
     <div className="editor-head">
-      <p className="eyebrow">{tr('Quiz voorbereiden', 'Prepare a quiz', 'Preparar un concurso')}</p>
+      <p className="eyebrow">{support ? tr('Quizhulp', 'Quiz support', 'Ayuda con el concurso') : tr('Quiz voorbereiden', 'Prepare a quiz', 'Preparar un concurso')}</p>
       <h2 id="editor-title" tabIndex={-1}>{editing.id ? tr('Quiz bewerken', 'Edit quiz', 'Editar concurso') : tr('Nieuwe quiz', 'New quiz', 'Nuevo concurso')}</h2>
       <p className="muted editor-count">{roundsLabel(quiz.rounds.length)} · {questionsLabel(total)}</p>
     </div>
+    <PreparationProgress quiz={quiz} issues={issues} published={!quiz.draft && Boolean(editing.id) && !dirty}
+      next={() => { if (issues[0]) focusField(form.current, issues[0].field); }} />
     <div className="editor-form" ref={form}>
       <div className="editor-body">
         <div className="editor-basics">
@@ -943,6 +1047,7 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
           </fieldset>
           <QuizPresentation quiz={quiz} setQuiz={setQuiz} />
         </div>
+        {help && <AdminHelpSwitch id={editing.id} help={editing.adminHelp} sharedWithMe={editing.sharedWithMe === true} busy={busy} change={help} />}
         <div className="bonus-finale-block" data-field="bonus-finale" tabIndex={-1}>
           <BonusFinaleEditor value={quiz.bonusFinale} onChange={bonusFinale => setQuiz({ ...quiz, bonusFinale })} />
         </div>
@@ -1017,7 +1122,7 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
           <label>{tr('Vraagtype', 'Question type', 'Tipo de pregunta')}
             <select value={currentMode} onChange={event => {
               const mode = event.target.value as QuestionMode;
-              const removeAnswers = mode === 'open' || mode === 'majority' || mode === 'minigame';
+              const removeAnswers = mode === 'open' || mode === 'majority' || mode === 'minigame' || mode === 'herd';
               if (((removeAnswers && question.answers.length > 0) || (mode !== 'majority' && question.excludedNames.length > 0) ||
                 (mode === 'minigame' && question.media)) &&
                 !window.confirm(mode === 'minigame'
@@ -1030,7 +1135,7 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
                 miniGameDifficulty: mode === 'minigame' ? 'medium' : null,
                 seconds: mode === 'minigame' ? miniGames[0]?.seconds ?? 30 : question.seconds,
                 media: mode === 'minigame' ? null : question.media,
-                answerStyle: mode === 'minigame' || mode === 'ranking' ? null : question.answerStyle,
+                answerStyle: mode === 'minigame' || mode === 'ranking' || mode === 'herd' ? null : question.answerStyle,
                 revealStyle: mode === 'minigame' || mode === 'ranking' ? null : question.revealStyle,
                 answers: removeAnswers ? [] : question.answers,
                 excludedNames: mode === 'majority' ? question.excludedNames : [],
@@ -1073,7 +1178,11 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
           {question.mode === 'open' && <p className="muted mode-hint">{tr(
             'Spelers sturen anoniem een antwoord in. Controleer de antwoorden voordat iedereen stemt. De tijd geldt voor beide fasen.',
             'Players submit an anonymous answer. Review the answers before everyone votes. The time limit applies to both phases.', 'Los participantes envían una respuesta anónima. Revisa las respuestas antes de que todos voten. El límite de tiempo se aplica a ambas fases.')}</p>}
-          {currentMode !== 'open' && currentMode !== 'minigame' && <details className="editor-more" open={currentMode !== 'majority' ? true : undefined}>
+          {currentMode === 'herd' && <p className="muted mode-hint">{tr(
+            'Spelers typen zelf een kort antwoord. Wie hetzelfde antwoord heeft als de meeste anderen, scoort; hoofdletters, accenten, leestekens en een lidwoord vooraan tellen niet. Er moeten minstens twee spelers hetzelfde hebben getypt. Gebruik een vraag met een voor de hand liggend antwoord, zoals "Noem een kleur van de regenboog".',
+            'Players type a short answer of their own. Everyone who matches the most common answer scores; capitals, accents, punctuation and a leading article do not matter. At least two players need to type the same thing. Use a question with an obvious answer, such as "Name a colour of the rainbow".',
+            'Los participantes escriben una respuesta corta propia. Puntúan quienes coinciden con la respuesta más común; las mayúsculas, los acentos, los signos de puntuación y un artículo inicial no cuentan. Al menos dos participantes deben escribir lo mismo. Usa una pregunta con una respuesta evidente, como "Nombra un color del arcoíris".')}</p>}
+          {currentMode !== 'open' && currentMode !== 'minigame' && currentMode !== 'herd' && <details className="editor-more" open={currentMode !== 'majority' ? true : undefined}>
             <summary>{tr('Antwoorden aanpassen', 'Customize answers', 'Personalizar respuestas')}</summary>
             <div className="more-body">
             {currentMode !== 'majority' && <label>{currentMode === 'ranking'
@@ -1160,7 +1269,8 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
           {question.media?.kind === 'youtube' && <p className="muted mode-hint">{tr(
             'Plak een link naar één video die YouTube op andere websites mag afspelen, geen afspeellijst.',
             'Paste a link to one video that YouTube allows on other sites, not a playlist.', 'Pega un enlace a un único vídeo que YouTube permita reproducir en otros sitios, no a una lista de reproducción.')}</p>}
-          {currentMode !== 'minigame' && currentMode !== 'ranking' && <QuestionPresentation question={question} change={next => changeQuestion(ri, qi, next)} />}
+          {currentMode !== 'minigame' && currentMode !== 'ranking' && <QuestionPresentation question={question} answerDisplay={currentMode !== 'herd'}
+            change={next => changeQuestion(ri, qi, next)} />}
           {currentMode !== 'minigame' && <CheckRow id={`q-${ri}-${qi}-privacy`} checked={question.anonymousResults ?? false}
             label={tr('Geen persoonlijke uitlichting bij deze vraag', 'No personal callouts for this question', 'Sin menciones personales en esta pregunta')}
             hint={tr('Verbergt stemnamen, stemavatars en Eigenwijs-uitlichting, ook in de recap. Antwoordnamen en het scorebord blijven zichtbaar; punten veranderen niet.',
@@ -1210,10 +1320,10 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
         <p role="alert">{tr('Deze quiz is intussen gewijzigd. Je wijzigingen staan nog in de editor.',
           'This quiz was changed in the meantime. Your changes are still in the editor.', 'Este concurso se ha modificado mientras tanto. Tus cambios siguen en el editor.')}</p>
         <div className="actions">
-          <button type="button" className="button primary" disabled={busy} onClick={conflict.copy}>
+          {conflict.copy && <button type="button" className="button primary" disabled={busy} onClick={conflict.copy}>
             {tr('Bewaar mijn versie als concept', 'Save my version as a draft', 'Guardar mi versión como borrador')}
-          </button>
-          <button type="button" className="button" disabled={busy} onClick={conflict.reload}>
+          </button>}
+          <button type="button" className={`button${conflict.copy ? '' : ' primary'}`} disabled={busy} onClick={conflict.reload}>
             {tr('Laad nieuwste versie', 'Load latest version', 'Cargar la última versión')}
           </button>
         </div>
@@ -1233,24 +1343,36 @@ function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, 
         </div>)}
       </section>}
       </div>
-      <div className="publish-bar" role="group" aria-label={tr('Opslaan en publiceren', 'Save and publish', 'Guardar y publicar')}>
+      <div className="publish-bar" role="group" data-support={support ? true : undefined}
+        aria-label={support ? tr('Wijzigingen opslaan', 'Save changes', 'Guardar cambios') : tr('Opslaan en publiceren', 'Save and publish', 'Guardar y publicar')}>
         <p className="pb-state" data-dirty={dirty}>
           <span className="pb-dot" aria-hidden="true" />
           <span>{dirty ? tr('Niet opgeslagen', 'Unsaved changes', 'Cambios sin guardar')
             : !editing.id ? tr('Nieuwe quiz', 'New quiz', 'Nuevo concurso')
               : quiz.draft ? tr('Concept bewaard', 'Draft saved', 'Borrador guardado') : tr('Gepubliceerd', 'Published', 'Publicado')}</span>
         </p>
-        <button type="button" className="button pb-close" onClick={close}>{tr('Sluiten', 'Close', 'Cerrar')}</button>
-        <p className="pb-reason" id="publish-reason" data-state={issues.length === 0 ? 'ready' : 'blocked'} data-attempted={attempted && issues.length > 0 ? true : undefined}>
-          <span className="glyph" aria-hidden="true">{issues.length === 0 ? '✓' : '!'}</span>
-          <span>{issues.length === 0 ? tr('Klaar om te publiceren.', 'Ready to publish.', 'Listo para publicar.')
-            : <><span className="sr-only">{tr('Nog te doen', 'Still to do', 'Pendiente')}: </span>{issues[0].text}{issues.length > 1 ? ` (+${issues.length - 1})` : ''}</>}</span>
-        </p>
-        <button type="button" className="button pb-save" disabled={busy || !!conflict} onClick={saveDraft}>
-          {quiz.draft ? tr('Concept opslaan', 'Save draft', 'Guardar borrador') : tr('Terugzetten naar concept', 'Return to draft', 'Volver al borrador')}
+        <button type="button" className="button pb-close" onClick={close}>
+          {support ? tr('Terug naar de lijst', 'Back to the list', 'Volver a la lista') : tr('Sluiten', 'Close', 'Cerrar')}
         </button>
-        <button type="button" className="button primary pb-publish" disabled={busy || !!conflict} aria-describedby="publish-reason"
-          onClick={publish}>{tr('Publiceren', 'Publish', 'Publicar')}</button>
+        {support
+          ? <p className="pb-reason" id="publish-reason" data-state="info">
+            <span>{tr(`${support.ownerName} beslist zelf over publiceren.`, `${support.ownerName} decides when to publish.`, `${support.ownerName} decide cuándo publicar.`)}</span>
+          </p>
+          : <p className="pb-reason" id="publish-reason" data-state={issues.length === 0 ? 'ready' : 'blocked'} data-attempted={attempted && issues.length > 0 ? true : undefined}>
+            <span className="glyph" aria-hidden="true">{issues.length === 0 ? '✓' : '!'}</span>
+            <span>{issues.length === 0 ? tr('Klaar om te publiceren.', 'Ready to publish.', 'Listo para publicar.')
+              : <><span className="sr-only">{tr('Nog te doen', 'Still to do', 'Pendiente')}: </span>{issues[0].text}{issues.length > 1 ? ` (+${issues.length - 1})` : ''}</>}</span>
+          </p>}
+        {support
+          ? <button type="button" className="button primary pb-publish" disabled={busy || !!conflict || !dirty} aria-describedby="publish-reason"
+            onClick={() => save(quiz.draft)}>{tr('Wijzigingen opslaan', 'Save changes', 'Guardar cambios')}</button>
+          : <>
+            <button type="button" className="button pb-save" disabled={busy || !!conflict} onClick={saveDraft}>
+              {quiz.draft ? tr('Concept opslaan', 'Save draft', 'Guardar borrador') : tr('Terugzetten naar concept', 'Return to draft', 'Volver al borrador')}
+            </button>
+            <button type="button" className="button primary pb-publish" disabled={busy || !!conflict} aria-describedby="publish-reason"
+              onClick={publish}>{tr('Publiceren', 'Publish', 'Publicar')}</button>
+          </>}
       </div>
     </div>
   </section>;

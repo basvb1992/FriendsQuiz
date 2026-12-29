@@ -1,17 +1,22 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { type AdminHost, type AdminOverview, type AssistantAccount, type AssistantMonitor, type ContactSummary, errorMessage, type HostAccount,
-  type HostAudit, type HostAuth, hostApi, type HostInvite } from './api';
+import { type AdminHost, type AdminOverview, type AdminProposal, type AssistantAccount, type AssistantMonitor, clearAssistantHistory, type ContactSummary, errorMessage, type HostAccount,
+  type HostAudit, type HostAuth, hostApi, type HostInvite, type Quiz, type SupportItem } from './api';
 import { AppearanceEditor } from './Appearance';
+import { Assistant } from './Assistant';
+import { EmptyArt } from './BrandArt';
+import type { BrandArtId } from './brandArt.generated';
 import { hostDisplayNameHint, hostNameHint, hostNamePattern } from './hostNames';
 import { InvitationDetails } from './InvitationDetails';
 import { locale, tr } from './language';
+import { SupportDesk, useSupportSession } from './SupportDesk';
 import './admin.css';
 
-const tabs = ['overview', 'requests', 'quizmasters', 'assistant', 'contacts', 'appearance', 'activity'] as const;
+const tabs = ['overview', 'requests', 'support', 'quizmasters', 'assistant', 'contacts', 'appearance', 'activity'] as const;
 type Tab = typeof tabs[number];
 const tabLabels: Record<Tab, string> = {
   overview: tr('Overzicht', 'Overview', 'Resumen'),
   requests: tr('Aanvragen', 'Requests', 'Solicitudes'),
+  support: tr('Hulp', 'Support', 'Ayuda'),
   quizmasters: tr('Quizmasters', 'Quizmasters', 'Anfitriones'),
   assistant: 'Assistmate',
   contacts: tr('Contacten', 'Contacts', 'Contactos'),
@@ -27,6 +32,7 @@ const auditActions: Record<HostAudit['action'], string> = {
   requested: tr('Toegang aangevraagd', 'Access requested', 'Acceso solicitado'),
   approved: tr('Aanvraag goedgekeurd', 'Request approved', 'Solicitud aprobada'),
   declined: tr('Aanvraag afgewezen', 'Request declined', 'Solicitud rechazada'),
+  'request-expired': tr('Onbevestigde aanvraag verlopen', 'Unverified request expired', 'Solicitud sin verificar caducada'),
 };
 const stateLabels: Record<HostAccount['state'], string> = {
   active: tr('Actief', 'Active', 'Activo'),
@@ -34,6 +40,13 @@ const stateLabels: Record<HostAccount['state'], string> = {
   revoked: tr('Ingetrokken', 'Revoked', 'Revocado'),
   requested: tr('Aanvraag', 'Requested', 'Solicitud'),
   declined: tr('Afgewezen', 'Declined', 'Rechazado'),
+};
+const mailLabels = {
+  queued: tr('E-mail staat in de wachtrij', 'Email queued', 'Correo pendiente de envío'),
+  sending: tr('E-mail wordt verstuurd', 'Email being sent', 'Enviando correo'),
+  accepted: tr('E-mail geaccepteerd door Azure (bezorging niet gegarandeerd)', 'Email accepted by Azure (delivery not guaranteed)', 'Correo aceptado por Azure (entrega no garantizada)'),
+  retry: tr('E-mail mislukt; nieuwe poging volgt', 'Email failed; retry scheduled', 'El correo ha fallado; se reintentará'),
+  failed: tr('E-mail kon niet worden verstuurd', 'Email could not be sent', 'No se ha podido enviar el correo'),
 };
 
 function initialTab(): Tab {
@@ -48,9 +61,16 @@ function Badge({ state }: { state: HostAccount['state'] }) {
   return <span className="admin-badge" data-state={state}><span aria-hidden="true">{stateGlyphs[state]}</span>{stateLabels[state]}</span>;
 }
 
-function Empty({ title, children }: { title: string; children?: string }) {
-  return <div className="admin-empty"><p><strong>{title}</strong></p>{children && <p className="muted">{children}</p>}</div>;
+function Empty({ title, art, children }: { title: string; art?: BrandArtId; children?: string }) {
+  const text = <><p><strong>{title}</strong></p>{children && <p className="muted">{children}</p>}</>;
+  return art
+    ? <div className="admin-empty empty-art-row"><EmptyArt id={art} /><div>{text}</div></div>
+    : <div className="admin-empty">{text}</div>;
 }
+
+const decisionMessage = (name: string, approve: boolean) => approve
+  ? tr(`${name} is nu quizmaster.`, `${name} is now a quizmaster.`, `${name} ya es anfitrión.`)
+  : tr(`De aanvraag van ${name} is afgewezen.`, `The request from ${name} was declined.`, `Se ha rechazado la solicitud de ${name}.`);
 
 export function AdminConsole() {
   const [auth, setAuth] = useState<HostAuth | null>(null);
@@ -58,25 +78,36 @@ export function AdminConsole() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [accounts, setAccounts] = useState<HostAccount[]>([]);
   const [audit, setAudit] = useState<HostAudit[]>([]);
+  const [shared, setShared] = useState<SupportItem[] | null>(null);
   const [invite, setInvite] = useState<{ details: HostInvite; reset: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const desk = useSupportSession();
   const requests = accounts.filter(account => account.state === 'requested');
+  const waiting = shared?.filter(item => item.status === 'open').length ?? 0;
 
   async function load() {
     const identity = await hostApi.auth();
     setAuth(identity);
     if (!identity.administrator) return;
-    const [summary, list, history] = await Promise.all([hostApi.adminOverview(), hostApi.accounts(), hostApi.accountAudit()]);
+    const [summary, list, history, support] = await Promise.all([hostApi.adminOverview(), hostApi.accounts(), hostApi.accountAudit(), hostApi.supportQuizzes()]);
     setOverview(summary);
     setAccounts(list);
     setAudit(history);
+    setShared(support);
   }
+
+  const refreshSupport = async () => setShared(await hostApi.supportQuizzes());
 
   useEffect(() => { void load().catch(reason => setError(errorMessage(reason))); }, []);
 
   function choose(next: Tab) {
+    // The quiz being helped with lives in the support tab; leaving it ends the session like closing the editor.
+    if (next !== tab && desk.session) {
+      if (desk.dirty && !window.confirm(tr('Niet-opgeslagen wijzigingen weggooien?', 'Discard unsaved changes?', '¿Descartar los cambios sin guardar?'))) return;
+      desk.end();
+    }
     setTab(next);
     history.replaceState(null, '', `/?host=admin&tab=${next}`);
   }
@@ -99,6 +130,24 @@ export function AdminConsole() {
     event.preventDefault();
     const key = String(new FormData(event.currentTarget).get('key'));
     await act(async () => { await hostApi.login(key); await load(); });
+  }
+
+  async function openAssistantDraft(quiz: Quiz) {
+    let opened = false;
+    await act(async () => {
+      const saved = await hostApi.importTemplate({ version: 1, quiz: { ...quiz, draft: true } });
+      location.assign(`/?host=dashboard&quiz=${encodeURIComponent(saved.id)}`);
+      opened = true;
+    });
+    return opened;
+  }
+
+  // The assistant only proposes; this runs after the administrator confirmed on the card, which shows any failure itself.
+  async function decideFromAssistant(proposal: AdminProposal) {
+    const approve = proposal.action === 'approve';
+    if (approve) await hostApi.approveAccount(proposal.name); else await hostApi.declineAccount(proposal.name);
+    await load().catch(() => undefined);
+    setMessage(decisionMessage(proposal.name, approve));
   }
 
   return <div className="admin">
@@ -133,8 +182,8 @@ export function AdminConsole() {
           <div>
             <p className="eyebrow">{tr('Beheerder', 'Administrator', 'Administrador')}</p>
             <h1>{tr('Beheerpaneel', 'Admin console', 'Panel de administración')}</h1>
-            <p className="muted">{tr('Keur quizmasters goed en zie hoe er gespeeld wordt. Quizinhoud blijft privé.',
-              'Approve quizmasters and see how Roundmates is played. Quiz content stays private.', 'Aprueba anfitriones y consulta cómo se juega a Roundmates. El contenido de los concursos sigue siendo privado.')}</p>
+            <p className="muted">{tr('Keur quizmasters goed en zie hoe er gespeeld wordt. Quizinhoud blijft privé, tenzij een quizmaster een quiz bewust deelt om hulp te krijgen.',
+              'Approve quizmasters and see how Roundmates is played. Quiz content stays private unless a quizmaster shares a quiz on purpose to get help.', 'Aprueba anfitriones y consulta cómo se juega a Roundmates. El contenido de los concursos sigue siendo privado, salvo que un anfitrión comparta un concurso a propósito para recibir ayuda.')}</p>
           </div>
           <div className="admin-head-actions">
             <a className="button" href="/?host=dashboard">{tr('Quizbibliotheek', 'Quiz library', 'Biblioteca de concursos')}</a>
@@ -143,7 +192,7 @@ export function AdminConsole() {
               ? <button className="button" disabled={busy} onClick={() => void act(async () => { await hostApi.logout(); await load(); })}>
                 {tr('Afmelden', 'Sign out', 'Cerrar sesión')}
               </button>
-              : <a className="button" href="/.auth/logout?post_logout_redirect_uri=%2F">{tr('Afmelden', 'Sign out', 'Cerrar sesión')}</a>}
+              : <a className="button" href="/.auth/logout?post_logout_redirect_uri=%2F" onClick={clearAssistantHistory}>{tr('Afmelden', 'Sign out', 'Cerrar sesión')}</a>}
           </div>
         </div>
         <div className="admin-tabs" role="tablist" aria-label={tr('Beheeronderdelen', 'Admin sections', 'Secciones de administración')}>
@@ -152,26 +201,31 @@ export function AdminConsole() {
             {tabLabels[id]}{id === 'requests' && requests.length > 0 && <>
               <span className="admin-count" aria-hidden="true">{requests.length}</span>
               <span className="sr-only">{tr(` (${requests.length} openstaand)`, ` (${requests.length} waiting)`, ` (${requests.length} pendientes)`)}</span>
+            </>}{id === 'support' && waiting > 0 && <>
+              <span className="admin-count" aria-hidden="true">{waiting}</span>
+              <span className="sr-only">{tr(` (${waiting} te doen)`, ` (${waiting} to do)`, ` (${waiting} pendientes)`)}</span>
             </>}
           </button>)}
         </div>
       </section>
       <div role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`} className="admin-body">
         {tab === 'overview' && (overview
-          ? <Overview overview={overview} pending={requests.length} openRequests={() => choose('requests')} />
+          ? <Overview overview={overview} pending={requests.length} openRequests={() => choose('requests')} waiting={waiting} openSupport={() => choose('support')} />
           : <p role="status">{tr('Overzicht laden…', 'Loading overview…', 'Cargando resumen…')}</p>)}
         {tab === 'requests' && <Requests accounts={requests} open={auth.requestsOpen !== false} busy={busy}
           decide={(name, approve) => void act(async () => {
             if (approve) await hostApi.approveAccount(name); else await hostApi.declineAccount(name);
             await load();
-          }, approve ? tr(`${name} is nu quizmaster.`, `${name} is now a quizmaster.`, `${name} ya es anfitrión.`)
-            : tr(`De aanvraag van ${name} is afgewezen.`, `The request from ${name} was declined.`, `Se ha rechazado la solicitud de ${name}.`))}
+          }, decisionMessage(name, approve))}
           toggle={next => void act(async () => { await hostApi.setRequestsOpen(next); await load(); },
             next ? tr('Aanvragen zijn geopend.', 'Requests are open.', 'Las solicitudes están abiertas.') : tr('Aanvragen zijn gesloten.', 'Requests are closed.', 'Las solicitudes están cerradas.'))} />}
+        {tab === 'support' && <SupportDesk items={shared} desk={desk} busy={busy} act={act} notify={setMessage} refresh={refreshSupport} />}
         {tab === 'quizmasters' && <section className="panel" id="quizmasters">
           <h2>{tr('Quizmasters beheren', 'Manage quizmasters', 'Gestionar anfitriones')}</h2>
           <p className="muted mt-2">{tr('Maak een account en deel de eenmalige code veilig. De ontvanger kiest zelf een wachtwoord. De code verloopt na zeven dagen.',
             'Create an account and share the single-use code securely. The recipient chooses their own password. The code expires after seven days.', 'Crea una cuenta y comparte el código de un solo uso de forma segura. El destinatario elige su propia contraseña. El código caduca a los siete días.')}</p>
+          {!auth.accountEmail && <p className="muted">{tr('Accountmails worden niet verstuurd zolang Azure Email niet is ingesteld.',
+            'Account emails are not sent while Azure Email is not configured.', 'Los correos de cuenta no se envían mientras Azure Email no esté configurado.')}</p>}
           <form className="admin-invite" onSubmit={event => {
             event.preventDefault();
             const form = event.currentTarget;
@@ -200,8 +254,15 @@ export function AdminConsole() {
           <ul className="admin-list">{accounts.map(account => <li key={account.name} className="admin-row">
             <div className="admin-who"><strong>{account.displayName ?? account.name}</strong>
               {account.displayName && account.displayName !== account.name && <span className="muted">@{account.name}</span>}
-              <Badge state={account.state} /></div>
+              <Badge state={account.state} />
+              {account.email && <span className="muted">{account.email}</span>}
+              {account.mailStatus && <span className="muted">{mailLabels[account.mailStatus]}</span>}
+            </div>
             <div className="admin-row-actions">
+              {account.state === 'active' && account.mailStatus === 'failed' && <button className="button" disabled={busy || !auth.accountEmail}
+                onClick={() => void act(async () => { await hostApi.retryApprovalEmail(account.name); await load(); })}>
+                {tr('Goedkeuringsmail opnieuw versturen', 'Retry approval email', 'Reintentar correo de aprobación')}
+              </button>}
               {account.state === 'requested' && <button className="button" onClick={() => choose('requests')}>
                 {tr('Bekijk aanvraag', 'View request', 'Ver solicitud')}
               </button>}
@@ -245,6 +306,11 @@ export function AdminConsole() {
         </section>}
       </div>
     </>}
+    {auth?.authenticated && auth.administrator && auth.assistant && auth.assistantSession &&
+      <Assistant key={auth.assistantSession} account={auth.assistantSession} administrator onOpenDraft={openAssistantDraft}
+        context={desk.session?.quiz ?? null} contextId={desk.session?.id}
+        support={desk.session ? { owner: desk.session.owner, label: desk.session.ownerName } : null}
+        baseOf={desk.baseOf} onApplyRevision={desk.apply} onAdminAction={decideFromAssistant} />}
   </div>;
 }
 
@@ -522,7 +588,9 @@ function Contacts() {
   </>;
 }
 
-function Overview({ overview, pending, openRequests }: { overview: AdminOverview; pending: number; openRequests: () => void }) {
+function Overview({ overview, pending, openRequests, waiting, openSupport }: {
+  overview: AdminOverview; pending: number; openRequests: () => void; waiting: number; openSupport: () => void;
+}) {
   const { totals, quizmasters, days, hosts } = overview;
   const peak = Math.max(1, ...days.map(day => day.sessions));
   const label = ownerLabel;
@@ -533,6 +601,11 @@ function Overview({ overview, pending, openRequests }: { overview: AdminOverview
       <strong>{pending === 1 ? tr('1 aanvraag wacht op je beslissing.', '1 request is waiting for your decision.', 'Hay 1 solicitud esperando tu decisión.')
         : tr(`${pending} aanvragen wachten op je beslissing.`, `${pending} requests are waiting for your decision.`, `Hay ${pending} solicitudes esperando tu decisión.`)}</strong>
       <button className="button primary" onClick={openRequests}>{tr('Aanvragen bekijken', 'Review requests', 'Revisar solicitudes')}</button>
+    </section>}
+    {waiting > 0 && <section className="admin-callout" role="status">
+      <strong>{waiting === 1 ? tr('1 gedeelde quiz staat open voor hulp.', '1 shared quiz is open for help.', 'Hay 1 concurso compartido abierto a ayuda.')
+        : tr(`${waiting} gedeelde quizzen staan open voor hulp.`, `${waiting} shared quizzes are open for help.`, `Hay ${waiting} concursos compartidos abiertos a ayuda.`)}</strong>
+      <button className="button primary" onClick={openSupport}>{tr('Quizhulp bekijken', 'Open quiz support', 'Ver ayuda con concursos')}</button>
     </section>}
     <section className="panel">
       <h2>{tr('Gebruik in één oogopslag', 'Usage at a glance', 'Uso de un vistazo')}</h2>
@@ -599,6 +672,9 @@ function Requests({ accounts, open, busy, decide, toggle }: {
     <h2>{tr('Aanvragen om quizmaster te worden', 'Quizmaster access requests', 'Solicitudes de acceso para organizar concursos')}</h2>
     <p className="muted mt-2">{tr('Mensen vragen toegang aan via de quizbibliotheek. Pas na jouw goedkeuring kunnen ze quizzen maken en organiseren.',
       'People can ask for access from the quiz library. They can only create and host quizzes after you approve.', 'Las personas pueden solicitar acceso desde la biblioteca de concursos. Solo podrán crear y organizar concursos cuando las apruebes.')}</p>
+    <p className="muted">{tr('Nieuwe aanvragers moeten eerst hun e-mailadres bevestigen. Bij goedkeuring wordt automatisch een accountmail klaargezet.',
+      'New applicants must confirm their email address first. Approval automatically queues an account email.',
+      'Los nuevos solicitantes deben confirmar primero su correo. Al aprobarlos se prepara automáticamente un correo de cuenta.')}</p>
     <div className="admin-switch" data-open={open}>
       <div>
         <p role="status"><strong>{open ? tr('Aanvragen staan open.', 'Requests are open.', 'Las solicitudes están abiertas.') : tr('Aanvragen zijn gesloten.', 'Requests are closed.', 'Las solicitudes están cerradas.')}</strong></p>
@@ -609,7 +685,7 @@ function Requests({ accounts, open, busy, decide, toggle }: {
         {open ? tr('Aanvragen sluiten', 'Close requests', 'Cerrar solicitudes') : tr('Aanvragen openen', 'Open requests', 'Abrir solicitudes')}
       </button>
     </div>
-    {accounts.length === 0 && <Empty title={tr('Geen openstaande aanvragen.', 'No open requests.', 'No hay solicitudes pendientes.')}>
+    {accounts.length === 0 && <Empty art="empty-admin" title={tr('Geen openstaande aanvragen.', 'No open requests.', 'No hay solicitudes pendientes.')}>
       {tr('Zodra iemand toegang vraagt, staat de aanvraag hier.', 'When someone asks for access, the request shows up here.', 'Cuando alguien solicite acceso, su solicitud aparecerá aquí.')}
     </Empty>}
     <ul className="admin-queue">{accounts.map(account => <li key={account.name} className="admin-request">
@@ -620,9 +696,13 @@ function Requests({ accounts, open, busy, decide, toggle }: {
       {account.displayName && account.displayName !== account.name && <p className="muted">@{account.name}</p>}
       <p className="muted"><time dateTime={account.createdUtc}>{when(account.createdUtc)}</time>
         {account.contact && <> · {tr('Contact', 'Contact', 'Contacto')}: {account.contact}</>}</p>
+      {account.email && <p className="muted">{account.email} · {account.emailConfirmedUtc
+        ? tr('E-mailadres bevestigd', 'Email verified', 'Correo verificado')
+        : tr('Wacht op e-mailbevestiging', 'Awaiting email verification', 'Pendiente de verificar el correo')}</p>}
+      {account.mailStatus && <p className="muted">{mailLabels[account.mailStatus]}</p>}
       {account.message && <blockquote className="admin-message">{account.message}</blockquote>}
       <div className="admin-decision">
-        <button className="button primary" disabled={busy} aria-label={tr(`Keur ${account.name} goed`, `Approve ${account.name}`, `Aprobar a ${account.name}`)} onClick={() => {
+        <button className="button primary" disabled={busy || Boolean(account.email && !account.emailConfirmedUtc)} aria-label={tr(`Keur ${account.name} goed`, `Approve ${account.name}`, `Aprobar a ${account.name}`)} onClick={() => {
           if (window.confirm(tr(`${account.name} goedkeuren als quizmaster?`, `Approve ${account.name} as a quizmaster?`, `¿Aprobar a ${account.name} como anfitrión?`))) decide(account.name, true);
         }}>{tr('Goedkeuren', 'Approve', 'Aprobar')}</button>
         <button className="button danger" disabled={busy} aria-label={tr(`Wijs ${account.name} af`, `Decline ${account.name}`, `Rechazar a ${account.name}`)} onClick={() => {

@@ -168,7 +168,7 @@ internal static class QuizRules
             throw new GameError(400, "Voeg 2 tot 12 antwoorden toe, of gebruik spelersnamen.");
         if (question.ExcludedNames is not { Length: <= 50 })
             throw new GameError(400, "Je kunt maximaal 50 spelersnamen uitsluiten.");
-        if (question.Mode is not ("majority" or "poll" or "trivia" or "open" or "ranking" or "minigame"))
+        if (question.Mode is not ("majority" or "poll" or "trivia" or "open" or "ranking" or "herd" or "minigame"))
             throw new GameError(400, "Kies een geldig vraagtype.");
         if (question.Mode == "minigame")
         {
@@ -194,6 +194,8 @@ internal static class QuizRules
             throw new GameError(400, "Voeg minstens twee antwoorden toe en kies het juiste antwoord.");
         if (question.Mode == "open" && (answers.Length != 0 || question.ExcludedNames.Length != 0))
             throw new GameError(400, "Bij open antwoorden worden antwoorden door spelers voorgesteld.");
+        if (question.Mode == "herd" && (answers.Length != 0 || question.ExcludedNames.Length != 0))
+            throw new GameError(400, "Bij zelfde antwoord typen spelers hun eigen antwoord; voeg geen antwoorden toe.");
         if (question.Mode == "poll" && ((!draft && answers.Length < 2) || question.ExcludedNames.Length != 0))
             throw new GameError(400, "Voeg voor een peiling 2 tot 12 eigen antwoorden toe.");
         if (question.Mode == "ranking" && (answers.Length > 6 || (!draft && answers.Length < 3) || question.ExcludedNames.Length != 0))
@@ -207,7 +209,7 @@ internal static class QuizRules
             UnanimityBonus = question.Mode is not ("ranking" or "minigame") && question.UnanimityBonus,
             Media = ValidateMedia(question.Media, draft),
             MiniGameDifficulty = question.Mode == "minigame" ? question.MiniGameDifficulty ?? "medium" : null,
-            AnswerStyle = question.Mode == "minigame" ? null
+            AnswerStyle = question.Mode is "minigame" or "herd" ? null
                 : Style(question.AnswerStyle, AnswerStyles, "Kies een geldige antwoordweergave.", inherit: true),
             RevealStyle = question.Mode == "minigame" ? null
                 : Style(question.RevealStyle, RevealStyles, "Kies een geldige onthulanimatie.", inherit: true),

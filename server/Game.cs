@@ -59,6 +59,8 @@ internal sealed record GameView(
     public int SuggestionCount { get; init; }
     public bool HasSubmitted { get; init; }
     public bool HasRanked { get; init; }
+    // Only ever the viewer's own typed answer of a same-answer question.
+    public string? MyAnswer { get; init; }
     public bool SpeedBonus { get; init; }
     public QuestionMedia? Media { get; init; }
     public bool MusicFragment { get; init; }
@@ -114,6 +116,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public List<Member> Players { get; set; } = [];
     public Dictionary<Guid, Guid> Votes { get; set; } = [];
     public Dictionary<Guid, Guid[]> Rankings { get; set; } = [];
+    public Dictionary<Guid, string> TypedAnswers { get; set; } = [];
     public HashSet<Guid> FastVotes { get; set; } = [];
     public Dictionary<Guid, int> JokersUsed { get; set; } = [];
     public RoundResult? Result { get; set; }
@@ -214,7 +217,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         return new(code, phase.ToString(), questionVisible && (Quiz is null || phase != Phase.Lobby || viewer.Audience == Audience.Host) ? CurrentQuestion.Text : null,
             ActivePlayers.Select(Option).ToArray(), phase == Phase.ResultsRevealed
                 ? History.LastOrDefault()?.Total ?? Votes.Count : CurrentQuestion.Mode == "minigame"
-                    ? MiniAttempts.Values.Count(attempt => attempt.Done) : Votes.Count + Rankings.Count,
+                    ? MiniAttempts.Values.Count(attempt => attempt.Done) : Votes.Count + Rankings.Count + TypedAnswers.Count,
             EffectiveDouble, CurrentQuestion.UnanimityBonus, now, phase is Phase.QuestionActive or Phase.CollectingAnswers ? DeadlineUtc :
                 phase == Phase.Paused && CurrentQuestion.Mode == "minigame" ? MiniStartedUtc?.AddMinutes(5) : null,
             PausedMilliseconds, viewer.PlayerId, viewer.PlayerId is { } id && Votes.TryGetValue(id, out var vote) ? vote : null,
@@ -239,6 +242,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             SuggestionCount = SubmittedAnswers.Count,
             HasSubmitted = viewer.PlayerId is { } submittingPlayer && SubmittedAnswers.Contains(submittingPlayer),
             HasRanked = viewer.PlayerId is { } rankingPlayer && Rankings.ContainsKey(rankingPlayer),
+            MyAnswer = viewer.PlayerId is { } typingPlayer && TypedAnswers.TryGetValue(typingPlayer, out var typed) ? typed : null,
             SpeedBonus = CurrentQuestion.SpeedBonus,
             QuestionSeconds = CurrentQuestion.Seconds,
             SocialMode = Quiz?.SocialMode ?? false,
@@ -346,7 +350,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             throw new GameError(409, "Die naam is al bezet. Kies een bijnaam.");
     }
 
-    public void Vote(Viewer viewer, Guid? answerId, Guid[]? order, DateTimeOffset now, bool joker)
+    public void Vote(Viewer viewer, Guid? answerId, Guid[]? order, DateTimeOffset now, bool joker, string? text = null)
     {
         if (CurrentQuestion.Mode == "minigame") throw new GameError(409, "Speel deze minigame met de spelknoppen.");
         if (viewer.PlayerId is not { } playerId) throw new GameError(403, "Alleen spelers kunnen stemmen.");
@@ -354,6 +358,15 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         if (!CanVote(playerId)) throw new GameError(409, "Je kunt vanaf de volgende vraag stemmen.");
         if (joker && (Quiz?.Jokers != true || JokersUsed.ContainsKey(playerId)))
             throw new GameError(409, "Je joker is niet beschikbaar.");
+        if (CurrentQuestion.Mode == "herd")
+        {
+            if (answerId is not null || order is not null) throw new GameError(400, "Gebruik een antwoord van 1 tot 50 tekens.");
+            var typed = QuizRules.Text(text, 50, "Gebruik een antwoord van 1 tot 50 tekens.");
+            if (!TypedAnswers.TryAdd(playerId, typed)) throw new GameError(409, "Je hebt al gestemd.");
+            if (joker) JokersUsed.Add(playerId, Number);
+            return;
+        }
+        if (text is not null) throw new GameError(400, "Kies een geldig antwoord.");
         if (CurrentQuestion.Mode == "ranking")
         {
             if (answerId is not null || order is null || order.Length != Options.Length ||
@@ -570,7 +583,11 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                         entry => MiniGames.View(CurrentQuestion.MiniGame, entry.Value, now, true, true));
                 MiniAttempts.Clear();
                 MiniPausedUtc = null;
-                if (Quiz?.Anonymous != false) Votes.Clear();
+                if (Quiz?.Anonymous != false)
+                {
+                    Votes.Clear();
+                    TypedAnswers.Clear();
+                }
                 Rankings.Clear();
                 FastVotes.Clear();
                 DeadlineUtc = null;
@@ -604,6 +621,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 DeadlineUtc = null;
                 PausedMilliseconds = null;
                 Votes.Clear();
+                TypedAnswers.Clear();
                 Rankings.Clear();
                 FastVotes.Clear();
                 Suggestions.Clear();
@@ -657,17 +675,21 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         PreviousRanks = History.Count > 0 ? Leaderboard().ToDictionary(entry => entry.PlayerId, entry => entry.Rank) : [];
         if (CurrentQuestion.Mode == "minigame") return ScoreMiniGame();
         var ranked = CurrentQuestion.Mode == "ranking";
+        var herd = CurrentQuestion.Mode == "herd";
         var answers = CurrentQuestion.Answers;
-        var counts = Votes.Values.CountBy(id => id).ToDictionary();
+        // A same-answer question is scored like a vote over the groups of equal typed answers.
+        var groups = herd ? HerdAnswers.Group(TypedAnswers, Quiz?.Language) : null;
+        var votes = groups?.Votes ?? Votes;
+        var counts = votes.Values.CountBy(id => id).ToDictionary();
         var highest = counts.Count == 0 ? 0 : counts.Values.Max();
-        var options = Options.Length == 0 && Quiz is null ? ActivePlayers.Select(Option).ToArray() : Options;
+        var options = groups?.Options ?? (Options.Length == 0 && Quiz is null ? ActivePlayers.Select(Option).ToArray() : Options);
         var names = options.ToDictionary(option => option.Id, option => option.Name);
         Tally[] distribution = ranked ? [] : options.Select(player =>
         {
             var count = counts.GetValueOrDefault(player.Id);
             var winner = CurrentQuestion.Mode == "trivia"
                 ? string.Equals(player.Name, CurrentQuestion.CorrectAnswer, StringComparison.OrdinalIgnoreCase)
-                : count > 0 && count == highest;
+                : count > 0 && count == highest && (!herd || highest > 1);
             return new Tally(player.Id, player.Name, count, winner);
         }).OrderByDescending(entry => entry.Votes).ToArray();
         var winners = distribution.Where(entry => entry.Winner).Select(entry => entry.PlayerId).ToHashSet();
@@ -681,11 +703,11 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         {
             var correct = ranked
                 ? Rankings.TryGetValue(player.Id, out var order) && order.Select(id => names[id]).SequenceEqual(answers)
-                : Votes.TryGetValue(player.Id, out var answer) && winners.Contains(answer);
+                : votes.TryGetValue(player.Id, out var answer) && winners.Contains(answer);
             var streak = correct ? Streaks.GetValueOrDefault(player.Id) + 1 : 0;
             Streaks[player.Id] = streak;
             BestStreaks[player.Id] = Math.Max(streak, BestStreaks.GetValueOrDefault(player.Id));
-            if (CurrentQuestion.Mode is "majority" or "poll" && Votes.ContainsKey(player.Id))
+            if (CurrentQuestion.Mode is "majority" or "poll" or "herd" && votes.ContainsKey(player.Id))
             {
                 GroupVotes[player.Id] = GroupVotes.GetValueOrDefault(player.Id) + 1;
                 if (correct) WithGroupVotes[player.Id] = WithGroupVotes.GetValueOrDefault(player.Id) + 1;
@@ -703,14 +725,14 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         var namedVotes = Quiz?.Anonymous == false && !CurrentQuestion.AnonymousResults ? (ranked
             ? Rankings.Select(vote => new NamedVote(Players.First(player => player.Id == vote.Key).Name,
                 string.Join(" → ", vote.Value.Select(id => names[id])))).ToArray()
-            : Votes.Select(vote => new NamedVote(Players.First(player => player.Id == vote.Key).Name, names[vote.Value])).ToArray()) : null;
-        History.Add(new(Number, CurrentQuestion.Text, Votes.Count + Rankings.Count, highest,
+            : votes.Select(vote => new NamedVote(Players.First(player => player.Id == vote.Key).Name, names[vote.Value])).ToArray()) : null;
+        History.Add(new(Number, CurrentQuestion.Text, votes.Count + Rankings.Count, highest,
             highest - distribution.Skip(1).Select(entry => entry.Votes).FirstOrDefault(),
             ranked ? answers : distribution.Where(entry => entry.Winner).Select(entry => entry.Name).ToArray(),
             awarded, CurrentQuestion.Mode == "majority" && CurrentQuestion.Answers.Length == 0 && !CurrentQuestion.AnonymousResults ? counts : [],
-            namedVotes is not null && !ranked ? new(Votes) : null, ranked)
+            namedVotes is not null && !ranked ? new(votes) : null, ranked)
         {
-            Answers = new(Number + 1, CurrentQuestion.Text, Votes.Count + Rankings.Count,
+            Answers = new(Number + 1, CurrentQuestion.Text, votes.Count + Rankings.Count,
                 ranked ? answers : distribution.Where(entry => entry.Winner).Select(entry => entry.Name).ToArray(),
                 CurrentQuestion.Mode, distribution, namedVotes, ranked ? answers : null, ranked ? awarded.Count : null),
         });
@@ -866,7 +888,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             DeadlineUtc = null;
             return;
         }
-        if (question.Mode == "open")
+        if (question.Mode is "open" or "herd")
         {
             Options = [];
         }
@@ -910,6 +932,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         Eligible.Clear();
         Excluded.Clear();
         Votes.Clear();
+        TypedAnswers.Clear();
         Rankings.Clear();
         FastVotes.Clear();
         Suggestions.Clear();

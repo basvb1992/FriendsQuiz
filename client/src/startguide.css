@@ -1,0 +1,93 @@
+.start-guide { display: grid; gap: 1.1rem; min-width: 0; margin-top: 1rem; }
+.guide-head { display: grid; gap: .2rem; }
+.guide-head > * { margin: 0; }
+
+.guide-progress { display: flex; flex-wrap: wrap; gap: .4rem; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.guide-progress > li { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.25rem; padding: .2rem .7rem .2rem .25rem;
+  border: 2px solid var(--ctl-border); border-radius: var(--r-pill); background: var(--panel); color: var(--cp-text); font-size: .875rem; font-weight: 600; }
+.guide-progress > li[data-state=current] { border-color: var(--cp-accent); background: var(--cp-accent-soft); font-weight: 800; }
+.guide-marker { display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border: 2px solid var(--ctl-border);
+  border-radius: 50%; background: var(--panel); color: var(--cp-text); font-weight: 800; font-variant-numeric: tabular-nums; }
+.guide-progress > li[data-state=done] .guide-marker { background: var(--cp-accent); border-color: var(--cp-accent); color: var(--cp-accent-fg); }
+.guide-progress > li[data-state=current] .guide-marker { background: var(--cp-text); border-color: var(--cp-text); color: var(--panel); }
+
+.guide-body { display: grid; gap: .85rem; min-width: 0; }
+.guide-body > p { margin: 0; overflow-wrap: anywhere; }
+.guide-body h3 { display: grid; gap: .15rem; margin: 0; overflow-wrap: anywhere; }
+.guide-body h3:focus-visible { outline: 3px solid var(--cp-you); outline-offset: 4px; border-radius: .25rem; }
+.guide-count { font-family: var(--font-body); font-size: .875rem; font-weight: 600; color: var(--cp-accent-ink); }
+
+.guide-choices { display: grid; gap: .6rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.guide-choice { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .75rem; row-gap: .1rem; align-items: start;
+  min-height: 3.5rem; padding: .85rem 1rem; border: 2px solid var(--ctl-border); border-radius: var(--app-radius);
+  background: var(--cp-surface-soft); color: var(--cp-text); font-weight: 400; cursor: pointer; }
+.guide-choice input { grid-row: 1 / span 2; width: 1.25rem; height: 1.25rem; margin: .15rem 0 0; accent-color: var(--cp-accent); }
+.guide-choice input:focus-visible { outline: none; }
+.guide-choice-title { font-weight: 700; overflow-wrap: anywhere; }
+.guide-choice-text { grid-column: 2; font-size: .9375rem; overflow-wrap: anywhere; }
+.guide-choice:has(input:checked) { border-color: var(--cp-accent); background: var(--cp-accent-soft); box-shadow: inset 0 0 0 2px var(--cp-accent); }
+.guide-choice:has(input:focus-visible) { outline: 3px solid var(--cp-you); outline-offset: 3px; }
+
+.guide-panel, .guide-reopen { min-width: 0; border: 1px solid var(--cp-border-strong); border-radius: var(--app-radius);
+  background: var(--cp-surface-soft); color: var(--cp-text); }
+.guide-panel { display: grid; gap: .75rem; padding: 1rem; }
+.guide-panel > * { margin: 0; }
+.guide-panel p, .guide-panel li { overflow-wrap: anywhere; }
+.guide-panel .muted, .guide-reopen .muted { color: var(--cp-text); font-size: .9375rem; }
+.guide-panel .notice, .guide-panel .error { background: var(--panel); }
+.guide-panel code { font-family: var(--font-mono); font-weight: 700; overflow-wrap: anywhere; }
+.guide-panel .actions { margin-top: 0; }
+.guide-panel a.button { justify-self: start; }
+
+.guide-code { display: block; width: fit-content; max-width: 100%; padding: .4rem .9rem; border: 2px solid var(--cp-border-strong); border-radius: var(--app-radius);
+  background: var(--panel); color: var(--cp-text); font-family: var(--font-mono); font-size: clamp(1.25rem, 5vw, 1.75rem); font-weight: 800;
+  letter-spacing: .08em; overflow-wrap: anywhere; user-select: all; }
+
+.guide-steps { display: grid; gap: .85rem; margin: 0; padding: 0; list-style: none; counter-reset: guide-step; }
+.guide-steps > li { position: relative; min-width: 0; padding-left: 2.25rem; counter-increment: guide-step; }
+.guide-steps > li::before { content: counter(guide-step); position: absolute; top: .05rem; left: 0; display: grid; place-items: center; width: 1.6rem; height: 1.6rem;
+  border-radius: 50%; background: var(--cp-text); color: var(--panel); font-size: .8125rem; font-weight: 800; }
+.guide-steps p { margin: 0; }
+
+.guide-list { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.guide-list > li { position: relative; padding-left: 1.25rem; overflow-wrap: anywhere; }
+.guide-list > li::before { content: ''; position: absolute; top: .6em; left: .2rem; width: .45rem; height: .45rem; border-radius: 50%; background: var(--cp-accent); }
+
+.guide-checklist { display: grid; gap: .25rem; }
+.guide-checklist label { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; font-weight: 400; }
+.guide-checklist input { flex: none; width: 1.25rem; height: 1.25rem; accent-color: var(--cp-accent); }
+
+.guide-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.guide-actions .button { flex: 1 1 10rem; }
+.guide-hint { flex-basis: 100%; margin: 0; }
+.guide-skip { flex: 1 0 100%; min-height: 2.75rem; padding: .25rem .5rem; border: 0; background: transparent; color: var(--cp-text);
+  font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+
+.guide-reopen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin-top: 1rem; padding: .75rem 1rem; }
+.guide-reopen p { flex: 1 1 14rem; margin: 0; }
+
+@media (max-width: 39.999rem) {
+  /* Six chips must stay on one row: finished and upcoming steps shrink to their marker, the current one keeps its (truncating) name. */
+  .guide-progress { flex-wrap: nowrap; gap: .25rem; }
+  .guide-progress > li { flex: none; min-width: 0; }
+  .guide-progress > li[data-state=current] { flex: 0 1 auto; min-height: 2rem; gap: .35rem; padding: .15rem .6rem .15rem .15rem; }
+  .guide-progress > li:not([data-state=current]) { min-height: 0; padding: 0; border: 0; background: none; }
+  .guide-marker { width: 1.5rem; height: 1.5rem; font-size: .8rem; }
+  .guide-progress > li[data-state=current] .guide-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .guide-progress > li:not([data-state=current]) .guide-chip-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+}
+
+/* Too narrow for even one truncated name: the step title below the chips says where you are. */
+@media (max-width: 21rem) {
+  .guide-progress > li[data-state=current] { padding-right: .15rem; }
+  .guide-progress > li[data-state=current] .guide-chip-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+}
+
+@media (min-width: 40rem) {
+  .guide-actions .button { flex: 0 0 auto; }
+  .guide-skip { flex: 0 0 auto; margin-left: auto; }
+}
+
+[data-theme=contrast]:not([data-participant]) :is(.guide-choice, .guide-panel, .guide-reopen) { background: #101010; }

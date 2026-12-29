@@ -35,3 +35,21 @@
 
 .borrel-more { margin-top: 1rem; }
 .borrel-more a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: underline; text-underline-offset: .2em; }
+
+/* Art: an always-dark night band after the hero, and the toast beside the rituals intro. The band is a div, not a section, so the heading outline stays the same. */
+.borrel-night { padding-block: clamp(2rem, 5vw, 3.5rem); background: #1B0B21; color: #FBF3E4; }
+.borrel-night .art-frame { max-width: 60rem; margin-inline: auto; --art-line: rgb(251 243 228 / .85); }
+.borrel-night .art-frame figcaption { color: #D8C9E3; text-align: center; }
+/* From tablet width the caption moves into the calm left of the picture, which is the safe zone of this asset (manifest safeZones). */
+@media (min-width: 48rem) {
+  .borrel-night .art-frame { position: relative; }
+  .borrel-night .art-frame figcaption { position: absolute; left: 5%; top: 50%; width: 38%; margin: 0; transform: translateY(-50%); text-align: left;
+    color: #FBF3E4; font: 700 clamp(1.125rem, 2.3vw, 1.625rem) / 1.3 var(--font-display, inherit); text-wrap: balance; }
+}
+.borrel-rituals-intro { display: grid; gap: 1.5rem; align-items: center; margin-bottom: 2.5rem; }
+.borrel-rituals-intro .promo-section-lead { margin-bottom: 0; }
+.borrel-rituals-intro .art-frame { width: 100%; max-width: 24rem; }
+@media (min-width: 48rem) {
+  .borrel-rituals-intro { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 3rem; }
+  .borrel-rituals-intro .art-frame { justify-self: end; }
+}

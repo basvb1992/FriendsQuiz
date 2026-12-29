@@ -28,6 +28,17 @@ export const avatars: Record<string, string> = {
 };
 
 const errors: Record<string, string> = {
+  'Bevestig eerst je e-mailadres via de link in je e-mail.': 'First confirm your email address using the link in your email.',
+  'Het e-mailadres moet eerst bevestigd worden.': 'The email address must be verified first.',
+  'Aanmelden is tijdelijk niet beschikbaar: e-mail is niet ingesteld.': 'Sign-up is temporarily unavailable: email is not configured.',
+  'De aanvraag is gewijzigd. Probeer de bevestiging opnieuw.': 'The request has changed. Try confirming again.',
+  'Er is geen e-mailadres dat nog bevestigd moet worden.': 'There is no email address awaiting verification.',
+  'Er zijn al drie bevestigingen aangevraagd. Neem contact op met de beheerder.': 'Three confirmations have already been requested. Contact the administrator.',
+  'Wacht een uur voordat je opnieuw een bevestigingsmail aanvraagt.': 'Wait one hour before requesting another confirmation email.',
+  'De aanvraag is gewijzigd. Probeer het opnieuw.': 'The request has changed. Try again.',
+  'De e-mailstatus is gewijzigd. De mailwachtrij controleert dit opnieuw.': 'The email status has changed. The mail queue will check again.',
+  'Alleen een mislukte goedkeuringsmail kan opnieuw worden aangevraagd.': 'Only a failed approval email can be requested again.',
+  'De e-mailstatus is gewijzigd. Vernieuw de lijst.': 'The email status has changed. Refresh the list.',
   'Kies voor een muziekfragment een starttijd van 0 tot 7200 seconden en audio of YouTube.': 'For a music fragment, choose a start time from 0 to 7200 seconds and audio or YouTube.',
   'Gebruik YouTube of een direct audiobestand waarvoor je toestemming hebt; Spotify-fragmenten worden niet ondersteund.': 'Use YouTube or a direct audio file you have permission to play; Spotify fragments are not supported.',
   'De vraag is veranderd. Open de huidige vraag opnieuw.': 'The question has changed. Open the current question again.',
@@ -81,6 +92,7 @@ const errors: Record<string, string> = {
   'Gebruik een antwoord van 1 tot 50 tekens.': 'Use an answer of 1 to 50 characters.',
   'Gebruik een uniek antwoord; maximaal 50 antwoorden zijn toegestaan.': 'Use a unique answer; at most 50 answers are allowed.',
   'Bij open antwoorden worden antwoorden door spelers voorgesteld.': 'For open questions, players suggest the answers.',
+  'Bij zelfde antwoord typen spelers hun eigen antwoord; voeg geen antwoorden toe.': 'For same-answer questions, players type their own answer; do not add answers.',
   'Alleen een actief account kan worden hersteld.': 'Only an active account can be reset.',
   'Deze uitnodiging is ongeldig, verlopen of al gebruikt.': 'This invitation is invalid, expired or already used.',
   'Deze uitnodiging is niet meer beschikbaar.': 'This invitation is no longer available.',
@@ -170,6 +182,11 @@ const errors: Record<string, string> = {
   'Kies waar je je aanmeldt.': 'Choose where you are signing up.',
   'Dit e-mailadres staat niet op de lijst.': 'This email address is not on the list.',
   'Kies welke lijst je wilt exporteren.': 'Choose which list to export.',
+  'Kies open of klaar.': 'Choose open or done.',
+  'Beheerders delen hun quizzen niet met zichzelf.': 'Administrators do not share their quizzes with themselves.',
+  'Deze quiz wordt niet (meer) met beheerders gedeeld.': 'This quiz is not (or no longer) shared with administrators.',
+  'Alleen beheerders kunnen meehelpen met de quiz van een quizmaster.': 'Only administrators can help with a quizmaster’s quiz.',
+  'Open de quiz in de beheerdersweergave om de assistent mee te laten kijken.': 'Open the quiz in the administrator view so the assistant can look at it.',
 };
 
 export function localizeError(message: string, locale: Language = language) {

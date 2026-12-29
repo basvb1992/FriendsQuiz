@@ -12,6 +12,12 @@ and limits, and no longer uses the tagline "Wie kent jullie écht?" proposed in
 palette and identity proposals are unchanged. The promo page and its six demo
 videos were updated to match the current build, without the new visual identity.
 
+**Artwork and marketing:** illustrations, logo use, UI elements, prompts and the image
+validation checklist live in [brand/STYLEGUIDE.md](brand/STYLEGUIDE.md); audience, voice,
+funnel, channels and the six-week plan live in [brand/MARKETING-GUIDE.md](brand/MARKETING-GUIDE.md).
+Every generated image and its checks are logged in [brand/validation-log.md](brand/validation-log.md).
+This document stays the source for palette, themes, type and motion.
+
 ## Contents
 
 1. [Verdict: why Roundmates looks generic today](#1-verdict-why-roundmates-looks-generic-today)
@@ -616,11 +622,12 @@ separate milestone, not part of W1.
    shows only the round name (the game view still has no next-question preview), the
    finale, the mini-game screens and the promo rebuild.
    The TV "light stage" is a local key or `?stage=light`, not a saved room setting.
-3. **Google Cast registration (US$5):** approved, but it needs the owner's Google account. The
-   receiver and sender are built and tested only against a simulated framework; see
+3. **Google Cast registration (US$5):** approved and done; the application is registered and its ID is set on the
+   production web app. The receiver and sender are built and tested only against a simulated framework, the
+   application is not published and nothing has run on a real Chromecast yet; see
    [chromecast.md](chromecast.md).
-4. **Domain:** approved up to about EUR 10.93/year (`roundmates.nl`, US$11.99). Not bought:
-   registration needs the owner's real contact details. Steps are in the README.
+4. **Domain:** `roundmates.net`, registered by the owner at GoDaddy and verified in Entra. How it is connected to
+   the site is in the README (*Custom domain*).
 5. **Mascot:** rejected for now. Reopen only if you want a character beyond the 12 mates.
 
 ## 19. Disagreements and how they were settled

@@ -1,0 +1,49 @@
+/* Art from the artwork pipeline, shared by the one-pagers and the app. The rules are in docs/brand/STYLEGUIDE.md section 9. */
+.brand-img { display: block; max-width: 100%; height: auto; }
+
+/* 9.1 The art frame: card radius, 2 px line, card shadow, a paper matte behind the picture and the ratio reserved. */
+.art-frame { --art-r: var(--p-card-r, var(--r-card, 1.25rem)); margin: 0; min-width: 0; }
+.art-frame > .brand-img { width: 100%; aspect-ratio: var(--art-ratio); object-fit: cover; border: 2px solid var(--art-line, var(--cp-text, #2A1230));
+  border-radius: var(--art-r); background: #FBF3E4; box-shadow: var(--p-card-shadow, 0 1px 0 rgb(42 18 48 / .08), 0 10px 24px -14px rgb(42 18 48 / .35)); }
+.art-frame figcaption { margin-top: .6rem; color: var(--cp-text-muted, #5B5168); font-size: .9375rem; line-height: 1.5; }
+
+/* 9.2 Cut-outs get a paper die-cut border so the plum outline never disappears on a dark surface. */
+.art-cutout { filter: drop-shadow(2px 0 0 var(--art-diecut, #FBF3E4)) drop-shadow(-2px 0 0 var(--art-diecut, #FBF3E4))
+  drop-shadow(0 2px 0 var(--art-diecut, #FBF3E4)) drop-shadow(0 -2px 0 var(--art-diecut, #FBF3E4)); }
+/* A cut-out that stands on an edge keeps that edge clean. */
+.art-cutout.art-edge { filter: drop-shadow(2px 0 0 var(--art-diecut, #FBF3E4)) drop-shadow(-2px 0 0 var(--art-diecut, #FBF3E4)) drop-shadow(0 -2px 0 var(--art-diecut, #FBF3E4)); }
+[data-theme=contrast], [data-theme=contrast] .art-cutout { --art-diecut: #fff; }
+
+/* 9.3 Empty states: a cut-out of at most 160 px on a phone, then the title, one sentence and one action. */
+.art-empty { width: auto; max-height: 10rem; object-fit: contain; }
+@media (min-width: 40rem) { .art-empty { max-height: 12rem; } }
+.empty-art-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
+.empty-art-row > .art-empty { flex: none; }
+.empty-art-row > div { flex: 1 1 14rem; min-width: 0; display: grid; gap: .35rem; justify-items: start; }
+
+/* 9.4 Sticker label: one fact per card. */
+.sticker { display: inline-flex; align-items: center; min-height: 1.75rem; padding: .1rem .8rem; border: 2px solid #2A1230; border-radius: 999px;
+  background: #FFC94D; color: #2A1230; font: 800 .8125rem/1.2 var(--font-display, inherit); letter-spacing: .02em; transform: rotate(-2deg); }
+@media (prefers-reduced-motion: reduce) { .sticker { transform: none; } }
+
+/* 9.4 Ring divider: three arcs at 8 percent ink. */
+.ring-divider { display: block; width: min(15rem, 60%); height: auto; margin: 0 auto; fill: none; stroke: var(--cp-text, #2A1230); stroke-opacity: .08; stroke-width: 3; }
+
+/* 9.6 Product placements: the join page, the room-gone page, the Assistmate pending line and the invite after the last question. */
+.join-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+.join-head > div { min-width: 0; }
+.join-welcome { flex: none; width: 4.75rem; margin-bottom: .75rem; }
+@media (min-width: 24rem) { .join-welcome { width: 5.5rem; } }
+@media (min-width: 40rem) { .join-welcome { width: 7.5rem; } }
+@media (max-width: 22.4375rem) { .join-welcome { display: none; } }
+.room-gone { margin-top: 1rem; }
+.room-gone .error { margin: 0; }
+.assistant-pending .assistant-pending-art { flex: none; width: auto; height: 4rem; }
+.host-invite { display: grid; gap: .75rem 1.25rem; justify-items: start; margin-top: 1.5rem; padding: 1.25rem; border: 2px solid var(--cp-border-strong); border-radius: var(--r-card);
+  background: var(--cp-surface-soft); color: var(--cp-text); text-align: left; overflow-wrap: anywhere; }
+.host-invite > div { display: grid; gap: .5rem; justify-items: start; min-width: 0; }
+.host-invite h2, .host-invite p { margin: 0; }
+.host-invite h2 { font-size: 1.375rem; text-wrap: balance; }
+.host-invite .button { margin-top: .25rem; }
+.host-invite-art { width: 100%; max-width: 10rem; }
+@media (min-width: 40rem) { .host-invite { grid-template-columns: 9rem minmax(0, 1fr); align-items: center; } }

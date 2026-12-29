@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { Control, Game, QuestionMode } from './api';
 import { tr } from './language';
 import { socialLevels, socialMoodName } from './socialMoods';
@@ -43,7 +43,7 @@ export function PlayerWarmup({ game, busy, onReady }: {
   </section>;
 }
 
-const checklist = [
+export const setupChecklist = [
   ['network', 'Telefoons op het juiste netwerk; meedoen en terugkeren geprobeerd.', 'Phones on the right network; joining and returning tried.', 'Teléfonos en la red correcta; entrada y reconexión probadas.'],
   ['screen', 'Tv-tekst en QR-code vanaf de achterste stoel gecontroleerd.', 'TV text and QR code checked from the farthest seat.', 'Texto de TV y código QR comprobados desde el asiento más alejado.'],
   ['media', 'Audio en video zelf afgespeeld; volume en rechten gecontroleerd.', 'Audio and video played manually; volume and permissions checked.', 'Audio y vídeo reproducidos; volumen y permisos comprobados.'],
@@ -51,19 +51,38 @@ const checklist = [
   ['pace', 'Pauzes afgesproken; creatieve finale en beoordeling voorbereid.', 'Breaks agreed; creative finale and scoring prepared.', 'Pausas acordadas; final creativa y valoración preparadas.'],
 ] as const;
 
+const checklistKey = (code: string) => `roundmates:checklist:${code}`;
+const checklistListeners = new Set<() => void>();
+const readChecklist = (code: string) => { try { return sessionStorage.getItem(checklistKey(code)) ?? ''; } catch { return ''; } };
+
+// The host's own checklist for this room, kept in this tab. Backstage and the start-up guide share it, so a tick in one shows in the other.
+export function useSetupChecklist(code: string) {
+  const stored = useSyncExternalStore(
+    notify => { checklistListeners.add(notify); return () => { checklistListeners.delete(notify); }; },
+    () => readChecklist(code));
+  const checked = useMemo(() => new Set(stored.split(',').filter(Boolean)), [stored]);
+  const toggle = (id: string, on: boolean) => {
+    const next = new Set(checked);
+    if (on) next.add(id); else next.delete(id);
+    try { sessionStorage.setItem(checklistKey(code), [...next].join(',')); } catch { /* private mode: the tick just won't persist */ }
+    checklistListeners.forEach(listener => listener());
+  };
+  return { checked, toggle };
+}
+
 function modeLabel(mode: QuestionMode) {
   switch (mode) {
     case 'trivia': return tr('Kennisvraag', 'Trivia', "Conocimientos");
     case 'ranking': return tr('Volgorde', 'Ranking', "Ordenación");
     case 'open': return tr('Open antwoorden', 'Open answers', "Respuestas abiertas");
+    case 'herd': return tr('Zelfde antwoord', 'Same answer', "Misma respuesta");
     case 'minigame': return tr('Minigame', 'Mini-game', "Minijuego");
     default: return tr('Groepskeuze', 'Group vote', "Votación del grupo");
   }
 }
 
 export function HostBackstage({ game }: { game: Game }) {
-  const key = `roundmates:checklist:${game.code}`;
-  const [checked, setChecked] = useState(() => new Set((sessionStorage.getItem(key) ?? '').split(',')));
+  const { checked, toggle } = useSetupChecklist(game.code);
   const outline = game.hostOutline ?? [];
   const seconds = outline.reduce((sum, question) => sum + question.seconds * (question.mode === 'open' ? 2 : 1), 0);
   const ready = game.readyPlayers.length;
@@ -73,13 +92,8 @@ export function HostBackstage({ game }: { game: Game }) {
       <h2>{tr('Voor de eerste vraag', 'Before the first question', "Antes de la primera pregunta")}</h2>
       <p>{tr('Je eigen checklist, geen automatische apparaattest. Op dit tabblad bewaard voor deze kamer.',
         'Your own checklist, not an automatic device test. Saved in this tab for this room.', "Tu lista de control, no una prueba automática de dispositivos. Se guarda en esta pestaña para esta sala.")}</p>
-      <div className="setup-checklist">{checklist.map(([id, nl, en, es]) => <label key={id}>
-        <input type="checkbox" checked={checked.has(id)} onChange={event => {
-          const next = new Set(checked);
-          if (event.target.checked) next.add(id); else next.delete(id);
-          sessionStorage.setItem(key, [...next].filter(Boolean).join(','));
-          setChecked(next);
-        }} />{tr(nl, en, es)}
+      <div className="setup-checklist">{setupChecklist.map(([id, nl, en, es]) => <label key={id}>
+        <input type="checkbox" checked={checked.has(id)} onChange={event => toggle(id, event.target.checked)} />{tr(nl, en, es)}
       </label>)}</div>
       {game.phase === 'Lobby' && <p className="notice" role="status">{tr(`${ready} van ${game.players.length} spelers klaar gemeld. Dit is niet hetzelfde als online zijn.`,
         `${ready} of ${game.players.length} players marked ready. This is different from being online.`, `${ready} de ${game.players.length} participantes han indicado que están listos. No es lo mismo que estar conectado.`)}</p>}

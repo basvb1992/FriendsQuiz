@@ -41,7 +41,7 @@ internal static class AssistantDraft
         return QuizRules.Validate(quiz) with { Draft = true };
     }
 
-    private static int DefaultSeconds(string mode) => mode switch { "trivia" => 25, "ranking" => 45, "open" => 60, _ => 20 };
+    private static int DefaultSeconds(string mode) => mode switch { "trivia" => 25, "ranking" => 45, "open" => 60, "herd" => 30, _ => 20 };
 
     // The rounds and questions the outline numbers. The outline and the references of revise_quiz must count the same way.
     private static QuizRound[] Numbered(Quiz quiz) => (quiz.Rounds ?? []).Where(round => round is not null)
@@ -154,7 +154,7 @@ internal static class AssistantDraft
                 item.DoublePoints ?? basis.DoublePoints, false, [], [], mode, MiniGame: definition.Id,
                 MiniGameDifficulty: item.MiniGameDifficulty ?? (same ? basis.MiniGameDifficulty : null) ?? definition.Difficulty);
         }
-        var answers = mode is "majority" or "open" ? [] : item.Answers ?? (changed ? [] : basis.Answers ?? []);
+        var answers = mode is "majority" or "open" or "herd" ? [] : item.Answers ?? (changed ? [] : basis.Answers ?? []);
         // A correct answer is kept while it is still one of the answers; new answers without it make the model name a new one.
         string? inherited = null;
         if (!changed && basis.CorrectAnswer is { } old && (item.Answers is null || answers.Contains(old, StringComparer.OrdinalIgnoreCase)))
@@ -234,7 +234,7 @@ internal static class AssistantDraft
                 question.DoublePoints ?? false, false, [], [], mode, MiniGame: definition.Id,
                 MiniGameDifficulty: question.MiniGameDifficulty ?? definition.Difficulty);
         }
-        var answers = mode is "majority" or "open" ? [] : question.Answers ?? [];
+        var answers = mode is "majority" or "open" or "herd" ? [] : question.Answers ?? [];
         var seconds = question.Seconds ?? DefaultSeconds(mode);
         return new(question.Text ?? "", seconds, question.DoublePoints ?? false,
             mode is not "ranking" && (question.UnanimityBonus ?? false), answers, [], mode,

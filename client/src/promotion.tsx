@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Mate, MateSprite, playerFills } from './Mates';
+import { MateSprite, playerFills } from './Mates';
+import { ArtFrame, BrandImage, CutOut } from './BrandArt';
 import { Wordmark } from './Mark';
 import { tr } from './language';
-import { LanguageSelector } from './LanguageSelector';
-import { ThemeSelector } from './ThemeSelector';
+import { PromoUtility } from './PromoUtility';
 import { answerStyleOptions, revealStyleOptions } from './presentation';
 import { JoinCodeForm, NewsForm, RequestForm } from './promoForms';
 import { checklist, faqs, games, joinPath, limits, loginPath, occasions, questionTypes, scoring, steps, videos } from './promoContent';
@@ -106,19 +106,16 @@ export function Promotion() {
           <a className="promo-nav-detail" href="#wat-zit-erin">{tr('Wat zit erin', 'What’s inside', "Qué incluye")}</a>
           <a className="promo-nav-detail" href="#spelregels">{tr('Spelregels', 'Rules', "Reglas")}</a>
           <a className="promo-nav-detail" href="#vragen">{tr('Vragen', 'Questions', "Preguntas")}</a>
-          <a className="promo-nav-detail promo-nav-guide" href="/#deelnemers">{tr('Deelnemersgids', 'Player guide', "Guía para participantes")}</a>
-          <a className="promo-nav-detail promo-nav-guide" href="/#quizmastergids">{tr('Quizmastergids', 'Host guide', "Guía para anfitriones")}</a>
           <a className="promo-switch" href="/borrel/">{tr('Borrelspel (18+)', 'Social edition (18+)', "Edición social (18+)")}</a>
           <a className="promo-login" href={loginPath}>{tr('Inloggen', 'Sign in', "Iniciar sesión")}</a>
-          <ThemeSelector />
           <a className="promo-button promo-primary promo-button-small promo-nav-cta" href="#organiseer">{tr('Organiseer een avond', 'Host a night', "Organiza una velada")}</a>
         </nav>
       </div>
-      <LanguageSelector />
     </header>
+    <PromoUtility />
 
     <main id="inhoud">
-      <section className="promo-hero" id="hero" aria-labelledby="hero-title">
+      <section className="promo-hero promo-hero-peek" id="hero" aria-labelledby="hero-title">
         <div className="promo-wrap promo-hero-grid">
           <div className="promo-hero-copy">
             <h1 id="hero-title">{tr('Wie kent jullie écht?', 'How well do you really know each other?', "¿Cuánto os conocéis de verdad?")}</h1>
@@ -136,6 +133,11 @@ export function Promotion() {
             </ul>
           </div>
           <StageMock />
+        </div>
+        <div className="promo-peek">
+          <div className="promo-wrap">
+            <CutOut id="cast-peek" priority decorative className="art-edge" sizes="(min-width: 40rem) 38rem, calc(100vw - 2.5rem)" />
+          </div>
         </div>
       </section>
 
@@ -167,6 +169,8 @@ export function Promotion() {
                 'With open voting, you can see who chose each answer after the reveal. Someone who chose an answer alone may be highlighted as the lone pick.', "Con la votación pública, después de revelar el resultado podéis ver quién eligió cada respuesta. Si alguien fue la única persona que eligió una respuesta, puede destacarse su elección.")}</p>
               <p>{tr('Dit gebeurt maximaal twee keer per speler per avond en niet bij anoniem stemmen. De animatie hiernaast is een illustratie, geen opname van de app.',
                 'This happens at most twice per player per evening and never with anonymous voting. The animation alongside is an illustration, not a recording of the app.', "Esto ocurre como máximo dos veces por participante y velada, y nunca con la votación anónima. La animación de al lado es una ilustración, no una grabación de la app.")}</p>
+              <ArtFrame id="scene-lone-pick" decorative sizes="(min-width: 64rem) 28rem, calc(100vw - 2.5rem)" className="promo-band-art"
+                caption={tr('Eén speler kiest anders. Na de uitslag zie je wie.', 'One player picks differently. After the reveal you see who.', 'Una persona elige distinto. Tras el resultado, ves quién.')} />
             </div>
             <LoneFaceLoop />
           </div>
@@ -179,11 +183,13 @@ export function Promotion() {
           <h2 id="gelegenheden-title">{tr('Voor elke reden om samen te komen.', 'For every reason to get together.', "Para cualquier motivo de reunión.")}</h2>
           <p className="promo-section-lead">{tr('Jullie schrijven de vragen zelf, dus de avond is altijd over jullie. Een paar ideeën om mee te beginnen:',
             'You write the questions yourselves, so the night is always about you. A few ideas to start with:', "Vosotros escribís las preguntas, así que la velada siempre trata sobre vuestro grupo. Algunas ideas para empezar:")}</p>
-          <ul className="promo-occasions">
-            {occasions.map(item => <li key={item.title} style={tile(item.fill)}>
-              <span className="promo-occasion-face"><Mate id={item.mate} fill={item.fill} size="100%" /></span>
-              <h3>{item.title}</h3>
-              <p>{item.text}</p>
+          <ul className="promo-occasions promo-scenes">
+            {occasions.map(item => <li key={item.title}>
+              <BrandImage id={item.scene} decorative sizes="(min-width: 64rem) 17rem, (min-width: 40rem) 45vw, calc(100vw - 2.5rem)" />
+              <div className="promo-scene-body">
+                <h3>{item.title}</h3>
+                <p>{item.text}</p>
+              </div>
             </li>)}
           </ul>
         </div>
@@ -192,9 +198,9 @@ export function Promotion() {
       <section className="promo-section promo-tint" id="wat-zit-erin" aria-labelledby="erin-title">
         <div className="promo-wrap">
           <h2 id="erin-title">{tr('Wat zit erin?', 'What’s inside?', "¿Qué incluye?")}</h2>
-          <p className="promo-section-lead">{tr('Vier soorten vragen, twaalf minigames en een eigen uiterlijk per quiz.', 'Four kinds of questions, twelve mini-games and a look of their own for each quiz.', "Cuatro tipos de preguntas, doce minijuegos y un aspecto propio para cada concurso.")}</p>
+          <p className="promo-section-lead">{tr('Vijf soorten vragen, twaalf minigames en een eigen uiterlijk per quiz.', 'Five kinds of questions, twelve mini-games and a look of their own for each quiz.', "Cinco tipos de preguntas, doce minijuegos y un aspecto propio para cada concurso.")}</p>
 
-          <h3 className="promo-group-title">{tr('Vier soorten vragen', 'Four kinds of questions', "Cuatro tipos de preguntas")}</h3>
+          <h3 className="promo-group-title">{tr('Vijf soorten vragen', 'Five kinds of questions', "Cinco tipos de preguntas")}</h3>
           <ul className="promo-question-types">
             {questionTypes.map(type => <li key={type.label}>
               <span className="promo-pill">{type.label}</span>
@@ -260,8 +266,8 @@ export function Promotion() {
       <section className="promo-section" id="spelregels" aria-labelledby="regels-title">
         <div className="promo-wrap">
           <h2 id="regels-title">{tr('Spelregels.', 'Rules.', "Reglas.")}</h2>
-          <p className="promo-section-lead">{tr('Zo scoren de vier vraagtypes. Een ronde kan de punten met 1 tot 5 vermenigvuldigen. Een joker verdubbelt de opbrengst van één vraag en is ook bij een fout antwoord verbruikt. Teams (2 tot 6) tellen de punten van hun leden op.',
-            'This is how the four question types score. A round can multiply points by 1 to 5. A joker doubles the earnings of one question and is consumed even when the answer is wrong. Teams (2 to 6) add up their members’ points.', "Así puntúan los cuatro tipos de preguntas. Una ronda puede multiplicar los puntos por un factor de 1 a 5. Un comodín duplica los puntos de una pregunta y se consume aunque la respuesta sea incorrecta. Los equipos, de 2 a 6, suman los puntos de sus miembros.")}</p>
+          <p className="promo-section-lead">{tr('Zo scoren de vijf vraagtypes. Een ronde kan de punten met 1 tot 5 vermenigvuldigen. Een joker verdubbelt de opbrengst van één vraag en is ook bij een fout antwoord verbruikt. Teams (2 tot 6) tellen de punten van hun leden op.',
+            'This is how the five question types score. A round can multiply points by 1 to 5. A joker doubles the earnings of one question and is consumed even when the answer is wrong. Teams (2 to 6) add up their members’ points.', "Así puntúan los cinco tipos de preguntas. Una ronda puede multiplicar los puntos por un factor de 1 a 5. Un comodín duplica los puntos de una pregunta y se consume aunque la respuesta sea incorrecta. Los equipos, de 2 a 6, suman los puntos de sus miembros.")}</p>
           <dl className="promo-rules">
             {scoring.map(([label, text]) => <div key={label}><dt>{label}</dt><dd>{text}</dd></div>)}
           </dl>
@@ -311,7 +317,7 @@ export function Promotion() {
         </div>
       </section>
 
-      <section className="promo-section" id="quizmastergids" aria-labelledby="host-guide-title">
+      <section className="promo-section promo-section-cast" id="quizmastergids" aria-labelledby="host-guide-title">
         <div className="promo-wrap promo-guide">
           <div>
             <h2 id="host-guide-title">{tr('Quizmastergids.', 'Host guide.', "Guía para anfitriones.")}</h2>
@@ -326,17 +332,23 @@ export function Promotion() {
             <GuideShareButton anchor="quizmastergids" label={tr('Deel de quizmastergids', 'Share the host guide', "Comparte la guía para anfitriones")}
               message={tr('Voorbereiden en een Roundmates-quizavond begeleiden.', 'How to prepare and host a Roundmates quiz night.', "Cómo preparar y organizar una velada de concursos con Roundmates.")} />
           </div>
-          <aside className="promo-checklist">
-            <h3>{tr('De laatste controle', 'Final checks', "Últimas comprobaciones")}</h3>
-            <ul>
-              <li>{tr('Twee telefoons doen mee en keren terug in dezelfde browser.', 'Two phones can join and return in the same browser.', "Dos móviles pueden unirse y volver a entrar en el mismo navegador.")}</li>
-              <li>{tr('Tv-tekst en QR-code zijn vanaf de verste plek leesbaar.', 'TV text and QR code are readable from the farthest seat.', "El texto de la tele y el código QR se leen desde el asiento más alejado.")}</li>
-              <li>{tr('Video en audio starten op het juiste apparaat.', 'Video and audio start on the intended device.', "El vídeo y el audio se reproducen en el dispositivo correcto.")}</li>
-              <li>{tr('Stemprivacy, jokers, teams en eventuele extra’s zijn uitgelegd.', 'Vote privacy, jokers, teams and optional extras are explained.', "Se han explicado la privacidad de los votos, los comodines, los equipos y las opciones adicionales.")}</li>
-              <li>{tr('Een oefensessie is apart van de echte quiz.', 'The practice session is separate from the real quiz.', "La sesión de práctica está separada del concurso real.")}</li>
-            </ul>
-            <p className="promo-small">{tr('Alleen met echte telefoons, het eigen netwerk en de eigen tv kun je de locatie volledig testen.', 'Only real phones, the actual network and the actual TV can fully test the venue.', "Solo puedes comprobar por completo el lugar con móviles reales, vuestra red y vuestra tele.")}</p>
-          </aside>
+          <div className="promo-guide-side">
+            <ArtFrame id="scene-host-night" decorative sizes="(min-width: 48rem) 28rem, calc(100vw - 2.5rem)" />
+            <aside className="promo-checklist">
+              <h3>{tr('De laatste controle', 'Final checks', "Últimas comprobaciones")}</h3>
+              <ul>
+                <li>{tr('Twee telefoons doen mee en keren terug in dezelfde browser.', 'Two phones can join and return in the same browser.', "Dos móviles pueden unirse y volver a entrar en el mismo navegador.")}</li>
+                <li>{tr('Tv-tekst en QR-code zijn vanaf de verste plek leesbaar.', 'TV text and QR code are readable from the farthest seat.', "El texto de la tele y el código QR se leen desde el asiento más alejado.")}</li>
+                <li>{tr('Video en audio starten op het juiste apparaat.', 'Video and audio start on the intended device.', "El vídeo y el audio se reproducen en el dispositivo correcto.")}</li>
+                <li>{tr('Stemprivacy, jokers, teams en eventuele extra’s zijn uitgelegd.', 'Vote privacy, jokers, teams and optional extras are explained.', "Se han explicado la privacidad de los votos, los comodines, los equipos y las opciones adicionales.")}</li>
+                <li>{tr('Een oefensessie is apart van de echte quiz.', 'The practice session is separate from the real quiz.', "La sesión de práctica está separada del concurso real.")}</li>
+              </ul>
+              <p className="promo-small">{tr('Alleen met echte telefoons, het eigen netwerk en de eigen tv kun je de locatie volledig testen.', 'Only real phones, the actual network and the actual TV can fully test the venue.', "Solo puedes comprobar por completo el lugar con móviles reales, vuestra red y vuestra tele.")}</p>
+            </aside>
+          </div>
+        </div>
+        <div className="promo-wrap promo-cast">
+          <CutOut id="cast-lineup" decorative className="art-edge" sizes="(min-width: 40rem) 36rem, calc(100vw - 2.5rem)" />
         </div>
       </section>
 
@@ -351,6 +363,7 @@ export function Promotion() {
               <li>{tr('Geen app of account nodig', 'No app or account needed', "No hace falta app ni cuenta")}</li>
               <li>{tr('2–50 spelers', '2–50 players', "2–50 participantes")}</li>
             </ul>
+            <ArtFrame id="scene-empty-chair" decorative sizes="(min-width: 64rem) 30rem, calc(100vw - 2.5rem)" className="promo-final-art" />
           </div>
           <RequestForm />
         </div>
@@ -360,6 +373,7 @@ export function Promotion() {
     <footer className="promo-footer">
       <section className="promo-wrap promo-news" id="nieuws" aria-labelledby="news-title">
         <div className="promo-news-copy">
+          <ArtFrame id="scene-newsletter" decorative sizes="6.5rem" className="promo-news-art" />
           <h2 id="news-title">{tr('Blijf op de hoogte', 'Stay in the loop', "Mantente al día")}</h2>
           <p className="promo-sub">{tr('Af en toe nieuws, tips en nieuwe spellen van Roundmates, rechtstreeks in je mailbox.',
             'Occasional news, tips and new games from Roundmates, straight to your inbox.', "De vez en cuando, novedades, consejos y juegos nuevos de Roundmates, directamente en tu correo.")}</p>
@@ -368,6 +382,7 @@ export function Promotion() {
       </section>
       <div className="promo-wrap promo-footer-inner">
         <div className="promo-footer-brand">
+          <CutOut id="emblem-ring" decorative sizes="4.5rem" className="promo-emblem" />
           <Wordmark />
           <p>{tr('Een goede reden om weer af te spreken.', 'A good reason to get together again.', "Un buen motivo para volver a reuniros.")}</p>
           <p className="promo-small">{tr('De demo’s en schermen op deze pagina bevatten fictieve spelers.', 'The demos and screens on this page use fictional players.', "Las demos y las pantallas de esta página usan participantes ficticios.")}</p>

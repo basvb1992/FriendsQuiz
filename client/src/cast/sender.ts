@@ -2,7 +2,7 @@ import { buildPairMessage, CAST_NAMESPACE, parseCastConfig, parseReceiverStatus,
 
 export const CAST_SENDER_URL = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
 
-export type CastFailure = 'unavailable' | 'nodevice' | 'pairing' | 'receiver';
+export type CastFailure = 'unavailable' | 'nodevice' | 'pairing' | 'receiver' | 'unsupported';
 export type CastUiState =
   | { kind: 'idle' }
   | { kind: 'connecting' }
@@ -67,6 +67,40 @@ export type CastStartOptions = {
   createCode: () => Promise<string>;
 };
 
+// The CAF sender reports a closed device picker or a failed start by rejecting, or by resolving with a chrome.cast.ErrorCode string.
+async function requestSession(context: CastSenderContext): Promise<string | null> {
+  try {
+    const result = await context.requestSession();
+    return typeof result === 'string' && result ? result : null;
+  } catch (reason) {
+    return typeof reason === 'string' && reason ? reason : 'unknown';
+  }
+}
+
+const failureFor = (code: string): CastFailure =>
+  code === 'receiver_unavailable' ? 'nodevice' : code === 'session_error' || code === 'timeout' ? 'receiver' : 'unavailable';
+
+// The session normally exists as soon as requestSession() succeeds; a slow start gets a few seconds before it counts as failed.
+function currentSession(context: CastSenderContext, framework: CastSenderFramework, timeoutMs = 8_000): Promise<CastSenderSession | null> {
+  const existing = context.getCurrentSession();
+  if (existing) return Promise.resolve(existing);
+  return new Promise(resolve => {
+    const type = framework.CastContextEventType.SESSION_STATE_CHANGED;
+    const finish = (session: CastSenderSession | null) => {
+      window.clearTimeout(timer);
+      context.removeEventListener(type, onState);
+      resolve(session);
+    };
+    const onState = (event: { sessionState: string }) => {
+      const { SESSION_STARTED, SESSION_RESUMED } = framework.SessionState;
+      const session = event.sessionState === SESSION_STARTED || event.sessionState === SESSION_RESUMED ? context.getCurrentSession() : null;
+      if (session) finish(session);
+    };
+    const timer = window.setTimeout(() => finish(null), timeoutMs);
+    context.addEventListener(type, onState);
+  });
+}
+
 export class CastSender {
   private state: CastUiState = { kind: 'idle' };
   private readonly listeners = new Set<() => void>();
@@ -102,15 +136,11 @@ export class CastSender {
         receiverApplicationId: options.applicationId,
         autoJoinPolicy: window.chrome?.cast?.AutoJoinPolicy?.PAGE_SCOPED ?? 'page_scoped',
       });
-      try {
-        await context.requestSession();
-      } catch (reason) {
-        // Closing the device picker is not an error.
-        if (reason === 'cancel') { this.set({ kind: 'idle' }); return; }
-        this.set({ kind: 'error', reason: reason === 'receiver_unavailable' ? 'nodevice' : reason === 'session_error' || reason === 'timeout' ? 'receiver' : 'unavailable' });
-        return;
-      }
-      const session = context.getCurrentSession();
+      const failure = await requestSession(context);
+      // Closing the device picker is not an error.
+      if (failure === 'cancel') { this.set({ kind: 'idle' }); return; }
+      if (failure) { this.set({ kind: 'error', reason: failureFor(failure) }); return; }
+      const session = await currentSession(context, framework);
       if (!session) throw new CastUnavailableError();
       this.framework = framework;
       this.context = context;
@@ -120,6 +150,8 @@ export class CastSender {
       try {
         await this.pair();
       } catch {
+        // The receiver's own answer, or the end of the session, may already have settled the state.
+        if (this.session !== session) return;
         this.end(true);
         this.set({ kind: 'error', reason: 'pairing' });
         return;
@@ -148,9 +180,9 @@ export class CastSender {
     const status = parseReceiverStatus(message);
     if (!status) return;
     if (status.state === 'paired') this.pairedOnce = true;
-    if (status.state === 'error') {
+    if (status.state === 'error' || status.state === 'unsupported') {
       this.end(true);
-      this.set({ kind: 'error', reason: 'pairing' });
+      this.set({ kind: 'error', reason: status.state === 'unsupported' ? 'unsupported' : 'pairing' });
     } else if (status.state === 'waiting' && this.pairedOnce && Date.now() - this.repairedAt > 5_000) {
       // The receiver restarted while this host stayed connected: give it a fresh single-use code.
       this.repairedAt = Date.now();

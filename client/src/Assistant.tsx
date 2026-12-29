@@ -1,28 +1,43 @@
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, type AssistantQuota, hostApi, type Quiz, type QuizRevision } from './api';
+import { type AdminProposal, ApiError, assistantStorageKey, type AssistantQuota, errorMessage, hostApi, type Quiz, type QuizRevision } from './api';
 import { fingerprint, forAssistant, isRevision, isTarget, type RevisionTarget, summarize } from './assistantRevision';
 import { language, tr } from './language';
+import { CutOut } from './BrandArt';
 import './assistant.css';
 
 type Turn = { role: 'user' | 'assistant'; content: string; draft?: Quiz; opened?: boolean;
-  revision?: QuizRevision; target?: RevisionTarget; applied?: boolean };
+  revision?: QuizRevision; target?: RevisionTarget; applied?: boolean; proposal?: AdminProposal; resolved?: 'done' | 'dismissed' };
 
-const storageKey = 'roundmates.assistant.v1';
 const maxLength = 2000;
 
-function restore(): Turn[] {
+const isProposal = (value: unknown): value is AdminProposal => value !== null && typeof value === 'object' &&
+  'action' in value && (value.action === 'approve' || value.action === 'decline') &&
+  'name' in value && typeof value.name === 'string' && /^[a-z0-9_-]{3,32}$/.test(value.name) &&
+  'displayName' in value && typeof value.displayName === 'string' && value.displayName.length <= 80;
+
+function restore(account: string): Turn[] {
   try {
-    const stored: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]');
-    if (!Array.isArray(stored)) return [];
-    return stored.filter((turn): turn is Turn => turn !== null && typeof turn === 'object' &&
+    const stored: unknown = JSON.parse(sessionStorage.getItem(assistantStorageKey) ?? '[]');
+    if (!stored || typeof stored !== 'object' || !('account' in stored) || stored.account !== account ||
+        !('turns' in stored) || !Array.isArray(stored.turns)) {
+      sessionStorage.removeItem(assistantStorageKey);
+      return [];
+    }
+    return stored.turns.filter((turn): turn is Turn => turn !== null && typeof turn === 'object' &&
       (turn.role === 'user' || turn.role === 'assistant') && typeof turn.content === 'string').slice(-40)
-      .map(({ revision, target, ...turn }) => isRevision(revision) && isTarget(target) ? { ...turn, revision, target } : turn);
+      .map(({ revision, target, proposal, resolved, ...turn }) => ({
+        ...turn,
+        ...(isRevision(revision) && isTarget(target) ? { revision, target } : {}),
+        ...(isProposal(proposal) ? { proposal, ...(resolved === 'done' || resolved === 'dismissed' ? { resolved } : {}) } : {}),
+      }));
   } catch { return []; }
 }
 
-function failure(error: unknown) {
+function failure(error: unknown, supporting = false) {
   const status = error instanceof ApiError ? error.status : 0;
   const code = error instanceof ApiError ? error.code : undefined;
+  if (status === 404 && supporting) return tr('De quizmaster deelt deze quiz niet meer met beheerders. Ga terug naar de lijst.',
+    'The quizmaster no longer shares this quiz with administrators. Go back to the list.', 'El anfitrión ya no comparte este concurso con los administradores. Vuelve a la lista.');
   if (code === 'busy') return tr('Assistmate is nog bezig met je vorige vraag. Wacht even en probeer het opnieuw.',
     'Assistmate is still answering your previous question. Wait a moment and try again.', 'Assistmate sigue respondiendo a tu pregunta anterior. Espera un momento y vuelve a intentarlo.');
   if (code === 'tokens') return tr('Je tekstbudget voor de assistent is voor vandaag op. Morgen kun je weer vragen stellen.',
@@ -35,6 +50,8 @@ function failure(error: unknown) {
     'The assistant cannot answer this. Try rephrasing your question.', 'El asistente no puede responder a esto. Prueba a reformular la pregunta.');
   if (status === 401 || status === 403) return tr('Log opnieuw in om de assistent te gebruiken.',
     'Sign in again to use the assistant.', 'Vuelve a iniciar sesión para usar el asistente.');
+  if (status === 409) return tr('Het account is veranderd. Vernieuw de pagina om verder te gaan.',
+    'The account has changed. Refresh the page to continue.', 'La cuenta ha cambiado. Actualiza la página para continuar.');
   if (status === 504) return tr('De assistent deed er te lang over. Probeer een kortere vraag.',
     'The assistant took too long. Try a shorter question.', 'El asistente ha tardado demasiado. Prueba con una pregunta más corta.');
   return tr('De assistent is even niet beschikbaar. Probeer het zo opnieuw.',
@@ -97,8 +114,8 @@ function Prose({ text }: { text: string }) {
 
 const countQuestions = (quiz: Quiz) => quiz.rounds.reduce((total, round) => total + round.questions.length, 0);
 
-function RevisionCard({ revision, target, applied, base, busy, apply }: {
-  revision: QuizRevision; target: RevisionTarget; applied: boolean; base: Quiz | null; busy: boolean; apply: () => void;
+function RevisionCard({ revision, target, applied, base, busy, apply, support = false }: {
+  revision: QuizRevision; target: RevisionTarget; applied: boolean; base: Quiz | null; busy: boolean; apply: () => void; support?: boolean;
 }) {
   // Judged against the quiz as it is now, so changes are never offered for a quiz that was edited after Assistmate saw it.
   const state = useMemo(() => {
@@ -123,8 +140,11 @@ function RevisionCard({ revision, target, applied, base, busy, apply }: {
         <p className="muted">{tr('Nummers verwijzen naar de quiz zoals die nu is.', 'Numbers refer to the quiz as it is now.',
           'Los números se refieren al concurso tal y como está ahora.')}</p>
       </details>
-      <p className="muted">{tr('Er wordt niets opgeslagen tot jij de quiz zelf opslaat, als concept of met Publiceren.',
-        'Nothing is saved until you save the quiz yourself, as a draft or with Publish.', 'No se guarda nada hasta que guardes tú el concurso, como borrador o con Publicar.')}</p>
+      <p className="muted">{support
+        ? tr('Er wordt niets opgeslagen tot je de wijzigingen zelf opslaat.', 'Nothing is saved until you save the changes yourself.',
+          'No se guarda nada hasta que guardes tú los cambios.')
+        : tr('Er wordt niets opgeslagen tot jij de quiz zelf opslaat, als concept of met Publiceren.',
+          'Nothing is saved until you save the quiz yourself, as a draft or with Publish.', 'No se guarda nada hasta que guardes tú el concurso, como borrador o con Publicar.')}</p>
       <button type="button" className="button primary" disabled={busy} onClick={apply}>
         {tr('Toepassen in de editor', 'Apply in the editor', 'Aplicar en el editor')}
       </button>
@@ -140,6 +160,47 @@ function RevisionCard({ revision, target, applied, base, busy, apply }: {
   </div>;
 }
 
+// The assistant only proposes; nothing happens to an account until the administrator confirms here.
+function ProposalCard({ proposal, resolved, act, resolve }: {
+  proposal: AdminProposal; resolved?: 'done' | 'dismissed'; act?: (proposal: AdminProposal) => Promise<void>;
+  resolve: (state: 'done' | 'dismissed') => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const approve = proposal.action === 'approve';
+  const who = proposal.displayName && proposal.displayName !== proposal.name ? `${proposal.displayName} (@${proposal.name})` : `@${proposal.name}`;
+
+  async function confirm() {
+    if (!act) return;
+    setBusy(true);
+    setError('');
+    try {
+      await act(proposal);
+      resolve('done');
+    } catch (reason) { setError(errorMessage(reason)); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="assistant-proposal" data-state={resolved ?? 'ready'} data-action={proposal.action}>
+    <strong>{approve ? tr('Quizmaster goedkeuren', 'Approve quizmaster', 'Aprobar anfitrión') : tr('Aanvraag afwijzen', 'Decline request', 'Rechazar solicitud')}</strong>
+    <span>{who}</span>
+    {resolved === 'done' ? <p className="muted" role="status">{approve ? tr('Goedgekeurd.', 'Approved.', 'Aprobado.') : tr('Afgewezen.', 'Declined.', 'Rechazado.')}</p>
+      : resolved === 'dismissed' ? <p className="muted">{tr('Geannuleerd. Er is niets gewijzigd.', 'Cancelled. Nothing was changed.', 'Cancelado. No se ha cambiado nada.')}</p>
+      : <>
+        <p className="muted">{approve
+          ? tr('Pas na jouw bevestiging kan deze quizmaster quizzen bouwen.', 'This quizmaster can only build quizzes after you confirm.', 'Este anfitrión solo podrá crear concursos después de que confirmes.')
+          : tr('Pas na jouw bevestiging wordt de aanvraag afgewezen.', 'The request is only declined after you confirm.', 'La solicitud solo se rechaza después de que confirmes.')}</p>
+        {act ? <div className="assistant-proposal-actions">
+          <button type="button" className={approve ? 'button primary' : 'button'} disabled={busy} onClick={() => void confirm()}>
+            {tr('Bevestigen', 'Confirm', 'Confirmar')}
+          </button>
+          <button type="button" className="button" disabled={busy} onClick={() => resolve('dismissed')}>{tr('Annuleren', 'Cancel', 'Cancelar')}</button>
+        </div> : <a className="button primary" href="/?host=admin&tab=requests">{tr('Open de aanvragen', 'Open the requests', 'Abrir las solicitudes')}</a>}
+        {error && <p className="error" role="alert">{error}</p>}
+      </>}
+  </div>;
+}
+
 function AssistmateMark() {
   return <svg className="assistmate-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
     <rect x="2" y="2" width="60" height="60" rx="22" fill="#FBF3E4" />
@@ -151,12 +212,13 @@ function AssistmateMark() {
   </svg>;
 }
 
-export function Assistant({ context, contextId, baseOf, onOpenDraft, onApplyRevision }: {
-  context: Quiz | null; contextId?: string; baseOf: (id?: string) => Quiz | null;
-  onOpenDraft: (quiz: Quiz) => Promise<boolean>; onApplyRevision: (revision: QuizRevision, target: RevisionTarget) => boolean;
+export function Assistant({ account, context = null, contextId, baseOf, onOpenDraft, onApplyRevision, administrator = false, support = null, onAdminAction }: {
+  account: string; context?: Quiz | null; contextId?: string; baseOf?: (id?: string) => Quiz | null;
+  onOpenDraft: (quiz: Quiz) => Promise<boolean>; onApplyRevision?: (revision: QuizRevision, target: RevisionTarget) => boolean;
+  administrator?: boolean; support?: { owner: string; label: string } | null; onAdminAction?: (proposal: AdminProposal) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
-  const [turns, setTurns] = useState<Turn[]>(restore);
+  const [turns, setTurns] = useState<Turn[]>(() => restore(account));
   const [text, setText] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -168,9 +230,9 @@ export function Assistant({ context, contextId, baseOf, onOpenDraft, onApplyRevi
   const wasOpen = useRef(false);
 
   useEffect(() => {
-    try { sessionStorage.setItem(storageKey, JSON.stringify(turns)); } catch { /* storage may be unavailable */ }
+    try { sessionStorage.setItem(assistantStorageKey, JSON.stringify({ account, turns })); } catch { /* storage may be unavailable */ }
     log.current?.scrollTo({ top: log.current.scrollHeight });
-  }, [turns, pending]);
+  }, [account, turns, pending]);
 
   useEffect(() => {
     if (open) input.current?.focus();
@@ -201,14 +263,18 @@ export function Assistant({ context, contextId, baseOf, onOpenDraft, onApplyRevi
       const answer = await hostApi.assistant({
         messages: next.slice(-20).map(({ role, content: body }) => ({ role, content: body })),
         language,
+        assistantSession: account,
         context: shared ? forAssistant(shared) : undefined,
         contextId: shared ? contextId : undefined,
+        supportFor: shared && support ? support.owner : undefined,
       });
       setTurns(current => [...current, { role: 'assistant', content: answer.reply, draft: answer.draft ?? undefined,
-        ...(target && answer.revision ? { revision: answer.revision, target } : {}) }]);
+        ...(target && answer.revision ? { revision: answer.revision, target } : {}),
+        ...(answer.proposal ? { proposal: answer.proposal } : {}) }]);
       setQuota(answer.usage);
     } catch (reason) {
-      setError(failure(reason));
+      if (reason instanceof ApiError && reason.status === 409) setTurns([]);
+      setError(failure(reason, shared !== null && support !== null));
       if (reason instanceof ApiError && reason.status === 429) hostApi.assistantUsage().then(setQuota, () => { /* keep the previous allowance */ });
     }
     finally { setPending(false); }
@@ -233,7 +299,7 @@ export function Assistant({ context, contextId, baseOf, onOpenDraft, onApplyRevi
   }
 
   function applyRevision(index: number, revision: QuizRevision, target: RevisionTarget) {
-    if (!onApplyRevision(revision, target)) return;
+    if (!onApplyRevision || !onApplyRevision(revision, target)) return;
     setTurns(current => current.map((turn, position) => position === index ? { ...turn, applied: true } : turn));
     setOpen(false);
   }
@@ -245,7 +311,14 @@ export function Assistant({ context, contextId, baseOf, onOpenDraft, onApplyRevi
     input.current?.focus();
   }
 
-  const suggestions = [
+  const supporting = support !== null && context !== null && share;
+  const suggestions = administrator ? [
+    tr('Wie wacht er op goedkeuring?', 'Who is waiting for approval?', '¿Quién está esperando aprobación?'),
+    tr('Hoe druk is het vandaag met de assistent?', 'How busy is the assistant today?', '¿Cuánto se está usando hoy el asistente?'),
+    tr('Welke quizzen hebben hulp nodig?', 'Which quizzes need help?', '¿Qué concursos necesitan ayuda?'),
+    ...(supporting ? [tr('Loop deze quiz na op fouten en onduidelijke vragen', 'Check this quiz for mistakes and unclear questions',
+      'Revisa este concurso en busca de errores y preguntas poco claras')] : []),
+  ] : [
     tr('Maak een quiz voor een verjaardagsfeestje', 'Create a quiz for a birthday party', 'Crea un concurso para una fiesta de cumpleaños'),
     tr('Bedenk 5 leuke vragen voor ons team uitje', 'Suggest 5 fun questions for our team outing', 'Propón 5 preguntas divertidas para nuestra salida de equipo'),
     tr('Hoe laat ik de deelnemers op teams spelen?', 'How do I let participants play in teams?', '¿Cómo hago que los participantes jueguen por equipos?'),
@@ -275,10 +348,18 @@ export function Assistant({ context, contextId, baseOf, onOpenDraft, onApplyRevi
       <div className="assistant-log" ref={log} role="log" aria-live="polite" aria-relevant="additions" tabIndex={0}
         aria-label={tr('Gesprek met Assistmate', 'Conversation with Assistmate', 'Conversación con Assistmate')}>
         {turns.length === 0 && <div className="assistant-welcome">
-          <p><strong>{tr('Hoi, ik ben Assistmate! Ik help je een quiz bouwen.', 'Hi, I’m Assistmate! I can help you build a quiz.', '¡Hola, soy Assistmate! Te ayudo a crear un concurso.')}</strong></p>
-          <p className="muted">{tr('Vraag me hoe Roundmates werkt, laat me vragen bedenken, een complete quiz als concept klaarzetten of een quiz aanpassen die je in de editor hebt geopend en nog niet hebt gespeeld.',
-            'Ask how Roundmates works, let me come up with questions, prepare a complete quiz as a draft, or adjust a quiz you opened in the editor that has not been played yet.',
-            'Pregúntame cómo funciona Roundmates, pídeme ideas de preguntas, que prepare un concurso completo como borrador o que ajuste un concurso abierto en el editor que aún no se haya jugado.')}</p>
+          {administrator ? <>
+            <p><strong>{tr('Hoi, ik ben Assistmate! Ik help je quizmasters en quizzen beheren.', 'Hi, I’m Assistmate! I help you manage quizmasters and quizzes.',
+              '¡Hola, soy Assistmate! Te ayudo a gestionar anfitriones y concursos.')}</strong></p>
+            <p className="muted">{tr('Vraag me wie er op goedkeuring wacht, hoe de assistent wordt gebruikt of welke quizzen hulp nodig hebben. Ik kijk alleen naar de opzet van quizzen die quizmasters bewust met beheerders delen, nooit naar spelers of resultaten. Ik keur zelf niets goed of af: ik maak een voorstel en jij bevestigt.',
+              'Ask me who is waiting for approval, how the assistant is being used or which quizzes need help. I only look at the setup of quizzes that quizmasters deliberately share with administrators, never at players or results. I never approve or decline anything myself: I prepare it and you confirm.',
+              'Pregúntame quién espera aprobación, cómo se usa el asistente o qué concursos necesitan ayuda. Solo miro la estructura de los concursos que los anfitriones comparten a propósito con los administradores, nunca a los jugadores ni los resultados. Yo no apruebo ni rechazo nada: preparo la propuesta y tú confirmas.')}</p>
+          </> : <>
+            <p><strong>{tr('Hoi, ik ben Assistmate! Ik help je een quiz bouwen.', 'Hi, I’m Assistmate! I can help you build a quiz.', '¡Hola, soy Assistmate! Te ayudo a crear un concurso.')}</strong></p>
+            <p className="muted">{tr('Vraag me hoe Roundmates werkt, laat me vragen bedenken, een complete quiz als concept klaarzetten of een quiz aanpassen die je in de editor hebt geopend en nog niet hebt gespeeld.',
+              'Ask how Roundmates works, let me come up with questions, prepare a complete quiz as a draft, or adjust a quiz you opened in the editor that has not been played yet.',
+              'Pregúntame cómo funciona Roundmates, pídeme ideas de preguntas, que prepare un concurso completo como borrador o que ajuste un concurso abierto en el editor que aún no se haya jugado.')}</p>
+          </>}
           <ul className="assistant-suggestions">{suggestions.map(suggestion => <li key={suggestion}>
             <button type="button" className="button" disabled={pending || exhausted(quota)} onClick={() => void send(suggestion)}>{suggestion}</button>
           </li>)}</ul>
@@ -296,10 +377,13 @@ export function Assistant({ context, contextId, baseOf, onOpenDraft, onApplyRevi
                 : tr('Openen als concept', 'Open as draft', 'Abrir como borrador')}
             </button>
           </div>}
-          {turn.revision && turn.target && <RevisionCard revision={turn.revision} target={turn.target} applied={turn.applied === true}
-            base={baseOf(turn.target.id)} busy={pending} apply={() => applyRevision(index, turn.revision!, turn.target!)} />}
+          {turn.revision && turn.target && <RevisionCard revision={turn.revision} target={turn.target} applied={turn.applied === true} support={support !== null}
+            base={onApplyRevision ? baseOf?.(turn.target.id) ?? null : null} busy={pending} apply={() => applyRevision(index, turn.revision!, turn.target!)} />}
+          {turn.proposal && <ProposalCard proposal={turn.proposal} resolved={turn.resolved} act={onAdminAction}
+            resolve={state => setTurns(current => current.map((entry, position) => position === index ? { ...entry, resolved: state } : entry))} />}
         </div>)}
         {pending && <p className="assistant-pending" role="status">
+          <CutOut id="cast-thinking" decorative sizes="3rem" className="assistant-pending-art" />
           <span className="assistant-dots" aria-hidden="true"><i /><i /><i /></span>
           {tr('Assistmate denkt na…', 'Assistmate is thinking…', 'Assistmate está pensando…')}
         </p>}
@@ -307,9 +391,13 @@ export function Assistant({ context, contextId, baseOf, onOpenDraft, onApplyRevi
       {error && <p className="error assistant-error" role="alert">{error}</p>}
       <form className="assistant-form" onSubmit={submit}>
         {context && <label className="assistant-share"><input type="checkbox" checked={share} onChange={event => setShare(event.target.checked)} />
-          <span>{tr(`Deel de geopende quiz “${context.title || 'zonder titel'}” met Assistmate`,
-            `Share the open quiz “${context.title || 'untitled'}” with Assistmate`,
-            `Compartir el concurso abierto “${context.title || 'sin título'}” con Assistmate`)}</span></label>}
+          <span>{support
+            ? tr(`Laat Assistmate meekijken in “${context.title || 'zonder titel'}” van ${support.label}`,
+              `Let Assistmate look at “${context.title || 'untitled'}” by ${support.label}`,
+              `Dejar que Assistmate vea “${context.title || 'sin título'}” de ${support.label}`)
+            : tr(`Deel de geopende quiz “${context.title || 'zonder titel'}” met Assistmate`,
+              `Share the open quiz “${context.title || 'untitled'}” with Assistmate`,
+              `Compartir el concurso abierto “${context.title || 'sin título'}” con Assistmate`)}</span></label>}
         <label className="assistant-field"><span className="sr-only">{tr('Je vraag', 'Your question', 'Tu pregunta')}</span>
           <textarea ref={input} value={text} rows={2} maxLength={maxLength} onChange={event => setText(event.target.value)} onKeyDown={keys}
             placeholder={tr('Typ je vraag…', 'Type your question…', 'Escribe tu pregunta…')} /></label>

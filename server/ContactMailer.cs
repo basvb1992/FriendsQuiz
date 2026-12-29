@@ -5,7 +5,7 @@ namespace FriendsQuiz;
 // Sends the mails that signups left in the contact table: the opt-in confirmation and the receipt for an address kept for an
 // account. A signup never waits for Azure: it only queues a mail, and this worker sends it later within a small hourly budget,
 // so a burst of signups is delayed instead of lost.
-internal sealed class ContactMailer(ContactStore contacts, InvitationEmail email, MailBudget budget, ILogger<ContactMailer> logger)
+internal sealed class ContactMailer(ContactStore contacts, HostAccountStore accounts, InvitationEmail email, MailBudget budget, ILogger<ContactMailer> logger)
     : BackgroundService
 {
     private static readonly TimeSpan Sweep = TimeSpan.FromMinutes(5);
@@ -57,16 +57,26 @@ internal sealed class ContactMailer(ContactStore contacts, InvitationEmail email
     private async Task Deliver(CancellationToken ct)
     {
         int sent = 0, failed = 0;
+        foreach (var name in await accounts.DueAccountMail(DateTimeOffset.UtcNow, ct))
+        {
+            if (!await WaitForBudget(ct)) break;
+            if (await accounts.LeaseAccountMail(name, DateTimeOffset.UtcNow, ct) is not { } job) continue;
+            try
+            {
+                await email.SendAccountMail(job, logger, ct);
+                await accounts.CompleteAccountMail(job, true, DateTimeOffset.UtcNow, ct);
+                sent++;
+            }
+            catch (Exception error) when (error is GameError or RequestFailedException)
+            {
+                logger.LogWarning("Quizmaster account mail failed: {Error}.", error.GetType().Name);
+                await accounts.CompleteAccountMail(job, false, DateTimeOffset.UtcNow, ct);
+                failed++;
+            }
+        }
         foreach (var id in await contacts.Due(DateTimeOffset.UtcNow, 10, ct))
         {
-            var wait = budget.Reserve(DateTimeOffset.UtcNow);
-            if (wait > TimeSpan.Zero)
-            {
-                // The pause between two mails is short; an empty hourly budget is not. Leave the rest for the next sweep.
-                if (wait > LongestPause) break;
-                await Task.Delay(wait, ct);
-                if (budget.Reserve(DateTimeOffset.UtcNow) > TimeSpan.Zero) break;
-            }
+            if (!await WaitForBudget(ct)) break;
             if (await contacts.Lease(id, DateTimeOffset.UtcNow, ct) is not { } job) continue;
             try
             {
@@ -84,5 +94,14 @@ internal sealed class ContactMailer(ContactStore contacts, InvitationEmail email
             }
         }
         if (sent + failed > 0) logger.LogInformation("Contact mail: {Sent} sent, {Failed} failed.", sent, failed);
+    }
+
+    private async Task<bool> WaitForBudget(CancellationToken ct)
+    {
+        var wait = budget.Reserve(DateTimeOffset.UtcNow);
+        if (wait <= TimeSpan.Zero) return true;
+        if (wait > LongestPause) return false;
+        await Task.Delay(wait, ct);
+        return budget.Reserve(DateTimeOffset.UtcNow) <= TimeSpan.Zero;
     }
 }

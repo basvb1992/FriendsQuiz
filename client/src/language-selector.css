@@ -9,4 +9,3 @@
 .language-option:focus-visible { outline: 3px solid var(--cp-you); outline-offset: 2px; }
 .language-flag { display: block; flex: none; width: 1.5rem; height: 1rem; border: 1px solid rgb(0 0 0 / .2); border-radius: 2px; }
 .shell > .language-selector { justify-content: flex-end; margin: -.25rem 0 1rem; }
-.promo-header .language-selector { width: min(100% - 2.5rem, 72rem); justify-content: flex-end; margin: 0 auto; padding-bottom: .5rem; }

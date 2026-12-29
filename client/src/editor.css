@@ -24,6 +24,14 @@
 .editor .editor-block > legend { padding: 0 .5rem; font-family: var(--font-display); font-size: 1.125rem; font-weight: 800; }
 .editor .block-hint { margin: .75rem 0 0; font-size: .9375rem; }
 
+/* Quizmaster's consent for administrators to help with this quiz */
+.editor .admin-help > .check-field { margin-top: .5rem; }
+.editor .admin-help-note { display: grid; gap: .5rem; margin-top: 1rem; justify-items: start; }
+.editor .admin-help-note label { display: grid; gap: .35rem; width: 100%; font-weight: 700; }
+.editor .admin-help-note small { color: var(--muted); font-size: .875rem; line-height: 1.4; }
+.editor .admin-help-activity { display: grid; gap: .25rem; margin: 1rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: .9375rem; }
+.editor .admin-help-activity li { overflow-wrap: anywhere; }
+
 .editor .editor-grid { align-items: start; }
 .editor label select, .editor label textarea { border: var(--ctl-width) solid var(--ctl-border); border-radius: var(--app-radius); min-height: 3rem; font: inherit; }
 .editor label textarea { min-height: 4.5rem; resize: vertical; }
@@ -118,8 +126,13 @@
 .pb-reason[data-state=blocked] { color: var(--cp-text); }
 .pb-reason[data-state=blocked] .glyph { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--cp-bad); color: var(--cp-bad-fg); font-size: .8125rem; line-height: 1; }
 .pb-reason[data-attempted=true] { padding: .4rem .65rem; border-left: 4px solid var(--cp-bad); border-radius: .4rem; background: color-mix(in srgb, var(--cp-bad) 12%, var(--cp-surface)); font-weight: 700; }
+/* An administrator helping a quizmaster only saves the setup: no draft or publish buttons. */
+.publish-bar[data-support] { grid-template-areas: "state close" "reason reason" "publish publish"; }
+.publish-bar[data-support] .pb-reason span { min-width: 0; overflow-wrap: anywhere; }
+.pb-reason[data-state=info] { color: var(--cp-text); }
 @media (min-width: 48rem) {
   .publish-bar { grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "state close save publish" "reason close save publish"; column-gap: .75rem; padding: .75rem .875rem; }
+  .publish-bar[data-support] { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "state close publish" "reason close publish"; }
   .pb-reason { font-size: .9375rem; }
   .publish-bar .pb-close, .publish-bar .pb-save, .publish-bar .pb-publish { min-height: 3.25rem; padding-inline: 1.5rem; }
 }

@@ -74,6 +74,10 @@
 .tv-stage .faces .avatar:first-child { margin-left: 0; }
 .tv-stage .faces-more { font-size: 2.4vh; }
 .tv-stage .leaderboard .points { gap: 1.4vh; }
+/* One line per player on the TV: a long name ends in an ellipsis instead of pushing the other rows off the screen. */
+.tv-stage .leaderboard .who { grid-template-columns: minmax(0, 1fr); }
+.tv-stage .leaderboard .who-name { flex-wrap: nowrap; min-width: 0; }
+.tv-stage .leaderboard .who-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-stage .rank-move { font-size: 2.6vh; }
 .tv-stage .you-tag { font-size: 2.2vh; }
 .tv-stage .tie-note { font-size: 2.2vh; }

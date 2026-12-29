@@ -5,6 +5,14 @@ import { tr } from './language';
 import { BonusFinaleHistory } from './BonusFinale';
 import './recap.css';
 
+const mostCommon = () => tr('Meest gegeven antwoord', 'Most common answer', "Respuesta más común");
+
+function noWinner(question: AnswerRecap) {
+  if (question.mode !== 'herd') return tr('Geen winnaar', 'No winner', "Sin ganador");
+  return question.total > 0 ? tr('Niemand had hetzelfde antwoord', 'Nobody had the same answer', "Nadie coincidió")
+    : tr('Geen antwoorden', 'No answers', "Sin respuestas");
+}
+
 function meta(question: AnswerRecap) {
   if (question.miniGame) {
     const { completed, participants, points } = question.miniGame;
@@ -13,6 +21,7 @@ function meta(question: AnswerRecap) {
   const names = question.winners.join(' & ');
   if (question.mode === 'trivia') return names ? `${tr('Juist antwoord', 'Correct answer', "Respuesta correcta")}: ${names}` : tr('Geen juist antwoord', 'No correct answer', "Sin respuesta correcta");
   if (question.correctCount !== null) return `${tr('Juiste volgordes', 'Correct orders', "Órdenes correctos")}: ${question.correctCount}`;
+  if (question.mode === 'herd') return names ? `${mostCommon()}: ${names}` : noWinner(question);
   return names ? `${tr('Winnaar', 'Winner', "Ganador")}: ${names}` : tr('Geen winnaar', 'No winner', "Sin ganador");
 }
 
@@ -38,20 +47,21 @@ export function AnswerHistory({ questions, finished = false, onShow, busy = fals
             `${question.miniGame.completed} of ${question.miniGame.participants} players finished the game`, `${question.miniGame.completed} de ${question.miniGame.participants} participantes han terminado el juego`)} · {question.miniGame.points} {tr('punten verdiend', 'points earned', "puntos obtenidos")}</p>
             : <div className="history-facts">
               <p>{tr('Ontvangen antwoorden', 'Answers received', "Respuestas recibidas")}: <strong>{question.total}</strong></p>
-              <p>{question.mode === 'trivia' ? tr('Juist antwoord', 'Correct answer', "Respuesta correcta") : tr('Winnaar', 'Winner', "Ganador")}: <strong>{
-                question.winners.join(' & ') || tr('Geen winnaar', 'No winner', "Sin ganador")}</strong></p>
+              <p>{question.mode === 'trivia' ? tr('Juist antwoord', 'Correct answer', "Respuesta correcta") : question.mode === 'herd' ? mostCommon() : tr('Winnaar', 'Winner', "Ganador")}: <strong>{
+                question.winners.join(' & ') || noWinner(question)}</strong></p>
             </div>}
           {question.correctOrder && <ol className="history-order">{question.correctOrder.map((answer, index) =>
             <li key={index}>{answer}</li>)}</ol>}
           {question.correctCount !== null && <p>{tr('Juiste volgordes', 'Correct orders', "Órdenes correctos")}: <strong>{question.correctCount}</strong></p>}
           {question.distribution === null && <p className="muted">{tr('De stemverdeling is niet opgeslagen voor deze oudere vraag.',
             'The vote distribution was not saved for this older question.', "No se guardó la distribución de votos de esta pregunta antigua.")}</p>}
-          {question.distribution && question.distribution.length > 0 && <ul className="history-chart" aria-label={tr('Stemverdeling', 'Vote distribution', "Distribución de votos")}>
+          {question.distribution && question.distribution.length > 0 && <ul className="history-chart" aria-label={question.mode === 'herd'
+            ? tr('Antwoordverdeling', 'Answer distribution', "Distribución de respuestas") : tr('Stemverdeling', 'Vote distribution', "Distribución de votos")}>
             {question.distribution.map((answer, index) => <li key={answer.playerId} data-winner={answer.winner ? '' : undefined}>
               <div className="history-row">
                 <span className="history-name">{answer.name}
                   {answer.winner && (question.mode === 'trivia' ? <Check /> : <Crown />)}
-                  {answer.winner && <span className="sr-only">({tr('winnaar', 'winner', "ganador")})</span>}
+                  {answer.winner && <span className="sr-only">({question.mode === 'herd' ? tr('meest gegeven', 'most common', "más común") : tr('winnaar', 'winner', "ganador")})</span>}
                 </span>
                 <strong>{answer.votes}</strong>
               </div>
@@ -59,7 +69,8 @@ export function AnswerHistory({ questions, finished = false, onShow, busy = fals
                 style={{ width: `${total ? Math.round(answer.votes / total * 100) : 0}%`, '--i': index } as CSSProperties} /></div>
             </li>)}
           </ul>}
-          {question.individualVotes && <ul className="history-votes" aria-label={tr('Individuele stemmen', 'Individual votes', "Votos individuales")}>
+          {question.individualVotes && <ul className="history-votes" aria-label={question.mode === 'herd'
+            ? tr('Individuele antwoorden', 'Individual answers', "Respuestas individuales") : tr('Individuele stemmen', 'Individual votes', "Votos individuales")}>
             {question.individualVotes.map((vote, index) => <li key={index}><b>{vote.player}</b> → {vote.answer}</li>)}
           </ul>}
         </div>

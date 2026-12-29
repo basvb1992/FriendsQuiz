@@ -25,15 +25,25 @@ internal static class HostEndpoints
                 development = access.Development,
                 administrator,
                 invitationEmail = email.Enabled && administrator,
+                accountEmail = email.Enabled,
                 assistant = assistant.Enabled,
+                assistantSession = owner is not null ? Tokens.Hash("assistant-session:" + owner) : null,
                 requestsOpen = await settings.RequestsOpen(ct),
                 pendingRequests = administrator ? await accounts.CountRequests(ct) : (int?)null,
                 profile = !administrator && owner is not null ? await accounts.Profile(http.User.Identity?.Name, owner, ct) : null,
             });
         });
         host.MapPost("/assistant", async (AssistantRequest request, HttpContext http, HostAccess access,
-            QuizAssistant assistant, QuizStore quizzes, GameStore games, ILogger<QuizAssistant> logger, CancellationToken ct) =>
-            Results.Ok(await assistant.Ask(access.RequireOwner(http), request, quizzes, games, logger, ct))).RequireRateLimiting("assistant");
+            QuizAssistant assistant, AdminAssistant adminAssistant, QuizStore quizzes, GameStore games,
+            ILogger<QuizAssistant> logger, CancellationToken ct) =>
+        {
+            var owner = access.RequireOwner(http);
+            if (request.AssistantSession is not null && request.AssistantSession != Tokens.Hash("assistant-session:" + owner))
+                throw new GameError(409, "Het account is veranderd. Vernieuw de pagina.");
+            // The admin tools exist only for a signed-in administrator, decided here from the sign-in and never from the request.
+            var admin = access.GetAdministrator(http) is { } actor ? adminAssistant.Session(actor) : null;
+            return Results.Ok(await assistant.Ask(owner, request, quizzes, games, admin, logger, ct));
+        }).RequireRateLimiting("assistant");
         host.MapGet("/assistant/usage", async (HttpContext http, HostAccess access, QuizAssistant assistant, CancellationToken ct) =>
             Results.Ok(await assistant.Quota(access.RequireOwner(http), ct))).RequireRateLimiting("hostmanage");
         host.MapGet("/admin/assistant", async (HttpContext http, HostAccess access, HostAccountStore accounts,
@@ -108,13 +118,27 @@ internal static class HostEndpoints
             return Results.NoContent();
         }).RequireRateLimiting("hostredeem");
         host.MapPost("/account/request", async (AccountRequest request, HostAccountStore accounts, AccessSettings settings,
+            InvitationEmail email, ContactMailer mailer, HostAccess access,
             CancellationToken ct) =>
         {
             if (!await settings.RequestsOpen(ct)) throw new GameError(403, "Aanvragen zijn momenteel gesloten.");
             // A filled-in honeypot field means a bot: pretend it worked without storing anything.
             if (!string.IsNullOrWhiteSpace(request.LeaveEmpty)) return Results.NoContent();
-            await accounts.Request(request.Name, request.DisplayName, request.Password, request.Message, request.Contact, ct);
-            return Results.NoContent();
+            if (!email.Enabled && !access.Development) throw new GameError(503, "Aanmelden is tijdelijk niet beschikbaar: e-mail is niet ingesteld.");
+            var token = await accounts.Request(request.Name, request.DisplayName, request.Password, request.Message, request.Email,
+                request.Language, ct);
+            mailer.Wake();
+            return Results.Ok(new { confirmation = email.Enabled ? "queued" : "unavailable", devToken = access.Development ? token : null });
+        }).RequireRateLimiting("hostrequest");
+        host.MapPost("/account/confirm", async (AccountToken request, HostAccountStore accounts, CancellationToken ct) =>
+            Results.Ok(new { outcome = await accounts.ConfirmEmail(request.Token, ct) })).RequireRateLimiting("hostredeem");
+        host.MapPost("/account/resend", async (AccountLogin request, HostAccountStore accounts, InvitationEmail email,
+            ContactMailer mailer, HostAccess access, CancellationToken ct) =>
+        {
+            if (!email.Enabled && !access.Development) throw new GameError(503, "Aanmelden is tijdelijk niet beschikbaar: e-mail is niet ingesteld.");
+            var token = await accounts.ResendConfirmation(request.Name, request.Password, ct);
+            mailer.Wake();
+            return Results.Ok(new { confirmation = email.Enabled ? "queued" : "unavailable", devToken = access.Development ? token : null });
         }).RequireRateLimiting("hostrequest");
         host.MapPut("/account/profile", async (AccountProfile request, HttpContext http, HostAccess access,
             HostAccountStore accounts, CancellationToken ct) =>
@@ -134,9 +158,20 @@ internal static class HostEndpoints
             return Results.Ok(await AdminOverview.Build(access, accounts, games, quizzes, feedback, settings, ct));
         }).RequireRateLimiting("hostmanage");
         host.MapPost("/accounts/{name}/approve", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts,
+            ContactMailer mailer,
             CancellationToken ct) =>
         {
             await accounts.Approve(name, access.RequireAdministrator(http), ct);
+            mailer.Wake();
+            return Results.NoContent();
+        }).RequireRateLimiting("hostmanage");
+        host.MapPost("/accounts/{name}/retry-email", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts,
+            InvitationEmail email, ContactMailer mailer, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            if (!email.Enabled) throw new GameError(503, "Verzenden via Azure is nog niet ingesteld.");
+            await accounts.RetryApprovalMail(name, ct);
+            mailer.Wake();
             return Results.NoContent();
         }).RequireRateLimiting("hostmanage");
         host.MapPost("/accounts/{name}/decline", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts,
@@ -169,15 +204,17 @@ internal static class HostEndpoints
             await email.Send(invite, request.Recipient!, request.Language ?? (request.English ? "en" : "nl"), logger, ct);
             return Results.NoContent();
         }).RequireRateLimiting("inviteemail");
-        host.MapDelete("/accounts/{name}", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
+        host.MapDelete("/accounts/{name}", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts,
+            QuizStore quizzes, SupportStore support, CancellationToken ct) =>
         {
-            await accounts.Revoke(name, access.RequireAdministrator(http), ct);
+            await accounts.Revoke(name, access.RequireAdministrator(http), quizzes, support, ct);
             return Results.NoContent();
         });
         host.MapDelete("/accounts/{name}/data", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts,
-            QuizStore quizzes, GameStore games, FeedbackStore feedback, IHubContext<GameHub> hub, CancellationToken ct) =>
+            QuizStore quizzes, GameStore games, FeedbackStore feedback, SupportStore support, IHubContext<GameHub> hub,
+            CancellationToken ct) =>
         {
-            await accounts.Delete(name, access.RequireAdministrator(http), quizzes, games, feedback,
+            await accounts.Delete(name, access.RequireAdministrator(http), quizzes, games, feedback, support,
                 code => hub.Clients.Group(code).SendAsync("GameChanged", ct), ct);
             return Results.NoContent();
         }).RequireRateLimiting("hostmanage");
@@ -235,9 +272,12 @@ internal static class HostEndpoints
             await store.Unshare(access.RequireOwner(http), id, name, ct);
             return Results.NoContent();
         });
-        host.MapDelete("/quizzes/{id:guid}", async (Guid id, HttpContext http, HostAccess access, QuizStore store, CancellationToken ct) =>
+        host.MapDelete("/quizzes/{id:guid}", async (Guid id, HttpContext http, HostAccess access, QuizStore store, SupportStore support,
+            ILogger<SupportStore> logger, CancellationToken ct) =>
         {
             await store.Delete(access.RequireOwner(http), id, ct);
+            try { await support.Clear(id, ct); }
+            catch (Azure.RequestFailedException) { logger.LogWarning("The support state of a deleted quiz could not be removed."); }
             return Results.NoContent();
         });
         host.MapPost("/quizzes/{id:guid}/duplicate", async (Guid id, HttpContext http, HostAccess access,
@@ -262,6 +302,8 @@ internal static class HostEndpoints
             var code = await games.Create(game, ct);
             return Results.Ok(new { code, hostToken, screenToken });
         }).RequireRateLimiting("create");
+
+        SupportEndpoints.Map(host);
 
         host.MapGet("/sessions", async (HttpContext http, HostAccess access, GameStore store, CancellationToken ct) =>
             Results.Ok(await store.List(access.RequireOwner(http), ct)));
@@ -345,7 +387,9 @@ internal static class HostEndpoints
     private sealed record LoginRequest(string? Key);
     private sealed record AccountLogin(string? Name, string? Password);
     private sealed record AccountRedeem(string? Code, string? Password, string? DisplayName);
-    private sealed record AccountRequest(string? Name, string? Password, string? Message, string? Contact, string? LeaveEmpty, string? DisplayName);
+    private sealed record AccountRequest(string? Name, string? Password, string? Message, string? Email, string? LeaveEmpty, string? DisplayName,
+        string? Language);
+    private sealed record AccountToken(string? Token);
     private sealed record AccountProfile(string? DisplayName);
     private sealed record AccessUpdate(bool RequestsOpen);
     private sealed record InviteEmailRequest(string? Code, string? Recipient, bool English = false, string? Language = null);

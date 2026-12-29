@@ -8,11 +8,14 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Compile Include="..\..\server\Game.cs" Link="Game.cs" />
+    <Compile Include="..\..\server\HerdAnswers.cs" Link="HerdAnswers.cs" />
     <Compile Include="..\..\server\Quiz.cs" Link="Quiz.cs" />
     <Compile Include="..\..\server\MiniGames.cs" Link="MiniGames.cs" />
     <Compile Include="..\..\server\Facilitation.cs" Link="Facilitation.cs" />
     <Compile Include="..\..\server\AssistantDraft.cs" Link="AssistantDraft.cs" />
     <Compile Include="..\..\server\AssistantLimits.cs" Link="AssistantLimits.cs" />
     <Compile Include="..\..\server\ContactConsent.cs" Link="ContactConsent.cs" />
+    <Compile Include="..\..\server\StaticEntries.cs" Link="StaticEntries.cs" />
+    <Compile Include="..\..\server\CanonicalHost.cs" Link="CanonicalHost.cs" />
   </ItemGroup>
 </Project>

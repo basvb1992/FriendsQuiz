@@ -3,7 +3,8 @@ import type { FormEvent } from 'react';
 import { ApiError, errorMessage, hostApi } from './api';
 import { useContactSignup } from './useContactSignup';
 import { hostNameHint, hostNamePattern } from './hostNames';
-import { tr } from './language';
+import { ArtFrame, Sticker } from './BrandArt';
+import { language, tr } from './language';
 
 const login = '/?host=dashboard';
 
@@ -73,11 +74,18 @@ export function RequestForm() {
   const [open, setOpen] = useState(true);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [confirmation, setConfirmation] = useState<'queued' | 'unavailable'>('unavailable');
+  const [emailAvailable, setEmailAvailable] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let current = true;
-    hostApi.auth().then(auth => { if (current) setOpen(auth.requestsOpen !== false); }).catch(() => undefined);
+    hostApi.auth().then(auth => {
+      if (current) {
+        setOpen(auth.requestsOpen !== false);
+        setEmailAvailable(auth.development || auth.accountEmail === true);
+      }
+    }).catch(reason => { if (current) setError(errorMessage(reason)); });
     return () => { current = false; };
   }, []);
 
@@ -93,11 +101,12 @@ export function RequestForm() {
     }
     setBusy(true);
     try {
-      await hostApi.requestAccess({
+      const answer = await hostApi.requestAccess({
         name: String(data.get('name')).trim(), password, message: String(data.get('message')),
-        contact: String(data.get('contact')), leaveEmpty: String(data.get('leave_empty')),
+        email: String(data.get('email')), language, leaveEmpty: String(data.get('leave_empty')),
       });
       form.reset();
+      setConfirmation(answer.confirmation);
       setSent(true);
     } catch (failure) {
       setError(failure instanceof ApiError || failure instanceof Error ? errorMessage(failure) : tr('Versturen is niet gelukt.', 'Sending failed.', "No se ha podido enviar."));
@@ -121,8 +130,13 @@ export function RequestForm() {
     return (
       <div className="promo-request" role="status">
         <h3>{tr('Aanvraag verstuurd.', 'Request sent.', "Solicitud enviada.")}</h3>
-        <p>{tr('De beheerder beslist. Je krijgt geen e-mail: probeer het later gewoon via Inloggen met je quizmasternaam en wachtwoord. Speel intussen gerust mee met een kamercode.',
-          'The administrator decides. You will not get an email: just try Sign in later with your quizmaster name and password. In the meantime, feel free to join a game with a room code.', "El administrador decide. No recibirás un correo: intenta iniciar sesión más tarde con tu nombre de anfitrión y tu contraseña. Mientras tanto, puedes unirte a una partida con un código de sala.")}</p>
+        <p>{confirmation === 'queued'
+          ? tr('Bevestig eerst je e-mailadres via de mail die je ontvangt. Daarna beslist de beheerder; bij goedkeuring krijg je bericht. Controleer ook je spammap.',
+            'First confirm your email address using the email we send. The administrator then decides; you are notified when approved. Check your spam folder too.',
+            'Primero confirma tu correo con el mensaje que recibirás. Después decide el administrador; te avisamos si se aprueba. Revisa también el correo no deseado.')
+          : tr('Je aanvraag is opgeslagen. In deze ontwikkelomgeving wordt geen e-mail verstuurd.',
+            'Your request was saved. This development environment does not send email.',
+            'Tu solicitud se ha guardado. Este entorno de desarrollo no envía correos.')}</p>
         <a className="promo-button" href={login}>{tr('Naar inloggen', 'Go to sign in', "Ir al inicio de sesión")}</a>
       </div>
     );
@@ -130,9 +144,16 @@ export function RequestForm() {
 
   return (
     <form className="promo-request" onSubmit={event => void submit(event)}>
-      <h3>{tr('Organiseer een avond', 'Host a night', "Organiza una velada")}</h3>
-      <p className="promo-request-intro">{tr('Kies een naam en wachtwoord en vertel kort waarom je quizzen wilt organiseren. De beheerder leest elke aanvraag zelf.',
-        'Choose a name and password and briefly say why you want to host quizzes. The administrator reads every request personally.', "Elige un nombre y una contraseña y explica brevemente por qué quieres organizar concursos. El administrador lee cada solicitud personalmente.")}</p>
+      <div className="promo-request-head">
+        <ArtFrame id="scene-beta-signup" decorative sizes="6rem" className="promo-request-art" />
+        <div className="promo-request-title">
+          <Sticker>{tr('Bèta', 'Beta', 'Beta')}</Sticker>
+          <h3>{tr('Organiseer een avond', 'Host a night', "Organiza una velada")}</h3>
+        </div>
+      </div>
+      <p className="promo-request-intro">{tr('Roundmates is in bèta. We keuren quizmasteraanvragen handmatig goed. Kies een naam en wachtwoord en vertel kort waarom je quizzen wilt organiseren.',
+        'Roundmates is in beta. We review and approve quizmaster requests by hand. Choose a name and password and briefly say why you want to host quizzes.',
+        'Roundmates está en fase beta. Revisamos y aprobamos manualmente las solicitudes de anfitrión. Elige un nombre y una contraseña y explica brevemente por qué quieres organizar concursos.')}</p>
       <div className="promo-field">
         <label htmlFor="promo-name">{tr('Gewenste quizmasternaam', 'Preferred quizmaster name', "Nombre de anfitrión que prefieres")}</label>
         <input id="promo-name" name="name" required maxLength={32} pattern={hostNamePattern} autoComplete="username" aria-describedby="promo-name-hint" />
@@ -151,12 +172,17 @@ export function RequestForm() {
         <textarea id="promo-message" name="message" required minLength={10} maxLength={300} rows={3} />
       </div>
       <div className="promo-field">
-        <label htmlFor="promo-contact">{tr('Contact (optioneel, alleen zichtbaar voor de beheerder)', 'Contact (optional, only visible to the administrator)', "Contacto (opcional, solo visible para el administrador)")}</label>
-        <input id="promo-contact" name="contact" maxLength={120} autoComplete="off" />
+        <label htmlFor="promo-contact">{tr('E-mailadres', 'Email address', 'Correo electrónico')}</label>
+        <input id="promo-contact" name="email" type="email" required maxLength={254} autoComplete="email" aria-describedby="promo-email-hint" />
+        <small id="promo-email-hint">{tr('Verplicht voor bevestiging en accountmeldingen, niet voor marketing.',
+          'Required for verification and account notifications, not marketing.',
+          'Obligatorio para verificar la cuenta y recibir avisos, no publicidad.')}</small>
       </div>
       <div className="promo-trap" aria-hidden="true"><label htmlFor="promo-leave-empty">{tr('Laat dit leeg', 'Leave this empty', 'Deja este campo vacío')}</label><input id="promo-leave-empty" name="leave_empty" tabIndex={-1} autoComplete="off" /></div>
       {error && <p className="promo-error" role="alert">{error}</p>}
-      <button type="submit" className="promo-button promo-primary" disabled={busy}>{tr('Aanvraag versturen', 'Send request', "Enviar solicitud")}</button>
+      {!emailAvailable && <p role="status">{tr('Aanmelden is tijdelijk niet beschikbaar: e-mail is niet ingesteld.',
+        'Sign-up is temporarily unavailable: email is not configured.', 'El registro no está disponible temporalmente: el correo no está configurado.')}</p>}
+      <button type="submit" className="promo-button promo-primary" disabled={busy || !emailAvailable}>{tr('Aanvraag versturen', 'Send request', "Enviar solicitud")}</button>
     </form>
   );
 }

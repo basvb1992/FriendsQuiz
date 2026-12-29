@@ -13,6 +13,14 @@ param hostObjectIds string
 @secure()
 param hostEntraClientSecret string
 
+@description('Google Cast application ID (8 characters) of the Chromecast receiver. Empty keeps the Cast button off.')
+@maxLength(8)
+param castApplicationId string = ''
+
+var castSettings = empty(castApplicationId) ? [] : [
+  { name: 'Cast__ApplicationId', value: castApplicationId }
+]
+
 var tableContributor = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3')
 
 resource store 'Microsoft.Storage/storageAccounts@2023-05-01' = {
@@ -62,14 +70,14 @@ resource site 'Microsoft.Web/sites@2024-04-01' = {
       minTlsVersion: '1.2'
       scmMinTlsVersion: '1.2'
       healthCheckPath: '/health'
-      appSettings: [
+      appSettings: concat([
         { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
         { name: 'FRIENDSQUIZ_TABLE_ENDPOINT', value: store.properties.primaryEndpoints.table }
         { name: 'FRIENDSQUIZ_ENTRA_TENANT', value: tenantId }
         { name: 'FRIENDSQUIZ_HOST_OBJECT_IDS', value: hostObjectIds }
         { name: 'FRIENDSQUIZ_ENTRA_CLIENT_SECRET', value: hostEntraClientSecret }
         { name: 'WEBSITE_RUN_FROM_PACKAGE', value: '1' }
-      ]
+      ], castSettings)
     }
   }
 }

@@ -10,6 +10,9 @@ const failureText: Record<CastFailure, () => string> = {
   nodevice: () => tr('Geen Chromecast gevonden op dit netwerk.', 'No Chromecast found on this network.', 'No se ha encontrado ningún Chromecast en esta red.'),
   receiver: () => tr('Roundmates kon niet starten op de Chromecast. Probeer het opnieuw.', 'Roundmates could not start on the Chromecast. Try again.', 'Roundmates no pudo iniciarse en el Chromecast. Vuelve a intentarlo.'),
   pairing: () => tr('De tv kon niet worden gekoppeld. Probeer het opnieuw.', 'The TV could not be paired. Try again.', 'No se pudo vincular la TV. Vuelve a intentarlo.'),
+  unsupported: () => tr('Deze Chromecast is te oud voor Roundmates. Open de tv-link in een eigen Chrome-tabblad en cast dat tabblad via het Chrome-menu.',
+    'This Chromecast is too old for Roundmates. Open the TV link in its own Chrome tab and cast that tab from the Chrome menu.',
+    'Este Chromecast es demasiado antiguo para Roundmates. Abre el enlace de TV en una pestaña de Chrome y transmite esa pestaña desde el menú de Chrome.'),
 };
 
 function CastIcon() {
@@ -18,20 +21,41 @@ function CastIcon() {
   </svg>;
 }
 
-// Casts this room to a Chromecast. Renders nothing unless the server has Cast configured and the browser can cast.
-// The Google sender script is only requested after the host presses the button.
-export function CastButton({ code, token, label }: { code: string; token: string; label?: string }) {
-  const [config, setConfig] = useState<CastConfig | null>(null);
-  const state = useSyncExternalStore(castSender.subscribe, castSender.getState);
+// Whether this browser and this server can offer the built-in Chromecast integration at all.
+// "unsupported" is the browser (no Cast sender), "unconfigured" is the server (no Cast application).
+export type CastAvailability =
+  | { status: 'checking' }
+  | { status: 'unsupported' }
+  | { status: 'unconfigured' }
+  | { status: 'available'; config: CastConfig };
+
+export function useCastAvailability(): CastAvailability {
+  const [availability, setAvailability] = useState<CastAvailability>(
+    () => isCastCapableBrowser() ? { status: 'checking' } : { status: 'unsupported' });
 
   useEffect(() => {
     if (!isCastCapableBrowser()) return;
     const controller = new AbortController();
-    void fetchCastConfig(controller.signal).then(next => { if (!controller.signal.aborted) setConfig(next); });
+    void fetchCastConfig(controller.signal).then(next => {
+      if (!controller.signal.aborted) setAvailability(next ? { status: 'available', config: next } : { status: 'unconfigured' });
+    });
     return () => controller.abort();
   }, []);
 
-  if (!config) return null;
+  return availability;
+}
+
+// Casts this room to a Chromecast. Renders nothing unless the server has Cast configured and the browser can cast.
+// The Google sender script is only requested after the host presses the button.
+export function CastButton({ code, token, label }: { code: string; token: string; label?: string }) {
+  const availability = useCastAvailability();
+  return availability.status === 'available'
+    ? <CastControl code={code} token={token} label={label} config={availability.config} />
+    : null;
+}
+
+export function CastControl({ code, token, label, config }: { code: string; token: string; label?: string; config: CastConfig }) {
+  const state = useSyncExternalStore(castSender.subscribe, castSender.getState);
 
   const start = () => void castSender.start({
     applicationId: config.applicationId,

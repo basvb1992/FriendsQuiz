@@ -11,7 +11,6 @@ import './cast-receiver.css';
 
 const LiveScreen = lazy(() => import('./cast/LiveScreen'));
 const receiver = new CastReceiver();
-receiver.start();
 
 function Waiting({ view }: { view: ReceiverView }) {
   const text = view.kind === 'unavailable'
@@ -41,5 +40,9 @@ function Receiver() {
   </div>;
 }
 
-document.documentElement.lang = language;
-createRoot(document.getElementById('root')!).render(<StrictMode><Receiver /></StrictMode>);
+// On a Chromium that is too old for this view, the inline script of cast-receiver/index.html has already taken over the page.
+if (!window.__castUnsupported) {
+  receiver.start();
+  document.documentElement.lang = language;
+  createRoot(document.getElementById('root')!).render(<StrictMode><Receiver /></StrictMode>);
+}

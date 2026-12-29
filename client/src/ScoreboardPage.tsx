@@ -136,7 +136,7 @@ function ScoreboardResultPanel({ result, reviewing, reviewPage }: { result: Scor
     <h2 id="scoreboard-result">{reviewing ? tr('Samen terugkijken', 'Review together', "Revisar juntos") : tr('Laatst onthuld', 'Last revealed', "Últimos resultados revelados")} · {result.number}</h2>
     <p className="scoreboard-question">{result.question}</p>
     {!result.miniGame && !result.correctOrder && <p>{result.winners.length
-      ? `${result.mode === 'trivia' ? tr('Juist antwoord', 'Correct answer', "Respuesta correcta") : tr('Winnende antwoorden', 'Winning answers', "Respuestas ganadoras")}: ${result.winners.join(', ')}`
+      ? `${result.mode === 'trivia' ? tr('Juist antwoord', 'Correct answer', "Respuesta correcta") : result.mode === 'herd' ? tr('Meest gegeven antwoord', 'Most common answer', "Respuesta más común") : tr('Winnende antwoorden', 'Winning answers', "Respuestas ganadoras")}: ${result.winners.join(', ')}`
       : tr('Geen winnend antwoord onthuld.', 'No winning answer revealed.', "No se ha revelado ninguna respuesta ganadora.")}</p>}
     <ScoreboardAnswers key={`${reviewing ? 'review' : 'last'}-${result.number}`}
       result={result} fixedPage={reviewing ? reviewPage : undefined} />

@@ -9,7 +9,10 @@ and phased redesign (waves W1–W4) are in
 [docs/design-direction.md](docs/design-direction.md). **Waves 1 to 3 are built** (tokens,
 fonts, mark, phone screens, the 16:9 TV stage, the host cockpit, the reveal and finale
 moments, the mini-game screens, the editor and administrator surfaces, the sign-in and the
-promo rebuild) and were followed by a UX review; wave 4 is not.
+promo rebuild) and were followed by a UX review; wave 4 is not. The art direction,
+illustration rules, copy voice and share kit are in
+[docs/brand/STYLEGUIDE.md](docs/brand/STYLEGUIDE.md) and
+[docs/brand/MARKETING-GUIDE.md](docs/brand/MARKETING-GUIDE.md).
 
 ## Available now
 
@@ -33,6 +36,15 @@ promo rebuild) and were followed by a UX review; wave 4 is not.
   and TV. Readiness is separate from online status and never gates starting.
   Opening a question clears the conversation. No scoring rules or Azure resources
   change. See the [official-app research and guide](docs/hosting-research.md).
+
+- A **start-up guide** ("Voordat jullie beginnen") opens above the lobby of a
+  new room for quizmasters and administrators. The host chooses how the TV joins
+  in (phones only, the address in the TV browser, a cast Chrome tab, or the
+  built-in Chromecast connection), then gets only the steps that apply: joining,
+  sound and music, teams, a short rules briefing and a final check that shares its
+  ticks with the Backstage checklist. Nothing is stored on the server and it never
+  starts the quiz. It has been tested in a browser, not yet with pilots or on a
+  physical Chromecast.
 
 - The template library has **25 editable examples**, five per content topic:
   Friends night, World travel, Music & film, Holidays and Social evening (18+).
@@ -58,6 +70,11 @@ promo rebuild) and were followed by a UX review; wave 4 is not.
   Standard questions can have a linked HTTPS image, audio clip, video file, or embedded YouTube video.
 - Open-answer questions collect short suggestions from players for private host
   moderation before a majority vote. Suggestions are not labeled with authors.
+- **Same-answer** questions ("Zelfde antwoord") let every player type a short answer.
+  Answers that match after ignoring capitals, accents, punctuation and one leading
+  article form groups; only the biggest group scores (at least two players, tied
+  groups all score) and everyone else earns nothing. Typed answers stay hidden until
+  the reveal, and every built-in template includes one.
 - In majority questions, the scoring rule is **pick the most popular option**. Players who chose a
   tied winning option all score. Points can include round/question multipliers,
   a unanimity bonus, and a double-points finale.
@@ -68,9 +85,10 @@ promo rebuild) and were followed by a UX review; wave 4 is not.
   shows the live game, with a fullscreen option.
 - The TV view is a web page, not a video stream. Pair a TV browser with a short,
   single-use code, open its private display link, or mirror a browser tab.
-  A Google Cast receiver and a **Cast naar tv** button exist but stay off until the
-  owner registers a Cast app (see [docs/chromecast.md](docs/chromecast.md)); they
-  have only been tested against a simulated Cast framework. AirPlay is only possible
+  A Google Cast receiver and a **Cast naar tv** button are built and the Cast
+  application is registered (the button shows when `Cast__ApplicationId` is set);
+  they have only been tested against a simulated Cast framework, not on a real
+  Chromecast (see [docs/chromecast.md](docs/chromecast.md)). AirPlay is only possible
   as OS screen mirroring; see the [casting research](docs/tv-casting-research.md).
 - The configured administrator can create revocable quizmaster accounts using
   expiring one-time codes. Each invited host chooses an app password and has a
@@ -101,6 +119,35 @@ promo rebuild) and were followed by a UX review; wave 4 is not.
 | P4 | Privacy controls and a shareable finale | **Built:** per-question suppression of voter identities and personal callouts, including recap; an opt-in anonymous text card containing only group counts, combined points and the public link. No names, answers, individual scores or room credentials. |
 
 ### Latest implemented additions
+
+- A new **Zelfde antwoord** ("same answer") question type: players type a short
+  answer on their phone, equal answers form groups, and only the people in the
+  biggest group score (at least two players; tied groups all score). Typed answers
+  never leave the server before the reveal, anonymous quizzes forget who typed what,
+  and all 29 templates per language (Dutch, English, Spanish) now contain exactly one.
+  The editor, the AI assistant, the TV, the scoreboard and the answer history support
+  it. Typed text is not moderated before the reveal, which is why the type suits a
+  trusted group.
+
+- A **style guide and a marketing guide** ([docs/brand](docs/brand/STYLEGUIDE.md))
+  now govern every picture, logo variant, interface element and line of copy.
+  Twenty-two AI-generated illustrations (the Mates cast, occasion scenes, empty
+  states, a 404, the join welcome and two 18+ pictures for `/borrel/`) were made
+  with MAI-Image-2.7 and each one was checked against the guide and logged in
+  [validation-log.md](docs/brand/validation-log.md): 27 briefs were approved from
+  34 generations, including five backdrops for the share images. They sit on
+  `/ontdek/`, `/borrel/`, the join page, the quizmaster invitation and the empty and
+  error screens, never on the TV or in the game controls. Link previews and a share
+  kit (story, square and flyer in Dutch, English and Spanish) are composed from the
+  approved backdrops with live text. The eye checks were made by the AI assistant, so
+  a person should look at the set before a wider launch.
+- The one-pager header is now the logo and the navigation; the guides, appearance and
+  language choices moved to a quiet strip below it. The pinned phone bar went from
+  153 to 73 px with one call to action, and anchors are no longer hidden behind it.
+  `tests/brand-art.spec.ts` guards the files and their weights, the placements, the
+  header and bar budgets and the text-over-art safe zone. If the appearance request
+  fails, visitors no longer get a raw technical line above the page; the administrator
+  editor shows the reason and offers a retry.
 
 - The social edition offers **six optional borrel rituals** between questions,
   alongside eight ordinary conversation starters. Host-controlled activities
@@ -135,8 +182,15 @@ promo rebuild) and were followed by a UX review; wave 4 is not.
 
 - A dedicated administrator console (`/?host=admin`) approves or declines
   quizmaster requests, switches requests on or off, and shows aggregate usage
-  dashboards without exposing quiz content. Visitors can request quizmaster
+  dashboards without exposing quiz content, except for the quizzes a quizmaster
+  has explicitly chosen to share with administrators (see the README section
+  *Quiz support for administrators*). Visitors can request quizmaster
   access from the library; nothing is granted until the administrator approves.
+- A quizmaster can switch **Beheerders mogen meehelpen** on for one quiz. Every
+  administrator can then find it in the console's **Hulp** queue, edit its setup
+  (with stale-edit protection; publishing stays with the quizmaster) and use
+  Assistmate on it. Players, evenings and results are never shared, and the access
+  ends the moment the switch is turned off.
 - The approved Roundmates name replaces public app branding, invitations,
   metadata, installed-app name and export filenames without migrating identities.
 - Twelve short, playable mini-games can be inserted anywhere in a quiz round.
@@ -163,8 +217,10 @@ promo rebuild) and were followed by a UX review; wave 4 is not.
 - The TV compatibility check includes a fullscreen corner pattern and a sample
   question at presentation size. Verify both on the actual TV browser, from the
   farthest seat.
-- The Chromecast path is implemented (B3 to B5 below) but **not tested on a real
-  Chromecast** and not registered. AirPlay is not implemented: the
+- The Chromecast path is implemented (B3 to B5 below) and the Cast application is
+  registered, but it is **not tested on a real Chromecast** and not yet published.
+  Chromecasts with an old browser engine show a "too old" notice (see
+  [docs/chromecast.md](docs/chromecast.md)). AirPlay is not implemented: the
   [casting research](docs/tv-casting-research.md) concludes that a Google Cast
   Custom Web Receiver is feasible for Chromium senders (one-time US$5 Google
   registration, a registered test Chromecast), while AirPlay only supports OS
@@ -206,8 +262,8 @@ Goal: show that a real quiz night works end to end before adding reach.
 | --- | --- | --- |
 | Rehearse with two real phones, the real TV and the venue Wi-Fi (checklist in the README) | S, **Owner** | One full quiz played; reconnect and TV re-pair succeed. |
 | Three independent pilot quizmasters with groups; define success criteria *before* the pilots (completion rate, setup time, issues found) | L, **Owner** | Written results; top five issues triaged into the backlog. |
-| Per-device TV instructions: Chrome *Cast tab*, AirPlay *Screen Mirroring*, TV browser, HDMI laptop | S | README and in-app help match what pilots can actually do. |
-| Quizmaster onboarding walkthrough for first-time hosts | M | A new host prepares and publishes a quiz unaided in under 15 minutes. |
+| Per-device TV instructions: Chrome *Cast tab*, AirPlay *Screen Mirroring*, TV browser, HDMI laptop | S | README and in-app help match what pilots can actually do. In-app start-up guide shipped for phones only, TV browser, Chrome tab and Chromecast; AirPlay and HDMI laptop are still to do, and pilots must confirm it. |
+| Quizmaster onboarding walkthrough for first-time hosts | M | A new host prepares and publishes a quiz unaided in under 15 minutes. The start-up guide covers opening the room (screen, joining, sound, teams, rules, final check); preparing and publishing a quiz is not guided yet. |
 
 ### Phase B — Cast to the TV (Chromecast first)
 
@@ -218,10 +274,10 @@ Google TV. Detailed analysis: [casting research](docs/tv-casting-research.md).
 | --- | --- | --- |
 | B1. Presentation API experiment with a real Chromecast (no registration) | S, **Owner** (needs the device) | Documented yes/no: does an HTTPS page render on the Chromecast? |
 | B2. Decision gate: at least two quizmasters want one-click casting and own a Chromecast/Google TV | — , **Owner** | Owner approves the one-time US$5 Cast developer registration and a team email. |
-| B3. Cast Custom Web Receiver at `/cast-receiver`, receiving only a single-use pairing code over a custom namespace, pairing in memory, rendering the existing read-only TV view | M | **Built**, not yet verified on a registered test device; no names in logs; burn-in protection. |
-| B4. Cast sender button on the host room, feature-flagged and lazy-loaded, hidden on unsupported browsers | S | **Built** (host menu, "Cast naar tv"). Never auto-casts; game works unchanged when the Cast scripts are blocked. |
-| B5. Tests and hardening: fake-Cast Playwright tests, server privacy tests for the pairing path, 90-minute real-device soak, CSP/header review | M | Fake-Cast Playwright tests are done (`tests/cast.spec.ts`). The real-device soak and header review are still open. |
-| B6. Publish the receiver in the Cast console and release through the protected workflow | S, **Owner** | Approved by the owner; the US$5 registration, the receiver URL and `Cast__ApplicationId` need the owner's Google account. See [docs/chromecast.md](docs/chromecast.md). |
+| B3. Cast Custom Web Receiver at `/cast-receiver`, receiving only a single-use pairing code over a custom namespace, pairing in memory, rendering the existing read-only TV view | M | **Built** and registered (receiver URL and app ID set), not yet verified on a registered test device; no names in logs; burn-in protection; a Chromecast too old for the quiz view shows a notice and tells the sender. The route fix that makes `/cast-receiver/` serve the receiver in production is in the code and goes live with the next deploy. |
+| B4. Cast sender button on the host room, feature-flagged and lazy-loaded, hidden on unsupported browsers | S | **Built** (host menu, "Cast naar tv"). Never auto-casts; game works unchanged when the Cast scripts are blocked. Shown to Chrome/Edge hosts as soon as `Cast__ApplicationId` is set (it is, on production). |
+| B5. Tests and hardening: fake-Cast Playwright tests, server privacy tests for the pairing path, 90-minute real-device soak, CSP/header review | M | Fake-Cast Playwright tests (`tests/cast.spec.ts`) and a routing regression check for the receiver URL (`tests/engine`, plus the deploy smoke test) are done. The real-device soak and header review are still open. |
+| B6. Publish the receiver in the Cast console and release through the protected workflow | S, **Owner** | The application is registered and `Cast__ApplicationId` is set. Still open and the owner's: confirm the receiver URL, register the test devices, run the device checklist, then **Publish** (see [docs/chromecast.md](docs/chromecast.md)). |
 
 Out of scope unless there is a business case: an AirPlay integration (the web
 platform only allows AirPlay for audio/video elements), a native iOS/tvOS app,
@@ -260,6 +316,9 @@ Goal: grow only with evidence from Phase A.
 | Shareable end-of-night recap (image or page) with opt-in sharing | M | Players can share a recap without exposing individual votes. |
 | Bring-your-own-quiz library: community or curated template packs | L | Templates import cleanly; moderation exists first (Phase D). |
 | Spanish language support and further languages | M | NL/EN/ES interface, website, invitations, mini-games, 25 templates and the 50-question sample are implemented. Native-speaker and real-device review remain open; custom quiz content is not automatically translated. |
+| Print and share the kit: flyer with a QR code and the web address | S, **Owner** | Waits for `roundmates.net` to answer (see the custom-domain row in Phase F). The link-preview and canonical tags in the three `index.html` files already name `https://roundmates.net`. The flyers in `docs/brand/kit/` carry no QR code and no web address yet, because a QR code must encode an address that answers. Check the printed code with a phone. |
+| Search-engine structured data (JSON-LD) for the one-pagers | S | Not added yet: the data may only say what the product can back (no ratings, reviews or price), and it should wait until `roundmates.net` answers. Add it then. |
+| A person signs off the approved art set | S, **Owner** | The eye checks in `docs/brand/validation-log.md` were made by the AI assistant. Look at the 22 pictures and the share kit; replace any that is wrong as described in the README (*Brand art and share images*). |
 
 ### Phase F — Game depth
 
@@ -271,8 +330,8 @@ Goal: more reasons to replay, while keeping the simple majority rule central.
 | Team play improvements (team names, per-team recaps, tie-break rounds) | M | Verified by the ten-profile rehearsal. |
 | Photo and audio rounds with host-supplied, permission-checked media | M | Playback verified on iOS, Android and TV; no timer coupling. |
 | Optional AI-assisted question drafting for hosts | L, **Owner** | Only if privacy, cost and quality review pass; hosts always review output. |
-| Visual identity redesign, waves W1–W4 ([design direction](docs/design-direction.md)) | L, **Owner** | **W1 to W3 are built and reviewed** (see section 21 of the doc for the UX review, what it fixed and what is deferred). W4 (Matekaart, "Gok de groep", sound logo) and the full Klassiek re-expression, a share card and the deferred review items are open; each wave passes the doc's accessibility and Playwright criteria. |
-| Custom domain `roundmates.nl` (about EUR 10.93/year, approved) | S, **Owner** | Needs the owner's contact details for registration; then DNS, hostname binding, managed certificate, Entra redirect URI. Steps in the README. |
+| Visual identity redesign, waves W1–W4 ([design direction](docs/design-direction.md)) | L, **Owner** | **W1 to W3 are built and reviewed** (see section 21 of the doc for the UX review, what it fixed and what is deferred). The brand art, style guide, marketing guide and share images are built ([docs/brand](docs/brand/STYLEGUIDE.md)). W4 (Matekaart, "Gok de groep", sound logo) and the full Klassiek re-expression, a share card and the deferred review items are open; each wave passes the doc's accessibility and Playwright criteria. |
+| Custom domain `roundmates.net` (registered at GoDaddy, verified in Entra) | S, **Owner** | Prepared: the Azure DNS zone, the Entra redirect URIs and the `www` redirect in the app. Open: delegate the name servers at GoDaddy, then host-name binding, managed certificates, `FRIENDSQUIZ_PUBLIC_ORIGIN` and `AZURE_WEBAPP_URL`. Steps in the README. |
 
 ## Suggested first releases
 

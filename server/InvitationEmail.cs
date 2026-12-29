@@ -130,6 +130,82 @@ internal sealed class InvitationEmail
         await Dispatch(CreateReceipt(_site!, token, language), recipient, WaitUntil.Started, logger, ct);
     }
 
+    public async Task SendAccountMail(HostAccountMail job, ILogger logger, CancellationToken ct)
+    {
+        if (_client is null) throw new GameError(503, "Verzenden via Azure is nog niet ingesteld.");
+        if (!IsAddress(job.Email)) throw new GameError(400, "Vul één geldig e-mailadres in.");
+        var content = job.Kind == "confirm"
+            ? CreateAccountConfirmation(_site!, job.Token ?? throw new InvalidOperationException("Account mail token is missing."), job.Language)
+            : job.Kind == "approved" ? CreateAccountApproval(_site!, job.Name, job.Language)
+            : throw new InvalidOperationException("Unknown account mail kind.");
+        await Dispatch(content, job.Email, WaitUntil.Started, logger, ct);
+    }
+
+    internal static EmailContent CreateAccountConfirmation(Uri site, string token, string language)
+    {
+        // A fragment is not sent in an HTTP request, keeping the verification secret out of access logs and referrers.
+        var link = new Uri(site, $"/?account=confirm#{Uri.EscapeDataString(token)}");
+        return language switch
+        {
+            "en" => new EmailContent("Confirm your Roundmates quizmaster sign-up")
+            {
+                PlainText = $"""
+                    Someone requested a Roundmates quizmaster account with this email address. Was that you?
+                    Open the link and press "Confirm my email address":
+
+                    {link}
+
+                    The link is valid for seven days and can only confirm this sign-up. The administrator must still approve your request before you can sign in.
+                    This is not a news or marketing subscription. If you did not request an account, ignore this email.
+                    """
+            },
+            "es" => new EmailContent("Confirma tu solicitud de anfitrión de Roundmates")
+            {
+                PlainText = $"""
+                    Alguien ha solicitado una cuenta de anfitrión de Roundmates con este correo. ¿Fuiste tú?
+                    Abre el enlace y pulsa «Confirmar mi correo»:
+
+                    {link}
+
+                    El enlace es válido durante siete días y solo confirma esta solicitud. El administrador todavía debe aprobarla antes de que puedas iniciar sesión.
+                    Esto no te suscribe a novedades ni a publicidad. Si no solicitaste una cuenta, ignora este correo.
+                    """
+            },
+            _ => new EmailContent("Bevestig je Roundmates-quizmasteraanmelding")
+            {
+                PlainText = $"""
+                    Iemand heeft een Roundmates-quizmasteraccount aangevraagd met dit e-mailadres. Was jij dat?
+                    Open de link en klik op "Bevestig mijn e-mailadres":
+
+                    {link}
+
+                    De link is zeven dagen geldig en bevestigt alleen deze aanmelding. De beheerder moet je aanvraag nog goedkeuren voordat je kunt aanmelden.
+                    Dit is geen aanmelding voor nieuws of marketing. Heb je geen account aangevraagd? Negeer dan deze e-mail.
+                    """
+            }
+        };
+    }
+
+    internal static EmailContent CreateAccountApproval(Uri site, string username, string language)
+    {
+        var link = new Uri(site, "/?host=dashboard");
+        return language switch
+        {
+            "en" => new EmailContent("Your Roundmates quizmaster account is approved")
+            {
+                PlainText = $"Your request has been approved. Sign in at {link} with your username {username} and the password you chose when signing up. You can now create and host quizzes. This is an account notification, not a marketing subscription."
+            },
+            "es" => new EmailContent("Tu cuenta de anfitrión de Roundmates está aprobada")
+            {
+                PlainText = $"Tu solicitud ha sido aprobada. Inicia sesión en {link} con tu nombre de usuario {username} y la contraseña que elegiste al solicitar la cuenta. Ya puedes crear y organizar concursos. Es un aviso de tu cuenta, no una suscripción a publicidad."
+            },
+            _ => new EmailContent("Je Roundmates-quizmasteraccount is goedgekeurd")
+            {
+                PlainText = $"Je aanvraag is goedgekeurd. Meld je aan op {link} met je gebruikersnaam {username} en het wachtwoord dat je bij je aanmelding koos. Je kunt nu quizzen maken en organiseren. Dit is een accountmelding, geen aanmelding voor marketing."
+            }
+        };
+    }
+
     internal static EmailContent CreateConfirmation(Uri site, string token, string language)
     {
         var confirm = new Uri(site, $"/?contact=confirm&token={token}");
