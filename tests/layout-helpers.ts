@@ -5,6 +5,21 @@ export type LayoutOptions = { taps?: boolean; sticky?: boolean; scroll?: boolean
 // Reports layout defects a player or quizmaster would notice on a small screen. An empty array means the page fits.
 export function layoutProblems(page: Page, { taps = true, sticky = true, scroll = false }: LayoutOptions = {}) {
   return page.evaluate(({ taps, sticky, scroll }) => {
+    const words = (heading: Element) => {
+      const broken: string[] = [];
+      const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        // Very long words, such as a player's chosen name, may have to wrap.
+        for (const match of node.textContent!.matchAll(/\p{L}{2,18}(?!\p{L})/gu)) {
+          if (/\p{L}/u.test(node.textContent![match.index - 1] ?? '')) continue;
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          if (new Set([...range.getClientRects()].map(box => Math.round(box.top))).size > 1) broken.push(match[0]);
+        }
+      }
+      return broken;
+    };
     const problems: string[] = [];
     const width = innerWidth;
     const height = innerHeight;
@@ -21,6 +36,10 @@ export function layoutProblems(page: Page, { taps = true, sticky = true, scroll 
       .filter(element => !ignored(element) && element.checkVisibility());
 
     if (document.documentElement.scrollWidth > width) problems.push(`page is ${document.documentElement.scrollWidth}px wide in a ${width}px viewport`);
+    for (const heading of document.querySelectorAll('h1, h2, h3')) {
+      if (ignored(heading) || !heading.checkVisibility()) continue;
+      for (const word of words(heading)) problems.push(`"${word}" breaks mid-word in ${label(heading)}`);
+    }
     for (const element of controls) {
       const box = element.getBoundingClientRect();
       if (box.width < 4 || box.height < 4 || scrollingStrip(element)) continue;
