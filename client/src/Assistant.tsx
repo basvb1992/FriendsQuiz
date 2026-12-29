@@ -444,6 +444,7 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
 
   return <>
     <button type="button" className="assistant-launcher" ref={launcher} hidden={open} aria-expanded={open}
+      aria-label={`Assistmate · ${tr('Quizhulp', 'Quiz helper', 'Ayuda para concursos')}`}
       aria-controls="assistant-panel" onClick={() => setOpen(true)}>
       <AssistmateMark /><span className="assistant-launcher-label">Assistmate <span className="assistant-launcher-detail">· {tr('Quizhulp', 'Quiz helper', 'Ayuda para concursos')}</span></span>
     </button>
