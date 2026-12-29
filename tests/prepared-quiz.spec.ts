@@ -273,7 +273,8 @@ test('a quizmaster can save a draft, prepare and reorder questions, and publish'
   await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
   await expect(play).toBeEnabled();
   await page.reload();
-  await expect(quizRow.getByText('1 ronde · 2 vragen · Gepubliceerd')).toBeVisible();
+  await expect(quizRow.getByText('1 ronde · 2 vragen', { exact: true })).toBeVisible();
+  await expect(quizRow.locator('.quiz-status')).toHaveText('Gepubliceerd');
   await play.click();
   await expect(page.getByRole('heading', { name: 'Wie zit er al aan tafel?' })).toBeVisible();
   await expect(page.getByText(title, { exact: true })).toBeVisible();
@@ -1057,6 +1058,7 @@ test('templates import as independent drafts and unsaved edits can be kept', asy
   await page.getByRole('button', { name: 'Concept opslaan' }).click();
   await expect(page.getByText('Concept opgeslagen.')).toBeVisible();
   const row = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Te delen quiz' }) });
+  await row.getByLabel('Meer acties voor Te delen quiz').click();
   const [download] = await Promise.all([page.waitForEvent('download'), row.getByRole('button', { name: 'Download sjabloon' }).click()]);
   await page.getByText('Quizsjabloon importeren').click();
   await page.getByLabel('Roundmates JSON-bestand').setInputFiles(await download.path());

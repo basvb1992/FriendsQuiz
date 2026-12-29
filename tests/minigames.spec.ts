@@ -632,6 +632,19 @@ test('all twelve mini-games are playable on mobile and combine with questions, t
       await expect(players[0].getByRole('button',{ name: 'Start mijn spel',exact: true })).toBeDisabled();
       await expect(tvPage.locator('.mini-round')).toHaveAttribute('data-game', definition.id);
       await expect(tvPage.locator('.mini-round')).toHaveAttribute('data-briefing', 'true');
+      const mark = players[0].locator('img.mini-mark');
+      await expect(mark).toHaveAttribute('src', new RegExp(`/minigames/${definition.id}\\.webp$`));
+      await expect(mark).toHaveAttribute('alt', '');
+      await expect(mark).toHaveAttribute('aria-hidden', 'true');
+      await expect.poll(() => mark.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth === 512)).toBe(true);
+      if (definition.id === 'banana') {
+        await players[0].route('**/minigames/banana.webp', route => route.abort());
+        await players[0].reload();
+        await expect(players[0].locator('svg.mini-mark[aria-hidden="true"]')).toBeVisible();
+        await players[0].unroute('**/minigames/banana.webp');
+        await players[0].reload();
+        await expect.poll(() => mark.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth === 512)).toBe(true);
+      }
       for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
         await tvPage.setViewportSize(viewport);
         expect(await tvPage.locator('.tv-main').evaluate(main => main.scrollHeight <= main.clientHeight + 1),
@@ -657,6 +670,11 @@ test('all twelve mini-games are playable on mobile and combine with questions, t
       if (definition.id === 'banana')
         await players[0].getByRole('button',{ name: '🍌 TIK!',exact: true }).click();
       await expect(tvPage.locator(definition.id === 'luggage' ? '.mini-baggage-scene' : '.mini-stage-art')).toBeVisible();
+      if (definition.id !== 'luggage') {
+        const art = tvPage.locator('img.mini-stage-art');
+        await expect(art).toHaveAttribute('src', new RegExp(`/minigames/${definition.id}\\.webp$`));
+        await expect.poll(() => art.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth === 512)).toBe(true);
+      }
       await expect(tvPage.locator('.mini-grid')).toHaveCount(0);
       expect(await tvPage.locator('.tv-main').evaluate(main => main.scrollHeight <= main.clientHeight + 1),definition.id).toBe(true);
       expect(await players[0].evaluate(() => {

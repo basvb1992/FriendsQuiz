@@ -1,10 +1,17 @@
 // A tiny stand-in for the Azure OpenAI chat completions endpoint, used only by the Playwright suite.
 // The last user message picks the behaviour: DRAFT, INVALID, REVISE, REVISEBAD (a revision that is repaired after a rejection),
 // ERROR, SLOW, HEAVY (a very large token bill), CONTEXT, or an echo.
+// Two more triggers exercise the tools that only administrators get. "TOOL <name> <json arguments>" makes the model call that one
+// tool and "TOOLS [{name, arguments}, ...]" makes it call several tools in one turn (so one billed request checks many cases).
+// Afterwards the model only says which tools it used; every request record carries what the server answered to those tool calls,
+// so tests can read the exact tool results.
 import { createServer } from 'node:http';
 
 const port = Number(process.argv[2]);
 const requests = [];
+const adminTools = new Set(['admin_overview', 'list_quizmasters', 'list_support_quizzes', 'read_support_quiz', 'propose_admin_action']);
+const oneTool = /^TOOL (\w+)(?: (\{[\s\S]*\}))?\s*$/;
+const manyTools = /^TOOLS (\[[\s\S]*\])\s*$/;
 
 const quiz = (correctAnswer) => JSON.stringify({
   title: 'Mock verjaardagsquiz',
@@ -48,12 +55,26 @@ const changes = (keep) => JSON.stringify({
 const usage = { prompt_tokens: 120, completion_tokens: 40, completion_tokens_details: { reasoning_tokens: 0 } };
 const reply = (message) => ({ choices: [{ index: 0, message: { role: 'assistant', ...message }, finish_reason: 'stop' }], usage });
 const text = (content) => reply({ content });
-const call = (name, args) => reply({
+const calls = (list) => reply({
   content: null,
-  tool_calls: [{ id: 'call_mock', type: 'function', function: { name, arguments: args } }],
+  tool_calls: list.map(({ name, arguments: args }, index) => ({
+    id: `call_mock_${index}`, type: 'function', function: { name, arguments: typeof args === 'string' ? args : JSON.stringify(args ?? {}) },
+  })),
 });
+const call = (name, args) => calls([{ name, arguments: args }]);
 const proposal = (args) => call('propose_quiz', args);
 const revision = (args) => call('revise_quiz', args);
+
+// The tool calls of the model's latest turn together with the results the server gave, in the order they were made.
+function answered(messages) {
+  const turn = messages.findLastIndex(message => message.role === 'assistant' && message.tool_calls?.length);
+  if (turn < 0) return [];
+  return messages[turn].tool_calls.map(item => ({
+    name: item.function.name,
+    arguments: item.function.arguments,
+    result: String(messages.slice(turn + 1).find(message => message.tool_call_id === item.id)?.content ?? ''),
+  }));
+}
 
 function answer(body) {
   const messages = body.messages ?? [];
@@ -61,6 +82,8 @@ function answer(body) {
   const system = messages.filter(message => message.role === 'system');
   const language = /Answer in (\w+)/.exec(system[0]?.content ?? '')?.[1] ?? 'Dutch';
   if (last.role === 'tool') {
+    const tools = answered(messages).map(item => item.name);
+    if (tools.length > 0 && tools.every(name => adminTools.has(name))) return text(`Klaar met ${tools.join(', ')} (${language}).`);
     if (last.content.startsWith('The quiz was rejected')) return proposal(quiz('8'));
     if (last.content.startsWith('The revision was rejected')) return revision(changes(1));
     return last.content.startsWith('The revision passed')
@@ -68,6 +91,10 @@ function answer(body) {
       : text(`Klaar! Dit is je concept (${language}). Controleer de feiten voordat je publiceert.`);
   }
   const question = last.content ?? '';
+  const one = oneTool.exec(question);
+  if (one) return call(one[1], one[2] ?? '{}');
+  const many = manyTools.exec(question);
+  if (many) return calls(JSON.parse(many[1]));
   if (question.includes('HEAVY')) return { ...text('Een uitgebreid antwoord.'), usage: { prompt_tokens: 20000, completion_tokens: 5000 } };
   if (question.includes('INVALID')) return proposal(quiz('twaalf'));
   if (question.includes('DRAFT')) return proposal(quiz('8'));
@@ -101,6 +128,7 @@ createServer((request, response) => {
     requests.push({
       authorization: request.headers.authorization ?? null, model: body.model, reasoning: body.reasoning_effort,
       maxTokens: body.max_completion_tokens, toolChoice: body.tool_choice, tools: (body.tools ?? []).map(tool => tool.function.name),
+      toolResults: answered(body.messages),
       messages: body.messages.map(message => ({ role: message.role, content: String(message.content ?? '') })),
     });
     const last = body.messages.at(-1);

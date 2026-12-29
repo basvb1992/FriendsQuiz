@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type APIResponse, type Browser, t
 import { readFileSync } from 'node:fs';
 import type { ContactAnswer, ContactOutcome, ContactSummary, HostAccount, Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
 import { ContrastAudit } from './contrast-helper';
+import { confirmSignup } from './support/account-signup';
 
 type Playwright = PlaywrightWorkerArgs['playwright'];
 type LinkAction = 'confirm' | 'unsubscribe' | 'delete';
@@ -572,7 +573,8 @@ type Quizmaster = { name: string; host: APIRequestContext };
 async function signUp(playwright: Playwright, baseURL: string | undefined, displayName: string): Promise<Quizmaster> {
   const name = `contacts-${Math.random().toString(36).slice(2, 8)}`;
   const host = await playwright.request.newContext({ baseURL });
-  expect((await host.post('/api/host/account/request', { headers: csrf, data: { name, displayName, password, message: 'Ik test de contactlijsten met een eigen account.' } })).status()).toBe(204);
+  await confirmSignup(host, await host.post('/api/host/account/request', { headers: csrf, data: {
+    name, displayName, password, email: `${name}@example.test`, message: 'Ik test de contactlijsten met een eigen account.' } }));
   expect((await admin.post(`/api/host/accounts/${name}/approve`, { headers: csrf })).status()).toBe(204);
   expect((await host.post('/api/host/account/login', { headers: csrf, data: { name, password } })).status()).toBe(204);
   return { name, host };

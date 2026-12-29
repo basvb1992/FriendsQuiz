@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type Page, type PlaywrightWorkerA
 import type { AssistantMonitor, AssistantQuota, HostAccount, QuestionMode, Quiz, QuizQuestion, QuizRevision, RoomAccess, SavedQuiz } from '../client/src/api';
 import { defaultAppearance, type Appearance, type SavedAppearance } from '../client/src/Appearance';
 import { ContrastAudit } from './contrast-helper';
+import { confirmSignup } from './support/account-signup';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
@@ -11,7 +12,11 @@ const password = 'a sufficiently long test password';
 const draftTitle = 'Mock verjaardagsquiz';
 
 type Recorded = { authorization: string | null; model: string; reasoning: string; maxTokens: number; toolChoice: string; tools: string[];
-  messages: Array<{ role: string; content: string }> };
+  toolResults: Array<{ name: string; arguments: string; result: string }>; messages: Array<{ role: string; content: string }> };
+
+// What only an administrator's Assistmate gets on top of the quizmaster tools and instructions. These tests run as the administrator.
+const adminTools = ['admin_overview', 'list_quizmasters', 'list_support_quizzes', 'read_support_quiz', 'propose_admin_action'];
+const administratorPrompt = 'This conversation is with an administrator of Roundmates';
 
 let adminSession: Awaited<ReturnType<APIRequestContext['storageState']>>;
 let admin: APIRequestContext;
@@ -37,10 +42,10 @@ test.afterEach(async () => {
     expect((await admin.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf })).status()).toBe(204);
 });
 
-async function dashboard(page: Page, language: 'nl' | 'en' | 'es' = 'nl') {
+async function dashboard(page: Page, language: 'nl' | 'en' | 'es' = 'nl', route: 'dashboard' | 'admin' = 'dashboard') {
   await page.context().addInitScript(value => localStorage.setItem('friendsquiz:language', value), language);
   await page.context().addCookies(adminSession.cookies);
-  await page.goto('/?host=dashboard');
+  await page.goto(`/?host=${route}`);
 }
 
 const launcher = (page: Page) => page.getByRole('button', { name: /Assistmate/ });
@@ -56,17 +61,113 @@ async function recorded(request: APIRequestContext) {
   return await (await request.get(`${mock}/__requests`)).json() as Recorded[];
 }
 
-test('the launcher only exists when the server has an assistant', async ({ page }) => {
-  await dashboard(page);
-  await expect(launcher(page)).toBeVisible();
+for (const route of ['dashboard', 'admin'] as const) {
+  test(`the ${route} launcher only exists when the server has an assistant`, async ({ page }) => {
+    await dashboard(page, 'nl', route);
+    await expect(launcher(page)).toBeVisible();
 
-  await page.route('**/api/host/auth', async route => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...await response.json(), assistant: false } });
+    await page.route('**/api/host/auth', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...await response.json(), assistant: false } });
+    });
+    await page.reload();
+    await expect(page.getByRole('heading', { name: route === 'admin' ? 'Beheerpaneel' : 'Quizbibliotheek', exact: true })).toBeVisible();
+    await expect(launcher(page)).toHaveCount(0);
   });
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'Nieuwe quiz', exact: true })).toBeVisible();
+}
+
+for (const [language, send, library, signOut, expected] of [
+  ['nl', 'Versturen', 'Quizbibliotheek', 'Afmelden', 'in Dutch'],
+  ['en', 'Send', 'Quiz library', 'Sign out', 'in English'],
+  ['es', 'Enviar', 'Biblioteca de concursos', 'Cerrar sesión', 'in Spanish'],
+] as const) {
+  test(`administrators use Assistmate from the console with shared history and account limits (${language})`, async ({ page, request }) => {
+    const before = await (await admin.get('/api/host/assistant/usage')).json() as AssistantQuota;
+    await dashboard(page, language, 'admin');
+    await launcher(page).click();
+    const question = `Administrator chat ${language}`;
+    await ask(page, question, send);
+    await expect(panel(page).getByRole('log')).toContainText(`Je vroeg: ${question}`);
+    await expect(panel(page).getByRole('log')).toContainText(expected);
+    const [call] = await recorded(request);
+    expect(call.messages.slice(1).map(({ role }) => role)).toEqual(['system', 'user']);
+    expect(call.messages[1].content).toContain(administratorPrompt);
+    expect(call.messages.at(-1)).toEqual({ role: 'user', content: question });
+    const after = await (await admin.get('/api/host/assistant/usage')).json() as AssistantQuota;
+    expect(after).toMatchObject({ used: before.used + 1, limit: before.limit, tokenLimit: before.tokenLimit });
+    const monitor = await (await admin.get('/api/host/admin/assistant')).json() as AssistantMonitor;
+    expect(monitor.accounts.find(account => account.kind === 'administrator')?.todayRequests).toBe(after.used);
+
+    await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: library, exact: true }).click();
+    await launcher(page).click();
+    await expect(panel(page).getByRole('log')).toContainText(`Je vroeg: ${question}`);
+    await page.goto('/?host=admin');
+    await launcher(page).click();
+    await expect(panel(page).getByRole('log')).toContainText(`Je vroeg: ${question}`);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: signOut, exact: true }).click();
+    await expect(launcher(page)).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem('roundmates.assistant.v1'))).toBeNull();
+  });
+}
+
+test('accepted administrator drafts open in the library editor, report failed saves and can be published', async ({ page }) => {
+  await dashboard(page, 'nl', 'admin');
+  await launcher(page).click();
+  await ask(page, 'DRAFT voor de beheerder');
+  const card = panel(page).locator('.assistant-draft');
+  await expect(card).toContainText(draftTitle);
+  expect((await (await admin.get('/api/host/quizzes')).json() as SavedQuiz[]).filter(saved => saved.quiz.title === draftTitle)).toHaveLength(0);
+  const quota = await (await admin.get('/api/host/assistant/usage')).json() as AssistantQuota;
+  await page.route('**/api/host/quizzes/import', route => route.fulfill({ status: 503, contentType: 'application/problem+json',
+    json: { status: 503, title: 'Concept kon niet worden opgeslagen.' } }));
+  await card.getByRole('button', { name: 'Openen als concept', exact: true }).click();
+  await expect(page.locator('.admin-feedback').getByRole('alert')).toContainText('Concept kon niet worden opgeslagen.');
+  await expect(page).toHaveURL(/host=admin/);
+  await expect(card).toBeVisible();
+  expect((await (await admin.get('/api/host/quizzes')).json() as SavedQuiz[]).filter(saved => saved.quiz.title === draftTitle)).toHaveLength(0);
+  await page.unroute('**/api/host/quizzes/import');
+  await card.getByRole('button', { name: 'Openen als concept', exact: true }).click();
+  await expect(page).toHaveURL(/host=dashboard&quiz=/);
+  await expect(page.getByLabel('Quiztitel', { exact: true })).toHaveValue(draftTitle);
+  const [saved] = (await (await admin.get('/api/host/quizzes')).json() as SavedQuiz[]).filter(item => item.quiz.title === draftTitle);
+  expect(saved.quiz.draft).toBe(true);
+  expect(new URL(page.url()).searchParams.get('quiz')).toBe(saved.id);
+  await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
+  await expect(page.locator('#quiz-editor').getByRole('progressbar')).toHaveAttribute('value', '4');
+  expect((await (await admin.get('/api/host/quizzes')).json() as SavedQuiz[]).find(item => item.id === saved.id)?.quiz.draft).toBe(false);
+  expect((await (await admin.get('/api/host/assistant/usage')).json() as AssistantQuota).used).toBe(quota.used);
+  await launcher(page).click();
+  await expect(panel(page).getByRole('log')).toContainText('Controleer de feiten');
+});
+
+test('administrator chat is hidden from anonymous and non-administrator console visitors, and quiz links respect ownership', async ({ page, playwright, baseURL }) => {
+  await page.goto('/?host=admin');
+  await expect(page.getByRole('button', { name: 'Aanmelden', exact: true })).toBeVisible();
   await expect(launcher(page)).toHaveCount(0);
+  const quizmaster = await signUp(playwright, baseURL, 'Administrator gate test');
+  try {
+    await page.context().addCookies((await quizmaster.host.storageState()).cookies);
+    await page.reload();
+    await expect(page.getByText('Alleen de beheerder heeft toegang tot het beheerpaneel.')).toBeVisible();
+    await expect(launcher(page)).toHaveCount(0);
+    const created = await quizmaster.host.post('/api/host/quizzes', { headers: csrf, data: {
+      title: 'Private quiz for link test', theme: 'party', draft: true, anonymous: false, hostVotes: false, doubleFinale: false,
+      rounds: [{ name: 'Friends', description: '', multiplier: 1,
+        questions: [{ text: 'Who knows everyone?', seconds: 30, doublePoints: false, unanimityBonus: false, answers: [], excludedNames: [] }] }],
+    } });
+    expect(created.status()).toBe(200);
+    const saved = await created.json() as SavedQuiz;
+    await page.context().clearCookies();
+    await dashboard(page);
+    for (const id of [saved.id, '00000000-0000-0000-0000-000000000000']) {
+      await page.goto(`/?host=dashboard&quiz=${id}`);
+      await expect(page.getByRole('alert')).toContainText('Deze quiz is niet beschikbaar in je bibliotheek.');
+      await expect(page.locator('#quiz-editor')).toHaveCount(0);
+      await expect(launcher(page)).toBeVisible();
+    }
+  } finally { await signOff(quizmaster); }
 });
 
 test('answers a question with the knowledge base, renders light Markdown and remembers the chat for this tab', async ({ page, request }) => {
@@ -89,11 +190,14 @@ test('answers a question with the knowledge base, renders light Markdown and rem
   await expect(field(page)).toBeFocused();
 
   const [call] = await recorded(request);
-  expect(call).toMatchObject({ model: 'mock', reasoning: 'medium', maxTokens: 12000, toolChoice: 'auto', tools: ['propose_quiz'], authorization: null });
-  const [system, ...conversation] = call.messages;
+  expect(call).toMatchObject({ model: 'mock', reasoning: 'medium', maxTokens: 12000, toolChoice: 'auto', tools: ['propose_quiz', ...adminTools], authorization: null });
+  const [system, administrator, ...conversation] = call.messages;
   expect(system.role).toBe('system');
   expect(system.content).toContain('Roundmates');
   expect(system.content).toContain('# Knowledge base');
+  expect(system.content).toContain("You cannot read or change the application's source code");
+  expect(administrator).toMatchObject({ role: 'system' });
+  expect(administrator.content).toContain(administratorPrompt);
   expect(conversation).toEqual([{ role: 'user', content: 'Hoe werken teams?' }]);
 
   await page.reload();
@@ -102,11 +206,11 @@ test('answers a question with the knowledge base, renders light Markdown and rem
   await ask(page, 'En de jokers?');
   await expect(panel(page).getByRole('log')).toContainText('Je vroeg: En de jokers?');
   const follow = (await recorded(request)).at(-1)!;
-  expect(follow.messages.slice(1).map(message => message.role)).toEqual(['user', 'assistant', 'user']);
+  expect(follow.messages.slice(2).map(message => message.role)).toEqual(['user', 'assistant', 'user']);
 
   await panel(page).getByRole('button', { name: 'Nieuw gesprek', exact: true }).click();
   await expect(panel(page).getByRole('log')).not.toContainText('Je vroeg');
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('roundmates.assistant.v1'))).toBe('[]');
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('roundmates.assistant.v1') ?? '{}').turns)).toEqual([]);
 });
 
 for (const [language, expected, button, label] of [
@@ -194,14 +298,14 @@ test('shares the quiz that is open in the editor, unless the quizmaster unchecks
   await ask(page, 'CONTEXT');
   await expect(panel(page).getByRole('log')).toContainText('De geopende quiz heet Mijn eigen quiz.');
   const [shared] = await recorded(request);
-  expect(shared.tools).toEqual(['propose_quiz', 'revise_quiz']);
+  expect(shared.tools).toEqual(['propose_quiz', 'revise_quiz', ...adminTools]);
   expect(shared.messages.find(message => message.content.startsWith('The quiz currently open'))!.content).toContain('You may change it with revise_quiz');
 
   await share.uncheck();
   await ask(page, 'CONTEXT nogmaals');
   await expect(panel(page).getByRole('log')).toContainText('De geopende quiz heet onbekend.');
   const unshared = (await recorded(request)).at(-1)!;
-  expect(unshared.tools).toEqual(['propose_quiz']);
+  expect(unshared.tools).toEqual(['propose_quiz', ...adminTools]);
   expect(unshared.messages.some(message => message.content.startsWith('The quiz currently open'))).toBe(false);
 });
 
@@ -289,7 +393,8 @@ type Quizmaster = { name: string; host: APIRequestContext };
 async function signUp(playwright: PlaywrightWorkerArgs['playwright'], baseURL: string | undefined, displayName: string): Promise<Quizmaster> {
   const name = `assistant-${Math.random().toString(36).slice(2, 8)}`;
   const host = await playwright.request.newContext({ baseURL });
-  expect((await host.post('/api/host/account/request', { headers: csrf, data: { name, displayName, password, message: 'Ik test de assistent met een eigen account.' } })).status()).toBe(204);
+  await confirmSignup(host, await host.post('/api/host/account/request', { headers: csrf, data: {
+    name, displayName, password, email: `${name}@example.test`, message: 'Ik test de assistent met een eigen account.' } }));
   expect((await admin.post(`/api/host/accounts/${name}/approve`, { headers: csrf })).status()).toBe(204);
   expect((await host.post('/api/host/account/login', { headers: csrf, data: { name, password } })).status()).toBe(204);
   return { name, host };
@@ -308,6 +413,52 @@ async function openAs(page: Page, { host }: Quizmaster) {
   await page.goto('/?host=dashboard');
   await launcher(page).click();
 }
+
+test('does not expose or resend a previous account conversation after switching accounts', async ({ page, playwright, baseURL, request }) => {
+  const quizmaster = await signUp(playwright, baseURL, 'Privacy test');
+  try {
+    await dashboard(page);
+    await launcher(page).click();
+    await ask(page, 'Privevraag van de eerste quizmaster');
+    await expect(panel(page).getByRole('log')).toContainText('Je vroeg: Privevraag van de eerste quizmaster');
+    await page.context().addCookies((await quizmaster.host.storageState()).cookies);
+    await ask(page, 'Vraag vanuit een oud tabblad');
+    await expect(panel(page).getByRole('alert')).toContainText('Het account is veranderd');
+    expect(await recorded(request)).toHaveLength(1);
+    await expect(panel(page).getByRole('log')).not.toContainText('Privevraag van de eerste quizmaster');
+    await page.reload();
+    await launcher(page).click();
+    await expect(panel(page).getByRole('log')).not.toContainText('Privevraag van de eerste quizmaster');
+    await ask(page, 'Vraag van de tweede quizmaster');
+    await expect(panel(page).getByRole('log')).toContainText('Vraag van de tweede quizmaster');
+    const calls = await recorded(request);
+    expect(JSON.stringify(calls.at(-1)?.messages)).not.toContain('Privevraag van de eerste quizmaster');
+  } finally {
+    await signOff(quizmaster);
+  }
+});
+
+test('discards unscoped legacy chat history', async ({ page }) => {
+  await dashboard(page);
+  await page.evaluate(() => sessionStorage.setItem('roundmates.assistant.v1', JSON.stringify([
+    { role: 'user', content: 'Oud gesprek zonder account' },
+  ])));
+  await page.reload();
+  await launcher(page).click();
+  await expect(panel(page).getByRole('log')).not.toContainText('Oud gesprek zonder account');
+  await ask(page, 'Nieuwe vraag');
+  await expect(panel(page).getByRole('log')).toContainText('Je vroeg: Nieuwe vraag');
+});
+
+test('signing out removes the assistant conversation from the tab', async ({ page }) => {
+  await dashboard(page);
+  await launcher(page).click();
+  await ask(page, 'Een privegesprek');
+  await expect(panel(page).getByRole('log')).toContainText('Je vroeg: Een privegesprek');
+  await panel(page).getByRole('button', { name: /Sluit/ }).click();
+  await page.getByRole('button', { name: 'Afmelden', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('roundmates.assistant.v1'))).toBeNull();
+});
 
 test.describe('the daily limit', () => {
   test.describe.configure({ mode: 'serial' });

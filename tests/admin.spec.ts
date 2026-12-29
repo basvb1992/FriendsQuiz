@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import type { AdminOverview, HostAccount, HostAuth, HostInvite, Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
+import { confirmSignup } from './support/account-signup';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
@@ -17,8 +18,12 @@ test.beforeAll(async ({ playwright, baseURL }) => {
   } finally { await admin.dispose(); }
 });
 
-const askAccess = (client: APIRequestContext, name: string, extra: object = {}) =>
-  client.post('/api/host/account/request', { headers: csrf, data: { name, password, message, ...extra } });
+async function askAccess(client: APIRequestContext, name: string, extra: object = {}) {
+  const response = await client.post('/api/host/account/request', { headers: csrf, data: {
+    name, password, message, email: `${name}@example.test`, ...extra } });
+  if (response.status() === 200) await confirmSignup(client, response);
+  return response;
+}
 
 async function accountsOf(admin: APIRequestContext) {
   return await (await admin.get('/api/host/accounts')).json() as HostAccount[];
@@ -49,9 +54,9 @@ test('applicants wait for approval, approved ones sign in and declined ones neve
     expect((await askAccess(applicant, robot, { leaveEmpty: 'https://spam.example' })).status()).toBe(204);
     expect((await accountsOf(admin)).some(account => account.name === robot)).toBe(false);
 
-    expect((await askAccess(applicant, approved, { contact: 'quiz@example.test' })).status()).toBe(204);
+    expect((await askAccess(applicant, approved, { email: 'quiz@example.test' })).status()).toBe(200);
     expect((await askAccess(applicant, approved)).status()).toBe(409);
-    expect((await askAccess(applicant, declined)).status()).toBe(204);
+    expect((await askAccess(applicant, declined)).status()).toBe(200);
     expect((await admin.post('/api/host/accounts', { headers: csrf, data: { name: approved } })).status()).toBe(409);
 
     const login = (name: string, secret = password) =>
@@ -70,7 +75,7 @@ test('applicants wait for approval, approved ones sign in and declined ones neve
     expect(listing).not.toContain(password);
     expect(listing.toLowerCase()).not.toContain('passwordhash');
     expect(JSON.parse(listing)).toContainEqual(expect.objectContaining({
-      name: approved, state: 'requested', message, contact: 'quiz@example.test' }));
+      name: approved, state: 'requested', message, email: 'quiz@example.test', emailConfirmedUtc: expect.any(String) }));
     expect(await (await admin.get('/api/host/auth')).json()).toMatchObject({ administrator: true, pendingRequests: expect.any(Number) });
 
     for (const route of ['approve', 'decline'])
@@ -84,7 +89,7 @@ test('applicants wait for approval, approved ones sign in and declined ones neve
     expect(await (await applicant.get('/api/host/auth')).json())
       .toMatchObject({ authenticated: true, administrator: false, pendingRequests: null });
     expect((await accountsOf(admin)).find(account => account.name === approved)).toMatchObject({ state: 'active' });
-    expect((await accountsOf(admin)).find(account => account.name === approved)?.contact ?? null).toBeNull();
+    expect((await accountsOf(admin)).find(account => account.name === approved)).toMatchObject({ email: 'quiz@example.test', mailStatus: 'queued' });
 
     // An approved quizmaster is a normal guest host and gets no administrator access.
     for (const path of ['/api/host/admin/overview', '/api/host/accounts', '/api/host/accounts/audit'])
@@ -138,7 +143,7 @@ test('the administrator can close requests and the cap on open requests holds', 
     for (let attempt = 0; attempt < 60 && !capped; attempt++) {
       const name = unique('cap');
       const response = await askAccess(anonymous, name);
-      if (response.status() === 204) names.push(name);
+      if (response.status() === 200) names.push(name);
       else capped = response.status();
     }
     expect(capped).toBe(429);
@@ -168,7 +173,7 @@ test('the overview aggregates usage per quizmaster without exposing quiz content
     const before = await (await admin.get('/api/host/admin/overview')).json() as AdminOverview;
     expect(before.days).toHaveLength(14);
 
-    expect((await askAccess(host, name)).status()).toBe(204);
+    expect((await askAccess(host, name)).status()).toBe(200);
     expect((await admin.post(`/api/host/accounts/${name}/approve`, { headers: csrf })).status()).toBe(204);
     expect((await host.post('/api/host/account/login', { headers: csrf, data: { name, password } })).status()).toBe(204);
     expect((await host.get('/api/host/admin/overview')).status()).toBe(403);
@@ -213,8 +218,8 @@ test('the admin console shows usage and lets the administrator approve and decli
   const applicant = await playwright.request.newContext({ baseURL });
   const yes = unique('yes'), no = unique('no');
   try {
-    expect((await askAccess(applicant, yes, { contact: 'yes@example.test', displayName: 'Quizmaster van Breda' })).status()).toBe(204);
-    expect((await askAccess(applicant, no, { message: 'Ik wil graag een eigen quiz maken voor het team.' })).status()).toBe(204);
+    expect((await askAccess(applicant, yes, { email: 'yes@example.test', displayName: 'Quizmaster van Breda' })).status()).toBe(200);
+    expect((await askAccess(applicant, no, { message: 'Ik wil graag een eigen quiz maken voor het team.' })).status()).toBe(200);
 
     await page.goto('/?host=admin');
     await expect(page.getByRole('heading', { name: 'Beheerpaneel' })).toBeVisible();
@@ -318,6 +323,8 @@ test(`visitors request and edit a spaced display name with a separate username (
     await page.getByLabel(labels.choose, { exact: true }).fill(password);
     await page.getByLabel(labels.repeat, { exact: true }).fill(password);
     await page.getByLabel(labels.reason, { exact: true }).fill(message);
+    await page.getByLabel(language === 'nl' ? 'E-mailadres' : language === 'en' ? 'Email address' : 'Correo electrónico', { exact: true })
+      .fill(`${name}@example.test`);
     await page.getByRole('button', { name: labels.send }).click();
     expect(await username.evaluate(input => (input as HTMLInputElement).validity.patternMismatch)).toBe(true);
     expect((await accountsOf(admin)).some(account => account.displayName === displayName)).toBe(false);
@@ -329,7 +336,9 @@ test(`visitors request and edit a spaced display name with a separate username (
     expect((await accountsOf(admin)).some(account => account.name === name)).toBe(false);
 
     await page.getByLabel(labels.repeat, { exact: true }).fill(password);
+    const signupResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/host/account/request');
     await page.getByRole('button', { name: labels.send }).click();
+    await confirmSignup(page.request, await signupResponse);
     await expect(page.getByRole('status')).toBeVisible();
     expect((await accountsOf(admin)).find(account => account.name === name)).toMatchObject({ state: 'requested', message, displayName });
 
@@ -378,7 +387,7 @@ test('usernames reject whitespace and display names are validated independently'
       expect((await admin.post('/api/host/accounts', { headers: csrf, data: { name: first, displayName } })).status()).toBe(400);
     }
     for (const name of [first, second]) {
-      expect((await askAccess(applicant, name.toUpperCase(), { displayName: '  José van Breda  ' })).status()).toBe(204);
+      expect((await askAccess(applicant, name.toUpperCase(), { displayName: '  José van Breda  ' })).status()).toBe(200);
       expect((await accountsOf(admin)).find(account => account.name === name)).toMatchObject({ displayName: 'José van Breda' });
     }
     expect((await askAccess(applicant, first, { displayName: 'A different display name' })).status()).toBe(409);

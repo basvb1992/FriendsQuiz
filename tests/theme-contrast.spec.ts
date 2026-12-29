@@ -548,7 +548,7 @@ test('global house/night appearance: public pages, guides, join/TV, host library
       }
       await page.getByText('Feedback & ideeën', { exact: true }).click();
       await audit.check(page, `${preset}/host/feedback-form`);
-      for (const tab of ['overview', 'requests', 'quizmasters', 'assistant', 'appearance', 'activity', 'contacts']) {
+      for (const tab of ['overview', 'requests', 'quizmasters', 'support', 'assistant', 'appearance', 'activity', 'contacts']) {
         await openWithAppearance(page, `/?host=admin&tab=${tab}`, preset !== 'house');
         await expect(page.locator(`#admin-panel-${tab}`)).toBeVisible();
         await expect(page.locator('.admin-tabs')).toBeVisible();

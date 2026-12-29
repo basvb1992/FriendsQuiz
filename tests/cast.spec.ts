@@ -2,13 +2,12 @@ import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type { Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
+import { fakeSenderSdk, namespace, senderScript } from './cast-fixtures';
 
-const namespace = 'urn:x-cast:app.roundmates.pairing';
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
 const hostHeader = (token: string) => ({ ...csrf, 'X-FriendsQuiz-Room': token });
 const offset = Number(process.env.FRIENDSQUIZ_E2E_PORT_OFFSET ?? 0);
-const senderScript = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js**';
 const receiverScript = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js**';
 
 const quiz = {
@@ -52,6 +51,24 @@ const realSessionStorage = (page: Page) => page.evaluate(() => {
   return values;
 });
 
+// Chromium before 99 has no cascade layers, which is how the receiver page recognises a Chromecast that is too old.
+const oldChromium = () => { Object.defineProperty(window, 'CSSLayerBlockRule', { value: undefined, configurable: true }); };
+
+// Renders the real CastButton into a page that already runs the receiver bundle. Vite serves bare imports from pre-bundled URLs;
+// the ones this page already loaded are reused so React stays a single instance.
+const mountCastButton = (page: Page, room: RoomAccess) => page.evaluate(async ({ code, token, buttonUrl }) => {
+  const loaded = performance.getEntriesByType('resource').map(entry => entry.name);
+  const dependency = (name: string) => loaded.find(url => new URL(url).pathname.endsWith(`/deps/${name}.js`))!;
+  const [react, dom, button] = await Promise.all([import(/* @vite-ignore */ dependency('react')),
+    import(/* @vite-ignore */ dependency('react-dom_client')), import(/* @vite-ignore */ buttonUrl)]);
+  document.getElementById('cast-test')?.remove();
+  const host = document.createElement('div');
+  host.id = 'cast-test';
+  host.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;padding:1rem';
+  document.body.append(host);
+  (dom.default ?? dom).createRoot(host).render((react.default ?? react).createElement(button.CastButton, { code, token }));
+}, { code: room.code, token: room.hostToken, buttonUrl: '/src/cast/CastButton.tsx' });
+
 const fakeReceiverSdk = `(() => {
   const handlers = { message: {} };
   const fake = { sent: [], options: null, stopped: false, senders: [],
@@ -75,29 +92,6 @@ const fakeReceiverSdk = `(() => {
     system: { EventType: { READY: 'ready', SENDER_CONNECTED: 'senderconnected', SENDER_DISCONNECTED: 'senderdisconnected' }, MessageType: { JSON: 'JSON' } },
   } };
   window.__fakeCast = fake;
-})();`;
-
-const fakeSenderSdk = `(() => {
-  const fake = window.__fakeSender = { options: null, sent: [], ended: [], requested: 0, device: 'Woonkamer', outcome: 'ok', listeners: {} };
-  let session = null;
-  const current = { getCastDevice: () => ({ friendlyName: fake.device }),
-    sendMessage: async (ns, message) => { fake.sent.push({ ns, message }); },
-    addMessageListener: (ns, listener) => { fake.listeners[ns] = listener; },
-    removeMessageListener: ns => { delete fake.listeners[ns]; } };
-  const context = {
-    setOptions: options => { fake.options = options; },
-    requestSession: async () => { fake.requested++; if (fake.outcome !== 'ok') throw fake.outcome; session = current; },
-    getCurrentSession: () => session,
-    endCurrentSession: stop => { fake.ended.push(stop); session = null; },
-    addEventListener: (type, listener) => { fake.listeners[type] = listener; },
-    removeEventListener: type => { delete fake.listeners[type]; },
-  };
-  window.chrome = window.chrome || {};
-  window.chrome.cast = { AutoJoinPolicy: { PAGE_SCOPED: 'page_scoped' } };
-  window.cast = { framework: { CastContext: { getInstance: () => context },
-    CastContextEventType: { SESSION_STATE_CHANGED: 'sessionstatechanged' },
-    SessionState: { SESSION_STARTED: 'SESSION_STARTED', SESSION_RESUMED: 'SESSION_RESUMED', SESSION_ENDED: 'SESSION_ENDED' } } };
-  setTimeout(() => window.__onGCastApiAvailable && window.__onGCastApiAvailable(true), 0);
 })();`;
 
 test('the cast configuration is public, uncacheable and carries no secrets', async ({ playwright, baseURL }) => {
@@ -406,6 +400,52 @@ test('the sender reports an unavailable Chromecast when Google\'s script is bloc
   expect(await run()).toEqual({ kind: 'connected', device: 'Woonkamer' });
 });
 
+test('the sender treats a closed picker or a failed start the same, whether the SDK rejects or resolves with the error code', async ({ page }) => {
+  await page.route(senderScript, route => route.fulfill({ contentType: 'text/javascript', body: fakeSenderSdk }));
+  await page.goto('/cast-receiver/?test=1');
+  const states = await page.evaluate(async url => {
+    const { CastSender, loadCastFramework } = await import(/* @vite-ignore */ url);
+    await loadCastFramework();
+    const fake = (window as unknown as { __fakeSender: { outcome: string; resolves: boolean } }).__fakeSender;
+    const result: Record<string, unknown> = {};
+    for (const resolves of [false, true]) {
+      for (const outcome of ['cancel', 'receiver_unavailable', 'session_error', 'timeout', 'api_not_initialized']) {
+        Object.assign(fake, { outcome, resolves });
+        const sender = new CastSender();
+        await sender.start({ applicationId: 'ABCD1234', room: 'ABC234', createCode: async () => 'ABCD2345' });
+        result[`${resolves ? 'resolved' : 'rejected'} ${outcome}`] = sender.getState();
+      }
+    }
+    return result;
+  }, '/src/cast/sender.ts');
+  const expected = {
+    cancel: { kind: 'idle' }, receiver_unavailable: { kind: 'error', reason: 'nodevice' }, session_error: { kind: 'error', reason: 'receiver' },
+    timeout: { kind: 'error', reason: 'receiver' }, api_not_initialized: { kind: 'error', reason: 'unavailable' },
+  };
+  expect(states).toEqual(Object.fromEntries(['rejected', 'resolved'].flatMap(how => Object.entries(expected).map(([code, state]) => [`${how} ${code}`, state]))));
+});
+
+test('the sender waits a few seconds for a session that starts late and gives up when it never starts', async ({ page }) => {
+  await page.route(senderScript, route => route.fulfill({ contentType: 'text/javascript', body: fakeSenderSdk }));
+  await page.clock.install();
+  await page.goto('/cast-receiver/?test=1');
+  const run = (session: 'soon' | 'never') => page.evaluate(async ({ url, session }) => {
+    const { CastSender, loadCastFramework } = await import(/* @vite-ignore */ url);
+    await loadCastFramework();
+    (window as unknown as { __fakeSender: { session: string } }).__fakeSender.session = session;
+    const sender = new CastSender();
+    await sender.start({ applicationId: 'ABCD1234', room: 'ABC234', createCode: async () => 'ABCD2345' });
+    const state = sender.getState();
+    sender.stop();
+    return state;
+  }, { url: '/src/cast/sender.ts', session });
+  expect(await run('soon')).toEqual({ kind: 'connected', device: 'Woonkamer' });
+  const gaveUp = run('never');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __fakeSender: { requested: number } }).__fakeSender.requested)).toBe(2);
+  await page.clock.fastForward(9_000);
+  expect(await gaveUp).toEqual({ kind: 'error', reason: 'unavailable' });
+});
+
 test('the cast button is hidden when cast is off, and a fake cast session pairs a receiver end to end', async ({ page, browser, request, playwright, baseURL }) => {
   await login(request);
   const anonymous = await playwright.request.newContext({ baseURL });
@@ -415,19 +455,7 @@ test('the cast button is hidden when cast is off, and a fake cast session pairs 
     await page.context().addCookies((await request.storageState()).cookies);
     const scriptRequests: string[] = [];
     await page.route(senderScript, route => { scriptRequests.push(route.request().url()); return route.fulfill({ contentType: 'text/javascript', body: fakeSenderSdk }); });
-    const mount = (label?: string) => page.evaluate(async ({ code, token, label, buttonUrl }) => {
-      // Vite serves bare imports from pre-bundled URLs; reuse the ones this page already loaded so React stays a single instance.
-      const loaded = performance.getEntriesByType('resource').map(entry => entry.name);
-      const dependency = (name: string) => loaded.find(url => new URL(url).pathname.endsWith(`/deps/${name}.js`))!;
-      const [react, dom, button] = await Promise.all([import(/* @vite-ignore */ dependency('react')),
-        import(/* @vite-ignore */ dependency('react-dom_client')), import(/* @vite-ignore */ buttonUrl)]);
-      document.getElementById('cast-test')?.remove();
-      const host = document.createElement('div');
-      host.id = 'cast-test';
-      host.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;padding:1rem';
-      document.body.append(host);
-      (dom.default ?? dom).createRoot(host).render((react.default ?? react).createElement(button.CastButton, { code, token, label }));
-    }, { code: room.code, token: room.hostToken, label, buttonUrl: '/src/cast/CastButton.tsx' });
+    const mount = () => mountCastButton(page, room);
 
     // Cast switched off on the server: nothing is rendered and nothing is loaded from Google.
     await page.route('**/api/cast/config', route => route.fulfill({ json: { enabled: false, applicationId: null, namespace } }));
@@ -466,6 +494,89 @@ test('the cast button is hidden when cast is off, and a fake cast session pairs 
     await page.getByRole('button', { name: 'Stop casten' }).click();
     await expect(castButton).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __fakeSender: { ended: boolean[] } }).__fakeSender.ended)).toEqual([true]);
+  } finally {
+    await receiverContext.close();
+    await anonymous.dispose();
+    await remove(request, saved);
+  }
+});
+
+test('the notice for a Chromecast with an old Chromium follows the device language and falls back to Dutch', async ({ browser, baseURL }) => {
+  const cases = [
+    ['nl-NL', 'nl', 'Deze Chromecast is te oud voor Roundmates'], ['en-GB', 'en', 'This Chromecast is too old for Roundmates'],
+    ['es-ES', 'es', 'Este Chromecast es demasiado antiguo para Roundmates'], ['de-DE', 'nl', 'Deze Chromecast is te oud voor Roundmates'],
+  ] as const;
+  for (const [locale, lang, title] of cases) {
+    const context = await browser.newContext({ baseURL, locale });
+    try {
+      await context.addInitScript(oldChromium);
+      const tv = await context.newPage();
+      await tv.route(receiverScript, route => route.fulfill({ contentType: 'text/javascript', body: fakeReceiverSdk }));
+      await tv.goto('/cast-receiver/');
+      await expect(tv.getByRole('heading', { name: title })).toBeVisible();
+      await expect(tv.getByRole('heading')).toHaveCount(1);
+      await expect(tv.locator('html')).toHaveAttribute('lang', lang);
+      await expect(tv.locator('#cast-legacy')).toHaveCSS('background-color', 'rgb(42, 18, 48)');
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test('a modern Chromecast never shows the old-Chromium notice', async ({ page }) => {
+  await page.route(receiverScript, route => route.fulfill({ contentType: 'text/javascript', body: fakeReceiverSdk }));
+  await page.goto('/cast-receiver/');
+  await expect(page.getByRole('heading', { name: 'Wacht op de quizmaster…' })).toBeVisible();
+  await expect(page.locator('#cast-legacy')).toBeHidden();
+  expect(await page.evaluate(() => [window.__castUnsupported, document.documentElement.classList.contains('cast-legacy')])).toEqual([undefined, false]);
+});
+
+test('a Chromecast with an old Chromium shows a notice, answers "unsupported" and the host gets the tab-casting advice', async ({ page, browser, request, playwright, baseURL }) => {
+  await login(request);
+  const anonymous = await playwright.request.newContext({ baseURL });
+  const { saved, room } = await createRoom(request, anonymous);
+  const receiverContext = await browser.newContext({ baseURL, locale: 'nl-NL' });
+  try {
+    await receiverContext.addInitScript(oldChromium);
+    const tv = await receiverContext.newPage();
+    const urls: string[] = [];
+    tv.on('request', item => urls.push(item.url()));
+    await tv.route(receiverScript, route => route.fulfill({ contentType: 'text/javascript', body: fakeReceiverSdk }));
+    await tv.goto('/cast-receiver/');
+    await expect(tv.getByRole('heading', { name: 'Deze Chromecast is te oud voor Roundmates' })).toBeVisible();
+    await expect(tv.locator('#root')).toBeEmpty();
+    expect(await tv.evaluate(() => [window.__castUnsupported, typeof window.__roundmatesCastPair])).toEqual([true, 'undefined']);
+    // The notice still registers the pairing namespace, so a sender gets an answer instead of a timeout.
+    expect(await tv.evaluate(() => (window as unknown as { __fakeCast: { options: unknown } }).__fakeCast.options))
+      .toEqual({ customNamespaces: { [namespace]: 'JSON' }, skipPlayersLoad: true, statusText: 'Roundmates' });
+
+    await page.context().addCookies((await request.storageState()).cookies);
+    await page.route(senderScript, route => route.fulfill({ contentType: 'text/javascript', body: fakeSenderSdk }));
+    await page.goto('/cast-receiver/?test=1');
+    await mountCastButton(page, room);
+    await page.getByRole('button', { name: 'Cast naar tv' }).click();
+    await expect(page.getByText('Verbonden met Woonkamer')).toBeVisible();
+    const sent = await page.evaluate(() => (window as unknown as { __fakeSender: { sent: { message: unknown }[] } }).__fakeSender.sent);
+    expect(sent).toHaveLength(1);
+
+    // The TV gets the same messages a real sender would deliver: its connection, then the pair message.
+    await tv.evaluate(([ns, message]) => {
+      const fake = (window as unknown as { __fakeCast: { connect(id: string): void; message(ns: string, id: string, data: unknown): void } }).__fakeCast;
+      fake.connect('host-1');
+      fake.message(ns, 'host-1', message);
+    }, [namespace, sent[0].message] as const);
+    const replies = await tv.evaluate(() => (window as unknown as { __fakeCast: { sent: { ns: string; senderId: string; data: unknown }[] } }).__fakeCast.sent);
+    const unsupported = { ns: namespace, senderId: 'host-1', data: { type: 'status', state: 'unsupported' } };
+    expect(replies).toEqual([unsupported, unsupported]);
+    await page.evaluate(([ns, reply]) => (window as unknown as { __fakeSender: { listeners: Record<string, (...args: unknown[]) => void> } })
+      .__fakeSender.listeners[ns](ns, JSON.stringify(reply)), [namespace, replies[1].data] as const);
+
+    await expect(page.getByRole('alert')).toHaveText('Deze Chromecast is te oud voor Roundmates. Open de tv-link in een eigen Chrome-tabblad en cast dat tabblad via het Chrome-menu.');
+    await expect(page.getByRole('button', { name: 'Cast naar tv' })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { __fakeSender: { ended: boolean[] } }).__fakeSender.ended)).toEqual([true]);
+    // The old TV never contacted the API, so no screen slot was used and no token exists on it.
+    expect(urls.filter(url => url.includes('/api/'))).toEqual([]);
+    await expect(tv.getByRole('heading', { name: 'Deze Chromecast is te oud voor Roundmates' })).toBeVisible();
   } finally {
     await receiverContext.close();
     await anonymous.dispose();

@@ -194,6 +194,32 @@ test('administrator can preview, save and restore appearance without publishing 
   expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--app-radius'))).toBe('10px');
 });
 
+test('a failed appearance request leaves public and participant pages clean and the editor shows the reason and a working retry', async ({ page }) => {
+  let failing = true;
+  await page.route('**/api/appearance', route => failing
+    ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+    : route.continue());
+  for (const path of ['/', '/ontdek/', '/borrel/', '/?join=1']) {
+    const attempted = page.waitForResponse(response => new URL(response.url()).pathname === '/api/appearance');
+    await page.goto(path);
+    expect((await attempted).status(), `the stubbed request ran on ${path}`).toBe(500);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(page.getByRole('alert'), `no technical line on ${path}`).toHaveCount(0);
+  }
+  await page.goto('/?host=admin&tab=appearance');
+  await page.getByLabel('Beheerderssleutel').fill(process.env.FRIENDSQUIZ_E2E_HOST_KEY!);
+  await page.getByRole('button', { name: 'Aanmelden', exact: true }).click();
+  await page.getByText('Huisstijl aanpassen', { exact: true }).click();
+  const notLoaded = page.getByRole('status').filter({ hasText: 'Huisstijl nog niet geladen' });
+  await expect(notLoaded).toContainText('(500)');
+  await expect(page.getByLabel('Afronding (px)')).toBeDisabled();
+  failing = false;
+  await page.getByRole('button', { name: 'Huisstijl vernieuwen' }).click();
+  await expect(notLoaded).toBeHidden();
+  await expect(page.getByLabel('Afronding (px)')).toBeEnabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('quiz themes retain readable outer screens with a light global appearance', async ({ page, request }) => {
   expect((await request.post('/api/host/login', { headers: csrf, data: { key: process.env.FRIENDSQUIZ_E2E_HOST_KEY } })).status()).toBe(204);
   for (const [theme, background, text] of [
@@ -275,10 +301,10 @@ test('the participant and host guides have stable English links on the public pa
   await page.addInitScript(() => localStorage.setItem('friendsquiz:language', 'en'));
   await page.goto('/#deelnemers');
   await expect(page.getByRole('heading', { level: 2, name: 'Player guide.' })).toBeVisible();
-  await expect(page.locator('.promo-header').getByRole('link', { name: 'Host guide' })).toHaveAttribute('href', '/#quizmastergids');
+  await expect(page.locator('.promo-utility').getByRole('link', { name: 'Host guide' })).toHaveAttribute('href', '/#quizmastergids');
   await page.goto('/#quizmastergids');
   await expect(page.getByRole('heading', { level: 2, name: 'Host guide.' })).toBeVisible();
-  await expect(page.locator('.promo-header').getByRole('link', { name: 'Player guide' })).toHaveAttribute('href', '/#deelnemers');
+  await expect(page.locator('.promo-utility').getByRole('link', { name: 'Player guide' })).toHaveAttribute('href', '/#deelnemers');
   await expect(page.getByRole('button', { name: 'Share the host guide' })).toBeVisible();
   await expect(page).toHaveURL(/\/#quizmastergids$/);
 });

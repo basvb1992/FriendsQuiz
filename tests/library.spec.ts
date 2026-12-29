@@ -1,8 +1,12 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import type { HostAccount, SavedQuiz, Session } from '../client/src/api';
+import AxeBuilder from '@axe-core/playwright';
+import type { HostAccount, Quiz, SavedQuiz, Session } from '../client/src/api';
+import { ContrastAudit } from './contrast-helper';
+import { defaultAppearance } from '../client/src/Appearance';
 import { quizTemplatesFor, quizTemplateTopics } from '../client/src/quizTemplates';
 import { regularTemplatesPerTopic, socialTemplateCount, templatesPerLanguage } from '../client/src/templateCounts';
 import { sampleQuiz } from '../client/src/sample';
+import { confirmSignup } from './support/account-signup';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
@@ -60,6 +64,14 @@ test('all examples in each language preserve question structure, correct answers
           expect(question.answers).toHaveLength(source.answers.length);
           if (source.correctAnswer) expect(question.answers.indexOf(question.correctAnswer!)).toBe(source.answers.indexOf(source.correctAnswer));
         }));
+        const herdQuestions = quiz.rounds.flatMap(round => round.questions).filter(question => question.mode === 'herd');
+        expect(herdQuestions, `${language}: ${quiz.title} has one same-answer question`).toHaveLength(1);
+        expect(herdQuestions[0].answers).toEqual([]);
+        expect(herdQuestions[0].excludedNames).toEqual([]);
+        if (language !== 'nl') {
+          const dutch = sources[index].rounds.flatMap(round => round.questions).find(question => question.mode === 'herd')!;
+          expect(herdQuestions[0].text, `${language}: ${quiz.title} translates the same-answer question`).not.toBe(dutch.text);
+        }
         const original = structuredClone(quiz);
         quiz.rounds[0].questions[0].text = 'Edited question';
         quiz.rounds[0].questions[0].answers.push('Edited answer');
@@ -113,6 +125,9 @@ for (const language of ['nl', 'en'] as const) {
     await use.click();
     await expect(page.getByLabel(en ? 'Quiz title' : 'Quiztitel', { exact: true })).toHaveValue(template.title);
     await expect(page.getByLabel(en ? 'Question type' : 'Vraagtype')).toHaveCount(12);
+    expect(await page.getByLabel(en ? 'Question type' : 'Vraagtype')
+      .evaluateAll(selects => selects.filter(select => (select as HTMLSelectElement).value === 'herd').length)).toBe(1);
+    await expect(page.getByText(en ? /^Players type a short answer of their own\./ : /^Spelers typen zelf een kort antwoord\./)).toHaveCount(1);
     await expect(page.getByLabel(en ? 'Social edition (18+)' : 'Borrelspel (18+)', { exact: true })).toBeChecked();
     await expect(page.getByRole('button', { name: en ? 'Publish' : 'Publiceren', exact: true })).toBeEnabled();
     await filter.selectOption('all');
@@ -175,7 +190,7 @@ test.describe('a brand-new quizmaster', () => {
     admin = await playwright.request.newContext({ baseURL, storageState: adminSession });
     host = await playwright.request.newContext({ baseURL });
     const message = 'Ik organiseer elke maand een quizavond voor vrienden.';
-    expect((await host.post('/api/host/account/request', { headers: csrf, data: { name, password, message } })).status()).toBe(204);
+    await confirmSignup(host, await host.post('/api/host/account/request', { headers: csrf, data: { name, password, message, email: `${name}@example.test` } }));
     expect((await admin.post(`/api/host/accounts/${name}/approve`, { headers: csrf })).status()).toBe(204);
     expect((await host.post('/api/host/account/login', { headers: csrf, data: { name, password } })).status()).toBe(204);
   });
@@ -333,5 +348,181 @@ test('the editor offers an optional bonus finale that must be complete before pu
     expect(saved?.quiz.bonusFinale).toEqual({ prompt: 'Teken de eend van het jaar', pointsCap: 5 });
   } finally {
     if (saved) expect((await page.request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf })).status()).toBe(204);
+  }
+});
+
+for (const [language, labels] of [
+  ['nl', { new: 'Nieuwe quiz', title: 'Quiztitel', round: 'Rondenaam', question: 'Vraag 1', type: 'Vraagtype',
+    answers: 'Trivia-antwoorden (één per regel)', correct: 'Juiste antwoord', save: 'Concept opslaan', publish: 'Publiceren',
+    close: 'Sluiten', edit: 'Bewerken', play: 'Spelen', unpublish: 'Terugzetten naar concept', progress: 'Voortgang van de voorbereiding' }],
+  ['en', { new: 'New quiz', title: 'Quiz title', round: 'Round name', question: 'Question 1', type: 'Question type',
+    answers: 'Trivia answers (one per line)', correct: 'Correct answer', save: 'Save draft', publish: 'Publish',
+    close: 'Close', edit: 'Edit', play: 'Play', unpublish: 'Return to draft', progress: 'Preparation progress' }],
+  ['es', { new: 'Nuevo concurso', title: 'Título del concurso', round: 'Nombre de la ronda', question: 'Pregunta 1', type: 'Tipo de pregunta',
+    answers: 'Respuestas de conocimientos (una por línea)', correct: 'Respuesta correcta', save: 'Guardar borrador', publish: 'Publicar',
+    close: 'Cerrar', edit: 'Editar', play: 'Jugar', unpublish: 'Volver al borrador', progress: 'Progreso de preparación' }],
+] as const) {
+  test(`preparation progress follows real edits and reserves completion for saved publication (${language})`, async ({ page }) => {
+    await page.addInitScript(value => localStorage.setItem('friendsquiz:language', value), language);
+    await page.context().addCookies(adminSession.cookies);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const title = unique(`Preparation-${language}`);
+    try {
+      await page.goto('/?host=dashboard');
+      await page.getByRole('button', { name: labels.new, exact: true }).click();
+      const editor = page.locator('#quiz-editor');
+      const progress = editor.getByRole('progressbar', { name: labels.progress });
+      await expect(progress).toHaveAttribute('value', '0');
+      await page.getByLabel(labels.title, { exact: true }).fill(title);
+      await expect(progress).toHaveAttribute('value', '1');
+      await page.getByLabel(labels.round, { exact: true }).fill('Our friends');
+      await expect(progress).toHaveAttribute('value', '2');
+      await page.getByLabel(labels.question, { exact: true }).fill('Who knows everyone?');
+      await expect(progress).toHaveAttribute('value', '3');
+      expect((await new AxeBuilder({ page }).include('#quiz-editor .quiz-preparation').analyze()).violations).toEqual([]);
+      await page.getByRole('combobox', { name: labels.type, exact: true }).selectOption('trivia');
+      await expect(progress).toHaveAttribute('value', '2');
+      await page.getByRole('textbox', { name: labels.answers, exact: true }).fill('Anna\nAnna');
+      await expect(progress).toHaveAttribute('value', '2');
+      await page.getByRole('textbox', { name: labels.answers, exact: true }).fill('Anna\nBram');
+      await expect(progress).toHaveAttribute('value', '2');
+      await page.getByRole('combobox', { name: labels.correct, exact: true }).selectOption('Anna');
+      await expect(progress).toHaveAttribute('value', '3');
+      await page.getByRole('button', { name: labels.save, exact: true }).click();
+      const card = page.locator('.quiz-card').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+      await expect(card.getByRole('progressbar')).toHaveAttribute('value', '3');
+      await expect(card.getByRole('button', { name: labels.play, exact: true })).toBeDisabled();
+      await expect(card.getByRole('button', { name: labels.edit, exact: true })).toHaveClass(/primary/);
+      await page.getByRole('button', { name: labels.publish, exact: true }).click();
+      await expect(progress).toHaveAttribute('value', '4');
+      await expect(card.getByRole('progressbar')).toHaveAttribute('value', '4');
+      await expect(card.getByRole('button', { name: labels.play, exact: true })).toBeEnabled();
+      await expect(card.getByRole('button', { name: labels.play, exact: true })).toHaveClass(/primary/);
+      await page.getByLabel(labels.question, { exact: true }).fill('');
+      await expect(progress).toHaveAttribute('value', '2');
+      await expect(card.getByRole('progressbar')).toHaveAttribute('value', '4');
+      await editor.locator('.preparation-next').click();
+      await expect(page.getByLabel(labels.question, { exact: true })).toBeFocused();
+      page.once('dialog', dialog => void dialog.accept());
+      await page.getByRole('button', { name: labels.close, exact: true }).click();
+      await card.getByRole('button', { name: labels.edit, exact: true }).click();
+      await expect(progress).toHaveAttribute('value', '4');
+      await expect(page.getByLabel(labels.question, { exact: true })).toHaveValue('Who knows everyone?');
+      page.once('dialog', dialog => void dialog.accept());
+      await page.getByRole('button', { name: labels.unpublish, exact: true }).click();
+      await expect(progress).toHaveAttribute('value', '3');
+      await expect(card.getByRole('progressbar')).toHaveAttribute('value', '3');
+      await expect(card.getByRole('button', { name: labels.play, exact: true })).toBeDisabled();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    } finally {
+      for (const saved of (await (await page.request.get('/api/host/quizzes')).json() as SavedQuiz[]).filter(item => item.quiz.title === title))
+        expect((await page.request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf })).status()).toBe(204);
+    }
+  });
+}
+
+test('preparation includes incomplete options and media, and the next step focuses the missing field', async ({ page }) => {
+  await page.context().addCookies(adminSession.cookies);
+  await page.addInitScript(() => localStorage.setItem('friendsquiz:language', 'en'));
+  const quiz: Quiz = { title: unique('Preparation-options'), theme: 'party', draft: true, anonymous: false, hostVotes: false,
+    doubleFinale: false, teams: ['One'], rounds: [{ name: 'Music', description: '', multiplier: 1,
+      questions: [{ text: 'Name this song', seconds: 30, doublePoints: false, unanimityBonus: false, answers: [], excludedNames: [],
+        media: { kind: 'audio', url: '', description: '' } }] }] };
+  const response = await page.request.post('/api/host/quizzes', { headers: csrf, data: quiz });
+  expect(response.status()).toBe(200);
+  const saved = await response.json() as SavedQuiz;
+  try {
+    await page.goto('/?host=dashboard');
+    const card = page.locator('.quiz-card').filter({ has: page.getByRole('heading', { name: quiz.title, exact: true }) });
+    await expect(card.getByRole('progressbar')).toHaveAttribute('value', '1');
+    await card.getByRole('button', { name: 'Edit', exact: true }).click();
+    const editor = page.locator('#quiz-editor');
+    const progress = editor.getByRole('progressbar');
+    await editor.locator('.preparation-next').click();
+    await expect(editor.locator('[data-field=teams]')).toBeFocused();
+    await editor.locator('[data-field=teams]').fill('');
+    await expect(progress).toHaveAttribute('value', '2');
+    await editor.locator('.preparation-next').click();
+    await expect(editor.locator('[data-field=q-0-0-media-url]')).toBeFocused();
+    await editor.locator('[data-field=q-0-0-media-url]').fill('https://example.com/quiz-song.mp3');
+    await expect(progress).toHaveAttribute('value', '2');
+    await editor.locator('[data-field=q-0-0-media-description]').fill('A music fragment to identify');
+    await expect(progress).toHaveAttribute('value', '3');
+    await expect(card.getByRole('progressbar')).toHaveAttribute('value', '1');
+    expect((await (await page.request.get('/api/host/quizzes')).json() as SavedQuiz[])
+      .find(item => item.id === saved.id)?.quiz).toMatchObject({ draft: true, teams: ['One'] });
+  } finally { expect((await page.request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf })).status()).toBe(204); }
+});
+
+test('quiz cards adapt to desktop and phone, respect themes and keep management actions in the existing menu', async ({ page }, testInfo) => {
+  await page.context().addCookies(adminSession.cookies);
+  await page.addInitScript(() => localStorage.setItem('friendsquiz:language', 'en'));
+  const title = unique('Preparation-cards');
+  const quiz: Quiz = { title, language: 'es', theme: 'party', draft: false, anonymous: false, hostVotes: false,
+    doubleFinale: false, rounds: [{ name: 'Our friends', description: '', multiplier: 1,
+      questions: [{ text: 'Who knows everyone?', seconds: 30, doublePoints: false, unanimityBonus: false, answers: [], excludedNames: [] }] }] };
+  for (const [index, draft] of [false, true, true].entries()) {
+    const response = await page.request.post('/api/host/quizzes', { headers: csrf, data: { ...quiz, title: `${title}-${index}`, draft } });
+    expect(response.status()).toBe(200);
+  }
+  const audit = new ContrastAudit(testInfo);
+  try {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto('/?host=dashboard');
+    const card = page.locator('.quiz-card').filter({ has: page.getByRole('heading', { name: `${title}-0`, exact: true }) });
+    await expect(card).toBeVisible();
+    await expect(card.locator('.quiz-language')).toContainText('🇪🇸 Español');
+    expect(await page.locator('.quiz-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' '))).toHaveLength(2);
+    const screenshot = testInfo.outputPath('preparation-cards-desktop.png');
+    await page.screenshot({ path: screenshot, fullPage: true });
+    await testInfo.attach('preparation-cards-desktop', { path: screenshot, contentType: 'image/png' });
+    expect((await new AxeBuilder({ page }).include('.quiz-grid').analyze()).violations).toEqual([]);
+    await audit.check(page, 'desktop preparation cards');
+    await page.setViewportSize({ width: 375, height: 812 });
+    expect(await page.locator('.quiz-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' '))).toHaveLength(1);
+    await audit.check(page, 'light phone preparation cards');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.evaluate(() => localStorage.setItem('roundmates:color-mode', 'dark'));
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await audit.check(page, 'dark phone preparation cards');
+    await page.route('**/api/appearance', route => route.fulfill({ json: { version: 'preview',
+      settings: { ...defaultAppearance, accent: '#14532D', accentText: '#FFFFFF', font: 'serif', radius: 16 } } }));
+    const appearance = page.waitForResponse(response => new URL(response.url()).pathname === '/api/appearance');
+    await page.reload();
+    await appearance;
+    await expect(page.locator('html')).toHaveAttribute('data-custom', '');
+    await audit.check(page, 'custom phone preparation cards');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const phoneScreenshot = testInfo.outputPath('preparation-cards-phone.png');
+    await page.screenshot({ path: phoneScreenshot, fullPage: true });
+    await testInfo.attach('preparation-cards-phone', { path: phoneScreenshot, contentType: 'image/png' });
+    const menu = card.getByLabel(`More actions for ${title}-0`);
+    const duplicate = card.getByRole('button', { name: 'Duplicate', exact: true });
+    await expect(duplicate).toBeHidden();
+    await menu.click();
+    await expect(duplicate).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(duplicate).toBeHidden();
+    await expect(menu).toBeFocused();
+    await menu.click();
+    const [download] = await Promise.all([page.waitForEvent('download'), card.getByRole('button', { name: 'Download template', exact: true }).click()]);
+    expect(download.suggestedFilename()).toBe('roundmates-template.json');
+    await menu.click();
+    await duplicate.click();
+    await expect(page.locator('#quiz-editor').getByRole('progressbar')).toHaveAttribute('value', '3');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await menu.click();
+    page.once('dialog', dialog => void dialog.dismiss());
+    await card.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(card).toBeVisible();
+    await menu.click();
+    page.once('dialog', dialog => void dialog.accept());
+    await card.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(card).toHaveCount(0);
+    await audit.finish();
+  } finally {
+    for (const saved of (await (await page.request.get('/api/host/quizzes')).json() as SavedQuiz[]).filter(item => item.quiz.title.startsWith(title)))
+      expect((await page.request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf })).status()).toBe(204);
   }
 });

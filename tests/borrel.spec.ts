@@ -246,13 +246,20 @@ test('ten separate player windows complete all twelve social questions with norm
       }
       const state = await read(room.hostToken);
       expect(state.socialMode).toBe(true);
-      const winner = state.answers[0];
-      const other = state.answers[1];
       const winners = (i: number) => index % 2 === 0 ? i < 6 : i >= 4;
-      await Promise.all(players.map(async (player, i) => {
-        if (index === 2 && i === 9) return;
-        await player.getByRole('button', { name: winners(i) ? winner.name : other.name, exact: true }).click();
-      }));
+      if (question.mode === 'herd') {
+        await Promise.all(players.map(async (player, i) => {
+          await player.getByLabel('Jouw antwoord').fill(winners(i) ? 'Bitterballen' : 'Kaasblokjes');
+          await player.getByRole('button', { name: 'Antwoord insturen', exact: true }).click();
+        }));
+      } else {
+        const winner = state.answers[0];
+        const other = state.answers[1];
+        await Promise.all(players.map(async (player, i) => {
+          if (index === 2 && i === 9) return;
+          await player.getByRole('button', { name: winners(i) ? winner.name : other.name, exact: true }).click();
+        }));
+      }
       await expect.poll(async () => (await read(room.hostToken)).voteCount).toBe(index === 2 ? 9 : 10);
       expect((await read(tokens[0])).result).toBeNull();
       await control('close');
@@ -266,7 +273,7 @@ test('ten separate player windows complete all twelve social questions with norm
         expect(game.result!.individualVotes).toBeNull();
         expect(game.result!.lonePick).toBeNull();
       });
-      await expect(tv.getByLabel('Stemverdeling')).toBeVisible();
+      await expect(tv.getByLabel(question.mode === 'herd' ? 'Antwoordverdeling' : 'Stemverdeling')).toBeVisible();
       await control('leaderboard');
       if (index < questions.length - 1) await control('next');
     }
