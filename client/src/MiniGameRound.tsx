@@ -84,9 +84,9 @@ function Turnout({ game }: { game: Game }) {
   </div>;
 }
 
-export function MiniGameRound({ game, screen, observedAt, remaining, busy, onPlay, onRefresh }: {
+export function MiniGameRound({ game, screen, observedAt, remaining, busy, onPlay, onRefresh, practice = false }: {
   game: Game; screen: boolean; observedAt: number; remaining: number | null; busy: boolean;
-  onPlay: (action: MiniGameAction) => Promise<boolean>; onRefresh: () => void;
+  onPlay: (action: MiniGameAction) => Promise<boolean>; onRefresh: () => void; practice?: boolean;
 }) {
   const [joker, setJoker] = useState(false);
   const [pendingStep, setPendingStep] = useState<number | null>(null);
@@ -145,7 +145,7 @@ export function MiniGameRound({ game, screen, observedAt, remaining, busy, onPla
     data-briefing={game.miniGameBriefing || undefined}>
     <header className="mini-head">
       <div className="round-meta">
-        <p className="eyebrow">{[tr('Minigame', 'Mini-game', "Minijuego"), game.roundName, `${game.questionNumber}/${game.questionCount}`].filter(Boolean).join(' · ')}</p>
+        <p className="eyebrow">{[tr('Minigame', 'Mini-game', "Minijuego"), game.roundName, practice ? '' : `${game.questionNumber}/${game.questionCount}`].filter(Boolean).join(' · ')}</p>
         {showTimer && <span className="countdown" aria-label={tr(`${timer} seconden over`, `${timer} seconds left`, `Quedan ${timer} segundos`)}>{timer}s</span>}
       </div>
       {showTimer && <div className="timer-bar" aria-hidden="true"><i style={{ transform: `scaleX(${fill})` }} /></div>}
@@ -156,9 +156,9 @@ export function MiniGameRound({ game, screen, observedAt, remaining, busy, onPla
     </header>
     {results ? <>
       <h2>{tr('Speluitslag', 'Game results', "Resultados del juego")}</h2>
-      <p className="mini-summary">{tr(`${results.completed} van ${results.participants} spelers hebben het spel uitgespeeld`,
+      {!practice && <p className="mini-summary">{tr(`${results.completed} van ${results.participants} spelers hebben het spel uitgespeeld`,
         `${results.completed} of ${results.participants} players finished the game`, `${results.completed} de ${results.participants} participantes han terminado el juego`)} · {
-        results.points} {tr('punten verdiend', 'points earned', "puntos obtenidos")}</p>
+        results.points} {tr('punten verdiend', 'points earned', "puntos obtenidos")}</p>}
       {game.myPlayerId && <p className="mini-award" role="status"><strong>+{game.myPoints}</strong> {tr('punten voor jou', 'points for you', "puntos para ti")}</p>}
       {view.target != null && <div className="mini-price-result notice">
         <p><strong>{tr('Fictieve prijs', 'Fictional price', "Precio ficticio")}: €{view.target}</strong>
@@ -171,7 +171,7 @@ export function MiniGameRound({ game, screen, observedAt, remaining, busy, onPla
       </div>}
       {view.correctOrder && <div className="notice"><strong>{tr('Juiste tijdlijn', 'Correct timeline', "Cronología correcta")}</strong>
         <ol>{view.correctOrder.map(clue => <li key={clue.dutch}>{tr(clue.dutch, clue.english, clue.spanish ?? clue.english)}</li>)}</ol></div>}
-      <div className="mini-standings">
+      {!practice && <div className="mini-standings">
         <h3>{tr('Tussenstand', 'Standings', "Clasificación")}</h3>
         <ol className="leaderboard mini-scores">{game.result!.leaderboard.map(entry => {
           const person = game.players.find(player => player.id === entry.playerId);
@@ -187,8 +187,8 @@ export function MiniGameRound({ game, screen, observedAt, remaining, busy, onPla
         })}</ol>
         {game.result!.leaderboard.length > 6 && <p className="mini-more muted">{tr(`en nog ${game.result!.leaderboard.length - 6} anderen`,
           `and ${game.result!.leaderboard.length - 6} more`, `y ${game.result!.leaderboard.length - 6} más`)}</p>}
-      </div>
-      <TeamScores rows={game.teamLeaderboard} />
+      </div>}
+      {!practice && <TeamScores rows={game.teamLeaderboard} />}
     </> : <>
       {!playing && stage !== 'done' && <div className="mini-briefing-text">
         <p className="mini-rule">{rule}</p>
@@ -206,10 +206,11 @@ export function MiniGameRound({ game, screen, observedAt, remaining, busy, onPla
       </div>
       {levelInfo && view.stage !== 'watch' &&
         <p className="mini-level-note">{tr(levelInfo.description.dutch, levelInfo.description.english, levelInfo.description.spanish)}</p>}
-      {hiddenClock && game.myPlayerId && <p className="mini-note">{tr('De klok blijft verborgen. Iedereen start op de eigen telefoon.', 'The clock stays hidden. Everyone starts on their own phone.', "El reloj permanece oculto. Cada uno empieza en su propio teléfono.")}</p>}
+      {hiddenClock && game.myPlayerId && <p className="mini-note">{practice ? tr('De klok blijft verborgen.', 'The clock stays hidden.', "El reloj permanece oculto.")
+        : tr('De klok blijft verborgen. Iedereen start op de eigen telefoon.', 'The clock stays hidden. Everyone starts on their own phone.', "El reloj permanece oculto. Cada uno empieza en su propio teléfono.")}</p>}
       {definition.id === 'luggage' && (stage === 'watch' || stage === 'ready') && !(screen && game.miniGameBriefing) ? <LuggageScene />
         : stage === 'watch' && <MiniGameArt id={definition.id} className="mini-stage-art" />}
-      {!playing && <Turnout game={game} />}
+      {!playing && !practice && <Turnout game={game} />}
       {game.miniGameBriefing ? <>
         <p className="notice" role="status">{tr('De quizmaster legt het spel uit. Wacht tot het spel wordt gestart.',
           'The quizmaster is explaining the game. Wait until it starts.',
@@ -233,8 +234,10 @@ export function MiniGameRound({ game, screen, observedAt, remaining, busy, onPla
               {more && <details className="mini-help"><summary>{tr('Meer uitleg', 'More about this game', "Más sobre este juego")}</summary><p>{more}</p></details>}
             </div> : stage === 'done' ? <div className="mini-done">
               {me && <span className="mini-done-badge"><AvatarIcon avatar={me.avatar} seed={me.id} size={80} /><Check /></span>}
-              <p>{tr('Klaar! Je poging is opgeslagen. Punten verschijnen bij de onthulling.',
-                'Done! Your attempt is saved. Points appear at the reveal.', "¡Terminado! Tu intento se ha guardado. Los puntos aparecerán al revelar los resultados.")}</p>
+              <p>{practice ? tr('Klaar! Dit was oefenen: er is niets opgeslagen. Bekijk hieronder hoe je het deed.',
+                'Done! This was practice: nothing was saved. See how you did below.', "¡Terminado! Esto era una práctica: no se ha guardado nada. Mira abajo cómo te ha ido.")
+                : tr('Klaar! Je poging is opgeslagen. Punten verschijnen bij de onthulling.',
+                  'Done! Your attempt is saved. Points appear at the reveal.', "¡Terminado! Tu intento se ha guardado. Los puntos aparecerán al revelar los resultados.")}</p>
             </div>
               : <>
                 {goal > 1 && definition.id !== 'luggage' && definition.id !== 'blitz' && <div className="mini-progress">
@@ -294,7 +297,7 @@ export function MiniGameRound({ game, screen, observedAt, remaining, busy, onPla
                           </div>}
                         </>}
                 <div className="mini-foot">
-                  <Turnout game={game} />
+                  {!practice && <Turnout game={game} />}
                   <button type="button" className="button button-quiet" disabled={disabled} onClick={() => {
                     if (window.confirm(tr('Je poging nu afronden? Je kunt daarna niet verder spelen.',
                       'Finish your attempt now? You cannot continue afterwards.', "¿Terminar tu intento ahora? No podrás continuar después."))) void send({ action: 'finish' });
