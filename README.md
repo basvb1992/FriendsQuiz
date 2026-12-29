@@ -99,7 +99,7 @@ npm run brand:share                                                      # recom
 
 `art-staging\` holds the only copy of the full-size PNG originals (about 47 MB) and `build` needs them, so back it up outside the repository; the committed WebP files are what ships.
 
-`npm run brand:share` composes the link previews (`client/public/brand/share/og-*.jpg`) and the marketing kit (`docs/brand/kit/`: story, square and flyer in Dutch, English and Spanish, plus `ALT-TEXT.md`) from the approved backdrops and live text, and fails when text would land outside the safe zones the style guide promises. The link-preview tags in the three `index.html` files (and the canonical links of the two one-pagers) carry the absolute address `https://roundmates.net`; change them if the primary domain ever changes. The flyer has no QR code yet; add one once the domain is live. No page references the older `client/public/og-image.png` (still rendered by `npm run brand:assets`) any more; it stays so that previews of links shared earlier keep working.
+`npm run brand:share` composes the link previews (`client/public/brand/share/og-*.jpg`) and the marketing kit (`docs/brand/kit/`: story, square and flyer in Dutch, English and Spanish, plus `ALT-TEXT.md`) from the approved backdrops and live text, and fails when text would land outside the safe zones the style guide promises. The link-preview tags in the three `index.html` files (and the canonical links of the two one-pagers) carry the absolute address `https://roundmates.net`; change them if the primary domain ever changes. The flyer has no QR code yet. No page references the older `client/public/og-image.png` (still rendered by `npm run brand:assets`) any more; it stays so that previews of links shared earlier keep working.
 
 Run `npx playwright test tests/brand-art.spec.ts` for the checks a build can make: the files and their weights, where each picture sits, the header and pinned-bar budgets at phone widths, and that text over art stays inside its safe zone.
 
@@ -540,6 +540,14 @@ foreach ($h in $domain, "www.$domain") {
 }
 az webapp config ssl list -g $group --query "[].{host:subjectName,thumbprint:thumbprint}" -o table
 az webapp config ssl bind -g $group -n $app --certificate-thumbprint <thumbprint> --ssl-type SNI   # once per host name
+```
+
+If `ssl bind` crashes on a managed certificate, set SNI through ARM instead, once per host name:
+
+```powershell
+$site = az webapp show -g $group -n $app --query id -o tsv
+@{ properties = @{ sslState = 'SniEnabled'; thumbprint = '<thumbprint>' } } | ConvertTo-Json | Set-Content sni.json
+az rest --method put --url "https://management.azure.com$site/hostNameBindings/<host>?api-version=2023-12-01" --body '@sni.json'
 ```
 
 **4. Switch the app over** once `https://roundmates.net/health/ready` answers `200`.

@@ -316,8 +316,8 @@ Goal: grow only with evidence from Phase A.
 | Shareable end-of-night recap (image or page) with opt-in sharing | M | Players can share a recap without exposing individual votes. |
 | Bring-your-own-quiz library: community or curated template packs | L | Templates import cleanly; moderation exists first (Phase D). |
 | Spanish language support and further languages | M | NL/EN/ES interface, website, invitations, mini-games, 25 templates and the 50-question sample are implemented. Native-speaker and real-device review remain open; custom quiz content is not automatically translated. |
-| Print and share the kit: flyer with a QR code and the web address | S, **Owner** | Waits for `roundmates.net` to answer (see the custom-domain row in Phase F). The link-preview and canonical tags in the three `index.html` files already name `https://roundmates.net`. The flyers in `docs/brand/kit/` carry no QR code and no web address yet, because a QR code must encode an address that answers. Check the printed code with a phone. |
-| Search-engine structured data (JSON-LD) for the one-pagers | S | Not added yet: the data may only say what the product can back (no ratings, reviews or price), and it should wait until `roundmates.net` answers. Add it then. |
+| Print and share the kit: flyer with a QR code and the web address | S, **Owner** | `roundmates.net` answers, and the link-preview and canonical tags in the three `index.html` files name it. The flyers in `docs/brand/kit/` still carry no QR code or web address. Add both and check the printed code with a phone. |
+| Search-engine structured data (JSON-LD) for the one-pagers | S | Not added yet. `roundmates.net` answers now, so it can be added; the data may only say what the product can back (no ratings, reviews or price). |
 | A person signs off the approved art set | S, **Owner** | The eye checks in `docs/brand/validation-log.md` were made by the AI assistant. Look at the 22 pictures and the share kit; replace any that is wrong as described in the README (*Brand art and share images*). |
 
 ### Phase F — Game depth
@@ -331,7 +331,7 @@ Goal: more reasons to replay, while keeping the simple majority rule central.
 | Photo and audio rounds with host-supplied, permission-checked media | M | Playback verified on iOS, Android and TV; no timer coupling. |
 | Optional AI-assisted question drafting for hosts | L, **Owner** | Only if privacy, cost and quality review pass; hosts always review output. |
 | Visual identity redesign, waves W1–W4 ([design direction](docs/design-direction.md)) | L, **Owner** | **W1 to W3 are built and reviewed** (see section 21 of the doc for the UX review, what it fixed and what is deferred). The brand art, style guide, marketing guide and share images are built ([docs/brand](docs/brand/STYLEGUIDE.md)). W4 (Matekaart, "Gok de groep", sound logo) and the full Klassiek re-expression, a share card and the deferred review items are open; each wave passes the doc's accessibility and Playwright criteria. |
-| Custom domain `roundmates.net` (registered at GoDaddy, verified in Entra) | S, **Owner** | Prepared: the Azure DNS zone, the Entra redirect URIs and the `www` redirect in the app. Open: delegate the name servers at GoDaddy, then host-name binding, managed certificates, `FRIENDSQUIZ_PUBLIC_ORIGIN` and `AZURE_WEBAPP_URL`. Steps in the README. |
+| Custom domain `roundmates.net` (registered at GoDaddy, verified in Entra) | S, **Owner** | **Done.** Azure DNS serves it, both host names have managed certificates, `www` redirects to the apex, and `FRIENDSQUIZ_PUBLIC_ORIGIN` and `AZURE_WEBAPP_URL` use `https://roundmates.net`. Resolvers that cached the old name servers can take up to 48 hours. |
 
 ## Suggested first releases
 
