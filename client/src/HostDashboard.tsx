@@ -952,6 +952,17 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
 }) {
   const { quiz } = editing;
   const form = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = bar.current;
+    if (!element) return;
+    const root = document.documentElement.style;
+    const measure = () => root.setProperty('--publish-bar-height', `${element.offsetHeight}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => { observer.disconnect(); root.removeProperty('--publish-bar-height'); };
+  }, []);
   const [preview, setPreview] = useState(false);
   const [moving, setMoving] = useState<Move | null>(null);
   const [attempted, setAttempted] = useState(false);
@@ -1375,7 +1386,7 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
         </div>)}
       </section>}
       </div>
-      <div className="publish-bar" role="group" data-support={support ? true : undefined}
+      <div className="publish-bar" ref={bar} role="group" data-support={support ? true : undefined}
         aria-label={support ? tr('Wijzigingen opslaan', 'Save changes', 'Guardar cambios') : tr('Opslaan en publiceren', 'Save and publish', 'Guardar y publicar')}>
         <p className="pb-state" data-dirty={dirty}>
           <span className="pb-dot" aria-hidden="true" />

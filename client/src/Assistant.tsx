@@ -445,7 +445,7 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
   return <>
     <button type="button" className="assistant-launcher" ref={launcher} hidden={open} aria-expanded={open}
       aria-controls="assistant-panel" onClick={() => setOpen(true)}>
-      <AssistmateMark /><span>Assistmate <span className="assistant-launcher-detail">· {tr('Quizhulp', 'Quiz helper', 'Ayuda para concursos')}</span></span>
+      <AssistmateMark /><span className="assistant-launcher-label">Assistmate <span className="assistant-launcher-detail">· {tr('Quizhulp', 'Quiz helper', 'Ayuda para concursos')}</span></span>
     </button>
     {open && <section id="assistant-panel" className="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title"
       onKeyDown={event => { if (event.key === 'Escape') setOpen(false); }}>

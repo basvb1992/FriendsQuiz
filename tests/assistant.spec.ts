@@ -350,6 +350,53 @@ test('is accessible and readable on a phone, with a draft and an error', async (
   await audit.finish();
 });
 
+for (const width of [390, 320]) {
+  test(`the launcher is a small round button at ${width} px and leaves the last of the page uncovered`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await dashboard(page);
+    const button = launcher(page);
+    await expect(button).toBeVisible();
+    await expect(button).toContainText('Quizhulp');
+    const box = (await button.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeLessThanOrEqual(52);
+    expect(Math.abs(box.width - box.height)).toBeLessThan(1);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(await button.locator('.assistant-launcher-label').evaluate(element => element.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
+
+    await expect(page.locator('.shell > details').last()).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+      const launcherTop = document.querySelector('.assistant-launcher')!.getBoundingClientRect().top;
+      const children = [...document.querySelector('.shell')!.children].filter(child => !child.matches('.assistant-launcher'))
+        .map(child => child.getBoundingClientRect()).filter(rect => rect.height > 0);
+      return Math.max(...children.map(rect => rect.bottom)) - launcherTop;
+    })).toBeLessThanOrEqual(0);
+    await button.click();
+    await expect(panel(page)).toBeVisible();
+  });
+  test(`the launcher sits above the publish bar of the editor at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await dashboard(page);
+    await page.getByRole('button', { name: 'Nieuwe quiz', exact: true }).click();
+    const bar = page.locator('.publish-bar');
+    await expect(bar).toBeVisible();
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    await expect.poll(async () => {
+      const [button, barBox] = [(await launcher(page).boundingBox())!, (await bar.boundingBox())!];
+      return barBox.y - (button.y + button.height);
+    }).toBeGreaterThanOrEqual(0);
+    await expect(launcher(page)).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test('the launcher keeps its label on a wide screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await dashboard(page);
+  await expect(launcher(page).locator('.assistant-launcher-label')).toBeVisible();
+  expect((await launcher(page).boundingBox())!.width).toBeGreaterThan(120);
+});
+
 test('stays readable in the house, night and accent appearances', async ({ page }, testInfo) => {
   const original = await (await admin.get('/api/appearance')).json() as SavedAppearance;
   const save = async (settings: Appearance) => {
