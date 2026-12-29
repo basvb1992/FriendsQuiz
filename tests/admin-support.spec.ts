@@ -244,7 +244,7 @@ test.describe('the consent switch of the quizmaster', () => {
 });
 
 test.describe('what administrators can reach', () => {
-  const allowed = ['complete', 'draft', 'editedUtc', 'id', 'language', 'note', 'openedByMe', 'openedUtc', 'owner', 'ownerName', 'questions',
+  const allowed = ['chat', 'complete', 'draft', 'editedUtc', 'id', 'language', 'note', 'openedByMe', 'openedUtc', 'owner', 'ownerName', 'questions',
     'rounds', 'sharedUtc', 'status', 'title', 'updatedUtc'];
 
   test('is the setup of shared quizzes only, never other quizzes, players or results', async ({ playwright, baseURL, request }) => {

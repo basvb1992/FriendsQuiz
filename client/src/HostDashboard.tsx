@@ -16,6 +16,7 @@ import { SecretFinale } from './SecretFinale';
 import { Assistant, type AssistantRequest, type DraftOptions } from './Assistant';
 import { SpreadsheetImport } from './SpreadsheetImport';
 import { AdminHelpSwitch } from './AdminHelpSwitch';
+import { type HelpChat, QuizHelp, useHelpChats } from './SupportChat';
 import { EmptyArt } from './BrandArt';
 import { applyRevision, fingerprint, type RevisionTarget } from './assistantRevision';
 import { editorMode, modeChips } from './questionModes';
@@ -234,6 +235,7 @@ export function HostDashboard() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const helpChats = useHelpChats(auth?.authenticated === true && !auth.administrator);
   const [startTopic] = useState(() => {
     const topic = new URLSearchParams(location.search).get('topic');
     return quizTemplateTopics.some(entry => entry.id === topic) ? topic : null;
@@ -446,16 +448,21 @@ export function HostDashboard() {
 
   // The switch acts on the stored quiz at once, which gives it a new version. That version is only adopted when nobody saved in between;
   // otherwise the editor keeps its old one, so the next save still reports the conflict instead of overwriting the other change.
+  function adoptHelp(saved: SavedQuiz, baseline = editing?.updatedUtc) {
+    const unchanged = saved.updatedUtc === baseline;
+    setEditing(latest => latest && latest.id === saved.id
+      ? { ...latest, adminHelp: saved.adminHelp, ...(unchanged ? { version: saved.version } : {}) } : latest);
+    if (editing?.id === saved.id && !unchanged) setEditConflict(true);
+    setQuizzes(list => list.map(item => item.id === saved.id ? saved : item));
+  }
+
   function changeAdminHelp(enabled: boolean, note?: string) {
     if (!editing?.id) return Promise.resolve();
     const { id, updatedUtc } = editing;
     return act(async () => {
       const saved = await hostApi.setAdminHelp(id, enabled, note);
-      const unchanged = saved.updatedUtc === updatedUtc;
-      setEditing(latest => latest && latest.id === id
-        ? { ...latest, adminHelp: saved.adminHelp, ...(unchanged ? { version: saved.version } : {}) } : latest);
-      if (!unchanged) setEditConflict(true);
-      setQuizzes(list => list.map(item => item.id === id ? saved : item));
+      adoptHelp(saved, updatedUtc);
+      void helpChats.refresh();
       flash(!enabled
         ? tr('Beheerders hebben geen toegang meer tot deze quiz.', 'Administrators no longer have access to this quiz.', 'Los administradores ya no tienen acceso a este concurso.')
         : note === undefined
@@ -793,6 +800,10 @@ export function HostDashboard() {
               }}>{tr('Verwijderen', 'Delete', 'Eliminar')}</button>}
             </RowMenu>
           </div>
+          {!sharedWithMe && !auth?.administrator && <div className="quiz-help-row">
+            <QuizHelp id={id} quizTitle={quiz.title} help={adminHelp} summary={helpChats.chats[id.toLowerCase()]} variant="card"
+              onSaved={adoptHelp} refresh={helpChats.refresh} />
+          </div>}
           {!sharedWithMe && <SharingControls id={id} busy={busy} act={act} />}
         </li>)}</ul>
       </section>
@@ -800,6 +811,7 @@ export function HostDashboard() {
         setQuiz={quiz => setEditing(current => current ? { ...current, quiz } : null)} save={save}
         close={() => { if (mayLeave()) openEditor(null); }} busy={busy}
         help={auth?.administrator ? undefined : changeAdminHelp}
+        helpChat={auth?.administrator ? undefined : { summary: editing.id ? helpChats.chats[editing.id.toLowerCase()] : undefined, saved: adoptHelp, refresh: helpChats.refresh }}
         conflict={editConflict ? { reload: reloadQuiz, copy: saveDraftCopy } : undefined} />}
       {(sessions.length > 0 || quizzes.length > 0) && <section className="panel mt-5">
         <h2>{tr('Spelgeschiedenis', 'Game history', 'Historial de partidas')}</h2>
@@ -943,11 +955,12 @@ function SharingControls({ id, busy, act }: { id: string; busy: boolean; act: (a
 }
 
 // With `support`, an administrator edits a quiz its quizmaster chose to share: the same editor, but saving only stores the setup.
-export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, dirty, help, support }: {
+export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, miniGames, dirty, help, helpChat, support }: {
   editing: Editing; setQuiz: (quiz: Quiz) => void; save: (draft: boolean) => void; close: () => void; busy: boolean;
   miniGames: MiniGameDefinition[]; dirty: boolean;
   conflict?: { reload: () => void; copy?: () => void };
   help?: (enabled: boolean, note?: string) => Promise<void>;
+  helpChat?: HelpChat;
   support?: { ownerName: string };
 }) {
   const { quiz } = editing;
@@ -1090,7 +1103,7 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
           </fieldset>
           <QuizPresentation quiz={quiz} setQuiz={setQuiz} />
         </div>
-        {help && <AdminHelpSwitch id={editing.id} help={editing.adminHelp} sharedWithMe={editing.sharedWithMe === true} busy={busy} change={help} />}
+        {help && <AdminHelpSwitch id={editing.id} title={quiz.title} help={editing.adminHelp} sharedWithMe={editing.sharedWithMe === true} busy={busy} change={help} chat={helpChat} />}
         <div className="bonus-finale-block" data-field="bonus-finale" tabIndex={-1}>
           <BonusFinaleEditor value={quiz.bonusFinale} onChange={bonusFinale => setQuiz({ ...quiz, bonusFinale })} />
         </div>

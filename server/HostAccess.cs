@@ -62,6 +62,22 @@ internal sealed class HostAccess
         catch (JsonException) { return null; }
     }
 
+    // The administrator's name as Entra reports it, for signing chat messages. Local development has none.
+    public string? AdministratorName(HttpContext context)
+    {
+        if (Development || GetAdministrator(context) is null) return null;
+        try
+        {
+            var principal = JsonSerializer.Deserialize<PlatformPrincipal>(
+                Convert.FromBase64String(context.Request.Headers["X-MS-CLIENT-PRINCIPAL"].ToString()),
+                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
+            var name = principal?.Claims?.FirstOrDefault(claim => claim.Typ == "name")?.Val;
+            return string.IsNullOrWhiteSpace(name) ? null : SupportChatRules.CleanName(name);
+        }
+        catch (FormatException) { return null; }
+        catch (JsonException) { return null; }
+    }
+
     public bool IsAdministratorOwner(string owner) => Development
         ? owner == LocalOwner
         : Guid.TryParseExact(owner, "N", out var oid) && _hosts.Contains(oid);

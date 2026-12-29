@@ -178,8 +178,15 @@ export type SupportStatus = 'open' | 'done';
 // One quiz in the administrators' support queue: setup facts and work state, never players or results.
 export type SupportItem = { id: string; owner: string; ownerName: string; title: string; language: string; draft: boolean;
   rounds: number; questions: number; complete: boolean; updatedUtc: string; sharedUtc: string | null; note: string | null;
-  openedUtc: string | null; openedByMe: boolean; editedUtc: string | null; status: SupportStatus };
+  openedUtc: string | null; openedByMe: boolean; editedUtc: string | null; status: SupportStatus; chat?: ChatSummary | null };
 export type SupportQuiz = { owner: string; ownerName: string; status: SupportStatus; saved: SavedQuiz };
+export type ChatRole = 'owner' | 'admin';
+export type ChatKind = 'message' | 'requested' | 'stopped' | 'resolved' | 'reopened';
+// A conversation about one quiz between its quizmaster and the administrators. Events (kind other than message) carry no text.
+export type ChatMessage = { id: string; kind: ChatKind; role: ChatRole; author: string; text: string | null; at: string; mine: boolean };
+export type ChatView = { messages: ChatMessage[]; exists: boolean; status: 'open' | 'resolved'; helpOn: boolean; canPost: boolean };
+export type ChatSummary = { quizId: string; lastUtc: string | null; lastKind: ChatKind | null; lastRole: ChatRole | null;
+  lastAuthor: string | null; snippet: string | null; unread: boolean; resolved: boolean };
 export type SupportEvent = { occurredUtc: string; action: 'opened' | 'saved' | 'done' | 'reopened' | 'granted' | 'revoked';
   title: string; account: string; via: 'editor' | 'assistant' | 'owner'; byMe: boolean };
 // An approve or decline that the assistant prepared for the administrator; it only happens when they confirm it.
@@ -396,6 +403,21 @@ export const hostApi = {
     hostJson<SavedQuiz>(`/admin/support/${encodeURIComponent(owner)}/${id}`, 'PUT', quiz, version),
   setSupportStatus: (owner: string, id: string, status: SupportStatus) =>
     hostJson<SupportItem>(`/admin/support/${encodeURIComponent(owner)}/${id}/status`, 'PUT', { status }),
+  chat: (id: string, after?: string) =>
+    hostJson<ChatView>(`/quizzes/${id}/support-chat${after ? `?after=${encodeURIComponent(after)}` : ''}`),
+  chatPost: (id: string, text: string) => hostJson<ChatView>(`/quizzes/${id}/support-chat`, 'POST', { text }),
+  chatRequest: (id: string, text: string) =>
+    hostJson<{ chat: ChatView; saved: SavedQuiz }>(`/quizzes/${id}/support-chat/request`, 'POST', { text }),
+  chatStatus: (id: string, status: 'open' | 'resolved') =>
+    hostJson<ChatView>(`/quizzes/${id}/support-chat/status`, 'PUT', { status }),
+  chatClear: async (id: string) => { await request(`/host/quizzes/${id}/support-chat`, 'DELETE'); },
+  chats: () => hostJson<ChatSummary[]>('/support-chats'),
+  supportChat: (owner: string, id: string, after?: string) =>
+    hostJson<ChatView>(`/admin/support/${encodeURIComponent(owner)}/${id}/chat${after ? `?after=${encodeURIComponent(after)}` : ''}`),
+  supportChatPost: (owner: string, id: string, text: string) =>
+    hostJson<ChatView>(`/admin/support/${encodeURIComponent(owner)}/${id}/chat`, 'POST', { text }),
+  supportChatStatus: (owner: string, id: string, status: 'open' | 'resolved') =>
+    hostJson<ChatView>(`/admin/support/${encodeURIComponent(owner)}/${id}/chat/status`, 'PUT', { status }),
   feedback: () => hostJson<FeedbackItem[]>('/feedback'),
   submitFeedback: (category: FeedbackItem['category'], title: string, details: string) =>
     hostJson<FeedbackItem>('/feedback', 'POST', { category, title, details }),

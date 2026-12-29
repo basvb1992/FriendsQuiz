@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { type AdminHelp, type AdminHelpActivity, hostApi } from './api';
 import { locale, tr } from './language';
+import { type HelpChat, QuizHelp } from './SupportChat';
 
 const when = (iso: string) => new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 // Same normalisation as the server: single spaces, no leading or trailing whitespace.
@@ -10,9 +11,9 @@ const tidy = (value: string) => value.split(/\s+/).filter(Boolean).join(' ');
  * The quizmaster's consent for administrators to help with one saved quiz. It acts on the stored quiz at once, so it is not part
  * of the editor's unsaved changes; the parent keeps the editor's version in step with the stored one.
  */
-export function AdminHelpSwitch({ id, help, sharedWithMe, busy, change }: {
-  id?: string; help?: AdminHelp | null; sharedWithMe: boolean; busy: boolean;
-  change: (enabled: boolean, note?: string) => Promise<void>;
+export function AdminHelpSwitch({ id, title, help, sharedWithMe, busy, change, chat }: {
+  id?: string; title?: string; help?: AdminHelp | null; sharedWithMe: boolean; busy: boolean;
+  change: (enabled: boolean, note?: string) => Promise<void>; chat?: HelpChat;
 }) {
   const enabled = help?.enabled === true;
   const stored = help?.note ?? '';
@@ -61,6 +62,12 @@ export function AdminHelpSwitch({ id, help, sharedWithMe, busy, change }: {
     <p className="muted block-hint">{tr('Spelers, avonden en resultaten zijn nooit zichtbaar voor beheerders. Een wijziging aan dit vinkje geldt direct; je hoeft de quiz er niet voor op te slaan.',
       'Players, evenings and results are never visible to administrators. A change to this switch applies right away; you do not need to save the quiz for it.',
       'Los administradores nunca ven a los participantes, las sesiones ni los resultados. Un cambio en esta casilla se aplica de inmediato; no hace falta guardar el concurso.')}</p>
+    {chat && id && <div className="admin-help-chat">
+      <p className="muted block-hint">{tr('Liever eerst uitleggen waar je tegenaan loopt? Vraag hulp met een bericht: dan start er een gesprek met de beheerders, en je kunt de hulp altijd weer stoppen.',
+        'Rather explain what you are stuck on first? Ask for help with a message: that starts a conversation with the administrators, and you can stop the help at any time.',
+        '¿Prefieres explicar primero con qué te has atascado? Pide ayuda con un mensaje: así empieza una conversación con los administradores y puedes detener la ayuda en cualquier momento.')}</p>
+      <QuizHelp id={id} quizTitle={title ?? ''} help={help} summary={chat.summary} variant="editor" onSaved={chat.saved} refresh={chat.refresh} />
+    </div>}
     {enabled && <>
       <div className="admin-help-note">
         <label>{tr('Opmerking voor de beheerder (optioneel)', 'Note for the administrator (optional)', 'Nota para el administrador (opcional)')}

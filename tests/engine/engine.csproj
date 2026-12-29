@@ -18,5 +18,6 @@
     <Compile Include="..\..\server\ContactConsent.cs" Link="ContactConsent.cs" />
     <Compile Include="..\..\server\StaticEntries.cs" Link="StaticEntries.cs" />
     <Compile Include="..\..\server\CanonicalHost.cs" Link="CanonicalHost.cs" />
+    <Compile Include="..\..\server\SupportChatRules.cs" Link="SupportChatRules.cs" />
   </ItemGroup>
 </Project>

@@ -6,6 +6,7 @@ import { EmptyArt } from './BrandArt';
 import type { BrandArtId } from './brandArt.generated';
 import { questionsLabel, QuizEditor, roundsLabel } from './HostDashboard';
 import { locale, tr } from './language';
+import { ChatBadge, SupportChatPanel } from './SupportChat';
 
 type Working = {
   owner: string; ownerName: string; id: string; version: string; status: SupportStatus; adminHelp: AdminHelp | null;
@@ -84,10 +85,11 @@ const viaLabels: Record<SupportEvent['via'], string> = {
 };
 
 const confirmDiscard = () => window.confirm(tr('Niet-opgeslagen wijzigingen weggooien?', 'Discard unsaved changes?', '¿Descartar los cambios sin guardar?'));
-// Longest waiting first, with quizzes nobody has opened yet ahead of the rest.
+// Longest waiting first, with unread messages and quizzes nobody has opened yet ahead of the rest.
 const waited = (item: SupportItem) => Date.parse(item.sharedUtc ?? item.updatedUtc);
 const sorters: Record<Sort, (a: SupportItem, b: SupportItem) => number> = {
-  waiting: (a, b) => Number(a.openedUtc !== null) - Number(b.openedUtc !== null) || waited(a) - waited(b),
+  waiting: (a, b) => Number(b.chat?.unread === true) - Number(a.chat?.unread === true)
+    || Number(a.openedUtc !== null) - Number(b.openedUtc !== null) || waited(a) - waited(b),
   recent: (a, b) => waited(b) - waited(a),
   owner: (a, b) => a.ownerName.localeCompare(b.ownerName, locale) || waited(a) - waited(b),
 };
@@ -112,6 +114,7 @@ function SupportCard({ item, busy, open, mark }: { item: SupportItem; busy: bool
       <span className="support-chips">
         <StatusChip status={item.status} />
         {item.openedUtc === null && <span className="admin-badge" data-support="new"><span aria-hidden="true">★</span>{tr('Nieuw', 'New', 'Nuevo')}</span>}
+        <ChatBadge summary={item.chat} />
       </span>
     </div>
     <p className="muted">{who} · {languageNames[item.language] ?? item.language} · {roundsLabel(item.rounds)} · {questionsLabel(item.questions)}</p>
@@ -121,6 +124,14 @@ function SupportCard({ item, busy, open, mark }: { item: SupportItem; busy: bool
         : tr('Concept, nog niet af', 'Draft, not finished', 'Borrador, sin terminar')}</span></p>
     {item.note && <blockquote className="admin-message">
       <span className="support-note-label">{tr(`Opmerking van ${item.ownerName}`, `Note from ${item.ownerName}`, `Nota de ${item.ownerName}`)}</span>{item.note}
+    </blockquote>}
+    {item.chat?.snippet && <blockquote className="admin-message support-chat-last">
+      <span className="support-note-label">{item.chat.lastRole === 'owner'
+        ? tr(`Laatste bericht van ${item.chat.lastAuthor || item.ownerName}`, `Latest message from ${item.chat.lastAuthor || item.ownerName}`,
+          `Último mensaje de ${item.chat.lastAuthor || item.ownerName}`)
+        : tr(`Laatste antwoord${item.chat.lastAuthor ? ` van ${item.chat.lastAuthor}` : ' van een beheerder'}`,
+          `Latest reply${item.chat.lastAuthor ? ` from ${item.chat.lastAuthor}` : ' from an administrator'}`,
+          `Última respuesta${item.chat.lastAuthor ? ` de ${item.chat.lastAuthor}` : ' de un administrador'}`)}</span>{item.chat.snippet}
     </blockquote>}
     <dl className="support-facts">
       {item.sharedUtc && <div><dt>{tr('Gedeeld sinds', 'Shared since', 'Compartido desde')}</dt>
@@ -218,6 +229,20 @@ export function SupportDesk({ items, desk, busy, act, notify, refresh }: {
     await refresh().catch(() => undefined);
   }
 
+  async function chatGone(reason: unknown) {
+    if (!(reason instanceof ApiError) || reason.status !== 404 || !desk.session) return;
+    await gone(reason);
+    notify(tr('De quizmaster deelt deze quiz niet meer met beheerders.', 'The quizmaster no longer shares this quiz with administrators.',
+      'El anfitrión ya no comparte este concurso con los administradores.'));
+  }
+
+  // New help requests and replies should show up without pressing Refresh.
+  useEffect(() => {
+    if (editing) return;
+    const timer = window.setInterval(() => { if (!document.hidden) void refresh().catch(() => undefined); }, 30000);
+    return () => window.clearInterval(timer);
+  }, [editing]);
+
   function open(item: SupportItem) {
     void act(async () => {
       try {
@@ -285,33 +310,38 @@ export function SupportDesk({ items, desk, busy, act, notify, refresh }: {
     void act(refresh);
   }
 
-  if (session) return <>
-    <section className="panel support-banner" id="support-banner" aria-labelledby="support-banner-title">
-      <div>
-        <h2 id="support-banner-title" tabIndex={-1} ref={bannerHeading}>
-          {tr(`Je helpt ${session.ownerName}`, `You are helping ${session.ownerName}`, `Estás ayudando a ${session.ownerName}`)}
-        </h2>
-        <p className="muted">{tr('Je ziet alleen de opzet van deze quiz: rondes, vragen en regels. Spelers, antwoorden en uitslagen blijven buiten beeld. Opslaan kan zolang de quizmaster de quiz deelt.',
-          'You only see the setup of this quiz: rounds, questions and rules. Players, answers and results stay out of view. You can save for as long as the quizmaster keeps sharing the quiz.',
-          'Solo ves la estructura de este concurso: rondas, preguntas y reglas. Los participantes, las respuestas y los resultados quedan fuera de la vista. Puedes guardar mientras el anfitrión siga compartiendo el concurso.')}</p>
-      </div>
-      <div className="support-actions">
-        <StatusChip status={session.status} />
-        <button type="button" className="button" disabled={busy} onClick={() => mark(session.owner, session.id, session.status === 'done' ? 'open' : 'done')}>
-          {session.status === 'done' ? tr('Weer openzetten', 'Reopen', 'Reabrir') : tr('Markeer als klaar', 'Mark as done', 'Marcar como hecho')}
-        </button>
-      </div>
-    </section>
-    <QuizEditor key={session.key} editing={{ id: session.id, version: session.version, sharedWithMe: false, adminHelp: session.adminHelp, quiz: session.quiz }}
-      miniGames={miniGames ?? []} dirty={desk.dirty} busy={busy} setQuiz={desk.edit} save={() => store()} close={close}
-      conflict={session.conflict ? { reload } : undefined} support={{ ownerName: session.ownerName }} />
-  </>;
+  if (session) return <div className="support-workspace">
+    <div className="support-main">
+      <section className="panel support-banner" id="support-banner" aria-labelledby="support-banner-title">
+        <div>
+          <h2 id="support-banner-title" tabIndex={-1} ref={bannerHeading}>
+            {tr(`Je helpt ${session.ownerName}`, `You are helping ${session.ownerName}`, `Estás ayudando a ${session.ownerName}`)}
+          </h2>
+          <p className="muted">{tr('Je ziet alleen de opzet van deze quiz: rondes, vragen en regels. Spelers, antwoorden en uitslagen blijven buiten beeld. Opslaan kan zolang de quizmaster de quiz deelt.',
+            'You only see the setup of this quiz: rounds, questions and rules. Players, answers and results stay out of view. You can save for as long as the quizmaster keeps sharing the quiz.',
+            'Solo ves la estructura de este concurso: rondas, preguntas y reglas. Los participantes, las respuestas y los resultados quedan fuera de la vista. Puedes guardar mientras el anfitrión siga compartiendo el concurso.')}</p>
+        </div>
+        <div className="support-actions">
+          <StatusChip status={session.status} />
+          <button type="button" className="button" disabled={busy} onClick={() => mark(session.owner, session.id, session.status === 'done' ? 'open' : 'done')}>
+            {session.status === 'done' ? tr('Weer openzetten', 'Reopen', 'Reabrir') : tr('Markeer als klaar', 'Mark as done', 'Marcar como hecho')}
+          </button>
+        </div>
+      </section>
+      <QuizEditor key={session.key} editing={{ id: session.id, version: session.version, sharedWithMe: false, adminHelp: session.adminHelp, quiz: session.quiz }}
+        miniGames={miniGames ?? []} dirty={desk.dirty} busy={busy} setQuiz={desk.edit} save={() => store()} close={close}
+        conflict={session.conflict ? { reload } : undefined} support={{ ownerName: session.ownerName }} />
+    </div>
+    <div className="chat-aside">
+      <SupportChatPanel key={`${session.owner}/${session.id}`} owner={session.owner} ownerName={session.ownerName} id={session.id} gone={chatGone} />
+    </div>
+  </div>;
 
   const all = items ?? [];
   const needle = query.trim().toLocaleLowerCase(locale);
   const counts: Record<Filter, number> = { open: all.filter(item => item.status === 'open').length, done: all.filter(item => item.status === 'done').length, all: all.length };
   const visible = all.filter(item => (filter === 'all' || item.status === filter) && (language === 'all' || item.language === language)
-    && (!needle || [item.title, item.ownerName, item.owner, item.note ?? ''].some(text => text.toLocaleLowerCase(locale).includes(needle))))
+    && (!needle || [item.title, item.ownerName, item.owner, item.note ?? '', item.chat?.snippet ?? ''].some(text => text.toLocaleLowerCase(locale).includes(needle))))
     .sort(sorters[sort]);
   const filtered = needle !== '' || language !== 'all';
   const filters: [Filter, string][] = [['open', statusLabels.open], ['done', statusLabels.done], ['all', tr('Alles', 'All', 'Todo')]];
@@ -321,9 +351,9 @@ export function SupportDesk({ items, desk, busy, act, notify, refresh }: {
       <h2 id="support-title" tabIndex={-1} ref={listHeading}>{tr('Quizhulp', 'Quiz support', 'Ayuda con concursos')}</h2>
       <button type="button" className="button" disabled={busy} onClick={() => void act(refresh)}>{tr('Vernieuwen', 'Refresh', 'Actualizar')}</button>
     </div>
-    <p className="muted mt-2">{tr('Quizmasters kiezen zelf welke quiz ze met beheerders delen, met het vinkje “Beheerders mogen meehelpen” in de editor. Je ziet hier alleen de opzet van die quizzen: rondes, vragen en regels. Spelers, antwoorden en uitslagen blijven buiten beeld. Elke keer dat je een quiz opent of opslaat, komt dat in het logboek.',
-      'Quizmasters choose which quizzes they share with administrators, using the “Administrators may help” checkbox in the editor. Here you only see the setup of those quizzes: rounds, questions and rules. Players, answers and results stay out of view. Every time you open or save a quiz, it goes into the activity log.',
-      'Los anfitriones eligen qué concursos comparten con los administradores, con la casilla «Los administradores pueden ayudar» del editor. Aquí solo ves la estructura de esos concursos: rondas, preguntas y reglas. Los participantes, las respuestas y los resultados quedan fuera de la vista. Cada vez que abres o guardas un concurso, queda en el registro de actividad.')}</p>
+    <p className="muted mt-2">{tr('Quizmasters kiezen zelf welke quiz ze met beheerders delen, met het vinkje “Beheerders mogen meehelpen” in de editor. Je ziet hier alleen de opzet van die quizzen: rondes, vragen en regels. Spelers, antwoorden en uitslagen blijven buiten beeld. Elke keer dat je een quiz opent of opslaat, komt dat in het logboek. Een quizmaster kan ook hulp vragen met een bericht; zulke gesprekken lees en beantwoord je hier, naast de quiz.',
+          'Quizmasters choose which quizzes they share with administrators, using the “Administrators may help” checkbox in the editor. Here you only see the setup of those quizzes: rounds, questions and rules. Players, answers and results stay out of view. Every time you open or save a quiz, it goes into the activity log. A quizmaster can also ask for help with a message; you read and answer those conversations here, next to the quiz.',
+          'Los anfitriones eligen qué concursos comparten con los administradores, con la casilla «Los administradores pueden ayudar» del editor. Aquí solo ves la estructura de esos concursos: rondas, preguntas y reglas. Los participantes, las respuestas y los resultados quedan fuera de la vista. Cada vez que abres o guardas un concurso, queda en el registro de actividad. Un anfitrión también puede pedir ayuda con un mensaje; esas conversaciones las lees y respondes aquí, junto al concurso.')}</p>
     {items === null && <p role="status" className="muted mt-3">{tr('Quizhulp laden…', 'Loading quiz support…', 'Cargando la ayuda con concursos…')}</p>}
     {items !== null && items.length === 0 && <Empty art="empty-support" title={tr('Er zijn nog geen gedeelde quizzen.', 'No quizzes are shared yet.', 'Todavía no hay concursos compartidos.')}>
       {tr('Zodra een quizmaster “Beheerders mogen meehelpen” aanzet in de editor, verschijnt de quiz hier.',

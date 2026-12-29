@@ -1217,5 +1217,6 @@ Check(AssistantLimits.From(new ConfigurationBuilder().AddInMemoryCollection(
 
 await StaticEntriesChecks.Run();
 CanonicalHostChecks.Run();
+SupportChatChecks.Run();
 
-Console.WriteLine("Engine checks passed: pause/restart, five-minute cap, exact scoring, replay, privacy, partial awards, pair cooldown, presentation styles, assistant drafts, assistant revisions, assistant limits, music fragments, social moods, same-answer questions, contact opt-ins, static page routes and the www redirect.");
+Console.WriteLine("Engine checks passed: pause/restart, five-minute cap, exact scoring, replay, privacy, partial awards, pair cooldown, presentation styles, assistant drafts, assistant revisions, assistant limits, music fragments, social moods, same-answer questions, contact opt-ins, static page routes, the www redirect and the support chat rules.");

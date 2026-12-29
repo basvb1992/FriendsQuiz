@@ -23,6 +23,7 @@ var settingsTable = tables.GetTableClient("FriendsQuizSettings");
 var assistantUsageTable = tables.GetTableClient("FriendsQuizAssistantUsage");
 var contactsTable = tables.GetTableClient("FriendsQuizContacts");
 var supportTable = tables.GetTableClient("FriendsQuizSupport");
+var supportChatTable = tables.GetTableClient("FriendsQuizSupportChat");
 var assistantUsage = new AssistantUsageStore(assistantUsageTable, AssistantLimits.From(builder.Configuration));
 var hourlyMail = ContactRules.HourlyMail(builder.Configuration);
 builder.Services.AddSingleton(hostAccess);
@@ -36,7 +37,9 @@ builder.Services.AddSingleton(new InvitationEmail(builder.Configuration));
 builder.Services.AddSingleton(assistantUsage);
 builder.Services.AddSingleton(new ContactStore(contactsTable));
 builder.Services.AddSingleton(new SupportStore(supportTable));
+builder.Services.AddSingleton(new SupportChatStore(supportChatTable));
 builder.Services.AddSingleton<SupportDesk>();
+builder.Services.AddSingleton<SupportChatDesk>();
 builder.Services.AddSingleton<AdminAssistant>();
 builder.Services.AddSingleton(new MailBudget(hourlyMail, ContactRules.MailGap(hourlyMail)));
 builder.Services.AddSingleton<ContactMailer>();
@@ -80,6 +83,7 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("contact", context => Limit(context, 20, development));
     options.AddPolicy("screenpair", context => Limit(context, 12, development));
     options.AddPolicy("vote", context => Limit(context, 240, development));
+    options.AddPolicy("supportchat", context => Limit(context, 240, development));
     options.AddPolicy("reactions", context =>
     {
         var token = context.Request.Headers["X-FriendsQuiz-Room"].ToString();
@@ -103,7 +107,7 @@ var app = builder.Build();
 await Task.WhenAll(gamesTable.CreateIfNotExistsAsync(), quizzesTable.CreateIfNotExistsAsync(),
     quizSharesTable.CreateIfNotExistsAsync(), feedbackTable.CreateIfNotExistsAsync(), hostsTable.CreateIfNotExistsAsync(),
     settingsTable.CreateIfNotExistsAsync(), assistantUsageTable.CreateIfNotExistsAsync(), contactsTable.CreateIfNotExistsAsync(),
-    supportTable.CreateIfNotExistsAsync());
+    supportTable.CreateIfNotExistsAsync(), supportChatTable.CreateIfNotExistsAsync());
 var canonicalHost = new CanonicalHost(builder.Configuration["FRIENDSQUIZ_PUBLIC_ORIGIN"]);
 app.Use(async (context, next) =>
 {

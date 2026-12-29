@@ -211,10 +211,10 @@ internal static class HostEndpoints
             return Results.NoContent();
         });
         host.MapDelete("/accounts/{name}/data", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts,
-            QuizStore quizzes, GameStore games, FeedbackStore feedback, SupportStore support, IHubContext<GameHub> hub,
-            CancellationToken ct) =>
+            QuizStore quizzes, GameStore games, FeedbackStore feedback, SupportStore support, SupportChatStore chats,
+            IHubContext<GameHub> hub, CancellationToken ct) =>
         {
-            await accounts.Delete(name, access.RequireAdministrator(http), quizzes, games, feedback, support,
+            await accounts.Delete(name, access.RequireAdministrator(http), quizzes, games, feedback, support, chats,
                 code => hub.Clients.Group(code).SendAsync("GameChanged", ct), ct);
             return Results.NoContent();
         }).RequireRateLimiting("hostmanage");
@@ -273,11 +273,13 @@ internal static class HostEndpoints
             return Results.NoContent();
         });
         host.MapDelete("/quizzes/{id:guid}", async (Guid id, HttpContext http, HostAccess access, QuizStore store, SupportStore support,
-            ILogger<SupportStore> logger, CancellationToken ct) =>
+            SupportChatStore chats, ILogger<SupportStore> logger, CancellationToken ct) =>
         {
             await store.Delete(access.RequireOwner(http), id, ct);
             try { await support.Clear(id, ct); }
             catch (Azure.RequestFailedException) { logger.LogWarning("The support state of a deleted quiz could not be removed."); }
+            try { await chats.Clear(id, ct); }
+            catch (Azure.RequestFailedException) { logger.LogWarning("The support chat of a deleted quiz could not be removed."); }
             return Results.NoContent();
         });
         host.MapPost("/quizzes/{id:guid}/duplicate", async (Guid id, HttpContext http, HostAccess access,
@@ -304,6 +306,7 @@ internal static class HostEndpoints
         }).RequireRateLimiting("create");
 
         SupportEndpoints.Map(host);
+        SupportChatEndpoints.Map(host);
 
         host.MapGet("/sessions", async (HttpContext http, HostAccess access, GameStore store, CancellationToken ct) =>
             Results.Ok(await store.List(access.RequireOwner(http), ct)));
