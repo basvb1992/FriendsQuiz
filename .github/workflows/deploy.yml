@@ -7,12 +7,54 @@ permissions:
   contents: read
 
 jobs:
+  # A push to main already starts Verify for the same commit. A green run of it is reused instead of repeating the same checks;
+  # without one (not pushed yet, failed or cancelled) Deploy verifies the commit itself, so nothing reaches production unchecked.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      verified: ${{ steps.verified.outputs.verified }}
+    steps:
+      - id: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo "verified=false" >> "$GITHUB_OUTPUT"
+          latest() {
+            gh run list --workflow verify.yml --event push --branch main --commit "$GITHUB_SHA" --limit 20 \
+              --json databaseId,status,conclusion,createdAt \
+              --jq 'sort_by(.createdAt) | last // empty | [.databaseId, .status, .conclusion] | @tsv'
+          }
+          deadline=$((SECONDS + 3300))
+          while (( SECONDS < deadline )); do
+            run=$(latest) || break
+            [[ -n "$run" ]] || { echo "No Verify run of $GITHUB_SHA on main yet; Deploy verifies the commit itself."; break; }
+            IFS=$'\t' read -r id status conclusion <<< "$run"
+            if [[ "$status" == completed ]]; then
+              if [[ "$conclusion" == success ]]; then
+                echo "verified=true" >> "$GITHUB_OUTPUT"
+                echo "Reusing the green Verify run $id of $GITHUB_SHA."
+              else
+                echo "Verify run $id ended as $conclusion; Deploy verifies the commit itself."
+              fi
+              break
+            fi
+            echo "Waiting for Verify run $id ($status)..."
+            sleep 30
+          done
+
   verify:
+    needs: gate
+    if: needs.gate.outputs.verified != 'true'
     uses: ./.github/workflows/verify.yml
 
   deploy:
-    needs: verify
-    if: github.ref == 'refs/heads/main'
+    needs: [gate, verify]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.gate.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.verify.result) }}
     runs-on: ubuntu-latest
     environment: production
     concurrency: friendsquiz-production
