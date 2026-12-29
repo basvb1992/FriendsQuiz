@@ -1,0 +1,56 @@
+/* Support chat: the quizmaster's dialog and the administrators' panel next to the quiz they help with. */
+.chat-trigger { position: relative; }
+.chat-trigger[data-variant=card] { width: 100%; }
+.admin-help-chat { display: grid; justify-items: start; gap: .5rem; margin-top: .75rem; }
+.admin-help-chat > p { margin: 0; }
+.support-workspace > .support-main { display: grid; gap: 1.25rem; min-width: 0; }
+.chat-dot { width: .7rem; height: .7rem; border-radius: 50%; background: var(--cp-bad); box-shadow: 0 0 0 2px var(--cp-surface); flex: none; }
+
+.chat-owner { display: grid; gap: .75rem; min-width: 0; }
+.chat-owner p { margin: 0; overflow-wrap: anywhere; }
+.chat-quiz { font-weight: 700; color: var(--cp-text); }
+.chat-bar { display: grid; gap: .75rem; padding: .75rem; border: 2px solid var(--cp-accent); border-radius: var(--r-card); background: var(--cp-accent-soft); }
+.chat-bar .button { justify-self: start; }
+.chat-status:focus { outline: none; }
+.chat-status > .notice, .chat-resolved > .notice { margin-top: 0; }
+.chat-problem:empty { display: none; }
+.chat-problem > .error { margin-top: 0; }
+.chat-secondary { justify-self: start; }
+.chat-resolved { display: grid; gap: .6rem; justify-items: start; }
+
+.chat-log { min-width: 0; max-height: min(45dvh, 26rem); overflow-y: auto; padding: .6rem; border: 2px solid var(--cp-border); border-radius: var(--r-card); background: var(--cp-surface); }
+.chat-log ol { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.chat-empty { margin: 0; color: var(--cp-text); }
+.chat-message { display: grid; gap: .2rem; max-width: 92%; padding: .5rem .7rem; border: 1px solid var(--cp-border); border-radius: var(--r-card); background: var(--cp-surface-soft); justify-self: start; min-width: 0; }
+.chat-message[data-mine] { justify-self: end; background: var(--cp-accent-soft); border-color: var(--cp-accent); }
+.chat-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .5rem; margin: 0; font-size: .875rem; }
+.chat-meta time, .chat-event time { color: var(--muted); font-size: .8125rem; }
+.chat-role { padding: 0 .5rem; border: 1px solid var(--cp-border-strong); border-radius: var(--r-pill); font-size: .75rem; font-weight: 700; }
+.chat-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-event { justify-self: center; text-align: center; font-size: .875rem; color: var(--cp-text); overflow-wrap: anywhere; }
+
+.chat-composer { display: grid; gap: .4rem; }
+.chat-composer label { font-weight: 700; }
+.chat-composer textarea { min-height: 5rem; max-height: 12rem; resize: vertical; border: var(--ctl-width, 2px) solid var(--ctl-border, var(--cp-border-strong)); border-radius: var(--app-radius); font: inherit; background: var(--panel); color: var(--cp-text); padding: .6rem .8rem; width: 100%; }
+.chat-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.chat-count { color: var(--muted); }
+
+.chat-panel { min-width: 0; border: 2px solid var(--cp-border); border-radius: var(--r-card); background: var(--panel); }
+.chat-panel > summary { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; min-height: 3rem; padding: .5rem 1rem; font-weight: 800; cursor: pointer; overflow-wrap: anywhere; }
+.chat-panel-body { display: grid; gap: .75rem; padding: 0 1rem 1rem; min-width: 0; }
+.chat-badge { padding: .1rem .6rem; border: 1px solid var(--cp-accent); border-radius: var(--r-pill); background: var(--cp-accent-soft); color: var(--cp-text); font-size: .8125rem; font-weight: 800; line-height: 1.3; }
+.chat-badge[data-resolved] { border-color: var(--cp-border-strong); background: var(--cp-surface-soft); }
+
+@media (max-width: 36rem) {
+  .chat-bar .button, .chat-secondary, .chat-resolved .button { width: 100%; justify-self: stretch; }
+  .chat-message { max-width: 100%; }
+}
+
+.support-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.support-workspace > .chat-aside { min-width: 0; order: -1; }
+/* Beside the quiz only where the editor keeps its normal width: the workspace grows past the page column to make room. */
+@media (min-width: 80rem) {
+  .support-workspace { --span: min(100vw - 2.5rem, 87rem); grid-template-columns: minmax(0, 1fr) 22rem; justify-self: start; width: var(--span); margin-left: calc((100% - var(--span)) / 2); }
+  .support-workspace > .chat-aside { order: 0; position: sticky; top: 1rem; }
+  .support-workspace .chat-log { max-height: calc(100dvh - 22rem); min-height: 10rem; }
+}

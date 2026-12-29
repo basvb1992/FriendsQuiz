@@ -404,7 +404,7 @@ internal sealed partial class HostAccountStore(TableClient table)
     }
 
     public async Task Delete(string? username, string actor, QuizStore quizzes, GameStore games, FeedbackStore feedback,
-        SupportStore support, Func<string, Task> onRoomDeleted, CancellationToken ct)
+        SupportStore support, SupportChatStore chats, Func<string, Task> onRoomDeleted, CancellationToken ct)
     {
         var name = Normalize(username);
         var account = await Find(name, ct) ?? throw new GameError(404, "Quizmaster niet gevonden.");
@@ -417,6 +417,7 @@ internal sealed partial class HostAccountStore(TableClient table)
         await games.DeleteOwned(owner, onRoomDeleted, ct);
         await quizzes.DeleteOwned(owner, ct);
         await support.DeleteOwned(owner, ct);
+        await chats.DeleteOwned(owner, ct);
         await feedback.DeleteOwned(owner, ct);
         var invitationFilter = TableClient.CreateQueryFilter(
             $"PartitionKey eq {Partition} and RowKey ge {"i_"} and RowKey lt {"i`"} and Account eq {account.RowKey}");

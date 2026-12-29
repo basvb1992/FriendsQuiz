@@ -187,6 +187,17 @@ const errors: Record<string, string> = {
   'Deze quiz wordt niet (meer) met beheerders gedeeld.': 'This quiz is not (or no longer) shared with administrators.',
   'Alleen beheerders kunnen meehelpen met de quiz van een quizmaster.': 'Only administrators can help with a quizmaster’s quiz.',
   'Open de quiz in de beheerdersweergave om de assistent mee te laten kijken.': 'Open the quiz in the administrator view so the assistant can look at it.',
+  'Schrijf eerst een bericht.': 'Write a message first.',
+  'Een bericht mag maximaal 1000 tekens bevatten.': 'A message can contain at most 1000 characters.',
+  'Dit gesprek zit vol. Stop de hulp en wis het gesprek om opnieuw te beginnen.': 'This conversation is full. Stop the help and delete the conversation to start over.',
+  'Je verstuurt te snel berichten. Wacht even en probeer het opnieuw.': 'You are sending messages too fast. Wait a moment and try again.',
+  'De hulp van beheerders staat uit. Vraag eerst opnieuw hulp.': 'Help from administrators is off. Ask for help again first.',
+  'De hulp van beheerders staat uit.': 'Help from administrators is off.',
+  'Dit gesprek is opgelost. Heropen het om verder te praten.': 'This conversation is resolved. Reopen it to keep talking.',
+  'Dit gesprek is opgelost. Heropen het om te antwoorden.': 'This conversation is resolved. Reopen it to reply.',
+  'Stop eerst de hulp van beheerders om het gesprek te wissen.': 'Stop the help from administrators first to delete the conversation.',
+  'Kies open of opgelost.': 'Choose open or resolved.',
+  'Er is nog geen gesprek voor deze quiz.': 'There is no conversation for this quiz yet.',
 };
 
 export function localizeError(message: string, locale: Language = language) {

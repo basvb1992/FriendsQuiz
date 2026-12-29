@@ -11,7 +11,7 @@ internal sealed record SupportAuditRow(DateTimeOffset OccurredUtc, Guid QuizId, 
 // One quiz in the support queue, as the administrator sees it: setup facts and work state, never players or results.
 internal sealed record SupportItem(Guid Id, string Owner, string OwnerName, string Title, string Language, bool Draft, int Rounds,
     int Questions, bool Complete, DateTimeOffset UpdatedUtc, DateTimeOffset? SharedUtc, string? Note, DateTimeOffset? OpenedUtc,
-    bool OpenedByMe, DateTimeOffset? EditedUtc, string Status);
+    bool OpenedByMe, DateTimeOffset? EditedUtc, string Status, ChatSummary? Chat = null);
 internal sealed record SupportQuiz(string Owner, string OwnerName, string Status, SavedQuiz Saved);
 internal sealed record SupportEvent(DateTimeOffset OccurredUtc, string Action, string Title, string Account, string Via, bool ByMe);
 // What the quizmaster may see about administrators' visits: when, never who.
@@ -139,20 +139,25 @@ internal sealed class SupportStore(TableClient table)
 
 // Everything an administrator can do with a quiz that its quizmaster shared with administrators. Each call checks the quizmaster's
 // consent on the stored quiz itself, so unticking the switch ends access at once, also for someone who still has the editor open.
-internal sealed class SupportDesk(HostAccountStore accounts, QuizStore quizzes, SupportStore support, ILogger<SupportDesk> logger)
+internal sealed class SupportDesk(HostAccountStore accounts, QuizStore quizzes, SupportStore support, SupportChatStore chats,
+    ILogger<SupportDesk> logger)
 {
     public async Task<SupportItem[]> List(string actor, CancellationToken ct)
     {
         var flaggedTask = quizzes.Flagged(ct);
         var directoryTask = accounts.Directory(ct);
         var statesTask = support.States(ct);
-        await Task.WhenAll(flaggedTask, directoryTask, statesTask);
+        var threadsTask = chats.Metas(ct);
+        await Task.WhenAll(flaggedTask, directoryTask, statesTask, threadsTask);
         // Only accounts that can still sign in: help that was granted by a revoked account is not offered to anyone.
         var active = directoryTask.Result.Where(account => account.State == "active").ToDictionary(account => account.Owner);
         var states = statesTask.Result;
+        var threads = threadsTask.Result;
         return [.. flaggedTask.Result.Where(item => active.ContainsKey(item.Owner))
             .Select(item => Describe(item.Saved, active[item.Owner].Name, active[item.Owner].DisplayName,
-                states.GetValueOrDefault(item.Saved.Id), actor))
+                states.GetValueOrDefault(item.Saved.Id), actor,
+                threads.GetValueOrDefault(item.Saved.Id) is { } thread && thread.Owner == item.Owner
+                    ? thread.Summary(SupportChatRules.Admin) : null))
             .OrderByDescending(item => item.SharedUtc ?? item.UpdatedUtc)];
     }
 
@@ -187,7 +192,8 @@ internal sealed class SupportDesk(HostAccountStore accounts, QuizStore quizzes, 
         var current = await support.State(id, ct);
         if ((current?.Status ?? SupportStore.Open) != status)
             await support.SetStatus(id, owner, username, saved.Quiz.Title, status, actor, ct);
-        return Describe(saved, username, display, await support.State(id, ct), actor);
+        return Describe(saved, username, display, await support.State(id, ct), actor,
+            (await chats.Meta(id, owner, ct))?.Summary(SupportChatRules.Admin));
     }
 
     public async Task<SupportEvent[]> Audit(string actor, CancellationToken ct) =>
@@ -203,6 +209,13 @@ internal sealed class SupportDesk(HostAccountStore accounts, QuizStore quizzes, 
             {
                 await support.Clear(id, ct);
                 await support.Shared(id, owner, account ?? owner, saved.Quiz.Title, enabled, ct);
+            });
+        if (changed)
+            await BestEffort("chat", async () =>
+            {
+                if (await chats.Meta(id, owner, ct) is not null)
+                    await chats.Append(id, owner, enabled ? SupportChatRules.Requested : SupportChatRules.Stopped,
+                        SupportChatRules.Owner, "", owner, null, ct);
             });
         return saved;
     }
@@ -224,13 +237,14 @@ internal sealed class SupportDesk(HostAccountStore accounts, QuizStore quizzes, 
         }
     }
 
-    private static SupportItem Describe(SavedQuiz saved, string name, string displayName, SupportState? state, string actor)
+    private static SupportItem Describe(SavedQuiz saved, string name, string displayName, SupportState? state, string actor,
+        ChatSummary? chat)
     {
         var quiz = saved.Quiz;
         return new(saved.Id, name, displayName, quiz.Title, quiz.Language ?? "nl", quiz.Draft, quiz.Rounds.Length,
             quiz.Rounds.Sum(round => round.Questions.Length), Complete(quiz), saved.UpdatedUtc, saved.AdminHelp?.SinceUtc,
             saved.AdminHelp?.Note, state?.OpenedUtc, state?.OpenedBy == actor, saved.AdminHelp?.EditedUtc,
-            state?.Status ?? SupportStore.Open);
+            state?.Status ?? SupportStore.Open, chat);
     }
 
     // Whether the quiz could be published as it stands. A draft that cannot be checked simply counts as unfinished.
