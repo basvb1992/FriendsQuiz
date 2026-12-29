@@ -51,12 +51,15 @@ internal static class QuizRules
             (value[5] == '0' && value[6] is >= '1' and <= '9' || value[5] == '1' && value[6] is >= '0' and <= '2')) return value;
         const string prefix = "data:image/jpeg;base64,";
         const string error = "Kies een geldige avatar of een kleine profielfoto zonder fotometadata.";
-        if (!value.StartsWith(prefix, StringComparison.Ordinal) || value.Length > prefix.Length + 2048)
+        var webp = value.StartsWith("data:image/webp;base64,", StringComparison.Ordinal);
+        if (!webp && !value.StartsWith(prefix, StringComparison.Ordinal) || value.Length > prefix.Length + 3072)
             throw new GameError(400, error);
-        var bytes = new byte[1536];
+        var bytes = new byte[2304];
         if (!Convert.TryFromBase64Chars(value.AsSpan(prefix.Length), bytes, out var length) || length < 4 ||
-            bytes[0] != 0xff || bytes[1] != 0xd8 || bytes[length - 2] != 0xff || bytes[length - 1] != 0xd9 ||
             value[prefix.Length..] != Convert.ToBase64String(bytes, 0, length))
+            throw new GameError(400, error);
+        if (webp) return PlainWebp(bytes, length) ? value : throw new GameError(400, error);
+        if (bytes[0] != 0xff || bytes[1] != 0xd8 || bytes[length - 2] != 0xff || bytes[length - 1] != 0xd9)
             throw new GameError(400, error);
         var frame = false;
         for (var position = 2; position + 3 < length;)
@@ -81,6 +84,28 @@ internal static class QuizRules
             position += size;
         }
         throw new GameError(400, error);
+    }
+
+    // The simple WebP layout a canvas encoder can produce once metadata is stripped: RIFF header and one lossy VP8
+    // key frame. Color profile, EXIF, XMP, alpha, lossless and animation chunks are not accepted.
+    private static bool PlainWebp(byte[] bytes, int length)
+    {
+        if (length < 30 || !bytes.AsSpan(0, 4).SequenceEqual("RIFF"u8) || !bytes.AsSpan(8, 8).SequenceEqual("WEBPVP8 "u8)) return false;
+        int Le(int at, int count)
+        {
+            var number = 0;
+            for (var index = count - 1; index >= 0; index--) number = number << 8 | bytes[at + index];
+            return number;
+        }
+        var chunk = Le(16, 4);
+        if (chunk < 10 || length != 20 + chunk + (chunk & 1) || Le(4, 4) != length - 8 ||
+            (chunk & 1) == 1 && bytes[length - 1] != 0) return false;
+        var tag = Le(20, 3);
+        if ((tag & 1) != 0 || (tag >> 1 & 7) > 3 || (tag >> 4 & 1) != 1 || (tag >> 5) > chunk - 10 ||
+            !bytes.AsSpan(23, 3).SequenceEqual(new byte[] { 0x9d, 0x01, 0x2a })) return false;
+        var width = Le(26, 2) & 0x3fff;
+        var height = Le(28, 2) & 0x3fff;
+        return width is >= 1 and <= 128 && height is >= 1 and <= 128;
     }
 
     public static Quiz Validate(Quiz quiz)

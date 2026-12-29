@@ -63,11 +63,13 @@ test('ten independent windows verify scores, reconnect, TV, private history, ful
     const preview = players[0].getByAltText('Voorbeeld profielfoto');
     await expect(preview).toBeVisible();
     const photo = (await preview.getAttribute('src'))!;
-    expect(photo.length).toBeLessThanOrEqual(2071);
-    const jpeg = Buffer.from(photo.split(',')[1], 'base64');
-    const metadata = Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, 8, 69, 120, 105, 102, 0, 0]), jpeg.subarray(2)]);
-    for (const avatar of ['data:image/svg+xml;base64,PHN2Zz4=', 'data:image/jpeg;base64,' + 'A'.repeat(2049),
-      'data:image/jpeg;base64,' + metadata.toString('base64')]) {
+    expect(photo.length).toBeLessThanOrEqual(3095);
+    const image = Buffer.from(photo.split(',')[1], 'base64');
+    const metadata = photo.startsWith('data:image/webp')
+      ? Buffer.concat([image, Buffer.from('EXIF\x04\0\0\0Exif', 'latin1')])
+      : Buffer.concat([image.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, 8, 69, 120, 105, 102, 0, 0]), image.subarray(2)]);
+    for (const avatar of ['data:image/svg+xml;base64,PHN2Zz4=', 'data:image/jpeg;base64,' + 'A'.repeat(3073),
+      photo.slice(0, photo.indexOf(',') + 1) + metadata.toString('base64')]) {
       expect((await players[0].request.post(`${url}/join`, { data: { name: 'Invalid', avatar } })).status()).toBe(400);
     }
     const joined = await Promise.allSettled(players.map(async (player, index) => {
