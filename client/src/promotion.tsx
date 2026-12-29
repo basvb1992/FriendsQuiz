@@ -348,7 +348,7 @@ export function Promotion() {
           </div>
         </div>
         <div className="promo-wrap promo-cast">
-          <CutOut id="cast-lineup" decorative className="art-edge" sizes="(min-width: 40rem) 36rem, calc(100vw - 2.5rem)" />
+          <CutOut id="cast-lineup" decorative className="art-edge"           sizes="(min-width: 46.5rem) 44rem, calc(100vw - 2.5rem)" />
         </div>
       </section>
 

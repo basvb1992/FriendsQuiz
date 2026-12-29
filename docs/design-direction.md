@@ -778,3 +778,6 @@ buttons and four-column boards have been adjusted to fit. Automated checks also
 exercise the instruction contrast and keyboard interaction in all five themes
 with reduced motion. These are browser emulations, not tests with real devices
 or participants; longer boards still require vertical scrolling.
+
+Later: all twelve games moved from Blender clay renders to flat sticker art (style guide 6.1), and
+the emoji game pieces became the app's own SVG stickers so they look the same on every phone.

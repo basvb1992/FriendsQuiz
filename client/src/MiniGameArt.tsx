@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { brandArt, type BrandArtId } from './brandArt.generated';
 
 const artwork: Record<string, ReactNode> = {
   banana: <><path d="M24 24c3 23 22 38 51 24-9 23-38 30-54 13-9-9-9-23 3-37Z" /><path d="m23 24 5-6M75 48l6-3" /></>,
@@ -16,11 +17,20 @@ const artwork: Record<string, ReactNode> = {
   blitz: <><path d="M18 70h64M50 70V45M27 70V55M73 70V35" /><circle cx="27" cy="50" r="5" /><circle cx="50" cy="40" r="5" /><circle cx="73" cy="30" r="5" /><path d="m40 18-7 15h12l-5 12 17-21H45l6-6" /></>,
 };
 
+export const gameArt: Record<string, BrandArtId> = {
+  banana: 'game-banana', clock: 'game-clock', parade: 'game-parade', color: 'game-color', odd: 'game-odd', mole: 'game-mole',
+  socks: 'game-socks', maze: 'game-maze', luggage: 'game-luggage', sandwich: 'game-sandwich', price: 'game-price', blitz: 'game-blitz',
+};
+
 export function MiniGameArt({ id, className }: { id: string; className: string }) {
   const [failedId, setFailedId] = useState<string | null>(null);
-  if (Object.hasOwn(artwork, id) && failedId !== id) {
-    return <img className={className} src={`${import.meta.env.BASE_URL}minigames/${id}.webp`}
-      width="512" height="512" alt="" aria-hidden="true" decoding="async" onError={() => setFailedId(id)} />;
+  if (Object.hasOwn(gameArt, id) && failedId !== id) {
+    const art = brandArt[gameArt[id]];
+    // The TV stage draws the picture large; everywhere else it is a thumbnail.
+    const large = className === 'mini-stage-art';
+    return <img className={className} src={large ? art.src : art.srcSm}
+      width={large ? art.width : art.widthSm} height={large ? art.height : art.heightSm}
+      alt="" aria-hidden="true" decoding="async" onError={() => setFailedId(id)} />;
   }
   return <svg className={className} viewBox="0 0 100 100" fill="none" stroke="currentColor"
     strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">

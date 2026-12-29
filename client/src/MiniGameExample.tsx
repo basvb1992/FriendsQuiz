@@ -1,5 +1,6 @@
-import { type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { tr } from './language';
+import { GameIcon, type GameIconName } from './GameIcon';
 
 type Example = { visual: ReactNode; explanation: string };
 
@@ -10,18 +11,22 @@ function Pattern({ different = false }: { different?: boolean }) {
   </svg>;
 }
 
+function Tile({ icon, selected }: { icon: GameIconName; selected?: boolean }) {
+  return <span className={selected ? 'example-tile example-selected' : 'example-tile'}><GameIcon name={icon} /></span>;
+}
+
 export function MiniGameExample({ id }: { id: string }) {
   const examples: Record<string, Example> = {
     banana: {
-      visual: <><span className="example-tile">…</span><span className="example-arrow">→</span><span className="example-tile">🍌</span><span className="example-arrow">→</span><span className="example-tile">👆</span></>,
+      visual: <><span className="example-tile">…</span><span className="example-arrow">→</span><Tile icon="banana" /><span className="example-arrow">→</span><Tile icon="tap" /></>,
       explanation: tr('Wacht op de banaan en tik dan zo snel mogelijk.', 'Wait for the banana, then tap as quickly as you can.', 'Espera al plátano y toca lo más rápido posible.'),
     },
     clock: {
-      visual: <><span className="example-tile">{tr('Start', 'Start', 'Inicio')}</span><span className="example-arrow">→</span><span className="example-tile">🤔</span><span className="example-arrow">→</span><span className="example-tile">STOP</span></>,
+      visual: <><span className="example-tile">{tr('Start', 'Start', 'Inicio')}</span><span className="example-arrow">→</span><Tile icon="think" /><span className="example-arrow">→</span><span className="example-tile">STOP</span></>,
       explanation: tr('Tel zeven seconden in je hoofd en tik op stop. Er is geen zichtbare klok.', 'Count seven seconds in your head, then tap stop. There is no visible clock.', 'Cuenta siete segundos mentalmente y pulsa parar. No hay reloj visible.'),
     },
     parade: {
-      visual: <><span className="example-tile">🍌</span><span className="example-tile">🧀</span><span className="example-tile">🚀</span><span className="example-arrow">→</span><span className="example-tile">🍌 🧀 🚀</span></>,
+      visual: <><Tile icon="banana" /><Tile icon="cheese" /><Tile icon="rocket" /><span className="example-arrow">→</span><span className="example-tile"><GameIcon name="banana" /><GameIcon name="cheese" /><GameIcon name="rocket" /></span></>,
       explanation: tr('Onthoud de rij: banaan, kaas, raket. Tik ze daarna in die volgorde.', 'Remember the row: banana, cheese, rocket. Then tap them in that order.', 'Recuerda la fila: plátano, queso, cohete. Después tócalos en ese orden.'),
     },
     color: {
@@ -33,23 +38,23 @@ export function MiniGameExample({ id }: { id: string }) {
       explanation: tr('Zoek het patroon dat nét anders is: hier heeft het laatste een vierkantje.', 'Find the slightly different pattern: the last one has a square.', 'Busca el patrón diferente: el último tiene un cuadrado.'),
     },
     mole: {
-      visual: <span className="example-grid">{['·', '🦆', '·', '·', '·', '·', '·', '·', '·'].map((tile, index) => <span key={index}>{tile}</span>)}</span>,
+      visual: <span className="example-grid">{Array.from({ length: 9 }, (_, index) => <span key={index}>{index === 1 ? <GameIcon name="duck" /> : '·'}</span>)}</span>,
       explanation: tr('Tik op de eend, niet op een leeg vak. De eend verspringt.', 'Tap the duck, not an empty hole. The duck moves.', 'Toca al pato, no un hueco vacío. El pato se mueve.'),
     },
     socks: {
-      visual: <><span className="example-tile">?</span><span className="example-tile example-selected">🧦</span><span className="example-tile">?</span><span className="example-tile example-selected">🧦</span></>,
+      visual: <><span className="example-tile">?</span><Tile icon="sock" selected /><span className="example-tile">?</span><Tile icon="sock" selected /></>,
       explanation: tr('Draai twee kaartjes om: twee dezelfde voorwerpen vormen een paar.', 'Turn over two cards: two matching objects make a pair.', 'Gira dos cartas: dos objetos iguales forman una pareja.'),
     },
     maze: {
-      visual: <><span className="example-tile">🦆</span><span className="example-arrow">→</span><span className="example-tile">↓</span><span className="example-arrow">→</span><span className="example-tile">🎉</span></>,
+      visual: <><Tile icon="duck" /><span className="example-arrow">→</span><span className="example-tile">↓</span><span className="example-arrow">→</span><Tile icon="party" /></>,
       explanation: tr('Gebruik de pijlen om langs de muren naar het feest rechtsonder te lopen.', 'Use the arrows to navigate around the walls to the party at the bottom right.', 'Usa las flechas para rodear las paredes y llegar a la fiesta abajo a la derecha.'),
     },
     luggage: {
-      visual: <><span className="example-tile">🧳 4 kg</span><span className="example-arrow">→</span><span className="example-tile">🧳 9 kg</span><span className="example-arrow">→</span><span className="example-tile">🧳 12 kg</span></>,
+      visual: <>{[4, 9, 12].map((kg, index) => <Fragment key={kg}>{index > 0 && <span className="example-arrow">→</span>}<span className="example-tile"><GameIcon name="suitcase" /> {kg} kg</span></Fragment>)}</>,
       explanation: tr('Met de pijlen van licht naar zwaar: 4, 9 en 12 kg.', 'Use the arrows to sort from lightest to heaviest: 4, 9 and 12 kg.', 'Usa las flechas para ordenar de menor a mayor peso: 4, 9 y 12 kg.'),
     },
     sandwich: {
-      visual: <><span className="example-tile">🍞</span><span className="example-arrow">→</span><span className="example-tile">🧦</span><span className="example-arrow">→</span><span className="example-tile">🧀</span></>,
+      visual: <><Tile icon="bread" /><span className="example-arrow">→</span><Tile icon="sock" /><span className="example-arrow">→</span><Tile icon="cheese" /></>,
       explanation: tr('Volg het recept: tik eerst brood, dan sok, dan kaas.', 'Follow the recipe: tap bread, then sock, then cheese.', 'Sigue la receta: toca pan, después calcetín y luego queso.'),
     },
     price: {

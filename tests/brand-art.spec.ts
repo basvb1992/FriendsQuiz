@@ -32,7 +32,8 @@ const fileWidths = new Map<string, number>(art.flatMap(item => [[`/brand/${item.
 // Every picture each page shows, by registry id. A new placement or a removed one has to be a decision, so it is listed here.
 const placements: Record<string, string[]> = {
   '/ontdek/': ['cast-peek', 'scene-lone-pick', 'scene-friends-evening', 'scene-birthday', 'scene-reunion', 'scene-new-year', 'scene-host-night',
-    'cast-lineup', 'scene-empty-chair', 'scene-beta-signup', 'scene-newsletter', 'emblem-ring'],
+    'cast-lineup', 'scene-empty-chair', 'scene-beta-signup', 'scene-newsletter', 'emblem-ring',
+    'game-banana', 'game-clock', 'game-parade', 'game-color', 'game-odd', 'game-mole', 'game-socks', 'game-maze', 'game-luggage', 'game-sandwich', 'game-price', 'game-blitz'],
   '/borrel/': ['borrel-hero-night', 'borrel-toast', 'scene-beta-signup', 'scene-newsletter', 'emblem-ring'],
   '/?join=1': ['join-welcome'],
 };

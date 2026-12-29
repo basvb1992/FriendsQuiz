@@ -7,12 +7,13 @@ import { Check, Chevron, Crown } from './Icons';
 import { wearsCrown } from './Moments';
 import { MiniGameArt } from './MiniGameArt';
 import { MiniGameExample } from './MiniGameExample';
+import { GameIcon } from './GameIcon';
 import './minigame.css';
 
 const objects = [
-  ['🍌', 'Banaan', 'Banana', 'Plátano'], ['🧦', 'Sok', 'Sock', 'Calcetín'], ['🍕', 'Pizza', 'Pizza', 'Pizza'], ['🦆', 'Eend', 'Duck', 'Pato'],
-  ['👑', 'Kroon', 'Crown', 'Corona'], ['🚀', 'Raket', 'Rocket', 'Cohete'], ['🐸', 'Kikker', 'Frog', 'Rana'],
-  ['🍞', 'Brood', 'Bread', 'Pan'], ['🧀', 'Kaas', 'Cheese', 'Queso'], ['🥒', 'Augurk', 'Pickle', 'Pepinillo'],
+  ['banana', 'Banaan', 'Banana', 'Plátano'], ['sock', 'Sok', 'Sock', 'Calcetín'], ['pizza', 'Pizza', 'Pizza', 'Pizza'], ['duck', 'Eend', 'Duck', 'Pato'],
+  ['crown', 'Kroon', 'Crown', 'Corona'], ['rocket', 'Raket', 'Rocket', 'Cohete'], ['frog', 'Kikker', 'Frog', 'Rana'],
+  ['bread', 'Brood', 'Bread', 'Pan'], ['cheese', 'Kaas', 'Cheese', 'Queso'], ['pickle', 'Augurk', 'Pickle', 'Pepinillo'],
 ] as const;
 const objectName = (value: number) => {
   const object = objects[value];
@@ -242,7 +243,7 @@ export function MiniGameRound({ game, screen, observedAt, remaining, busy, onPla
                 </div>}
                 {definition.id === 'banana' ? <button className={`mini-reaction ${signaled ? 'go' : ''}`}
                   disabled={disabled} onClick={() => void send({ action: 'tap' })}>
-                  {signaled ? '🍌 ' + tr('TIK!', 'TAP!', "¡TOCA!") : tr('Wacht op de banaan…', 'Wait for the banana…', "Espera al plátano…")}
+                  {signaled ? <><GameIcon name="banana" />{tr('TIK!', 'TAP!', "¡TOCA!")}</> : tr('Wacht op de banaan…', 'Wait for the banana…', "Espera al plátano…")}
                 </button>
                   : definition.id === 'clock' ? <button className="mini-reaction go" disabled={disabled}
                     onClick={() => void send({ action: 'tap' })}>{tr('STOP — zeven seconden?', 'STOP — seven seconds?', "PARA — ¿siete segundos?")}</button>
@@ -251,13 +252,13 @@ export function MiniGameRound({ game, screen, observedAt, remaining, busy, onPla
                         : definition.id === 'price' ? <PriceGame view={view} disabled={disabled} submit={choice => void send({ action: 'estimate', choice })} />
                         : <>
                           {stage === 'memorize' && <div className="mini-sequence" role="group" aria-label={tr('Onthoud de optocht', 'Remember the parade', "Recuerda el desfile")}>
-                            {view.sequence?.map((value, index) => <span key={index} title={objectName(value)}>{objects[value][0]}<small>{objectName(value)}</small></span>)}
+                            {view.sequence?.map((value, index) => <span key={index} title={objectName(value)}><GameIcon name={objects[value][0]} /><small>{objectName(value)}</small></span>)}
                           </div>}
                           {definition.id === 'sandwich' && <ol className="mini-recipe" aria-label={tr('Recept', 'Recipe', "Receta")}>
                             {view.sequence?.map((value, index) => <li key={index} aria-current={index === view.progress ? 'step' : undefined}
                               data-done={index < view.progress || undefined}>
                               {index < view.progress && <><Check /><span className="sr-only">{tr('klaar', 'done', "completado")}</span></>}
-                              <span aria-hidden="true">{objects[value][0]}</span> {objectName(value)}
+                              <GameIcon name={objects[value][0]} /> {objectName(value)}
                             </li>)}
                           </ol>}
                           {definition.id === 'color' && view.cue !== null && view.ink !== null && <p className={`mini-color ink-${view.ink}`} aria-label={
@@ -285,7 +286,7 @@ export function MiniGameRound({ game, screen, observedAt, remaining, busy, onPla
                                   definition.id === 'color' || definition.id === 'sandwich' ? value : index })}>
                                 {definition.id === 'color' ? <span className="mini-word">{colors[value]}</span>
                                   : definition.id === 'odd' ? <OddPattern variant={view.visualVariant ?? 0} different={odd} />
-                                  : <span className="mini-glyph">{value < 0 ? (definition.id === 'socks' ? '?' : '·') : objects[value][0]}</span>}
+                                  : <span className="mini-glyph">{value < 0 ? (definition.id === 'socks' ? '?' : '·') : <GameIcon name={objects[value][0]} />}</span>}
                                 {definition.id !== 'color' && definition.id !== 'odd' && value >= 0 && <small>{objectName(value)}</small>}
                                 {matched && <Check />}
                               </button>;
@@ -314,7 +315,7 @@ function Maze({ view, me, disabled, choose }: { view: MiniGameView; me?: Player;
       {walls?.map((wall, index) => <span key={index} data-me={view.position === index || undefined} data-goal={index === 24 || undefined} style={{
         borderTopWidth: wall & 1 ? 3 : 0, borderRightWidth: wall & 2 ? 3 : 0,
         borderBottomWidth: wall & 4 ? 3 : 0, borderLeftWidth: wall & 8 ? 3 : 0,
-      }}>{view.position === index ? (me ? <AvatarIcon avatar={me.avatar} seed={me.id} size={40} /> : '🦆') : index === 24 ? '🎉' : ''}</span>)}
+      }}>{view.position === index ? (me ? <AvatarIcon avatar={me.avatar} seed={me.id} size={40} /> : <GameIcon name="duck" />) : index === 24 ? <GameIcon name="party" /> : ''}</span>)}
     </div>
     <p className="mini-moves"><strong>{view.moves}</strong>/{view.moveLimit || 80} {tr('stappen', 'moves', "movimientos")}</p>
     <div className="mini-directions">{directions.map((label, direction) => <button className="button" key={label}

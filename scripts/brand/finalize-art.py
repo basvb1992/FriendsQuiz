@@ -39,6 +39,8 @@ EYE = {
 }
 REVIEWER = "Copilot (AI assistant): looked at an 1100 px review image of every attempt and zoomed crops where the guide asks for it"
 SMALL_WIDTH = 640
+# Mini-game art is only shown as a thumbnail from its small file, twelve to a page: (width, budget in KB).
+SMALL_BY_GROUP = {"minigame": (224, 14)}
 SMALL_BUDGET_KB = 45
 BACKDROPS = A.ROOT / "scripts" / "brand" / "backdrops"
 REGISTRY = A.ROOT / "client" / "src" / "brandArt.generated.ts"
@@ -183,16 +185,17 @@ def publish(asset: dict, number: int) -> dict:
     data, quality = A.encode_webp(img, budget)
     full = A.PUBLIC_BRAND / f"{asset_id}.webp"
     full.write_bytes(data)
-    small_width = min(SMALL_WIDTH, img.width)
+    sm_width, sm_budget = SMALL_BY_GROUP.get(asset["group"], (SMALL_WIDTH, SMALL_BUDGET_KB))
+    small_width = min(sm_width, img.width)
     small_height = max(1, round(img.height * small_width / img.width))
     small = img if small_width == img.width else img.resize((small_width, small_height), Image.LANCZOS)
-    small_data, small_quality = A.encode_webp(small, SMALL_BUDGET_KB, qualities=(86, 82, 78, 74, 70, 66, 62, 58, 54))
+    small_data, small_quality = A.encode_webp(small, sm_budget, qualities=(86, 82, 78, 74, 70, 66, 62, 58, 54))
     (A.PUBLIC_BRAND / f"{asset_id}-sm.webp").write_bytes(small_data)
     out.update({
         "file": f"client/public/brand/{asset_id}.webp", "kb": round(len(data) / 1024, 1), "quality": quality, "budgetKb": budget,
         "width": img.width, "height": img.height, "version": hashlib.sha256(data).hexdigest()[:8],
         "smKb": round(len(small_data) / 1024, 1), "smQuality": small_quality, "smWidth": small_width, "smHeight": small_height,
-        "overBudget": (budget is not None and len(data) > budget * 1024) or len(small_data) > SMALL_BUDGET_KB * 1024,
+        "overBudget": (budget is not None and len(data) > budget * 1024) or len(small_data) > sm_budget * 1024,
         "served": True,
     })
     return out

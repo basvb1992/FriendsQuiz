@@ -151,15 +151,17 @@ The other themes (Nacht `#1D0C24`, Klassiek burgundy `#4A0D26`) keep the same ro
 
 ## 6. Illustration system
 
-### 6.1 Two renderers, one world
+### 6.1 One renderer
 
-| Renderer | Look | Use it for | Source |
-| --- | --- | --- | --- |
-| **Sticker scenes** | flat vector, thick plum outlines, flat colour fills, warm lamp glow | scenes, spot illustrations, empty states, cut-outs, social backdrops | MAI-Image-2.7 via `scripts/brand/generate-art.py` |
-| **Clay props** | soft 3D clay props on a cream disc | the twelve mini-game cards only | Blender, `scripts/render-minigame-art.py` |
+| Look | Use it for | Source |
+| --- | --- | --- |
+| flat vector sticker, thick plum outlines, flat colour fills | scenes, spot illustrations, empty states, cut-outs, social backdrops, the twelve mini-game cards (`game-<id>`) | MAI-Image-2.7 via `scripts/brand/generate-art.py` |
+| the same, drawn as SVG | the small pieces players tap inside mini-games | `client/src/GameIcon.tsx` |
 
-Never mix the two in one composition. The cream disc of the clay props and the paper of the
-sticker scenes are the same colour, so they sit well side by side.
+No 3D, clay or soft-shaded renders, and no system emoji as game pieces: they differ per device.
+Mini-game cards are cut-outs of one or two large objects that show what you do in the game, with
+no words, and must stay readable at 48 px. The same card is used in the game, on the TV and on the
+promo page.
 
 ### 6.2 Line, fill, light
 
@@ -356,6 +358,7 @@ The machine-readable list is `scripts/brand/art-manifest.json`. Summary by group
 | `borrel` | night bar table (hero), toast (band) | `/borrel/` hero and band |
 | `empty` | evenings, library, admin, support, not found, join | host dashboard, library, admin, support desk, 404, join screen |
 | `cast` | line-up, peek, celebrate, thinking, ring emblem | promo hero edge and cast band, success states, thinking and loading moments |
+| `minigame` | one card per mini-game, `game-<id>` (ids as in `server/MiniGames.cs`) | game header, TV watch stage, price tag, promo game list |
 | `social` | OG backdrop, story, square, flyer, 18+ OG backdrop | `scripts/brand/backdrops/`, composed into share images by `npm run brand:share` (text added in HTML, never in the art; see below) |
 
 ### Composed share images

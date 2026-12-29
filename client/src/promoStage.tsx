@@ -3,6 +3,8 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Mark } from './Mark';
 import { Mate, playerFills } from './Mates';
 import { tr } from './language';
+import { BrandImage } from './BrandArt';
+import { gameArt } from './MiniGameArt';
 
 /** Fictional players for every demo screen on the promo page. */
 const names = ['Noor', 'Sam', 'Jip', 'Lotte', 'Daan', 'Fleur', 'Bram', 'Mila', 'Tess', 'Luuk', 'Eva'];
@@ -223,123 +225,9 @@ export function LoneFaceLoop() {
   );
 }
 
-const ink = '#2A1230';
-const cream = '#FFFDF8';
-const lamp = '#FFC94D';
-const coral = '#FF7A98';
-const line = { stroke: ink, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
+/** Promo ids that differ from the game ids the art is keyed on. */
+const gameArtIds: Record<string, string> = { zen: 'clock', colour: 'color', duck: 'odd', whack: 'mole', suitcases: 'luggage' };
 
-/** One flat drawing per mini-game. Tile colours are player colours, so ink on them always reads. */
 export function MiniGameArt({ id }: { id: string }) {
-  let art: ReactNode;
-  switch (id) {
-    case 'banana':
-      art = (<>
-        <path d="M28 18C34 58 88 66 100 28C84 48 50 46 28 18Z" fill={lamp} {...line} />
-        <path d="M28 18l-4-6" {...line} fill="none" />
-        <path d="M92 20l6 4M98 36l8 0M92 48l6 6" {...line} fill="none" strokeWidth={2.5} />
-      </>);
-      break;
-    case 'zen':
-      art = (<>
-        <circle cx="60" cy="36" r="24" fill={cream} {...line} />
-        <text x="60" y="46" textAnchor="middle" fontSize="28" fontWeight="800" fill={ink} style={{ fontFamily: 'var(--font-display)' }}>7</text>
-        <path d="M60 6v6M60 60v6M30 36h-6M96 36h-6" {...line} fill="none" strokeWidth={2.5} />
-      </>);
-      break;
-    case 'parade':
-      art = (<>
-        <circle cx="26" cy="38" r="12" fill={coral} {...line} />
-        <rect x="48" y="26" width="24" height="24" rx="3" fill={lamp} {...line} />
-        <path d="M96 26l13 24H83z" fill="#C4A9FF" {...line} />
-        <path d="M40 38h2M80 38h2" {...line} fill="none" />
-      </>);
-      break;
-    case 'colour':
-      art = (<>
-        <rect x="14" y="16" width="92" height="40" rx="8" fill={cream} {...line} />
-        <text x="60" y="46" textAnchor="middle" fontSize="26" fontWeight="800" fill="#3036B5" style={{ fontFamily: 'var(--font-display)' }}>{tr('ROOD', 'RED', 'ROJO')}</text>
-      </>);
-      break;
-    case 'duck':
-      art = (<>
-        {[0, 1, 2].flatMap(row => [0, 1, 2].map(col => {
-          const odd = row === 1 && col === 1;
-          const x = 30 + col * 30;
-          const y = 14 + row * 22;
-          return odd
-            ? <rect key={`${row}${col}`} x={x - 8} y={y - 8} width="16" height="16" rx="4" fill={coral} {...line} />
-            : <circle key={`${row}${col}`} cx={x} cy={y} r="8" fill={cream} {...line} />;
-        }))}
-      </>);
-      break;
-    case 'whack':
-      art = (<>
-        {[24, 60, 96].map(x => <ellipse key={x} cx={x} cy="58" rx="14" ry="6" fill={ink} />)}
-        <circle cx="60" cy="38" r="13" fill={lamp} {...line} />
-        <path d="M71 38l12 4-12 4z" fill="#FF9A6B" {...line} />
-        <circle cx="64" cy="33" r="2.2" fill={ink} />
-      </>);
-      break;
-    case 'socks':
-      art = (<>
-        {[0, 1, 2].flatMap(col => [0, 1].map(row => {
-          const x = 14 + col * 34;
-          const y = 8 + row * 32;
-          const open = (col === 0 && row === 0) || (col === 2 && row === 1);
-          return (
-            <g key={`${col}${row}`}>
-              <rect x={x} y={y} width="28" height="26" rx="5" fill={open ? cream : '#C4A9FF'} {...line} strokeWidth={2.5} />
-              {open && <path d={`M${x + 9} ${y + 5}h8v10h6a3.5 3.5 0 0 1 0 7h-14z`} fill={coral} stroke={ink} strokeWidth="2" strokeLinejoin="round" />}
-            </g>
-          );
-        }))}
-      </>);
-      break;
-    case 'maze':
-      art = (<>
-        <path d="M14 58H42V20H70V46H100" fill="none" {...line} strokeWidth={5} stroke={cream} />
-        <path d="M14 58H42V20H70V46H100" fill="none" {...line} strokeWidth={1.5} strokeDasharray="1 6" />
-        <circle cx="14" cy="58" r="6" fill={coral} {...line} strokeWidth={2.5} />
-        <circle cx="104" cy="46" r="8" fill={lamp} {...line} strokeWidth={2.5} />
-      </>);
-      break;
-    case 'suitcases':
-      art = (<>
-        {[0, 1, 2].map(index => {
-          const w = 22 + index * 10;
-          const h = 22 + index * 10;
-          const x = 14 + [0, 28, 62][index];
-          return (
-            <g key={index}>
-              <path d={`M${x + w / 2 - 6} ${64 - h}v-5h12v5`} fill="none" {...line} strokeWidth={2.5} />
-              <rect x={x} y={64 - h} width={w} height={h} rx="4" fill={index === 1 ? lamp : cream} {...line} />
-            </g>
-          );
-        })}
-      </>);
-      break;
-    case 'price':
-      art = (<>
-        <path d="M22 16h46l30 24-34 24-42-30Z" fill={lamp} {...line} />
-        <circle cx="34" cy="28" r="4" fill={cream} {...line} />
-        <text x="66" y="47" textAnchor="middle" fontSize="27" fontWeight="800" fill={ink}>€</text>
-      </>);
-      break;
-    case 'blitz':
-      art = (<>
-        <path d="M16 56h88M28 56V40M60 56V28M92 56V16" fill="none" {...line} />
-        {[28, 60, 92].map((x, index) => <circle key={x} cx={x} cy={34 - index * 12} r="6" fill={index === 1 ? coral : lamp} {...line} />)}
-      </>);
-      break;
-    default:
-      art = (<>
-        <path d="M22 28C22 8 98 8 98 28Z" fill={lamp} {...line} />
-        <path d="M20 32q10 7 20 0t20 0t20 0t20 0" fill="none" stroke="#7BDCB5" strokeWidth="5" strokeLinecap="round" />
-        <path d="M20 32q10 7 20 0t20 0t20 0t20 0" fill="none" {...line} strokeWidth={1.5} />
-        <rect x="22" y="40" width="76" height="8" rx="3" fill={coral} {...line} strokeWidth={2.5} />
-        <path d="M22 54h76v2c0 6-6 8-12 8H34c-6 0-12-2-12-8z" fill={lamp} {...line} />
-      </>);
-  }
-  return <svg className="promo-art" viewBox="0 0 120 72" aria-hidden="true" focusable="false">{art}</svg>;
+  return <BrandImage id={gameArt[gameArtIds[id] ?? id]} decorative sizes="6.5rem" className="promo-art" />;
 }

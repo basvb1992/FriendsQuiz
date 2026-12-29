@@ -37,7 +37,19 @@ export type BrandArtId =
   | 'borrel-toast'
   | 'cast-lineup'
   | 'cast-celebrate'
-  | 'cast-thinking';
+  | 'cast-thinking'
+  | 'game-banana'
+  | 'game-clock'
+  | 'game-parade'
+  | 'game-color'
+  | 'game-odd'
+  | 'game-mole'
+  | 'game-socks'
+  | 'game-maze'
+  | 'game-luggage'
+  | 'game-sandwich'
+  | 'game-price'
+  | 'game-blitz';
 
 export const brandArt: Record<BrandArtId, BrandArt> = {
   'scene-friends-evening': {
@@ -156,8 +168,8 @@ export const brandArt: Record<BrandArtId, BrandArt> = {
   },
   'cast-lineup': {
     id: 'cast-lineup', group: 'cast', transparent: true,
-    src: '/brand/cast-lineup.webp?v=73bbfa92', srcSm: '/brand/cast-lineup-sm.webp?v=73bbfa92',
-    width: 1536, height: 588, widthSm: 640, heightSm: 245,
+    src: '/brand/cast-lineup.webp?v=67e2aa75', srcSm: '/brand/cast-lineup-sm.webp?v=67e2aa75',
+    width: 1528, height: 501, widthSm: 640, heightSm: 210,
     alt: tr('Zes gekleurde vrienden staan in een rij en zwaaien.', 'Six coloured friends stand in a row and wave.', 'Seis amigos de colores en fila saludan.'),
   },
   'cast-celebrate': {
@@ -171,5 +183,77 @@ export const brandArt: Record<BrandArtId, BrandArt> = {
     src: '/brand/cast-thinking.webp?v=502cac0d', srcSm: '/brand/cast-thinking-sm.webp?v=502cac0d',
     width: 614, height: 811, widthSm: 614, heightSm: 811,
     alt: tr('Een nadenkende vriend met een hand aan de kin.', 'A thoughtful friend with a hand on its chin.', 'Un amigo pensativo con una mano en la barbilla.'),
+  },
+  'game-banana': {
+    id: 'game-banana', group: 'minigame', transparent: true,
+    src: '/brand/game-banana.webp?v=44a14ccf', srcSm: '/brand/game-banana-sm.webp?v=44a14ccf',
+    width: 996, height: 994, widthSm: 224, heightSm: 224,
+    alt: tr('Een banaan in een knalvorm.', 'A banana bursting out of a starburst.', 'Un plátano saliendo de una explosión.'),
+  },
+  'game-clock': {
+    id: 'game-clock', group: 'minigame', transparent: true,
+    src: '/brand/game-clock.webp?v=3099dbc7', srcSm: '/brand/game-clock-sm.webp?v=3099dbc7',
+    width: 614, height: 824, widthSm: 224, heightSm: 301,
+    alt: tr('Een stopwatch boven een meditatiekussen.', 'A stopwatch above a meditation cushion.', 'Un cronómetro sobre un cojín de meditación.'),
+  },
+  'game-parade': {
+    id: 'game-parade', group: 'minigame', transparent: true,
+    src: '/brand/game-parade.webp?v=380cf3c5', srcSm: '/brand/game-parade-sm.webp?v=380cf3c5',
+    width: 902, height: 899, widthSm: 224, heightSm: 223,
+    alt: tr('Een raket, pizzapunt en badeend in een optocht.', 'A rocket, pizza slice and rubber duck in a parade.', 'Un cohete, una porción de pizza y un patito en desfile.'),
+  },
+  'game-color': {
+    id: 'game-color', group: 'minigame', transparent: true,
+    src: '/brand/game-color.webp?v=e7935b87', srcSm: '/brand/game-color-sm.webp?v=e7935b87',
+    width: 865, height: 815, widthSm: 224, heightSm: 211,
+    alt: tr('Een verfkwast met drie verfvlekken.', 'A paint brush with three paint splats.', 'Un pincel con tres manchas de pintura.'),
+  },
+  'game-odd': {
+    id: 'game-odd', group: 'minigame', transparent: true,
+    src: '/brand/game-odd.webp?v=b8981446', srcSm: '/brand/game-odd-sm.webp?v=b8981446',
+    width: 946, height: 985, widthSm: 224, heightSm: 233,
+    alt: tr('Vier badeendjes, waarvan één anders.', 'Four rubber ducks, one of them different.', 'Cuatro patitos, uno distinto.'),
+  },
+  'game-mole': {
+    id: 'game-mole', group: 'minigame', transparent: true,
+    src: '/brand/game-mole.webp?v=0b2d4088', srcSm: '/brand/game-mole-sm.webp?v=0b2d4088',
+    width: 727, height: 871, widthSm: 224, heightSm: 268,
+    alt: tr('Een badeend die uit een gat piept onder een speelgoedhamer.', 'A rubber duck popping out of a hole under a toy mallet.', 'Un patito saliendo de un agujero bajo un mazo de juguete.'),
+  },
+  'game-socks': {
+    id: 'game-socks', group: 'minigame', transparent: true,
+    src: '/brand/game-socks.webp?v=937c077f', srcSm: '/brand/game-socks-sm.webp?v=937c077f',
+    width: 921, height: 877, widthSm: 224, heightSm: 213,
+    alt: tr('Drie rondvliegende gestreepte sokken.', 'Three whirling striped socks.', 'Tres calcetines de rayas dando vueltas.'),
+  },
+  'game-maze': {
+    id: 'game-maze', group: 'minigame', transparent: true,
+    src: '/brand/game-maze.webp?v=a2aa9547', srcSm: '/brand/game-maze-sm.webp?v=a2aa9547',
+    width: 946, height: 946, widthSm: 224, heightSm: 224,
+    alt: tr('Een doolhof met een balletje en een ster.', 'A maze with a ball and a star.', 'Un laberinto con una bola y una estrella.'),
+  },
+  'game-luggage': {
+    id: 'game-luggage', group: 'minigame', transparent: true,
+    src: '/brand/game-luggage.webp?v=e5656c1e', srcSm: '/brand/game-luggage-sm.webp?v=e5656c1e',
+    width: 948, height: 788, widthSm: 224, heightSm: 186,
+    alt: tr('Drie koffers van klein naar groot met een pijl.', 'Three suitcases from small to large with an arrow.', 'Tres maletas de pequeña a grande con una flecha.'),
+  },
+  'game-sandwich': {
+    id: 'game-sandwich', group: 'minigame', transparent: true,
+    src: '/brand/game-sandwich.webp?v=1c4b3228', srcSm: '/brand/game-sandwich-sm.webp?v=1c4b3228',
+    width: 721, height: 925, widthSm: 224, heightSm: 287,
+    alt: tr('Een hoge boterham met een kroontje.', 'A tall sandwich wearing a tiny crown.', 'Un sándwich alto con una coronita.'),
+  },
+  'game-price': {
+    id: 'game-price', group: 'minigame', transparent: true,
+    src: '/brand/game-price.webp?v=59b63017', srcSm: '/brand/game-price-sm.webp?v=59b63017',
+    width: 740, height: 754, widthSm: 224, heightSm: 228,
+    alt: tr('Een prijskaartje met muntjes.', 'A price tag with coins.', 'Una etiqueta de precio con monedas.'),
+  },
+  'game-blitz': {
+    id: 'game-blitz', group: 'minigame', transparent: true,
+    src: '/brand/game-blitz.webp?v=2c912474', srcSm: '/brand/game-blitz-sm.webp?v=2c912474',
+    width: 724, height: 750, widthSm: 224, heightSm: 232,
+    alt: tr('Drie kaarten op een rij met een bliksem.', 'Three cards in order with a lightning bolt.', 'Tres tarjetas en orden con un rayo.'),
   },
 };

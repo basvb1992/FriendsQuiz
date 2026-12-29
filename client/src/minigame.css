@@ -6,10 +6,14 @@
 .mini-round .mini-head h1 { margin: .35rem 0 0; }
 .mini-round .mini-title { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .mini-round .mini-title h1 { min-width: 0; }
-.mini-round .mini-mark { flex: none; width: 3.25rem; height: 3.25rem; padding: .35rem; border: 2px solid var(--cp-border-strong);
+.mini-round .mini-mark { flex: none; width: 3.25rem; height: 3.25rem; padding: .15rem; border: 2px solid var(--cp-border-strong);
   border-radius: 50%; background: var(--cp-surface-soft); color: var(--cp-text); }
 .mini-round .mini-stage-art { display: none; }
 .mini-round img:is(.mini-mark, .mini-stage-art, .mini-price-tag) { object-fit: contain; }
+.mini-round .game-icon { flex: none; width: 1.15em; height: 1.15em; vertical-align: -.2em; }
+.mini-round .mini-maze .game-icon { width: 78%; height: 78%; }
+.mini-round .mini-reaction .game-icon { width: 2.2em; height: 2.2em; }
+.mini-round .mini-recipe .game-icon { width: 1.5rem; height: 1.5rem; }
 .mini-round h2 { margin: 0; }
 .mini-round h3 { margin: 0 0 .5rem; font-size: 1.125rem; }
 

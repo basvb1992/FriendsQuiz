@@ -160,7 +160,7 @@ def build_prompt(manifest: dict, asset: dict, revision: str | None = None) -> st
         f"Environment: {asset['environment']}" if asset.get("environment") else "",
         f"Style: {style['core'][asset.get('styleKey', 'flat')]}",
         f"Palette: {style['palette']}",
-        f"Lighting: {asset.get('lighting') or style['lighting']}",
+        f"Lighting: {asset.get('lighting') or style['lighting']}" if asset.get("group") != "minigame" else "",
         f"Characters: {style['characters']}" if asset.get("characters", True) else "",
         "Text: none. Do not render any letters, words, numbers, logos or watermarks.",
         f"Do not include {style['avoid']}" + (f", {asset['avoid']}" if asset.get("avoid") else "") + ".",

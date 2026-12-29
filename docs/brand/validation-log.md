@@ -10,9 +10,9 @@ the owner should look at the approved set before publishing.
 
 ## Summary
 
-- Briefs in the manifest: 27
-- Attempts reviewed: 34, rejected: 7
-- Assets with an approved image: 27 of 27
+- Briefs in the manifest: 39
+- Attempts reviewed: 57, rejected: 16
+- Assets with an approved image: 39 of 39
 
 Legend: auto = V-01 to V-09 and V-15, eye = V-10 to V-14. Values: flat = top-64 colour coverage, palette = share within dE 20
 of the palette, ink = outline share, neon = over-saturated share, hash = distance to the nearest other asset (of 256 bits).
@@ -225,9 +225,12 @@ cast, 1536 x 768, transparent. Used for: cast line-up.
 
 | Attempt | Decision | Auto | Eye | Measures | Note |
 | --- | --- | --- | --- | --- | --- |
-| a01 | approved | pass | pass | flat 86%, palette 87%, ink 19%, neon 0%, hash 85 | Viewed on cream and plum: six Mates in one row (mint with glasses, sky with cap, gold with moustache, coral with bow, lilac with party hat, orange with beanie), six different head colours, one accessory each, all faces visible with dot eyes and a simple smile, mitten hands waving, limbs sane, no text, no skin tones, the cream bodies and feet read through the ink outline on plum, corners clear. |
+| a01 | superseded | pass | pass | flat 86%, palette 87%, ink 19%, neon 0%, hash 85 | Viewed on cream and plum: six Mates in one row (mint with glasses, sky with cap, gold with moustache, coral with bow, lilac with party hat, orange with beanie), six different head colours, one accessory each, all faces visible with dot eyes and a simple smile, mitten hands waving, limbs sane, no text, no skin tones, the cream bodies and feet read through the ink outline on plum, corners clear. |
+| a02 | approved | pass | pass | flat 80%, palette 85%, ink 16%, neon 0%, hash 89 | Viewed whole and zoomed on cream and plum: six evenly spaced Mates, one accessory each, one flat colour per outfit, cream mittens and shoes, no merged hands, speckles or text. Replaces a01, which had two-tone hands, leg bands, speckled fills and uneven pairs. |
+| a03 | rejected | pass | fail | flat 86%, palette 95%, ink 13%, neon 0%, hash 89 | Failed V-14. Viewed on cream and plum: evenly spaced, but the coral outfit and bow Mate have speckled, rough-edged fills that break the flat style. |
+| a04 | rejected | pass | fail | flat 81%, palette 88%, ink 14%, neon 0%, hash 89 | Failed V-13. Viewed on cream and plum: clean fills, but raised hands of two neighbour pairs touch and merge into the next Mate. |
 
-Published: attempt 1 as `client/public/brand/cast-lineup.webp` (1536 x 588, 77.3 KB at q88, budget 110 KB) and a 640 px variant (40.2 KB).
+Published: attempt 2 as `client/public/brand/cast-lineup.webp` (1528 x 501, 59.9 KB at q88, budget 110 KB) and a 640 px variant (33.4 KB).
 
 ## cast-celebrate
 
@@ -293,3 +296,131 @@ social, 1664 x 864, night. Used for: borrel og image.
 | a02 | approved | pass | pass | flat 94%, palette 93%, ink 6%, neon 0%, hash 83 | Viewed whole image plus edge measurements: the revision fixed the white band, the left 40 columns are plum (mean 48,20,61) with 0 percent bright pixels and the whole frame is deep plum to every edge. Four Mates (mint with glasses, sky with red cap, gold with moustache, coral with party hat) share cocktails and soda at a round table on a rooftop with string lights, two neon ring lamps, an indigo skyline, railing and plants, no bottles or labels, no text. The left half is calm plum with faint rings (calm 99 percent, contrast 14.7 to 1 for cream text). (revision: The whole image is deep plum all the way to every edge, including the far left edge: no white or cream band, no pale strip, no border, no empty margin. The left half stays calm plum with only the faint rings.) |
 
 Published: attempt 2 as backdrop `scripts/brand/backdrops/social-borrel-og-backdrop.webp` (106.7 KB), composited into share images.
+
+## game-banana
+
+minigame, 1024 x 1024, transparent. Used for: mini-game card.
+
+| Attempt | Decision | Auto | Eye | Measures | Note |
+| --- | --- | --- | --- | --- | --- |
+| a01 | approved | pass | pass | flat 94%, palette 79%, ink 28%, neon 0%, hash 102 | Reads instantly as the reflex game; flat sticker style. |
+
+Published: attempt 1 as `client/public/brand/game-banana.webp` (996 x 994, 58.8 KB at q88, budget 110 KB) and a 224 px variant (13.3 KB).
+
+## game-clock
+
+minigame, 1024 x 1024, transparent. Used for: mini-game card.
+
+| Attempt | Decision | Auto | Eye | Measures | Note |
+| --- | --- | --- | --- | --- | --- |
+| a01 | approved | pass | pass | flat 90%, palette 96%, ink 27%, neon 0%, hash 80 | Stopwatch and cushion read as counting seconds calmly. |
+
+Published: attempt 1 as `client/public/brand/game-clock.webp` (614 x 824, 31.8 KB at q88, budget 110 KB) and a 224 px variant (12.8 KB).
+
+## game-parade
+
+minigame, 1024 x 1024, transparent. Used for: mini-game card.
+
+| Attempt | Decision | Auto | Eye | Measures | Note |
+| --- | --- | --- | --- | --- | --- |
+| a01 | superseded | pass | pass | flat 79%, palette 84%, ink 24%, neon 0%, hash 77 | Rocket, pizza and duck in a row read as the parade. |
+| a02 | rejected | pass | fail | flat 81%, palette 92%, ink 24%, neon 0%, hash 91 | Failed V-11. Duck rendered without a readable head; object is distorted. |
+| a03 | approved | pass | pass | flat 84%, palette 92%, ink 24%, neon 0%, hash 95 | Compact diagonal parade: rocket, pizza slice and duck all clear, flat sticker style, palette on brand, reads in a circle. |
+
+Published: attempt 3 as `client/public/brand/game-parade.webp` (902 x 899, 67.1 KB at q88, budget 110 KB) and a 224 px variant (13.2 KB).
+
+## game-color
+
+minigame, 1024 x 1024, transparent. Used for: mini-game card.
+
+| Attempt | Decision | Auto | Eye | Measures | Note |
+| --- | --- | --- | --- | --- | --- |
+| a01 | approved | pass | pass | flat 92%, palette 96%, ink 22%, neon 0%, hash 90 | Brush and splashes read as the colour game. |
+
+Published: attempt 1 as `client/public/brand/game-color.webp` (865 x 815, 42.7 KB at q88, budget 110 KB) and a 224 px variant (13.4 KB).
+
+## game-odd
+
+minigame, 1024 x 1024, transparent. Used for: mini-game card.
+
+| Attempt | Decision | Auto | Eye | Measures | Note |
+| --- | --- | --- | --- | --- | --- |
+| a01 | approved | pass | pass | flat 90%, palette 94%, ink 22%, neon 0%, hash 99 | Three matching gold ducks and one lilac duck facing away; ring works as a badge frame. |
+| a02 | rejected | pass | fail | flat 89%, palette 93%, ink 24%, neon 0%, hash 99 | Failed V-10. One matching duck was mirrored, which muddies which duck is odd. |
+| a03 | rejected | pass | fail | flat 90%, palette 94%, ink 17%, neon 0%, hash 99 | Failed V-10. Same mirrored duck and thinner outlines than the set. |
+
+Published: attempt 1 as `client/public/brand/game-odd.webp` (946 x 985, 58.1 KB at q88, budget 110 KB) and a 224 px variant (14.6 KB). **Over budget.**
+
+## game-mole
+
+minigame, 1024 x 1024, transparent. Used for: mini-game card.
+
+| Attempt | Decision | Auto | Eye | Measures | Note |
+| --- | --- | --- | --- | --- | --- |
+| a01 | rejected | fail | pass | flat 86%, palette 94%, ink 27%, neon 0%, hash 90 | Failed V-02. Failed the transparency check on soft splashes. |
+| a02 | approved | pass | pass | flat 93%, palette 80%, ink 28%, neon 0%, hash 94 | Mallet above a duck in a hole reads as duck-a-tap, flat colours. |
+
+Published: attempt 2 as `client/public/brand/game-mole.webp` (727 x 871, 31.9 KB at q88, budget 110 KB) and a 224 px variant (11.3 KB).
+
+## game-socks
+
+minigame, 1024 x 1024, transparent. Used for: mini-game card.
+
+| Attempt | Decision | Auto | Eye | Measures | Note |
+| --- | --- | --- | --- | --- | --- |
+| a01 | approved | pass | pass | flat 91%, palette 83%, ink 20%, neon 0%, hash 101 | Three striped socks tumbling read as lost socks. |
+
+Published: attempt 1 as `client/public/brand/game-socks.webp` (921 x 877, 60.4 KB at q88, budget 110 KB) and a 224 px variant (13.7 KB).
+
+## game-maze
+
+minigame, 1024 x 1024, transparent. Used for: mini-game card.
+
+| Attempt | Decision | Auto | Eye | Measures | Note |
+| --- | --- | --- | --- | --- | --- |
+| a01 | approved | pass | pass | flat 97%, palette 99%, ink 32%, neon 0%, hash 104 | Clear maze with start dot and goal star. |
+
+Published: attempt 1 as `client/public/brand/game-maze.webp` (946 x 946, 22.1 KB at q88, budget 110 KB) and a 224 px variant (5.9 KB).
+
+## game-luggage
+
+minigame, 1024 x 1024, transparent. Used for: mini-game card.
+
+| Attempt | Decision | Auto | Eye | Measures | Note |
+| --- | --- | --- | --- | --- | --- |
+| a01 | approved | pass | pass | flat 82%, palette 91%, ink 24%, neon 0%, hash 95 | Three suitcases small to large with arrow read as sorting. |
+
+Published: attempt 1 as `client/public/brand/game-luggage.webp` (948 x 788, 35.5 KB at q88, budget 110 KB) and a 224 px variant (11.4 KB).
+
+## game-sandwich
+
+minigame, 1024 x 1024, transparent. Used for: mini-game card.
+
+| Attempt | Decision | Auto | Eye | Measures | Note |
+| --- | --- | --- | --- | --- | --- |
+| a01 | rejected | fail | pass | flat 79%, palette 73%, ink 25%, neon 0%, hash 80 | Failed V-04. Failed the palette share check. |
+| a02 | approved | pass | pass | flat 80%, palette 92%, ink 25%, neon 0%, hash 99 | Tall crowned sandwich reads as the absurd sandwich. |
+
+Published: attempt 2 as `client/public/brand/game-sandwich.webp` (721 x 925, 71.1 KB at q88, budget 110 KB) and a 224 px variant (14.2 KB). **Over budget.**
+
+## game-price
+
+minigame, 1024 x 1024, transparent. Used for: mini-game card.
+
+| Attempt | Decision | Auto | Eye | Measures | Note |
+| --- | --- | --- | --- | --- | --- |
+| a01 | rejected | fail | pass | flat 94%, palette 50%, ink 28%, neon 0%, hash 89 | Failed V-04. Failed the palette share check on an off-palette coral tag. |
+| a02 | approved | pass | pass | flat 96%, palette 98%, ink 30%, neon 0%, hash 95 | Price tag and coins read as price guessing, on palette. |
+
+Published: attempt 2 as `client/public/brand/game-price.webp` (740 x 754, 25.8 KB at q88, budget 110 KB) and a 224 px variant (9.0 KB).
+
+## game-blitz
+
+minigame, 1024 x 1024, transparent. Used for: mini-game card.
+
+| Attempt | Decision | Auto | Eye | Measures | Note |
+| --- | --- | --- | --- | --- | --- |
+| a01 | rejected | fail | pass | flat 95%, palette 98%, ink 25%, neon 0%, hash 96 | Failed V-02. Failed the transparency check on a textured arrow. |
+| a02 | approved | pass | pass | flat 95%, palette 84%, ink 23%, neon 0%, hash 97 | Rising cards with bolt and arrow read as the lightning timeline. |
+
+Published: attempt 2 as `client/public/brand/game-blitz.webp` (724 x 750, 23.1 KB at q88, budget 110 KB) and a 224 px variant (10.2 KB).

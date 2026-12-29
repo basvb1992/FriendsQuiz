@@ -1559,10 +1559,10 @@
       }
     },
     "cast-lineup": {
-      "approved": 1,
+      "approved": 2,
       "attempts": {
         "1": {
-          "decision": "approved",
+          "decision": "superseded",
           "date": "2026-12-28T18:14:30+00:00",
           "sha256": "60b88b7e68f3a11539a997b3526e400bc4b443a27cddd23b287f0e663003f549",
           "revision": null,
@@ -1626,6 +1626,208 @@
           },
           "failed": [],
           "note": "Viewed on cream and plum: six Mates in one row (mint with glasses, sky with cap, gold with moustache, coral with bow, lilac with party hat, orange with beanie), six different head colours, one accessory each, all faces visible with dot eyes and a simple smile, mitten hands waving, limbs sane, no text, no skin tones, the cream bodies and feet read through the ink outline on plum, corners clear."
+        },
+        "2": {
+          "decision": "approved",
+          "date": "2026-12-29T12:21:14+00:00",
+          "sha256": "9d2120fb0497b1450cbc55de934a6c8c1a5a657d208ea1e22a9a48b6e1a6cf57",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1536x768, wanted 1536x768"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 75% (min 20%), corners clear: True, interior below alpha 225: 0.1% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 80% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "85% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 16.4% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "61.5 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-story-backdrop at 89 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8046,
+            "palette": 0.8531,
+            "ink": 0.164,
+            "neon": 0.0,
+            "webpKb": 61.5,
+            "hashDistance": 89,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Viewed whole and zoomed on cream and plum: six evenly spaced Mates, one accessory each, one flat colour per outfit, cream mittens and shoes, no merged hands, speckles or text. Replaces a01, which had two-tone hands, leg bands, speckled fills and uneven pairs."
+        },
+        "3": {
+          "decision": "rejected",
+          "date": "2026-12-29T12:21:14+00:00",
+          "sha256": "d3e8ffb93ca13705729908e7149b34be3b1c99b27c87fdda63f73343c64a1ba3",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1536x768, wanted 1536x768"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 62% (min 20%), corners clear: True, interior below alpha 225: 1.9% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 86% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "95% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 13.2% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "84.2 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-story-backdrop at 89 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8553,
+            "palette": 0.9524,
+            "ink": 0.1317,
+            "neon": 0.0,
+            "webpKb": 84.2,
+            "hashDistance": 89,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "fail"
+          },
+          "failed": [
+            "V-14"
+          ],
+          "note": "Viewed on cream and plum: evenly spaced, but the coral outfit and bow Mate have speckled, rough-edged fills that break the flat style."
+        },
+        "4": {
+          "decision": "rejected",
+          "date": "2026-12-29T12:21:15+00:00",
+          "sha256": "8ff979ad3844f95cdaf1b798b0a544837b941a8f8c6cb02fd6deeb58c1a393b7",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1536x768, wanted 1536x768"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 72% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 81% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "88% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 14.0% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "62.0 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-story-backdrop at 89 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8139,
+            "palette": 0.8784,
+            "ink": 0.1403,
+            "neon": 0.0,
+            "webpKb": 62.0,
+            "hashDistance": 89,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "fail",
+            "V-14": "pass"
+          },
+          "failed": [
+            "V-13"
+          ],
+          "note": "Viewed on cream and plum: clean fills, but raised hands of two neighbour pairs touch and merge into the next Mate."
         }
       }
     },
@@ -2401,6 +2603,1400 @@
           },
           "failed": [],
           "note": "Viewed whole image plus edge measurements: the revision fixed the white band, the left 40 columns are plum (mean 48,20,61) with 0 percent bright pixels and the whole frame is deep plum to every edge. Four Mates (mint with glasses, sky with red cap, gold with moustache, coral with party hat) share cocktails and soda at a round table on a rooftop with string lights, two neon ring lamps, an indigo skyline, railing and plants, no bottles or labels, no text. The left half is calm plum with faint rings (calm 99 percent, contrast 14.7 to 1 for cream text)."
+        }
+      }
+    },
+    "game-banana": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-29T13:10:28+00:00",
+          "sha256": "e95fc3f36b7ef32c37b2c594dbd9a9eccfa7c2e2a9990a601bcdb8691c82c118",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 48% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 94% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "79% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 28.2% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "58.7 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-library at 102 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9393,
+            "palette": 0.7887,
+            "ink": 0.282,
+            "neon": 0.0,
+            "webpKb": 58.7,
+            "hashDistance": 102,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Reads instantly as the reflex game; flat sticker style."
+        }
+      }
+    },
+    "game-clock": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-29T13:10:28+00:00",
+          "sha256": "a15c8300dab9f3a672654ce6704d9e75527460323c42923df813f971d4706557",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 76% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 90% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "96% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 27.0% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "34.8 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest game-sandwich at 80 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9019,
+            "palette": 0.9622,
+            "ink": 0.2695,
+            "neon": 0.0,
+            "webpKb": 34.8,
+            "hashDistance": 80,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Stopwatch and cushion read as counting seconds calmly."
+        }
+      }
+    },
+    "game-parade": {
+      "approved": 3,
+      "attempts": {
+        "1": {
+          "decision": "superseded",
+          "date": "2026-12-29T13:10:29+00:00",
+          "sha256": "09655dd6efc26d0894ccaa409e531b81ee2a99e918047bc60d9bf3f29db4eb4d",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 80% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 79% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "84% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 24.2% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "40.5 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-story-backdrop at 77 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.7902,
+            "palette": 0.8441,
+            "ink": 0.2418,
+            "neon": 0.0,
+            "webpKb": 40.5,
+            "hashDistance": 77,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Rocket, pizza and duck in a row read as the parade."
+        },
+        "2": {
+          "decision": "rejected",
+          "date": "2026-12-29T13:44:21+00:00",
+          "sha256": "d0443522fe5e101247b1560fbdb0d6f5c04ea381e660858eca95c43d8cd9fe0a",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 78% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 81% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "92% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 24.3% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "43.8 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-story-backdrop at 91 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8108,
+            "palette": 0.9183,
+            "ink": 0.2433,
+            "neon": 0.0,
+            "webpKb": 43.8,
+            "hashDistance": 91,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "fail",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [
+            "V-11"
+          ],
+          "note": "Duck rendered without a readable head; object is distorted."
+        },
+        "3": {
+          "decision": "approved",
+          "date": "2026-12-29T13:44:21+00:00",
+          "sha256": "75d47df98bce1bc2b46e0bb83dcf15e8dd8bf18e2228e0c246860bce858f8d87",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 68% (min 20%), corners clear: True, interior below alpha 225: 2.2% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 84% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "92% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 24.4% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "66.7 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-square-backdrop at 95 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.837,
+            "palette": 0.9184,
+            "ink": 0.2436,
+            "neon": 0.0,
+            "webpKb": 66.7,
+            "hashDistance": 95,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Compact diagonal parade: rocket, pizza slice and duck all clear, flat sticker style, palette on brand, reads in a circle."
+        }
+      }
+    },
+    "game-color": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-29T13:10:29+00:00",
+          "sha256": "a3f0e6c9ec7ec5a27667c3fa68f8b7dd425708222469530f0e4b71d1317734ec",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 67% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 92% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "96% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 22.2% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "44.6 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest game-price at 90 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9156,
+            "palette": 0.9622,
+            "ink": 0.2219,
+            "neon": 0.0,
+            "webpKb": 44.6,
+            "hashDistance": 90,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Brush and splashes read as the colour game."
+        }
+      }
+    },
+    "game-socks": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-29T13:10:29+00:00",
+          "sha256": "30d042c09f11ea7f3ce87b507615341a3fd283af502d239002119fc1b718c740",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 62% (min 20%), corners clear: True, interior below alpha 225: 0.1% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 91% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "83% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 19.7% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "61.6 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest game-clock at 101 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9053,
+            "palette": 0.8278,
+            "ink": 0.1966,
+            "neon": 0.0,
+            "webpKb": 61.6,
+            "hashDistance": 101,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Three striped socks tumbling read as lost socks."
+        }
+      }
+    },
+    "game-maze": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-29T13:10:30+00:00",
+          "sha256": "b601f18fa4ea2c8b7bc01833f5fe33736fe4c22c1010cce6ef91c01749bb4a34",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 26% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 97% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "99% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 31.9% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "22.5 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest cast-lineup at 104 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9732,
+            "palette": 0.9914,
+            "ink": 0.3194,
+            "neon": 0.0,
+            "webpKb": 22.5,
+            "hashDistance": 104,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Clear maze with start dot and goal star."
+        }
+      }
+    },
+    "game-luggage": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-29T13:10:30+00:00",
+          "sha256": "4fcb562764cc3d0573d547f0fdaaf6f29d264eb04a0b27f606f0b48de1cc93de",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 57% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 82% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "91% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 24.5% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "36.6 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest scene-beta-signup at 95 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8191,
+            "palette": 0.9122,
+            "ink": 0.2447,
+            "neon": 0.0,
+            "webpKb": 36.6,
+            "hashDistance": 95,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Three suitcases small to large with arrow read as sorting."
+        }
+      }
+    },
+    "game-odd": {
+      "approved": 1,
+      "attempts": {
+        "1": {
+          "decision": "approved",
+          "date": "2026-12-29T13:16:01+00:00",
+          "sha256": "73eb5d2099ac63823e5788e519bdd40a67732290e5ff934cb13d9de85389af7d",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 70% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 90% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "94% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 22.0% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "58.8 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-library at 99 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9007,
+            "palette": 0.9383,
+            "ink": 0.2196,
+            "neon": 0.0,
+            "webpKb": 58.8,
+            "hashDistance": 99,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Three matching gold ducks and one lilac duck facing away; ring works as a badge frame."
+        },
+        "2": {
+          "decision": "rejected",
+          "date": "2026-12-29T13:21:15+00:00",
+          "sha256": "603e25e8bf8a46fd160c4585389a3a62748dc3c1b497b6893301cb8b522325d6",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 67% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 89% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "93% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 24.5% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "52.2 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest scene-newsletter at 99 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8868,
+            "palette": 0.9312,
+            "ink": 0.2446,
+            "neon": 0.0,
+            "webpKb": 52.2,
+            "hashDistance": 99,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "fail",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [
+            "V-10"
+          ],
+          "note": "One matching duck was mirrored, which muddies which duck is odd."
+        },
+        "3": {
+          "decision": "rejected",
+          "date": "2026-12-29T13:21:15+00:00",
+          "sha256": "2f3e8c72d87f530d6f9bf325df2ea90842b757308e3b3d543b042a94dddb25a5",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 63% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 90% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "94% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 17.4% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "52.9 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-library at 99 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8976,
+            "palette": 0.9412,
+            "ink": 0.1739,
+            "neon": 0.0,
+            "webpKb": 52.9,
+            "hashDistance": 99,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "fail",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [
+            "V-10"
+          ],
+          "note": "Same mirrored duck and thinner outlines than the set."
+        }
+      }
+    },
+    "game-mole": {
+      "approved": 2,
+      "attempts": {
+        "1": {
+          "decision": "rejected",
+          "date": "2026-12-29T13:16:02+00:00",
+          "sha256": "5d0dda77646714f528025383478c3f7e779991c9aaad0f759d86621ccb42edee",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": false,
+              "detail": "transparent 81% (min 20%), corners clear: True, interior below alpha 225: 3.4% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 86% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "94% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 27.3% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "46.2 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest cast-thinking at 90 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8576,
+            "palette": 0.9351,
+            "ink": 0.273,
+            "neon": 0.0,
+            "webpKb": 46.2,
+            "hashDistance": 90,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [
+            "V-02"
+          ],
+          "note": "Failed the transparency check on soft splashes."
+        },
+        "2": {
+          "decision": "approved",
+          "date": "2026-12-29T13:16:04+00:00",
+          "sha256": "63f40a6000c0a56d89b41a0e6109ad78226c29575e090280207716c096aa1a0e",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 71% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 93% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "80% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 28.1% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "33.9 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest game-clock at 94 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9347,
+            "palette": 0.7982,
+            "ink": 0.2815,
+            "neon": 0.0,
+            "webpKb": 33.9,
+            "hashDistance": 94,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Mallet above a duck in a hole reads as duck-a-tap, flat colours."
+        }
+      }
+    },
+    "game-sandwich": {
+      "approved": 2,
+      "attempts": {
+        "1": {
+          "decision": "rejected",
+          "date": "2026-12-29T13:16:03+00:00",
+          "sha256": "0baf423b3247f8b83283c7206584d8ebb409d86bb126a4c1fb8a6e3d3e2ef848",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 67% (min 20%), corners clear: True, interior below alpha 225: 2.8% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 79% (min 65%)"
+            },
+            "V-04": {
+              "pass": false,
+              "detail": "73% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 25.0% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "63.2 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest game-clock at 80 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.794,
+            "palette": 0.7272,
+            "ink": 0.2499,
+            "neon": 0.0,
+            "webpKb": 63.2,
+            "hashDistance": 80,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [
+            "V-04"
+          ],
+          "note": "Failed the palette share check."
+        },
+        "2": {
+          "decision": "approved",
+          "date": "2026-12-29T13:16:04+00:00",
+          "sha256": "ef812dccf466abc3547d36b605439fd8aba8fc0b9764d47fa77eda8363ba069e",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 59% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 80% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "92% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 24.7% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "71.3 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest empty-library at 99 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.8038,
+            "palette": 0.9198,
+            "ink": 0.2474,
+            "neon": 0.0,
+            "webpKb": 71.3,
+            "hashDistance": 99,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Tall crowned sandwich reads as the absurd sandwich."
+        }
+      }
+    },
+    "game-price": {
+      "approved": 2,
+      "attempts": {
+        "1": {
+          "decision": "rejected",
+          "date": "2026-12-29T13:16:03+00:00",
+          "sha256": "e3191ea4d30b7fe99a2a64b5f764c657848edc5f8f84884d1e0c477cdf9162d6",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 74% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 94% (min 65%)"
+            },
+            "V-04": {
+              "pass": false,
+              "detail": "50% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 28.4% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "31.9 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest cast-celebrate at 89 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.944,
+            "palette": 0.4957,
+            "ink": 0.2843,
+            "neon": 0.0,
+            "webpKb": 31.9,
+            "hashDistance": 89,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [
+            "V-04"
+          ],
+          "note": "Failed the palette share check on an off-palette coral tag."
+        },
+        "2": {
+          "decision": "approved",
+          "date": "2026-12-29T13:16:05+00:00",
+          "sha256": "98639d4790015a5395a5c59cc864168159a72604b38dd8ee6405376ab66f41c0",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 72% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 96% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "98% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 29.8% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "28.9 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest cast-peek at 95 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9584,
+            "palette": 0.9765,
+            "ink": 0.2982,
+            "neon": 0.0,
+            "webpKb": 28.9,
+            "hashDistance": 95,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Price tag and coins read as price guessing, on palette."
+        }
+      }
+    },
+    "game-blitz": {
+      "approved": 2,
+      "attempts": {
+        "1": {
+          "decision": "rejected",
+          "date": "2026-12-29T13:16:03+00:00",
+          "sha256": "a80daca6b0db5b7cd2d9eb8d7713b5b09229a3f4ea54b32c01bc2c42dc9c6318",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": false,
+              "detail": "transparent 73% (min 20%), corners clear: True, interior below alpha 225: 7.4% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 95% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "98% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 25.3% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "35.1 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest cast-lineup at 96 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.9514,
+            "palette": 0.9816,
+            "ink": 0.2532,
+            "neon": 0.0,
+            "webpKb": 35.1,
+            "hashDistance": 96,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [
+            "V-02"
+          ],
+          "note": "Failed the transparency check on a textured arrow."
+        },
+        "2": {
+          "decision": "approved",
+          "date": "2026-12-29T13:16:05+00:00",
+          "sha256": "b11c8664fc9cbcb42c8984687db5df223a3ce343338edc9cda2066ff8a055a29",
+          "revision": null,
+          "auto": {
+            "V-01": {
+              "pass": true,
+              "detail": "1024x1024, wanted 1024x1024"
+            },
+            "V-02": {
+              "pass": true,
+              "detail": "transparent 72% (min 20%), corners clear: True, interior below alpha 225: 0.0% (max 3%)"
+            },
+            "V-03": {
+              "pass": true,
+              "detail": "top-64 colours cover 95% (min 65%)"
+            },
+            "V-04": {
+              "pass": true,
+              "detail": "84% within dE 20 of the palette (min 75%)"
+            },
+            "V-05": {
+              "pass": true,
+              "detail": "ink outlines 23.4% (range 2% to 32%)"
+            },
+            "V-06": {
+              "pass": true,
+              "detail": "colours above chroma 90: 0.0% (max 2%)"
+            },
+            "V-07": {
+              "pass": true,
+              "detail": "25.0 KB at q88 (budget 110 KB)"
+            },
+            "V-08": {
+              "pass": true,
+              "detail": "nearest social-story-backdrop at 97 of 256 bits (min 40)"
+            },
+            "V-09": {
+              "pass": true,
+              "detail": "no text-safe zone declared"
+            },
+            "V-15": {
+              "pass": true,
+              "detail": "alt text in NL, EN and ES"
+            }
+          },
+          "measures": {
+            "flat": 0.951,
+            "palette": 0.8425,
+            "ink": 0.2345,
+            "neon": 0.0,
+            "webpKb": 25.0,
+            "hashDistance": 97,
+            "calm": null
+          },
+          "eye": {
+            "V-10": "pass",
+            "V-11": "pass",
+            "V-12": "pass",
+            "V-13": "pass",
+            "V-14": "pass"
+          },
+          "failed": [],
+          "note": "Rising cards with bolt and arrow read as the lightning timeline."
         }
       }
     }
