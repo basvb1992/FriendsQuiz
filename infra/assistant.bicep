@@ -5,8 +5,8 @@ param appName string
 
 param location string = resourceGroup().location
 
-@description('Chat model for the quizmaster assistant. gpt-5-nano is the cheapest generally available chat model in Azure OpenAI.')
-param modelName string = 'gpt-5-nano'
+@description('Chat model for the quizmaster assistant. gpt-5-mini follows multi-step edit instructions better than gpt-5-nano and is still in the cheap range.')
+param modelName string = 'gpt-5-mini'
 param modelVersion string = '2025-08-07'
 
 @allowed([

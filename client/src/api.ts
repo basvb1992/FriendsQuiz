@@ -369,7 +369,7 @@ export const hostApi = {
   quizzes: () => hostJson<SavedQuiz[]>('/quizzes'),
   miniGames: () => hostJson<MiniGameDefinition[]>('/minigames'),
   assistant: (data: { messages: { role: 'user' | 'assistant'; content: string }[]; language: string; assistantSession: string; context?: Quiz;
-    contextId?: string; supportFor?: string }) =>
+    contextId?: string; supportFor?: string; autoApply?: boolean }) =>
     hostJson<{ reply: string; draft?: Quiz | null; revision?: QuizRevision | null; proposal?: AdminProposal | null; usage: AssistantQuota }>('/assistant', 'POST', data),
   assistantUsage: () => hostJson<AssistantQuota>('/assistant/usage'),
   adminAssistant: () => hostJson<AssistantMonitor>('/admin/assistant'),

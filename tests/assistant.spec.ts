@@ -298,8 +298,8 @@ test('shares the quiz that is open in the editor, unless the quizmaster unchecks
   await ask(page, 'CONTEXT');
   await expect(panel(page).getByRole('log')).toContainText('De geopende quiz heet Mijn eigen quiz.');
   const [shared] = await recorded(request);
-  expect(shared.tools).toEqual(['propose_quiz', 'revise_quiz', ...adminTools]);
-  expect(shared.messages.find(message => message.content.startsWith('The quiz currently open'))!.content).toContain('You may change it with revise_quiz');
+  expect(shared.tools).toEqual(['propose_quiz', 'edit_quiz', ...adminTools]);
+  expect(shared.messages.find(message => message.content.startsWith('The quiz currently open'))!.content).toContain('You may change it with edit_quiz');
 
   await share.uncheck();
   await ask(page, 'CONTEXT nogmaals');
@@ -681,14 +681,16 @@ test.describe('changing a saved quiz that was not started', () => {
   const apply = (page: Page) => page.getByRole('button', { name: 'Toepassen in de editor', exact: true });
 
   // The dialogs are collected, not just accepted: none of these flows may ask the quizmaster to confirm anything.
-  async function editorFor(page: Page, title: string) {
+  // Applying directly is switched off unless a test asks for it, so the proposal card and its apply button can be checked.
+  async function editorFor(page: Page, title: string, direct = false, language: 'nl' | 'en' | 'es' = 'nl') {
     const dialogs: string[] = [];
     page.on('dialog', dialog => { dialogs.push(dialog.message()); void dialog.accept(); });
-    await page.context().addInitScript(() => localStorage.setItem('friendsquiz:language', 'nl'));
+    await page.context().addInitScript(value => localStorage.setItem('friendsquiz:language', value), language);
+    await page.context().addInitScript(value => localStorage.setItem('roundmates:assistant-auto-apply', value), direct ? 'on' : 'off');
     await page.context().addCookies((await quizmaster.host.storageState()).cookies);
     await page.goto('/?host=dashboard');
-    await libraryRow(page, title).getByRole('button', { name: 'Bewerken', exact: true }).click();
-    await expect(editorTitle(page)).toBeVisible();
+    await libraryRow(page, title).getByRole('button', { name: { nl: 'Bewerken', en: 'Edit', es: 'Editar' }[language], exact: true }).click();
+    await expect(page.getByRole('heading', { name: { nl: 'Quiz bewerken', en: 'Edit quiz', es: 'Editar concurso' }[language], exact: true })).toBeVisible();
     return dialogs;
   }
 
@@ -734,10 +736,10 @@ test.describe('changing a saved quiz that was not started', () => {
     // The model reads a numbered outline of the quiz without any media address, and may answer with a revision.
     const calls = await recorded(request);
     expect(calls.map(call => call.toolChoice)).toEqual(['auto', 'none']);
-    expect(calls[0].tools).toEqual(['propose_quiz', 'revise_quiz']);
+    expect(calls[0].tools).toEqual(['propose_quiz', 'edit_quiz']);
     const outline = openQuiz(calls[0]);
     for (const line of [
-      'You may change it with revise_quiz',
+      'You may change it with edit_quiz',
       `Quiz "${title}" (published, language nl, theme party)`,
       'Round 1: "Opwarmer", multiplier 1',
       'Round 2: "Spelletjes", multiplier 2',
@@ -868,6 +870,205 @@ test.describe('changing a saved quiz that was not started', () => {
     expect(last(calls[2]).content).toContain('The revision passed validation');
   });
 
+  test('applies edit operations in order, always numbered by the quiz as it was opened', async ({ request }) => {
+    const saved = await keep(farmQuiz(unique('Bewerkquiz')));
+    const edit = {
+      settings: { title: 'Nieuwe titel' },
+      operations: [
+        { op: 'move_question', question: 4, round: 1, position: 1 },
+        { op: 'update_round', round: 1, name: 'Boerderij', multiplier: 2 },
+        { op: 'remove_round', round: 2 },
+        { op: 'add_round', name: 'Finale', multiplier: 3, questions: [{ text: 'Wie lacht het hardst?', mode: 'majority' }] },
+        { op: 'remove_question', question: 3 },
+      ],
+    };
+    const answer = await consult(`TOOL edit_quiz ${JSON.stringify(edit)}`, saved);
+    expect(answer.revision).toMatchObject({ sources: [4, 1, 2, 0], roundSources: [1, 0] });
+    const { quiz } = answer.revision!;
+    expect(quiz.title).toBe('Nieuwe titel');
+    expect(quiz.rounds.map(round => [round.name, round.multiplier])).toEqual([['Boerderij', 2], ['Finale', 3]]);
+    expect(quiz.rounds.flatMap(round => round.questions).map(item => item.text))
+      .toEqual(['Stop de klok', 'Welk dier hoor je?', 'Hoeveel poten heeft een spin?', 'Wie lacht het hardst?']);
+    expect(quiz.rounds[0].questions[0]).toMatchObject({ mode: 'minigame', miniGame: 'clock', miniGameDifficulty: 'easy' });
+    expect(quiz.rounds[0].questions[1]).toMatchObject({ mode: 'trivia', correctAnswer: 'Koe' });
+    expect(quiz.rounds[1].questions[0]).toMatchObject({ mode: 'majority' });
+
+    const unchanged = await stored(saved.id);
+    expect(unchanged.version).toBe(saved.version);
+    expect(unchanged.quiz).toEqual(saved.quiz);
+    expect(JSON.stringify(await recorded(request))).not.toContain('music.example.test');
+  });
+
+  test('explains to the model why an edit was rejected', async ({ request }) => {
+    const saved = await keep(farmQuiz(unique('Afwijsquiz')));
+    const rejections: Array<[unknown, string]> = [
+      ['{broken', 'De wijziging was geen geldige JSON.'],
+      [{}, 'Er zijn geen wijzigingen opgegeven.'],
+      [{ operations: [{ op: 'shuffle' }] }, 'Onbekende bewerking "shuffle".'],
+      [{ operations: [{ op: 'update_question' }] }, 'Geef bij deze bewerking het nummer van de vraag op (question).'],
+      [{ operations: [{ op: 'update_question', question: 1 }] }, 'Geef bij update_question de velden op (fields).'],
+      [{ operations: [{ op: 'remove_question', question: 3 }, { op: 'update_question', question: 3, fields: { seconds: 30 } }] },
+        'Vraag 3 is al verwijderd of niet meer beschikbaar.'],
+      [{ operations: [{ op: 'update_round', round: 9, name: 'Extra' }] }, 'Ronde 9 bestaat niet in de geopende quiz.'],
+      [{ operations: [{ op: 'update_round', round: 1 }] }, 'Geef bij update_round de naam, beschrijving of vermenigvuldiger op die verandert.'],
+      [{ operations: Array.from({ length: 81 }, () => ({ op: 'x' })) }, 'Gebruik hoogstens 80 bewerkingen in één aanroep.'],
+      // The validator of every saved quiz still applies: a trivia question needs a correct answer that is one of its answers.
+      [{ operations: [{ op: 'update_question', question: 2, fields: { correctAnswer: 'Giraf' } }] }, ''],
+    ];
+    const answer = await consult(`TOOLS ${JSON.stringify(rejections.map(([args]) => ({ name: 'edit_quiz', arguments: args })))}`, saved);
+    // After the rejections the mock model corrects itself, as the model is told to.
+    expect(answer.revision).not.toBeNull();
+
+    const results = (await recorded(request))[1].toolResults;
+    expect(results).toHaveLength(rejections.length);
+    rejections.forEach(([, reason], index) => {
+      expect(results[index].name).toBe('edit_quiz');
+      expect(results[index].result.startsWith(`The revision was rejected: ${reason}`), `${index}: ${results[index].result}`).toBe(true);
+      expect(results[index].result).toContain('call edit_quiz again with the complete corrected list of operations');
+    });
+    expect((await stored(saved.id)).quiz).toEqual(saved.quiz);
+  });
+
+  test('tells the model when the edit goes straight into the editor, and gives it the automatic checks of the quiz', async ({ request }) => {
+    const title = unique('Controlequiz');
+    const duplicate = farmQuiz(title, true);
+    duplicate.rounds[0].questions[2] = question('Welk dier hoor je?', 'trivia', ['Koe', 'Paard', 'Schaap'], { correctAnswer: 'Koe' });
+    const saved = await keep(duplicate);
+
+    const answer = await consult('REVISE', saved);
+    expect(answer.revision).not.toBeNull();
+    let calls = await recorded(request);
+    expect(openQuiz(calls[0])).toContain('Automatic checks computed by the app');
+    expect(openQuiz(calls[0])).toContain('- Problem: Questions 1 and 3 are the same or very similar.');
+    expect(openQuiz(calls[0])).toContain('- Info: Estimated play time: about 2 minutes for 4 questions in 2 rounds.');
+    expect(last(calls[1]).content).toMatch(/^The revision passed validation\. It is only a proposal/);
+
+    expect((await request.post(`${mock}/__reset`)).status()).toBe(204);
+    const direct = await quizmaster.host.post(assistantUrl, { headers: csrf, data: { ...message('REVISE'), context: saved.quiz, contextId: saved.id, autoApply: true } });
+    expect(direct.status()).toBe(200);
+    const applied = await direct.json() as { reply: string; revision: QuizRevision | null };
+    expect(applied.revision).not.toBeNull();
+    expect(applied.reply).toBe('Klaar! De wijzigingen staan in de editor (Dutch).');
+    calls = await recorded(request);
+    expect(last(calls[1]).content).toMatch(/^The edit passed validation and the editor puts it in place right away as unsaved changes/);
+    expect(last(calls[1]).content).toContain('nothing is saved or published until they save the quiz');
+  });
+
+  test('applies the edit straight into the open editor, lists what changed and undoes it on request', async ({ page, request }, testInfo) => {
+    const title = unique('Directe quiz');
+    const saved = await keep(farmQuiz(title));
+    const dialogs = await editorFor(page, title, true);
+    await launcher(page).click();
+    const direct = panel(page).getByRole('checkbox', { name: 'Wijzigingen direct toepassen in de editor' });
+    await expect(direct).toBeChecked();
+    await ask(page, 'REVISE alsjeblieft');
+
+    // The panel stays open and the editor behind it already holds the changes; nothing is saved.
+    const card = revisionCard(page);
+    await expect(card).toHaveAttribute('data-state', 'applied');
+    await expect(panel(page)).toBeVisible();
+    await expect(card).toContainText('Toegepaste wijzigingen · 2 rondes · 4 vragen');
+    await expect(card).toContainText('Toegepast in de editor. Controleer de wijzigingen en sla de quiz op.');
+    await expect(card.getByRole('listitem')).toHaveText(farmChanges);
+    await expect(card).toContainText('Nummers verwijzen naar de quiz zoals die was voor de wijzigingen.');
+    await expect(panel(page).getByRole('log')).toContainText('Klaar! De wijzigingen staan in de editor (Dutch).');
+    const calls = await recorded(request);
+    expect(calls.map(call => call.toolChoice)).toEqual(['auto', 'none']);
+    expect(last(calls[1]).content).toMatch(/^The edit passed validation/);
+    await expectRevised(page);
+    await expect(barState(page)).toHaveText('Niet opgeslagen');
+    expect((await stored(saved.id)).quiz).toEqual(saved.quiz);
+
+    const audit = new ContrastAudit(testInfo);
+    await audit.check(page, 'applied changes with undo');
+    const result = await new AxeBuilder({ page }).include('#assistant-panel').analyze();
+    expect(result.violations.map(violation => `${violation.id}: ${violation.nodes.map(node => node.html).join(' | ')}`)).toEqual([]);
+
+    // Undo puts the editor back exactly as it was, so the quiz is not "unsaved" any more, and the proposal can be applied again.
+    const undo = card.getByRole('button', { name: 'Ongedaan maken', exact: true });
+    await undo.click();
+    await expect(card).toHaveAttribute('data-state', 'ready');
+    await expect(undo).toHaveCount(0);
+    await expect(input(page, 'q-0-0-text')).toHaveValue('Welk dier hoor je?');
+    await expect(input(page, 'q-0-2-text')).toHaveValue('Zet de seizoenen op volgorde');
+    await expect(barState(page)).toHaveText('Gepubliceerd');
+    await expect(feedback(page)).toContainText('De wijzigingen van Assistmate zijn ongedaan gemaakt in de editor.');
+
+    await apply(page).click();
+    await expect(panel(page)).toHaveCount(0);
+    await expectRevised(page);
+    await launcher(page).click();
+    await expect(card).toHaveAttribute('data-state', 'applied');
+    await expect(undo).toBeVisible();
+
+    // Once the quizmaster edits further, undo would throw that work away, so it is no longer offered.
+    await page.keyboard.press('Escape');
+    await input(page, 'title').fill(`${title} (aangepast)`);
+    await launcher(page).click();
+    await expect(card).toHaveAttribute('data-state', 'applied');
+    await expect(undo).toHaveCount(0);
+    await expect(card.getByRole('listitem')).toHaveText(farmChanges);
+    expect((await stored(saved.id)).quiz).toEqual(saved.quiz);
+    expect(dialogs).toEqual([]);
+    await audit.finish();
+  });
+
+  test('keeps proposing instead of applying when the quizmaster switches direct applying off', async ({ page, request }) => {
+    const title = unique('Voorstelkeuze');
+    await keep(farmQuiz(title));
+    await editorFor(page, title, true);
+    await launcher(page).click();
+    const direct = panel(page).getByRole('checkbox', { name: 'Wijzigingen direct toepassen in de editor' });
+    await direct.uncheck();
+    expect(await page.evaluate(() => localStorage.getItem('roundmates:assistant-auto-apply'))).toBe('off');
+    await ask(page, 'REVISE alsjeblieft');
+
+    await expect(revisionCard(page)).toHaveAttribute('data-state', 'ready');
+    expect(last((await recorded(request))[1]).content).toMatch(/^The revision passed validation\. It is only a proposal/);
+    await expect(input(page, 'q-0-0-text')).toHaveValue('Welk dier hoor je?');
+    await expect(barState(page)).toHaveText('Gepubliceerd');
+
+    // Without the quiz shared there is nothing to apply to, so the switch is not shown either.
+    await panel(page).getByRole('checkbox', { name: new RegExp(title) }).uncheck();
+    await expect(direct).toHaveCount(0);
+  });
+
+  for (const [language, send, applied, numbers, undoName] of [
+    ['en', 'Send', 'Applied changes · 2 rounds · 4 questions', 'Numbers refer to the quiz as it was before the changes.', 'Undo'],
+    ['es', 'Enviar', 'Cambios aplicados · 2 rondas · 4 preguntas', 'Los números se refieren al concurso tal y como estaba antes de los cambios.', 'Deshacer'],
+  ] as const) {
+    test(`shows applied changes and undo on a 320 px phone (${language})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      const title = unique('Smalle quiz');
+      await keep(farmQuiz(title));
+      await editorFor(page, title, true, language);
+      await launcher(page).click();
+      await ask(page, 'REVISE please', send);
+
+      const card = revisionCard(page);
+      await expect(card).toHaveAttribute('data-state', 'applied');
+      await expect(card).toContainText(applied);
+      await expect(card).toContainText(numbers);
+      const undo = card.getByRole('button', { name: undoName, exact: true });
+      await expect(undo).toBeVisible();
+      await undo.scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      const box = await panel(page).boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(320.5);
+      expect(await card.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+
+      const audit = new ContrastAudit(testInfo);
+      await audit.check(page, `applied changes ${language}`);
+      const result = await new AxeBuilder({ page }).include('#assistant-panel').analyze();
+      expect(result.violations.map(violation => `${violation.id}: ${violation.nodes.map(node => node.html).join(' | ')}`)).toEqual([]);
+      await undo.click();
+      await expect(card).toHaveAttribute('data-state', 'ready');
+      await expect(input(page, 'q-0-0-text')).toHaveValue('Welk dier hoor je?');
+      await audit.finish();
+    });
+  }
+
   test('refuses to change a quiz once its quiz night has started, but not while it is only in the lobby', async ({ request }) => {
     const saved = await keep(farmQuiz(unique('Spelavond')));
     const played = await quizmaster.host.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf });
@@ -876,7 +1077,7 @@ test.describe('changing a saved quiz that was not started', () => {
     try {
       const waiting = await consult('REVISE in de lobby', saved);
       expect(waiting.revision).not.toBeNull();
-      expect((await recorded(request))[0].tools).toContain('revise_quiz');
+      expect((await recorded(request))[0].tools).toContain('edit_quiz');
 
       for (const name of ['Anna', 'Bram']) expect((await request.post(`/api/rooms/${room.code}/join`, { data: { name } })).status()).toBe(200);
       const start = await quizmaster.host.post(`/api/rooms/${room.code}/control`, {

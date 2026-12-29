@@ -310,7 +310,7 @@ export function AdminConsole() {
       <Assistant key={auth.assistantSession} account={auth.assistantSession} administrator onOpenDraft={openAssistantDraft}
         context={desk.session?.quiz ?? null} contextId={desk.session?.id}
         support={desk.session ? { owner: desk.session.owner, label: desk.session.ownerName } : null}
-        baseOf={desk.baseOf} onApplyRevision={desk.apply} onAdminAction={decideFromAssistant} />}
+        baseOf={desk.baseOf} onApplyRevision={desk.apply} onRestoreQuiz={desk.restore} onAdminAction={decideFromAssistant} />}
   </div>;
 }
 

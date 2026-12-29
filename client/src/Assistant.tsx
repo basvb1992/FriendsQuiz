@@ -1,13 +1,13 @@
 import { type ChangeEvent, type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { type AdminProposal, ApiError, assistantStorageKey, type AssistantQuota, errorMessage, hostApi, type MiniGameDefinition, type Quiz, type QuizRevision } from './api';
-import { fingerprint, forAssistant, isRevision, isTarget, type RevisionTarget, summarize } from './assistantRevision';
+import { applyRevision as revised, fingerprint, forAssistant, isRevision, isTarget, type RevisionSummary, type RevisionTarget, summarize } from './assistantRevision';
 import { language, tr } from './language';
 import { CutOut } from './BrandArt';
 import './assistant.css';
 
 // `local` turns are written by the app (a checked spreadsheet), not by the model; they are never sent to the assistant.
 type Turn = { role: 'user' | 'assistant'; content: string; draft?: Quiz; opened?: boolean; local?: boolean; ask?: string;
-  revision?: QuizRevision; target?: RevisionTarget; applied?: boolean; proposal?: AdminProposal; resolved?: 'done' | 'dismissed' };
+  revision?: QuizRevision; target?: RevisionTarget; applied?: boolean; changes?: RevisionSummary; proposal?: AdminProposal; resolved?: 'done' | 'dismissed' };
 
 // A saved draft can come with a first question for the assistant; it is sent once that draft is open in the editor.
 export type AssistantRequest = { id: number; text: string; contextId: string };
@@ -15,11 +15,16 @@ export type DraftOptions = { ask?: string; file?: boolean };
 
 const maxLength = 2000;
 const listedFileIssues = 4;
+const autoApplyKey = 'roundmates:assistant-auto-apply';
 
 const isProposal = (value: unknown): value is AdminProposal => value !== null && typeof value === 'object' &&
   'action' in value && (value.action === 'approve' || value.action === 'decline') &&
   'name' in value && typeof value.name === 'string' && /^[a-z0-9_-]{3,32}$/.test(value.name) &&
   'displayName' in value && typeof value.displayName === 'string' && value.displayName.length <= 80;
+
+const isSummary = (value: unknown): value is RevisionSummary => value !== null && typeof value === 'object' &&
+  'lines' in value && Array.isArray(value.lines) && value.lines.length <= 12 && value.lines.every(line => typeof line === 'string' && line.length <= 400) &&
+  'hidden' in value && typeof value.hidden === 'number' && Number.isInteger(value.hidden) && value.hidden >= 0;
 
 function restore(account: string): Turn[] {
   try {
@@ -31,9 +36,9 @@ function restore(account: string): Turn[] {
     }
     return stored.turns.filter((turn): turn is Turn => turn !== null && typeof turn === 'object' &&
       (turn.role === 'user' || turn.role === 'assistant') && typeof turn.content === 'string').slice(-40)
-      .map(({ revision, target, proposal, resolved, ...turn }) => ({
+      .map(({ revision, target, changes, proposal, resolved, ...turn }) => ({
         ...turn,
-        ...(isRevision(revision) && isTarget(target) ? { revision, target } : {}),
+        ...(isRevision(revision) && isTarget(target) ? { revision, target, ...(isSummary(changes) ? { changes } : {}) } : {}),
         ...(isProposal(proposal) ? { proposal, ...(resolved === 'done' || resolved === 'dismissed' ? { resolved } : {}) } : {}),
       }));
   } catch { return []; }
@@ -120,8 +125,23 @@ function Prose({ text }: { text: string }) {
 
 const countQuestions = (quiz: Quiz) => quiz.rounds.reduce((total, round) => total + round.questions.length, 0);
 
-function RevisionCard({ revision, target, applied, base, busy, apply, support = false }: {
-  revision: QuizRevision; target: RevisionTarget; applied: boolean; base: Quiz | null; busy: boolean; apply: () => void; support?: boolean;
+function ChangeList({ summary, applied }: { summary: RevisionSummary; applied: boolean }) {
+  return <details open={summary.lines.length <= 5}>
+    <summary>{applied ? tr('Wat is er veranderd?', 'What changed?', '¿Qué ha cambiado?') : tr('Wat verandert er?', 'What changes?', '¿Qué cambia?')} ({summary.lines.length + summary.hidden})</summary>
+    <ul>{summary.lines.map((line, index) => <li key={index}>{line}</li>)}</ul>
+    {summary.hidden > 0 && <p className="muted">{tr(`En nog ${summary.hidden} andere wijzigingen.`, `And ${summary.hidden} more changes.`,
+      `Y ${summary.hidden} cambios más.`)}</p>}
+    <p className="muted">{applied
+      ? tr('Nummers verwijzen naar de quiz zoals die was voor de wijzigingen.', 'Numbers refer to the quiz as it was before the changes.',
+        'Los números se refieren al concurso tal y como estaba antes de los cambios.')
+      : tr('Nummers verwijzen naar de quiz zoals die nu is.', 'Numbers refer to the quiz as it is now.',
+        'Los números se refieren al concurso tal y como está ahora.')}</p>
+  </details>;
+}
+
+function RevisionCard({ revision, target, applied, changes, undoAfter, base, busy, apply, undo, support = false }: {
+  revision: QuizRevision; target: RevisionTarget; applied: boolean; changes?: RevisionSummary; undoAfter?: string; base: Quiz | null; busy: boolean;
+  apply: () => void; undo: () => void; support?: boolean;
 }) {
   // Judged against the quiz as it is now, so changes are never offered for a quiz that was edited after Assistmate saw it.
   const state = useMemo(() => {
@@ -131,21 +151,19 @@ function RevisionCard({ revision, target, applied, base, busy, apply, support = 
     const summary = summarize(base, revision);
     return summary.lines.length ? { kind: 'ready', summary } as const : { kind: 'empty' } as const;
   }, [applied, base, revision, target]);
+  // Undo is only offered while the editor still holds exactly what was applied; once the quizmaster edits further it would lose that work.
+  const undoable = useMemo(() => applied && undoAfter !== undefined && base !== null && fingerprint(base) === undoAfter, [applied, undoAfter, base]);
   const rounds = revision.quiz.rounds.length;
   const questions = countQuestions(revision.quiz);
   return <div className="assistant-revision" data-state={state.kind}>
     <strong>{revision.quiz.title}</strong>
-    <span className="muted">{tr(`Voorgestelde wijzigingen · ${rounds} rondes · ${questions} vragen`, `Proposed changes · ${rounds} rounds · ${questions} questions`,
-      `Cambios propuestos · ${rounds} rondas · ${questions} preguntas`)}</span>
+    <span className="muted">{applied
+      ? tr(`Toegepaste wijzigingen · ${rounds} rondes · ${questions} vragen`, `Applied changes · ${rounds} rounds · ${questions} questions`,
+        `Cambios aplicados · ${rounds} rondas · ${questions} preguntas`)
+      : tr(`Voorgestelde wijzigingen · ${rounds} rondes · ${questions} vragen`, `Proposed changes · ${rounds} rounds · ${questions} questions`,
+        `Cambios propuestos · ${rounds} rondas · ${questions} preguntas`)}</span>
     {state.kind === 'ready' ? <>
-      <details open={state.summary.lines.length <= 5}>
-        <summary>{tr('Wat verandert er?', 'What changes?', '¿Qué cambia?')} ({state.summary.lines.length + state.summary.hidden})</summary>
-        <ul>{state.summary.lines.map((line, index) => <li key={index}>{line}</li>)}</ul>
-        {state.summary.hidden > 0 && <p className="muted">{tr(`En nog ${state.summary.hidden} andere wijzigingen.`, `And ${state.summary.hidden} more changes.`,
-          `Y ${state.summary.hidden} cambios más.`)}</p>}
-        <p className="muted">{tr('Nummers verwijzen naar de quiz zoals die nu is.', 'Numbers refer to the quiz as it is now.',
-          'Los números se refieren al concurso tal y como está ahora.')}</p>
-      </details>
+      <ChangeList summary={state.summary} applied={false} />
       <p className="muted">{support
         ? tr('Er wordt niets opgeslagen tot je de wijzigingen zelf opslaat.', 'Nothing is saved until you save the changes yourself.',
           'No se guarda nada hasta que guardes tú los cambios.')
@@ -163,6 +181,12 @@ function RevisionCard({ revision, target, applied, base, busy, apply, support = 
         'El concurso ha cambiado desde esta propuesta. Vuelve a pedírselo a Assistmate.'),
       empty: tr('Assistmate hoefde niets te wijzigen.', 'Assistmate had nothing to change.', 'Assistmate no tenía nada que cambiar.'),
     }[state.kind]}</p>}
+    {state.kind === 'applied' && <>
+      {changes && changes.lines.length > 0 && <ChangeList summary={changes} applied />}
+      {undoable && <button type="button" className="button" disabled={busy} onClick={undo}>
+        {tr('Ongedaan maken', 'Undo', 'Deshacer')}
+      </button>}
+    </>}
   </div>;
 }
 
@@ -218,9 +242,11 @@ function AssistmateMark() {
   </svg>;
 }
 
-export function Assistant({ account, context = null, contextId, baseOf, onOpenDraft, onApplyRevision, administrator = false, support = null, onAdminAction, request = null, miniGames = [] }: {
+export function Assistant({ account, context = null, contextId, baseOf, onOpenDraft, onApplyRevision, onRestoreQuiz, administrator = false, support = null, onAdminAction, request = null, miniGames = [] }: {
   account: string; context?: Quiz | null; contextId?: string; baseOf?: (id?: string) => Quiz | null;
-  onOpenDraft: (quiz: Quiz, options?: DraftOptions) => Promise<boolean>; onApplyRevision?: (revision: QuizRevision, target: RevisionTarget) => boolean;
+  onOpenDraft: (quiz: Quiz, options?: DraftOptions) => Promise<boolean>;
+  onApplyRevision?: (revision: QuizRevision, target: RevisionTarget, quiet?: boolean) => boolean;
+  onRestoreQuiz?: (target: RevisionTarget, expected: string, quiz: Quiz) => boolean;
   administrator?: boolean; support?: { owner: string; label: string } | null; onAdminAction?: (proposal: AdminProposal) => Promise<void>;
   request?: AssistantRequest | null; miniGames?: MiniGameDefinition[];
 }) {
@@ -231,6 +257,7 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
   const [share, setShare] = useState(true);
+  const [auto, setAuto] = useState(() => { try { return localStorage.getItem(autoApplyKey) !== 'off'; } catch { return true; } });
   const [quota, setQuota] = useState<AssistantQuota | null>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -238,6 +265,12 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
   const fileInput = useRef<HTMLInputElement>(null);
   const wasOpen = useRef(false);
   const handled = useRef(0);
+  // An answer arrives after the render that asked for it, so applying and undoing use the editor callbacks of the latest render.
+  const latest = useRef({ baseOf, onApplyRevision, onRestoreQuiz, contextId, open: context !== null });
+  // Only in memory: what the quiz looked like before an applied revision, and how it looks right after, so undo never overwrites later edits.
+  const undoable = useRef(new WeakMap<QuizRevision, { before: Quiz; after: string }>());
+
+  useEffect(() => { latest.current = { baseOf, onApplyRevision, onRestoreQuiz, contextId, open: context !== null }; });
 
   useEffect(() => {
     try { sessionStorage.setItem(assistantStorageKey, JSON.stringify({ account, turns })); } catch { /* storage may be unavailable */ }
@@ -266,6 +299,17 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
     void send(request.text, true);
   }, [request, context, contextId, pending]);
 
+  // Applies a revision to the editor and remembers how to take it back. `quiet` keeps the editor from scrolling or taking the focus.
+  function commit(revision: QuizRevision, target: RevisionTarget, quiet: boolean): RevisionSummary | null {
+    const { baseOf: current, onApplyRevision: apply } = latest.current;
+    const before = current?.(target.id) ?? null;
+    if (!apply || !before || fingerprint(before) !== target.fingerprint) return null;
+    const changes = summarize(before, revision);
+    if (!changes.lines.length || !apply(revision, target, quiet)) return null;
+    undoable.current.set(revision, { before, after: fingerprint(revised(before, revision)) });
+    return changes;
+  }
+
   async function send(message: string, forceShare = false) {
     const content = message.trim();
     if (!content || pending || exhausted(quota)) return;
@@ -278,6 +322,7 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
     input.current?.focus();
     const shared = context && (share || forceShare) ? context : null;
     const target: RevisionTarget | null = shared ? { id: contextId, fingerprint: fingerprint(shared) } : null;
+    const direct = auto && shared !== null && onApplyRevision !== undefined;
     try {
       const answer = await hostApi.assistant({
         messages: next.filter(turn => !turn.local).slice(-20).map(({ role, content: body }) => ({ role, content: body })),
@@ -286,9 +331,13 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
         context: shared ? forAssistant(shared) : undefined,
         contextId: shared ? contextId : undefined,
         supportFor: shared && support ? support.owner : undefined,
+        autoApply: direct ? true : undefined,
       });
+      // Applied right away only while the editor still shows the quiz the question was about; otherwise the card offers it (or says it is out of date).
+      const changes = direct && target && answer.revision && latest.current.open && latest.current.contextId === contextId
+        ? commit(answer.revision, target, true) : null;
       setTurns(current => [...current, { role: 'assistant', content: answer.reply, draft: answer.draft ?? undefined,
-        ...(target && answer.revision ? { revision: answer.revision, target } : {}),
+        ...(target && answer.revision ? { revision: answer.revision, target, ...(changes ? { applied: true, changes } : {}) } : {}),
         ...(answer.proposal ? { proposal: answer.proposal } : {}) }]);
       setQuota(answer.usage);
     } catch (reason) {
@@ -347,9 +396,23 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
   }
 
   function applyRevision(index: number, revision: QuizRevision, target: RevisionTarget) {
-    if (!onApplyRevision || !onApplyRevision(revision, target)) return;
-    setTurns(current => current.map((turn, position) => position === index ? { ...turn, applied: true } : turn));
+    const changes = commit(revision, target, false);
+    if (!changes) return;
+    setTurns(current => current.map((turn, position) => position === index ? { ...turn, applied: true, changes } : turn));
     setOpen(false);
+  }
+
+  // After an undo the card is a proposal again, so the same changes can be applied once more.
+  function undoRevision(index: number, revision: QuizRevision, target: RevisionTarget) {
+    const entry = undoable.current.get(revision);
+    if (!entry || !latest.current.onRestoreQuiz?.(target, entry.after, entry.before)) return;
+    undoable.current.delete(revision);
+    setTurns(current => current.map((turn, position) => position === index ? { ...turn, applied: false, changes: undefined } : turn));
+  }
+
+  function changeAuto(value: boolean) {
+    setAuto(value);
+    try { localStorage.setItem(autoApplyKey, value ? 'on' : 'off'); } catch { /* storage may be unavailable */ }
   }
 
   function reset() {
@@ -372,7 +435,11 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
     tr('Hoe laat ik de deelnemers op teams spelen?', 'How do I let participants play in teams?', '¿Cómo hago que los participantes jueguen por equipos?'),
     tr('Welke minigames zijn er en welke is makkelijk?', 'Which mini-games exist and which is easy?', '¿Qué minijuegos hay y cuál es fácil?'),
     tr('Hoe vul ik een quiz in met Excel?', 'How do I fill in a quiz with Excel?', '¿Cómo relleno un concurso con Excel?'),
-    ...(context && share ? [tr('Maak de vragen in mijn quiz wat moeilijker', 'Make the questions in my quiz a bit harder', 'Haz las preguntas de mi concurso un poco más difíciles')] : []),
+    ...(context && share ? [
+      tr('Loop mijn quiz na en geef verbeterpunten', 'Review my quiz and suggest improvements', 'Revisa mi concurso y sugiere mejoras'),
+      tr('Maak mijn quiz beter in balans', 'Make my quiz better balanced', 'Equilibra mejor mi concurso'),
+      tr('Maak de vragen in mijn quiz wat moeilijker', 'Make the questions in my quiz a bit harder', 'Haz las preguntas de mi concurso un poco más difíciles'),
+    ] : []),
   ];
 
   return <>
@@ -405,9 +472,9 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
               'Pregúntame quién espera aprobación, cómo se usa el asistente o qué concursos necesitan ayuda. Solo miro la estructura de los concursos que los anfitriones comparten a propósito con los administradores, nunca a los jugadores ni los resultados. Yo no apruebo ni rechazo nada: preparo la propuesta y tú confirmas.')}</p>
           </> : <>
             <p><strong>{tr('Hoi, ik ben Assistmate! Ik help je een quiz bouwen.', 'Hi, I’m Assistmate! I can help you build a quiz.', '¡Hola, soy Assistmate! Te ayudo a crear un concurso.')}</strong></p>
-            <p className="muted">{tr('Vraag me hoe Roundmates werkt, laat me vragen bedenken, een complete quiz als concept klaarzetten of een quiz aanpassen die je in de editor hebt geopend en nog niet hebt gespeeld.',
-              'Ask how Roundmates works, let me come up with questions, prepare a complete quiz as a draft, or adjust a quiz you opened in the editor that has not been played yet.',
-              'Pregúntame cómo funciona Roundmates, pídeme ideas de preguntas, que prepare un concurso completo como borrador o que ajuste un concurso abierto en el editor que aún no se haya jugado.')}</p>
+            <p className="muted">{tr('Vraag me hoe Roundmates werkt, laat me vragen bedenken, een complete quiz als concept klaarzetten of de quiz nalopen die je in de editor hebt geopend en nog niet hebt gespeeld. Ik geef verbeterpunten en pas de quiz op verzoek direct voor je aan; met Ongedaan maken draai je dat zo terug.',
+              'Ask how Roundmates works, let me come up with questions, prepare a complete quiz as a draft, or let me review the quiz you opened in the editor that has not been played yet. I suggest improvements and change the quiz for you when you ask; Undo takes that back in one click.',
+              'Pregúntame cómo funciona Roundmates, pídeme ideas de preguntas, que prepare un concurso completo como borrador o que revise el concurso abierto en el editor que aún no se haya jugado. Sugiero mejoras y cambio el concurso por ti cuando me lo pidas; con Deshacer lo revierte en un clic.')}</p>
           </>}
           <ul className="assistant-suggestions">{suggestions.map(suggestion => <li key={suggestion}>
             <button type="button" className="button" disabled={pending || exhausted(quota)} onClick={() => void send(suggestion)}>{suggestion}</button>
@@ -432,8 +499,10 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
               </button>}
             </div>
           </div>}
-          {turn.revision && turn.target && <RevisionCard revision={turn.revision} target={turn.target} applied={turn.applied === true} support={support !== null}
-            base={onApplyRevision ? baseOf?.(turn.target.id) ?? null : null} busy={pending} apply={() => applyRevision(index, turn.revision!, turn.target!)} />}
+          {turn.revision && turn.target && <RevisionCard revision={turn.revision} target={turn.target} applied={turn.applied === true} changes={turn.changes}
+            undoAfter={undoable.current.get(turn.revision)?.after} support={support !== null}
+            base={onApplyRevision ? baseOf?.(turn.target.id) ?? null : null} busy={pending} apply={() => applyRevision(index, turn.revision!, turn.target!)}
+            undo={() => undoRevision(index, turn.revision!, turn.target!)} />}
           {turn.proposal && <ProposalCard proposal={turn.proposal} resolved={turn.resolved} act={onAdminAction}
             resolve={state => setTurns(current => current.map((entry, position) => position === index ? { ...entry, resolved: state } : entry))} />}
         </div>)}
@@ -459,6 +528,8 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
             : tr(`Deel de geopende quiz “${context.title || 'zonder titel'}” met Assistmate`,
               `Share the open quiz “${context.title || 'untitled'}” with Assistmate`,
               `Compartir el concurso abierto “${context.title || 'sin título'}” con Assistmate`)}</span></label>}
+        {context && share && onApplyRevision && <label className="assistant-share"><input type="checkbox" checked={auto} onChange={event => changeAuto(event.target.checked)} />
+          <span>{tr('Wijzigingen direct toepassen in de editor', 'Apply changes directly in the editor', 'Aplicar los cambios directamente en el editor')}</span></label>}
         <label className="assistant-field"><span className="sr-only">{tr('Je vraag', 'Your question', 'Tu pregunta')}</span>
           <textarea ref={input} value={text} rows={2} maxLength={maxLength} onChange={event => setText(event.target.value)} onKeyDown={keys}
             placeholder={tr('Typ je vraag…', 'Type your question…', 'Escribe tu pregunta…')} /></label>

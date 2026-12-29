@@ -490,13 +490,11 @@ const farmQuiz = (title: string) => ({
     ] },
   ],
 });
-const revisionChanges = { rounds: [
-  { keepRound: 1, questions: [
-    { keep: 1, text: 'Welk dier maakt dit geluid?', seconds: 30 },
-    { keep: 2, answers: ['4', '6', '8', '10'], correctAnswer: '8' },
-    { text: 'Hoeveel hartjes heeft een octopus?', mode: 'trivia', answers: ['1', '2', '3'], correctAnswer: '3' },
-  ] },
-  { keepRound: 2 },
+const revisionChanges = { operations: [
+  { op: 'update_question', question: 1, fields: { text: 'Welk dier maakt dit geluid?', seconds: 30 } },
+  { op: 'update_question', question: 2, fields: { answers: ['4', '6', '8', '10'], correctAnswer: '8' } },
+  { op: 'remove_question', question: 3 },
+  { op: 'add_question', round: 1, fields: { text: 'Hoeveel hartjes heeft een octopus?', mode: 'trivia', answers: ['1', '2', '3'], correctAnswer: '3' } },
 ] };
 
 // Somebody who asked to become a quizmaster and has not been decided on yet; the email is confirmed or not.
@@ -551,7 +549,7 @@ test.describe('Assistmate for administrators', () => {
         proposeUnconfirmed: tool('propose_admin_action', { action: 'approve', name: unconfirmed.name }),
         propose: tool('propose_admin_action', { action: 'approve', name: confirmed.name }),
         proposeTwice: tool('propose_admin_action', { action: 'decline', name: confirmed.name }),
-        revise: tool('revise_quiz', revisionChanges),
+        revise: tool('edit_quiz', revisionChanges),
       };
       const labels = Object.keys(steps) as Array<keyof typeof steps>;
       const response = await ask(admin, `TOOLS ${JSON.stringify(Object.values(steps))}`, { context: open.quiz, contextId: open.id, supportFor: anna.name });
@@ -561,7 +559,7 @@ test.describe('Assistmate for administrators', () => {
       const calls = await recorded(request);
       expect(calls.map(call => call.toolChoice)).toEqual(['auto', 'none']);
       // In support mode on a shared quiz the model may change that quiz, but it can never copy it into a new one.
-      expect(calls[0].tools).toEqual(['revise_quiz', ...adminTools]);
+      expect(calls[0].tools).toEqual(['edit_quiz', ...adminTools]);
       expect(calls[0].messages[1].content).toContain(administratorPrompt);
       expect(openQuiz(calls[0])).toContain(`It is the quiz of the quizmaster ${JSON.stringify(anna.displayName)}, who allowed administrators to help with it.`);
       expect(openQuiz(calls[0])).toContain('propose_quiz is not available here');
@@ -703,9 +701,11 @@ test.describe('Assistmate for administrators', () => {
 });
 type Language = 'nl' | 'en' | 'es';
 
-// Opens the app in the browser as the administrator or as one of the quizmasters of the test.
+// Opens the app in the browser as the administrator or as one of the quizmasters of the test. Assistmate proposes changes first
+// here; applying them directly is covered in assistant.spec.ts.
 async function visit(page: Page, route: string, who: 'admin' | Quizmaster = 'admin', language: Language = 'nl') {
   await page.context().addInitScript(value => localStorage.setItem('friendsquiz:language', value), language);
+  await page.context().addInitScript(() => localStorage.setItem('roundmates:assistant-auto-apply', 'off'));
   await page.context().addCookies((who === 'admin' ? adminSession : await who.host.storageState()).cookies);
   await page.goto(route);
 }

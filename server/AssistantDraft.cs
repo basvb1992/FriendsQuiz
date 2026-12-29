@@ -10,7 +10,7 @@ namespace FriendsQuiz;
 // no media: the client puts it back from Sources.
 internal sealed record QuizRevision(Quiz Quiz, int[] Sources, int[] RoundSources);
 
-// Turns the assistant's propose_quiz and revise_quiz arguments into quizzes that pass the same rules as a published one.
+// Turns the assistant's propose_quiz and edit_quiz arguments into quizzes that pass the same rules as a published one.
 // A rejected proposal throws a GameError whose message is handed back to the model so it can correct itself.
 internal static class AssistantDraft
 {
@@ -43,20 +43,173 @@ internal static class AssistantDraft
 
     private static int DefaultSeconds(string mode) => mode switch { "trivia" => 25, "ranking" => 45, "open" => 60, "herd" => 30, _ => 20 };
 
-    // The rounds and questions the outline numbers. The outline and the references of revise_quiz must count the same way.
-    private static QuizRound[] Numbered(Quiz quiz) => (quiz.Rounds ?? []).Where(round => round is not null)
+    // The rounds and questions the outline numbers. The outline and the references of edit_quiz must count the same way.
+    internal static QuizRound[] Numbered(Quiz quiz) => (quiz.Rounds ?? []).Where(round => round is not null)
         .Select(round => round with { Questions = (round.Questions ?? []).Where(question => question is not null).ToArray() }).ToArray();
 
-    // Applies the changes the model asked for to the quiz that is open in the editor. Whatever the model leaves out stays as it
-    // was, so a small request cannot silently rewrite the rest of the quiz. Media is left out of the result: a stub could not pass
-    // the strict rules, and the client restores the real media from the sources of the kept questions.
-    public static QuizRevision Revise(string? arguments, Quiz open)
-    {
-        Revision? revision;
-        try { revision = JsonSerializer.Deserialize<Revision>(arguments ?? "", Web); }
-        catch (JsonException) { throw new GameError(400, "De wijziging was geen geldige JSON."); }
-        if (revision is null) throw new GameError(400, "De wijziging was leeg.");
+    private const int MaxOperations = 80;
 
+    // What one operation of edit_quiz works on while the operations are applied one after another. Numbers in the operations
+    // always refer to the outline of the open quiz, so a question keeps its number however much is moved or removed before it.
+    private sealed class WorkQuestion
+    {
+        public int Source { get; init; }
+        public ProposalQuestion? Fresh { get; init; }
+        public ProposalQuestion? Changes { get; set; }
+        public bool Removed { get; set; }
+    }
+
+    private sealed class WorkRound
+    {
+        public int Source { get; init; }
+        public string? Name { get; set; }
+        public string? Description { get; set; }
+        public int? Multiplier { get; set; }
+        public List<WorkQuestion> Questions { get; } = [];
+        public bool Removed { get; set; }
+    }
+
+    // Applies a list of small operations (update, add, remove, move) to the quiz that is open in the editor. It is turned into
+    // a complete revision of that quiz and goes through Revise, so it is held to exactly the same rules and keeps the media of
+    // every question that stays.
+    public static QuizRevision Edit(string? arguments, Quiz open)
+    {
+        EditArguments? edit;
+        try { edit = JsonSerializer.Deserialize<EditArguments>(arguments ?? "", Web); }
+        catch (JsonException) { throw new GameError(400, "De wijziging was geen geldige JSON."); }
+        if (edit is null) throw new GameError(400, "De wijziging was leeg.");
+        var operations = (edit.Operations ?? []).Where(operation => operation is not null).ToArray();
+        if (operations.Length > MaxOperations)
+            throw new GameError(400, $"Gebruik hoogstens {MaxOperations} bewerkingen in één aanroep.");
+        if (operations.Length == 0 && edit.Settings is null) throw new GameError(400, "Er zijn geen wijzigingen opgegeven.");
+
+        var rounds = new List<WorkRound>();
+        var questions = new List<WorkQuestion>();
+        var existing = new List<WorkRound>();
+        foreach (var round in Numbered(open))
+        {
+            var work = new WorkRound { Source = existing.Count + 1 };
+            foreach (var _ in round.Questions)
+            {
+                var question = new WorkQuestion { Source = questions.Count + 1 };
+                questions.Add(question);
+                work.Questions.Add(question);
+            }
+            existing.Add(work);
+            rounds.Add(work);
+        }
+
+        WorkQuestion Question(int? number)
+        {
+            if (number is not { } value) throw new GameError(400, "Geef bij deze bewerking het nummer van de vraag op (question).");
+            if (value < 1 || value > questions.Count) throw new GameError(400, $"Vraag {value} bestaat niet in de geopende quiz.");
+            return questions[value - 1].Removed ? throw new GameError(400, $"Vraag {value} is al verwijderd of niet meer beschikbaar.") : questions[value - 1];
+        }
+
+        WorkRound Round(int? number)
+        {
+            if (number is not { } value) throw new GameError(400, "Geef bij deze bewerking het nummer van de ronde op (round).");
+            if (value < 1 || value > existing.Count) throw new GameError(400, $"Ronde {value} bestaat niet in de geopende quiz.");
+            return existing[value - 1].Removed ? throw new GameError(400, $"Ronde {value} is al verwijderd.") : existing[value - 1];
+        }
+
+        WorkRound Holder(WorkQuestion question) => rounds.First(round => round.Questions.Contains(question));
+
+        static void Place<T>(List<T> list, T item, int? position) =>
+            list.Insert(position is { } place ? Math.Clamp(place - 1, 0, list.Count) : list.Count, item);
+
+        static ProposalQuestion Fields(EditOperation operation, string name) =>
+            operation.Fields ?? throw new GameError(400, $"Geef bij {name} de velden op (fields).");
+
+        foreach (var operation in operations)
+        {
+            switch (operation.Op)
+            {
+                case "update_question":
+                {
+                    var question = Question(operation.Question);
+                    question.Changes = Overlay(question.Changes, Fields(operation, "update_question"));
+                    break;
+                }
+                case "add_question":
+                {
+                    var target = operation.Round is null ? rounds.LastOrDefault() : Round(operation.Round);
+                    if (target is null) throw new GameError(400, "De quiz heeft geen rondes. Voeg eerst een ronde toe met add_round.");
+                    Place(target.Questions, new WorkQuestion { Fresh = Fields(operation, "add_question") with { Keep = null } }, operation.Position);
+                    break;
+                }
+                case "remove_question":
+                {
+                    var question = Question(operation.Question);
+                    Holder(question).Questions.Remove(question);
+                    question.Removed = true;
+                    break;
+                }
+                case "move_question":
+                {
+                    var question = Question(operation.Question);
+                    var from = Holder(question);
+                    var to = operation.Round is null ? from : Round(operation.Round);
+                    from.Questions.Remove(question);
+                    Place(to.Questions, question, operation.Position);
+                    break;
+                }
+                case "update_round":
+                {
+                    var round = Round(operation.Round);
+                    if (operation.Name is null && operation.Description is null && operation.Multiplier is null)
+                        throw new GameError(400, "Geef bij update_round de naam, beschrijving of vermenigvuldiger op die verandert.");
+                    round.Name = operation.Name ?? round.Name;
+                    round.Description = operation.Description ?? round.Description;
+                    round.Multiplier = operation.Multiplier ?? round.Multiplier;
+                    break;
+                }
+                case "add_round":
+                {
+                    var round = new WorkRound { Name = operation.Name, Description = operation.Description, Multiplier = operation.Multiplier };
+                    foreach (var question in (operation.Questions ?? []).Where(question => question is not null))
+                        round.Questions.Add(new WorkQuestion { Fresh = question with { Keep = null } });
+                    Place(rounds, round, operation.Position);
+                    break;
+                }
+                case "remove_round":
+                {
+                    var round = Round(operation.Round);
+                    foreach (var question in round.Questions) question.Removed = true;
+                    round.Removed = true;
+                    rounds.Remove(round);
+                    break;
+                }
+                case "move_round":
+                {
+                    var round = Round(operation.Round);
+                    rounds.Remove(round);
+                    Place(rounds, round, operation.Position);
+                    break;
+                }
+                default:
+                    throw new GameError(400, $"Onbekende bewerking \"{operation.Op}\". Gebruik update_question, add_question, remove_question, move_question, update_round, add_round, remove_round of move_round.");
+            }
+        }
+
+        // Every round is passed with its complete list of questions, so what the operations left alone is carried over untouched.
+        var built = rounds.Select(round => new ProposalRound(round.Name, round.Description, round.Multiplier,
+            round.Questions.Select(question => question.Fresh ?? (question.Changes ?? NoChanges) with { Keep = question.Source }).ToArray(),
+            round.Source == 0 ? null : round.Source)).ToArray();
+        return Revise((edit.Settings ?? new Revision(null, null, null, null, null, null, null, null, null, null, null, null)) with { Rounds = built }, open);
+    }
+
+    // Changes given to the same question more than once add up; the later ones win.
+    private static ProposalQuestion Overlay(ProposalQuestion? basis, ProposalQuestion top) => basis is null ? top with { Keep = null } :
+        new(top.Text ?? basis.Text, top.Seconds ?? basis.Seconds, top.Mode ?? basis.Mode, top.Answers ?? basis.Answers,
+            top.CorrectAnswer ?? basis.CorrectAnswer, top.DoublePoints ?? basis.DoublePoints, top.UnanimityBonus ?? basis.UnanimityBonus,
+            top.SpeedBonus ?? basis.SpeedBonus, top.MiniGame ?? basis.MiniGame, top.MiniGameDifficulty ?? basis.MiniGameDifficulty);
+
+    // Applies the changes to the quiz that is open in the editor. Whatever is left out stays as it was, so a small request cannot
+    // silently rewrite the rest of the quiz. Media is left out of the result: a stub could not pass the strict rules, and the
+    // client restores the real media from the sources of the kept questions.
+    private static QuizRevision Revise(Revision revision, Quiz open)
+    {
         var existing = Numbered(open);
         var flat = existing.SelectMany(round => round.Questions).ToArray();
         var usedRounds = new HashSet<int>();
@@ -132,7 +285,7 @@ internal static class AssistantDraft
     private static readonly ProposalQuestion NoChanges = new(null, null, null, null, null, null, null, null, null, null);
 
     // A majority question that offers its own answers is played as a poll, and the editor shows it as one.
-    private static string EffectiveMode(QuizQuestion question) =>
+    internal static string EffectiveMode(QuizQuestion question) =>
         (question.Mode is null or "majority") && question.Answers is { Length: > 0 } ? "poll" : question.Mode ?? "majority";
 
     private static QuizQuestion WithoutMedia(QuizQuestion question) =>
@@ -166,7 +319,7 @@ internal static class AssistantDraft
             basis.AnswerStyle, basis.RevealStyle, basis.AnonymousResults);
     }
 
-    // The numbered text form of a quiz that the model reads. Rounds and questions are counted the way revise_quiz refers to them.
+    // The numbered text form of a quiz that the model reads. Rounds and questions are counted the way edit_quiz refers to them.
     // Free text is always a JSON string and everything else is reduced to plain words, so a quiz can never break out of its own
     // line and pass itself off as an instruction. Complete is false when the limit cut the outline short.
     public static (string Text, bool Complete) Outline(Quiz quiz, int limit)
@@ -254,4 +407,11 @@ internal static class AssistantDraft
 
     private sealed record Revision(string? Title, string? Language, string? Theme, bool? Anonymous, bool? DoubleFinale, bool? Jokers,
         string[]? Teams, string? AnswerStyle, string? RevealStyle, bool? SocialMode, int? SocialLevel, ProposalRound[]? Rounds);
+
+    // The arguments of edit_quiz: settings to change and a list of operations. Round and Question are outline numbers; Position is
+    // the 1-based place in the list of rounds, or in the questions of the round, at that moment.
+    private sealed record EditArguments(Revision? Settings, EditOperation[]? Operations);
+
+    private sealed record EditOperation(string? Op, int? Question, int? Round, int? Position, ProposalQuestion? Fields, string? Name,
+        string? Description, int? Multiplier, ProposalQuestion[]? Questions);
 }

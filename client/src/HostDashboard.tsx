@@ -524,7 +524,8 @@ export function HostDashboard() {
   }
 
   // Nothing is saved here: the proposal becomes unsaved editor changes, so the usual save, publish and discard rules apply.
-  function applyAssistantRevision(revision: QuizRevision, target: RevisionTarget) {
+  // `quiet` is used while the assistant panel stays open: the editor then does not scroll or take the focus away from the panel.
+  function applyAssistantRevision(revision: QuizRevision, target: RevisionTarget, quiet = false) {
     const base = revisionBase(target.id);
     if (!base || fingerprint(base) !== target.fingerprint) return false;
     const revised = applyRevision(base, revision);
@@ -537,10 +538,20 @@ export function HostDashboard() {
       setEditConflict(false);
     }
     setEditorKey(key => key + 1);
-    setReveal(count => count + 1);
+    if (!quiet) setReveal(count => count + 1);
     flash(tr('Assistmate heeft wijzigingen in de editor klaargezet. Er is nog niets opgeslagen: controleer ze en sla de quiz op als concept of met Publiceren.',
       'Assistmate prepared changes in the editor. Nothing is saved yet: check them, then save the quiz as a draft or with Publish.',
       'Assistmate ha preparado cambios en el editor. Todavía no se ha guardado nada: revísalos y guarda el concurso como borrador o con Publicar.'));
+    return true;
+  }
+
+  // Puts the quiz back as it was before Assistmate's changes, but only while the editor still holds exactly those changes.
+  function restoreAssistantQuiz(target: RevisionTarget, expected: string, quiz: Quiz) {
+    if (!editing || editing.id !== target.id || fingerprint(editing.quiz) !== expected) return false;
+    setEditing({ ...editing, quiz });
+    setEditorKey(key => key + 1);
+    flash(tr('De wijzigingen van Assistmate zijn ongedaan gemaakt in de editor.', 'Assistmate’s changes were undone in the editor.',
+      'Los cambios de Assistmate se han deshecho en el editor.'));
     return true;
   }
 
@@ -867,7 +878,7 @@ export function HostDashboard() {
       </details>
     </>}
     {auth?.authenticated && auth.assistant && auth.assistantSession && <Assistant key={auth.assistantSession} account={auth.assistantSession} context={editing?.quiz ?? null} contextId={editing?.id} baseOf={revisionBase}
-          onOpenDraft={openAssistantDraft} onApplyRevision={applyAssistantRevision} request={assistantRequest} miniGames={miniGames} />}
+          onOpenDraft={openAssistantDraft} onApplyRevision={applyAssistantRevision} onRestoreQuiz={restoreAssistantQuiz} request={assistantRequest} miniGames={miniGames} />}
   </>;
 }
 

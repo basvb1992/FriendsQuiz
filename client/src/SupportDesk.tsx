@@ -48,6 +48,12 @@ export function useSupportSession() {
       setSession({ ...session, quiz: applyRevision(session.quiz, revision), key: session.key + 1 });
       return true;
     },
+    // Undo: only while the working copy still holds exactly the changes that were applied.
+    restore: (target: RevisionTarget, expected: string, quiz: Quiz) => {
+      if (!session || session.id !== target.id || fingerprint(session.quiz) !== expected) return false;
+      setSession({ ...session, quiz, key: session.key + 1 });
+      return true;
+    },
   };
 }
 

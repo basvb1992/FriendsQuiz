@@ -35,20 +35,15 @@ const quiz = (correctAnswer) => JSON.stringify({
   ],
 });
 
-// Changes to the quiz that assistant.spec.ts opens in the editor: question 1 gets new wording and more time, question 2 a fourth
-// answer, question 3 is dropped and a new question joins round 1. Round 2 stays as it is. A kept question number that does not
-// exist makes the server reject the revision.
-const changes = (keep) => JSON.stringify({
-  rounds: [
-    {
-      keepRound: 1,
-      questions: [
-        { keep, text: 'Welk dier maakt dit geluid?', seconds: 30 },
-        { keep: 2, answers: ['4', '6', '8', '10'], correctAnswer: '8' },
-        { text: 'Hoeveel hartjes heeft een octopus?', mode: 'trivia', answers: ['1', '2', '3'], correctAnswer: '3' },
-      ],
-    },
-    { keepRound: 2 },
+// Changes to the quiz that assistant.spec.ts opens in the editor, as edit_quiz operations: question `first` gets new wording and more
+// time, question 2 a fourth answer, question 3 is dropped and a new question joins round 1. Round 2 stays as it is. A question
+// number that does not exist makes the server reject the edit.
+const changes = (first) => JSON.stringify({
+  operations: [
+    { op: 'update_question', question: first, fields: { text: 'Welk dier maakt dit geluid?', seconds: 30 } },
+    { op: 'update_question', question: 2, fields: { answers: ['4', '6', '8', '10'], correctAnswer: '8' } },
+    { op: 'remove_question', question: 3 },
+    { op: 'add_question', round: 1, fields: { text: 'Hoeveel hartjes heeft een octopus?', mode: 'trivia', answers: ['1', '2', '3'], correctAnswer: '3' } },
   ],
 });
 
@@ -63,7 +58,7 @@ const calls = (list) => reply({
 });
 const call = (name, args) => calls([{ name, arguments: args }]);
 const proposal = (args) => call('propose_quiz', args);
-const revision = (args) => call('revise_quiz', args);
+const revision = (args) => call('edit_quiz', args);
 
 // The tool calls of the model's latest turn together with the results the server gave, in the order they were made.
 function answered(messages) {
@@ -86,6 +81,7 @@ function answer(body) {
     if (tools.length > 0 && tools.every(name => adminTools.has(name))) return text(`Klaar met ${tools.join(', ')} (${language}).`);
     if (last.content.startsWith('The quiz was rejected')) return proposal(quiz('8'));
     if (last.content.startsWith('The revision was rejected')) return revision(changes(1));
+    if (last.content.startsWith('The edit passed')) return text(`Klaar! De wijzigingen staan in de editor (${language}).`);
     return last.content.startsWith('The revision passed')
       ? text(`Klaar! Dit zijn de wijzigingen (${language}). Er is nog niets opgeslagen.`)
       : text(`Klaar! Dit is je concept (${language}). Controleer de feiten voordat je publiceert.`);
