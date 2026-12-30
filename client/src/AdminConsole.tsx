@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { type AdminHost, type AdminOverview, type AdminProposal, type AssistantAccount, type AssistantMonitor, clearAssistantHistory, type ContactSummary, errorMessage, type HostAccount,
+import { type AdminHost, type AdminOverview, type AdminProposal, type AssistantAccount, type AssistantBudget, type AssistantMonitor, clearAssistantHistory, type ContactSummary, errorMessage, type HostAccount,
   type HostAudit, type HostAuth, hostApi, type HostInvite, type Quiz, type SupportItem } from './api';
 import { AppearanceEditor } from './Appearance';
 import { Assistant } from './Assistant';
@@ -335,6 +335,123 @@ const usageStatus: Record<AssistantAccount['status'], { glyph: string; label: st
 };
 const count = (value: number) => value.toLocaleString(locale);
 
+const euro = (cents: number) => (cents / 100).toLocaleString(locale, { style: 'currency', currency: 'EUR' });
+// A call costs a fraction of a cent, so a small non-zero amount is shown as such instead of as 0,00.
+const estimate = (cents: number) => cents > 0 && cents < 1 ? `< ${euro(1)}` : euro(cents);
+const budgetStatus: Record<AssistantBudget['state'], { glyph: string; label: string }> = {
+  ok: { glyph: '✓', label: tr('Binnen budget', 'Within budget', 'Dentro del presupuesto') },
+  warn50: { glyph: '▲', label: tr('50% bereikt', '50% reached', '50 % alcanzado') },
+  warn80: { glyph: '▲', label: tr('80% bereikt', '80% reached', '80 % alcanzado') },
+  stopped: { glyph: '✕', label: tr('Budget op: assistent gestopt', 'Budget used up: assistant stopped', 'Presupuesto agotado: asistente detenido') },
+};
+
+/** The monthly AI budget: an estimate, a hard cap the administrator can change, and a kill switch that works at once. */
+function AssistantBudgetPanel({ budget, onChange }: { budget: AssistantBudget; onChange: (budget: AssistantBudget) => void }) {
+  const [cap, setCap] = useState((budget.capCents / 100).toFixed(2));
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [problem, setProblem] = useState('');
+
+  useEffect(() => { setCap((budget.capCents / 100).toFixed(2)); }, [budget.capCents]);
+
+  async function change(request: Parameters<typeof hostApi.setAssistantBudget>[0], done: string) {
+    setBusy(true);
+    setNotice('');
+    setProblem('');
+    try {
+      onChange(await hostApi.setAssistantBudget(request));
+      setNotice(done);
+    } catch (reason) { setProblem(errorMessage(reason)); }
+    finally { setBusy(false); }
+  }
+
+  function saveCap(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cents = Math.round(Number(cap.replace(',', '.')) * 100);
+    if (!Number.isFinite(cents) || cents < 1 || cents > 10_000) {
+      setNotice('');
+      setProblem(tr('Kies een maandbudget van € 0,01 tot € 100.', 'Choose a monthly budget from € 0.01 to € 100.', 'Elige un presupuesto mensual de 0,01 € a 100 €.'));
+      return;
+    }
+    void change({ capCents: cents }, tr('Maandbudget opgeslagen.', 'Monthly budget saved.', 'Presupuesto mensual guardado.'));
+  }
+
+  const status = budgetStatus[budget.state];
+  const month = new Date(`${budget.month}-01T00:00:00Z`).toLocaleDateString(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const peak = Math.max(0.01, ...budget.days.map(day => day.costCents));
+  const trend = budget.days.reduce((total, day) => total + day.costCents, 0);
+  return <section className="panel" aria-labelledby="assistant-budget-title">
+    <div className="admin-panel-head">
+      <h2 id="assistant-budget-title">{tr('Maandbudget van Assistmate', 'Assistmate monthly budget', 'Presupuesto mensual de Assistmate')}</h2>
+      <span className="admin-badge" data-budget={budget.state}><span aria-hidden="true">{status.glyph}</span>{status.label}</span>
+    </div>
+    <p className="muted mt-2">{tr(
+      `Dit is een schatting, geen factuur. Ze is berekend uit het aantal tokens dat het model meldt, tegen ${euro(budget.inputEuroPerMillion * 100)} per miljoen invoertokens en ${euro(budget.outputEuroPerMillion * 100)} per miljoen uitvoertokens. De werkelijke kosten zie je in Azure Cost Management. De maand loopt van de 1e tot het einde van de maand (UTC).`,
+      `This is an estimate, not an invoice. It is calculated from the tokens the model reports, at ${euro(budget.inputEuroPerMillion * 100)} per million input tokens and ${euro(budget.outputEuroPerMillion * 100)} per million output tokens. Real costs are in Azure Cost Management. A month runs from the 1st to the end of the month (UTC).`,
+      `Esto es una estimación, no una factura. Se calcula con los tokens que informa el modelo, a ${euro(budget.inputEuroPerMillion * 100)} por millón de tokens de entrada y ${euro(budget.outputEuroPerMillion * 100)} por millón de tokens de salida. Los costes reales están en Azure Cost Management. El mes va del día 1 al final del mes (UTC).`)}</p>
+    <dl className="admin-kpis">
+      <Kpi label={tr(`Geschatte kosten (${month})`, `Estimated cost (${month})`, `Coste estimado (${month})`)} value={estimate(budget.spentCents)}
+        hint={tr(`${budget.percent}% van het maandbudget`, `${budget.percent}% of the monthly budget`, `${budget.percent} % del presupuesto mensual`)} />
+      <Kpi label={tr('Maandbudget', 'Monthly budget', 'Presupuesto mensual')} value={euro(budget.capCents)}
+        hint={budget.capOverridden ? tr(`Aangepast; standaard ${euro(budget.defaultCapCents)}`, `Changed; default ${euro(budget.defaultCapCents)}`, `Cambiado; por defecto ${euro(budget.defaultCapCents)}`)
+          : tr('Standaardinstelling', 'Default setting', 'Valor por defecto')} />
+      <Kpi label={tr('Modelaanroepen', 'Model calls', 'Llamadas al modelo')} value={count(budget.calls)}
+        hint={tr(`${count(budget.refusals)} geweigerd door het budget`, `${count(budget.refusals)} refused by the budget`, `${count(budget.refusals)} rechazadas por el presupuesto`)} />
+    </dl>
+    <div className="admin-meter" role="progressbar" aria-label={tr('Verbruik van het maandbudget', 'Use of the monthly budget', 'Uso del presupuesto mensual')}
+      aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, budget.percent)} data-budget={budget.state}>
+      <span style={{ width: `${Math.min(100, budget.percent)}%` }} />
+    </div>
+    <p className="muted mt-2"><small>{tr(
+      'Bij 50% en 80% wordt een waarschuwing gelogd. Bij 100% stopt de assistent met een vriendelijk bericht; quizzen en quizavonden werken gewoon door. Vóór elke vraag wordt het ongunstigste geval (een paar cent) gereserveerd, dus vlak onder het budget kan de assistent al stoppen.',
+      'A warning is logged at 50% and 80%. At 100% the assistant stops with a friendly message; quizzes and quiz nights keep working. Before every question the worst case (a few cents) is reserved, so the assistant can stop slightly before the budget is reached.',
+      'Se registra un aviso al 50 % y al 80 %. Al 100 % el asistente se detiene con un mensaje amable; los concursos y las noches de quiz siguen funcionando. Antes de cada pregunta se reserva el peor caso (unos céntimos), así que el asistente puede detenerse un poco antes de llegar al presupuesto.')}</small></p>
+
+    <div className="admin-switch" data-open={!budget.paused}>
+      <div>
+        <p role="status"><strong>{budget.paused
+          ? tr('Assistmate is uitgezet (noodstop).', 'Assistmate is switched off (kill switch).', 'Assistmate está desactivado (parada de emergencia).')
+          : tr('Assistmate staat aan.', 'Assistmate is on.', 'Assistmate está activado.')}</strong></p>
+        <small className="muted">{budget.paused
+          ? tr('Er worden geen aanroepen van het model gedaan. Quizmasters zien een vriendelijk bericht.', 'No model calls are made. Quizmasters see a friendly message.', 'No se hacen llamadas al modelo. Los anfitriones ven un mensaje amable.')
+          : tr('Uitzetten werkt direct, zonder nieuwe versie van de app.', 'Switching off works immediately, without a new release of the app.', 'Desactivarlo funciona al instante, sin una nueva versión de la app.')}</small>
+      </div>
+      <button type="button" className="button" disabled={busy}
+        onClick={() => void change({ paused: !budget.paused }, budget.paused
+          ? tr('Assistmate staat weer aan.', 'Assistmate is on again.', 'Assistmate vuelve a estar activado.')
+          : tr('Assistmate is uitgezet.', 'Assistmate is switched off.', 'Assistmate se ha desactivado.'))}>
+        {budget.paused ? tr('Assistmate weer aanzetten', 'Switch Assistmate back on', 'Volver a activar Assistmate') : tr('Assistmate uitzetten', 'Switch Assistmate off', 'Desactivar Assistmate')}
+      </button>
+    </div>
+
+    <form className="admin-budget-form" onSubmit={saveCap}>
+      <label>{tr('Maandbudget in euro', 'Monthly budget in euro', 'Presupuesto mensual en euros')}
+        <input name="cap" type="number" inputMode="decimal" min="0.01" max="100" step="0.01" value={cap} onChange={event => setCap(event.target.value)} required />
+      </label>
+      <button type="submit" className="button" disabled={busy}>{tr('Budget opslaan', 'Save budget', 'Guardar presupuesto')}</button>
+      {budget.capOverridden && <button type="button" className="button" disabled={busy}
+        onClick={() => void change({ resetCap: true }, tr('Standaardbudget hersteld.', 'Default budget restored.', 'Presupuesto por defecto restaurado.'))}>
+        {tr('Standaard herstellen', 'Restore default', 'Restaurar valor por defecto')}</button>}
+    </form>
+    {notice && <p className="mt-2" role="status">{notice}</p>}
+    {problem && <p className="error mt-2" role="alert">{problem}</p>}
+
+    {budget.days.length > 0 && <>
+      <h3 className="mt-3">{tr(`Geschatte kosten per dag (laatste 7 dagen: ${estimate(trend)})`, `Estimated cost per day (last 7 days: ${estimate(trend)})`, `Coste estimado por día (últimos 7 días: ${estimate(trend)})`)}</h3>
+      <ol className="admin-trend">{budget.days.map(day => {
+        const date = new Date(`${day.date}T00:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+        const summary = `${date}: ${estimate(day.costCents)}`;
+        return <li key={day.date} title={summary}>
+          <span className="admin-bar-value">{day.costCents > 0 ? estimate(day.costCents).replace('< ', '<') : '–'}</span>
+          <span className="admin-bar" style={{ height: `${Math.max(day.costCents > 0 ? 6 : 2, day.costCents / peak * 100)}%` }} />
+          <span className="admin-bar-label">{date}</span>
+          <span className="sr-only">{summary}</span>
+        </li>;
+      })}</ol>
+    </>}
+  </section>;
+}
+
 function AssistantUsage() {
   const [monitor, setMonitor] = useState<AssistantMonitor | null>(null);
   const [error, setError] = useState('');
@@ -359,6 +476,7 @@ function AssistantUsage() {
   const flagged = accounts.filter(account => account.status !== 'normal').length;
   const questions = (value: number) => tr(`${value} ${value === 1 ? 'vraag' : 'vragen'}`, `${value} ${value === 1 ? 'question' : 'questions'}`, `${value} ${value === 1 ? 'pregunta' : 'preguntas'}`);
   return <>
+    <AssistantBudgetPanel budget={monitor.budget} onChange={budget => setMonitor(current => current && { ...current, budget: { ...budget, days: current.budget.days } })} />
     <section className="panel">
       <div className="admin-panel-head">
         <h2>{tr('Gebruik van Assistmate', 'Assistmate usage', 'Uso de Assistmate')}</h2>

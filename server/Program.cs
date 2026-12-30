@@ -25,6 +25,8 @@ var contactsTable = tables.GetTableClient("FriendsQuizContacts");
 var supportTable = tables.GetTableClient("FriendsQuizSupport");
 var supportChatTable = tables.GetTableClient("FriendsQuizSupportChat");
 var assistantUsage = new AssistantUsageStore(assistantUsageTable, AssistantLimits.From(builder.Configuration));
+var assistantBudgetTable = tables.GetTableClient("FriendsQuizAssistantBudget");
+var assistantBudget = new AssistantBudget(new TableAssistantBudgetStorage(assistantBudgetTable), AssistantBudgetSettings.From(builder.Configuration));
 var hourlyMail = ContactRules.HourlyMail(builder.Configuration);
 builder.Services.AddSingleton(hostAccess);
 builder.Services.AddSingleton(new GameStore(gamesTable));
@@ -35,6 +37,7 @@ builder.Services.AddSingleton(new AppearanceStore(settingsTable));
 builder.Services.AddSingleton(new AccessSettings(settingsTable));
 builder.Services.AddSingleton(new InvitationEmail(builder.Configuration));
 builder.Services.AddSingleton(assistantUsage);
+builder.Services.AddSingleton(assistantBudget);
 builder.Services.AddSingleton(new ContactStore(contactsTable));
 builder.Services.AddSingleton(new SupportStore(supportTable));
 builder.Services.AddSingleton(new SupportChatStore(supportChatTable));
@@ -44,7 +47,7 @@ builder.Services.AddSingleton<AdminAssistant>();
 builder.Services.AddSingleton(new MailBudget(hourlyMail, ContactRules.MailGap(hourlyMail)));
 builder.Services.AddSingleton<ContactMailer>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ContactMailer>());
-builder.Services.AddSingleton(new QuizAssistant(builder.Configuration, builder.Environment, assistantUsage));
+builder.Services.AddSingleton(new QuizAssistant(builder.Configuration, builder.Environment, assistantUsage, assistantBudget));
 builder.Services.AddSingleton<RoomPresence>();
 builder.Services.AddHostedService<GameRetention>();
 builder.Services.AddAuthentication(HostAccess.Cookie).AddCookie(HostAccess.Cookie, options =>
@@ -107,7 +110,7 @@ var app = builder.Build();
 await Task.WhenAll(gamesTable.CreateIfNotExistsAsync(), quizzesTable.CreateIfNotExistsAsync(),
     quizSharesTable.CreateIfNotExistsAsync(), feedbackTable.CreateIfNotExistsAsync(), hostsTable.CreateIfNotExistsAsync(),
     settingsTable.CreateIfNotExistsAsync(), assistantUsageTable.CreateIfNotExistsAsync(), contactsTable.CreateIfNotExistsAsync(),
-    supportTable.CreateIfNotExistsAsync(), supportChatTable.CreateIfNotExistsAsync());
+    supportTable.CreateIfNotExistsAsync(), supportChatTable.CreateIfNotExistsAsync(), assistantBudgetTable.CreateIfNotExistsAsync());
 var canonicalHost = new CanonicalHost(builder.Configuration["FRIENDSQUIZ_PUBLIC_ORIGIN"]);
 app.Use(async (context, next) =>
 {

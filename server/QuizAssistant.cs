@@ -24,7 +24,7 @@ internal sealed record AssistantReply(string Reply, Quiz? Draft, AssistantQuota 
 // them) and the quizmaster saves. Every open quiz also comes with automatic checks (see QuizReview).
 // For administrators it also has read tools for the admin console and can prepare an approve or decline for confirmation
 // (see AdminAssistantSession). Spending is capped per account and for everyone per UTC day, in requests and in model tokens
-// (see AssistantUsageStore).
+// (see AssistantUsageStore), and for everyone per UTC month in estimated euros, with a kill switch (see AssistantBudget).
 internal sealed partial class QuizAssistant
 {
     private const int MaxIterations = 4;
@@ -45,14 +45,16 @@ internal sealed partial class QuizAssistant
     private readonly string _deployment = "";
     private readonly string _reasoning = "medium";
     private readonly AssistantUsageStore _usage;
+    private readonly AssistantBudget _budget;
     private readonly TokenCredential? _credential;
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(110) };
     // One question at a time per account, so parallel requests cannot spend the allowance before it is counted.
     private readonly ConcurrentDictionary<string, bool> _active = new();
 
-    public QuizAssistant(IConfiguration config, IHostEnvironment environment, AssistantUsageStore usage)
+    public QuizAssistant(IConfiguration config, IHostEnvironment environment, AssistantUsageStore usage, AssistantBudget budget)
     {
         _usage = usage;
+        _budget = budget;
         var endpoint = config["FRIENDSQUIZ_ASSISTANT_ENDPOINT"];
         var deployment = config["FRIENDSQUIZ_ASSISTANT_DEPLOYMENT"];
         if (string.IsNullOrWhiteSpace(endpoint) && string.IsNullOrWhiteSpace(deployment)) return;
@@ -82,6 +84,8 @@ internal sealed partial class QuizAssistant
         if (_endpoint is null) throw new GameError(404, "De assistent is niet ingesteld.");
         var language = request.Language is "en" or "es" ? request.Language : "nl";
         var history = Conversation(request.Messages);
+        // The kill switch and the monthly budget come first, so a stop neither reads a quiz nor uses up anyone's daily questions.
+        await _budget.Check(language, logger, ct);
         if (!_active.TryAdd(owner, true))
             throw new GameError(429, "Wacht tot de assistent je vorige vraag heeft beantwoord.", "busy");
         try
@@ -192,10 +196,17 @@ internal sealed partial class QuizAssistant
                 ["messages"] = messages.DeepClone(),
                 ["tools"] = Tools(open, revisable, admin),
                 ["tool_choice"] = finish || (admin is not null && iteration == iterations - 1) ? "none" : "auto",
-                ["max_completion_tokens"] = 12_000,
+                ["max_completion_tokens"] = AssistantBudgetSettings.MaxOutputTokens,
                 ["reasoning_effort"] = _reasoning,
             };
-            var reply = await Complete(body, spend, logger, ct);
+            JsonObject reply;
+            try { reply = await Complete(language, body, spend, logger, ct); }
+            // A stop that arrives after a draft, an edit or a proposal is ready keeps that result instead of throwing it away.
+            catch (GameError error) when (iteration > 0 && error.Code is "budget" or "paused" or "ledger" &&
+                (draft is not null || revision is not null || proposal is not null))
+            {
+                break;
+            }
             var tools = reply["tool_calls"] as JsonArray;
             if (tools is not { Count: > 0 })
             {
@@ -292,7 +303,7 @@ internal sealed partial class QuizAssistant
         public bool Support => SupportOwner is not null;
     }
 
-    private async Task<JsonObject> Complete(JsonObject body, AssistantSpend spend, ILogger logger, CancellationToken ct)
+    private async Task<JsonObject> Complete(string language, JsonObject body, AssistantSpend spend, ILogger logger, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(_endpoint!, "/openai/v1/chat/completions"))
         {
@@ -312,6 +323,10 @@ internal sealed partial class QuizAssistant
             }
         }
 
+        // The worst case of this call is reserved before the model is reached and settled once the outcome is known. When it is
+        // not known (timeout, dropped response, cancelled request) the reservation simply stays: that is the cautious estimate.
+        var promptEstimate = body.ToJsonString().Length / 3;
+        var hold = await _budget.Reserve(language, promptEstimate, logger, ct);
         HttpResponseMessage response;
         try
         {
@@ -320,6 +335,10 @@ internal sealed partial class QuizAssistant
         catch (HttpRequestException error)
         {
             logger.LogWarning("Assistant request failed: {Reason}.", error.HttpRequestError);
+            // The request never reached the model, so there is nothing to bill.
+            if (error.HttpRequestError is HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError
+                or HttpRequestError.SecureConnectionError or HttpRequestError.ProxyTunnelError)
+                await _budget.Release(hold, logger);
             throw new GameError(502, "De assistent is tijdelijk niet beschikbaar.");
         }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested)
@@ -334,9 +353,13 @@ internal sealed partial class QuizAssistant
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning("Assistant model returned HTTP {Status}.", (int)response.StatusCode);
+                var filtered = response.StatusCode == HttpStatusCode.BadRequest && text.Contains("content_filter", StringComparison.Ordinal);
+                // A refused prompt may still be billed as input; any other failed call is not billed.
+                if (filtered) await _budget.Settle(hold, promptEstimate, 0, logger);
+                else await _budget.Release(hold, logger);
                 if (response.StatusCode == HttpStatusCode.TooManyRequests)
                     throw new GameError(503, "De assistent is even druk. Probeer het over een minuut opnieuw.");
-                if (response.StatusCode == HttpStatusCode.BadRequest && text.Contains("content_filter", StringComparison.Ordinal))
+                if (filtered)
                     throw new GameError(400, "De assistent kan deze vraag niet beantwoorden. Formuleer haar anders.");
                 throw new GameError(502, "De assistent is tijdelijk niet beschikbaar.");
             }
@@ -344,15 +367,17 @@ internal sealed partial class QuizAssistant
             JsonNode? root;
             try { root = JsonNode.Parse(text); }
             catch (JsonException) { root = null; }
-            if (root?["choices"]?[0]?["message"] is not JsonObject message)
-                throw new GameError(502, "De assistent gaf geen bruikbaar antwoord.");
             // Token counts only: the conversation itself is never logged.
-            var usage = root["usage"];
+            var usage = root?["usage"];
             var prompt = TokenCount(usage?["prompt_tokens"]);
             var completion = TokenCount(usage?["completion_tokens"]);
             var reasoning = TokenCount(usage?["completion_tokens_details"]?["reasoning_tokens"]);
+            // Without usage figures the worst case stays charged.
+            if (prompt + completion > 0) await _budget.Settle(hold, prompt, completion, logger);
+            if (root?["choices"]?[0]?["message"] is not JsonObject message)
+                throw new GameError(502, "De assistent gaf geen bruikbaar antwoord.");
             // A reply without usage figures must not slip past the token cap, so the request size stands in for it.
-            if (prompt + completion == 0) prompt = body.ToJsonString().Length / 3;
+            if (prompt + completion == 0) prompt = promptEstimate;
             spend.ModelCalls++;
             spend.Prompt += prompt;
             spend.Completion += completion;

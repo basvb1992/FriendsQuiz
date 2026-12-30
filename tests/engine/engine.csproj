@@ -15,6 +15,7 @@
     <Compile Include="..\..\server\AssistantDraft.cs" Link="AssistantDraft.cs" />
     <Compile Include="..\..\server\QuizReview.cs" Link="QuizReview.cs" />
     <Compile Include="..\..\server\AssistantLimits.cs" Link="AssistantLimits.cs" />
+    <Compile Include="..\..\server\AssistantBudget.cs" Link="AssistantBudget.cs" />
     <Compile Include="..\..\server\ContactConsent.cs" Link="ContactConsent.cs" />
     <Compile Include="..\..\server\StaticEntries.cs" Link="StaticEntries.cs" />
     <Compile Include="..\..\server\CanonicalHost.cs" Link="CanonicalHost.cs" />

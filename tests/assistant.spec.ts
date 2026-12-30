@@ -477,7 +477,7 @@ test('does not expose or resend a previous account conversation after switching 
     await launcher(page).click();
     await expect(panel(page).getByRole('log')).not.toContainText('Privevraag van de eerste quizmaster');
     await ask(page, 'Vraag van de tweede quizmaster');
-    await expect(panel(page).getByRole('log')).toContainText('Vraag van de tweede quizmaster');
+    await expect(panel(page).getByRole('log')).toContainText('Je vroeg: Vraag van de tweede quizmaster');
     const calls = await recorded(request);
     expect(JSON.stringify(calls.at(-1)?.messages)).not.toContain('Privevraag van de eerste quizmaster');
   } finally {

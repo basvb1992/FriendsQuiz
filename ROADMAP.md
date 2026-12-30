@@ -246,6 +246,10 @@ illustration rules, copy voice and share kit are in
 - The organizer guide covers room recovery and template/score exports. Design
   and test a full Azure Tables restore; revisit retention and privacy before
   widening access.
+- Assistmate has an in-app monthly cost estimate with a cap (default € 12), warnings
+  at 50% and 80%, a hard stop and an administrator kill switch (see the README).
+  It is an estimate from token counts, not an invoice. The Azure budget alerts, the
+  Azure-side limits and any change to the daily limits stay **Owner** decisions.
 
 ## Phased roadmap
 

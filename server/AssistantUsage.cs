@@ -163,11 +163,12 @@ internal static class AssistantMonitor
     private const int Days = 14;
 
     public static async Task<AssistantSnapshot> Build(HostAccess access, HostAccountStore accounts, AssistantUsageStore usage,
-        bool enabled, CancellationToken ct)
+        AssistantBudget budget, bool enabled, CancellationToken ct)
     {
         var directoryTask = accounts.Directory(ct);
         var rowsTask = usage.Range(Days, ct);
-        await Task.WhenAll(directoryTask, rowsTask);
+        var budgetTask = budget.View(ct);
+        await Task.WhenAll(directoryTask, rowsTask, budgetTask);
         var known = directoryTask.Result.ToDictionary(account => account.Owner);
         var rows = rowsTask.Result;
         var limits = usage.Limits;
@@ -199,7 +200,15 @@ internal static class AssistantMonitor
         }).OrderByDescending(account => account.TodayTokens).ThenByDescending(account => account.Tokens14)
             .ThenBy(account => account.Name).ToArray();
 
-        return new(now, enabled, limits, days[^1], days, accountRows);
+        // The last seven days of estimated cost come from the same daily token counters, priced at today's prices.
+        var trend = Enumerable.Range(0, 7).Select(offset =>
+        {
+            var date = now.UtcDateTime.Date.AddDays(offset - 6);
+            var total = totals.GetValueOrDefault(AssistantUsageStore.Day(date)) ?? new();
+            return budget.Day(DateOnly.FromDateTime(date), total.PromptTokens, total.CompletionTokens);
+        }).ToArray();
+
+        return new(now, enabled, limits, days[^1], days, accountRows) { Budget = budgetTask.Result with { Days = trend } };
     }
 }
 
@@ -209,4 +218,7 @@ internal sealed record AssistantAccount(string Kind, string? Name, string? Displ
     long TodayTokens, int TodayLimitHits, string Status, int Requests14, long Tokens14, int LimitHits14, int DaysLimited,
     DateTimeOffset? LastUsedUtc);
 internal sealed record AssistantSnapshot(DateTimeOffset GeneratedUtc, bool Enabled, AssistantLimits Limits, AssistantDay Today,
-    AssistantDay[] Days, AssistantAccount[] Accounts);
+    AssistantDay[] Days, AssistantAccount[] Accounts)
+{
+    public required AssistantBudgetView Budget { get; init; }
+}

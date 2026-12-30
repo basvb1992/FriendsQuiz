@@ -751,6 +751,7 @@ Check(AssistantLimits.From(new ConfigurationBuilder().AddInMemoryCollection(
         new Dictionary<string, string?> { ["FRIENDSQUIZ_ASSISTANT_DAILY_TOKENS"] = "250000" }).Build()) is
     { DailyRequests: 30, DailyTokens: 250_000, GlobalRequests: 500, GlobalTokens: 4_000_000 },
     "Assistant limits must default to 30 requests and 400000 tokens per account, and read overrides.");
+await AssistantBudgetChecks.Run();
 
 {
     // Contact opt-ins: what may be stored, and what each step of the double opt-in means.

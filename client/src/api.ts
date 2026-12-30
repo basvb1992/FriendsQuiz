@@ -223,8 +223,14 @@ export type AssistantAccount = { kind: 'administrator' | 'quizmaster' | 'unknown
   state: HostAccount['state'] | null; todayRequests: number; todayTokens: number; todayLimitHits: number;
   status: 'normal' | 'high' | 'limited'; requests14: number; tokens14: number; limitHits14: number; daysLimited: number;
   lastUsedUtc: string | null };
+export type AssistantBudgetDay = { date: string; costCents: number };
+// Every amount is an ESTIMATE in euro cents, made from reported tokens and configured prices; Azure Cost Management has the real costs.
+export type AssistantBudget = { month: string; spentCents: number; capCents: number; defaultCapCents: number; capOverridden: boolean;
+  percent: number; state: 'ok' | 'warn50' | 'warn80' | 'stopped'; paused: boolean; calls: number; promptTokens: number;
+  completionTokens: number; refusals: number; inputEuroPerMillion: number; outputEuroPerMillion: number; days: AssistantBudgetDay[] };
 export type AssistantMonitor = { generatedUtc: string; enabled: boolean;
   limits: { dailyRequests: number; dailyTokens: number; globalRequests: number; globalTokens: number };
+  budget: AssistantBudget;
   today: AssistantDay; days: AssistantDay[]; accounts: AssistantAccount[] };
 export type ContactSource = 'participant' | 'website';
 export type ContactAnswer = { saved: true; confirmation: 'email' | 'unavailable'; devToken?: string | null };
@@ -381,6 +387,8 @@ export const hostApi = {
     hostJson<{ reply: string; draft?: Quiz | null; revision?: QuizRevision | null; proposal?: AdminProposal | null; usage: AssistantQuota }>('/assistant', 'POST', data),
   assistantUsage: () => hostJson<AssistantQuota>('/assistant/usage'),
   adminAssistant: () => hostJson<AssistantMonitor>('/admin/assistant'),
+  setAssistantBudget: (change: { paused?: boolean; capCents?: number; resetCap?: boolean }) =>
+    hostJson<AssistantBudget>('/admin/assistant/budget', 'PUT', change),
   adminContacts: () => hostJson<ContactSummary>('/admin/contacts'),
   exportContacts: async (audience: 'marketing' | 'accounts') => (await request(`/host/admin/contacts/export?audience=${audience}`, 'GET')).blob(),
   deleteContact: async (email: string) => { await request('/host/admin/contacts/delete', 'POST', undefined, { email }); },
