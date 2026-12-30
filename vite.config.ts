@@ -23,6 +23,8 @@ export default defineConfig({
       '/api': { target: backend },
       '/health': { target: backend },
       '/live': { target: backend, ws: true },
+      '/robots.txt': { target: backend },
+      '/sitemap.xml': { target: backend },
     },
   },
 });

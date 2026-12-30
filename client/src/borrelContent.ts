@@ -4,7 +4,7 @@ import { loginPath } from './promoPaths';
 import { socialLevels, socialMoodName } from './socialMoods';
 import { socialTemplateCount, socialTemplatesPerMood } from './templateCounts';
 
-export const regularPagePath = '/ontdek/';
+export const regularPagePath = '/';
 export const socialPagePath = '/borrel/';
 export const socialTemplatesPath = `${loginPath}&topic=social`;
 

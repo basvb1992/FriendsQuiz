@@ -281,6 +281,16 @@ judged by the change in requests that week, not by clicks. Use a distinct short 
 channel when you need to compare channels. Add a privacy-friendly counter only after the
 privacy text is updated.
 
+**Where a UTM link lands, and what search engines do with it.** Put the parameters on the
+public page, `https://roundmates.net/?utm_source=...`, or on `/borrel/?utm_source=...`. Both
+show the public page; campaign parameters (`utm_*`, `fbclid`, `gclid`, `msclkid`, `ref`,
+`source`) change nothing on screen. Search engines index such a link as `/` (or `/borrel/`):
+the page names that address as its canonical, and the sitemap lists only those two. Never
+add the parameters of an app link (`room`, `host`, `screen`, `join`, `tv`, `minigame`,
+`account`, `contact`) to a campaign link: those open the game or the account pages, and the
+server marks them `noindex`. Do not link to `/ontdek/`; it redirects to `/`. Submitting the
+sitemap in Google Search Console and Bing Webmaster Tools is a one-time owner task.
+
 **Experiments to run, one at a time:** hero line (question versus statement), CTA wording
 ("Organiseer een avond" versus "Vraag toegang aan"), scene card versus Mate-only card,
 newsletter art versus no art. A change stays only if the request or opt-in rate does not

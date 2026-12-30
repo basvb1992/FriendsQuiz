@@ -100,7 +100,7 @@ export function Promotion() {
     <a className="promo-skip" href="#inhoud">{tr('Naar de inhoud', 'Skip to content', "Saltar al contenido")}</a>
     <header className="promo-header">
       <div className="promo-wrap promo-header-inner">
-        <a className="promo-logo" href="/ontdek/" aria-label="Roundmates"><Wordmark /></a>
+        <a className="promo-logo" href="/" aria-label="Roundmates"><Wordmark /></a>
         <nav aria-label={tr('Hoofdnavigatie', 'Main navigation', "Navegación principal")}>
           <a className="promo-nav-detail" href="#zo-werkt-het">{tr('Zo werkt het', 'How it works', "Cómo funciona")}</a>
           <a className="promo-nav-detail" href="#wat-zit-erin">{tr('Wat zit erin', 'What’s inside', "Qué incluye")}</a>

@@ -470,7 +470,7 @@ None of them appears on the TV or in the host's game controls:
 | Room gone (`App.tsx`) | `error-404` | An empty state (9.3) with the way back |
 | Assistmate while it thinks (`Assistant.tsx`) | `cast-thinking` | 4 rem high in the "Assistmate denkt na…" line; gone as soon as the answer arrives |
 | Empty states of the quizmaster and admin tools | `empty-*` | Section 9.3 |
-| Invitation after the last question (`HostInvite.tsx`) | `cast-celebrate` | Players only, on their own phone, once the game is over. "Goed gespeeld." / "Well played." / "Bien jugado.", then one sentence and one button, "Organiseer een avond" / "Host a night" / "Organiza una velada", that goes to `/ontdek/#organiseer`. It is the first step from player to quizmaster |
+| Invitation after the last question (`HostInvite.tsx`) | `cast-celebrate` | Players only, on their own phone, once the game is over. "Goed gespeeld." / "Well played." / "Bien jugado.", then one sentence and one button, "Organiseer een avond" / "Host a night" / "Organiza una velada", that goes to `/#organiseer`. It is the first step from player to quizmaster |
 | Quizmaster request form (`promoForms.tsx`) | `scene-beta-signup` | In the head of the request form, next to the Beta sticker and the title, 6 rem wide |
 
 ### 9.7 The one-pager header and its call to action
