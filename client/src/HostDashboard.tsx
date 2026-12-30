@@ -13,6 +13,7 @@ import { AnswerHistory } from './AnswerHistory';
 import { MemoryPhoto } from './MemoryPhoto';
 import { QuestionPresentation, QuizPresentation } from './PresentationEditor';
 import { SecretFinale } from './SecretFinale';
+import { RequestSteps, type RequestStage } from './RequestSteps';
 import { Assistant, type AssistantRequest, type DraftOptions } from './Assistant';
 import { SpreadsheetImport } from './SpreadsheetImport';
 import { AdminHelpSwitch } from './AdminHelpSwitch';
@@ -236,6 +237,7 @@ export function HostDashboard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [requestStage, setRequestStage] = useState<RequestStage>('before');
   const [loaded, setLoaded] = useState(false);
   const helpChats = useHelpChats(auth?.authenticated === true && !auth.administrator);
   const [startTopic] = useState(() => {
@@ -399,6 +401,7 @@ export function HostDashboard() {
       const result = await hostApi.requestAccess({ name: String(data.get('name')), displayName: String(data.get('displayName')), password, message: String(data.get('message')),
         email: String(data.get('email')), language, leaveEmpty: String(data.get('leave_empty')) });
       form.reset();
+      setRequestStage(result.confirmation === 'queued' ? 'sent' : 'sent-dev');
       setMessage(result.confirmation === 'queued'
         ? tr('Je aanvraag is ontvangen. Controleer je inbox en spammap en bevestig je e-mailadres. Daarna beoordeelt de beheerder je aanvraag; bij goedkeuring ontvang je een e-mail.',
           'Your request was received. Check your inbox and spam folder and confirm your email address. The administrator then reviews your request; you receive an email when approved.',
@@ -601,7 +604,10 @@ export function HostDashboard() {
         <p className="muted mt-3">{tr('Roundmates is in bèta. We keuren quizmasteraanvragen handmatig goed. Kies een weergavenaam, een gebruikersnaam zonder spaties en een wachtwoord. Bevestig je e-mailadres via de mail die je ontvangt; daarna beoordelen we je aanvraag en krijg je bericht als je bent goedgekeurd.         Dit meldt je niet aan voor marketing. Nieuw hier? Dit is de aanvraag voor toegang; heb je al een account, log dan hierboven in. Vragen? Zet ze in het bericht.',
                   'Roundmates is in beta. We review and approve quizmaster requests by hand. Choose a display name, a username without spaces and a password. Confirm your email address using the email we send; we then review your request and let you know if it is approved. This does not subscribe you to marketing. New here? This is the request for access; if you already have an account, sign in above. Questions? Put them in the message.',
                   'Roundmates está en fase beta. Revisamos y aprobamos manualmente las solicitudes de anfitrión. Elige un nombre para mostrar, un nombre de usuario sin espacios y una contraseña. Confirma tu correo con el mensaje que recibirás; después revisaremos tu solicitud y te avisaremos si se aprueba. Esto no te suscribe a publicidad. ¿Eres nuevo? Esta es la solicitud de acceso; si ya tienes cuenta, inicia sesión arriba. ¿Preguntas? Escríbelas en el mensaje.')}</p>
-        <form className="grid gap-4 mt-4" onSubmit={requestAccess}>
+        <RequestSteps stage={requestStage} />
+        {requestStage === 'before' && <form className="grid gap-4 mt-4" onSubmit={requestAccess}>
+          <p className="rq-form-note">{tr('Na het versturen gebeurt er nog meer: bekijk eerst', 'Sending is only the first step: first read', 'Enviar es solo el primer paso: lee primero')}{' '}
+            <a href="#rq-steps">{tr('de drie stappen', 'the three steps', 'los tres pasos')}</a>.</p>
           <label>{tr('Weergavenaam', 'Display name', 'Nombre para mostrar')}
             <input name="displayName" required maxLength={60} autoComplete="nickname" aria-describedby="request-display-hint" />
           </label>
@@ -626,7 +632,7 @@ export function HostDashboard() {
           {!auth.development && !auth.accountEmail && <p role="status">{tr('Aanmelden is tijdelijk niet beschikbaar: e-mail is niet ingesteld.',
             'Sign-up is temporarily unavailable: email is not configured.', 'El registro no está disponible temporalmente: el correo no está configurado.')}</p>}
           <button className="button primary" disabled={busy || !auth.development && !auth.accountEmail}>{tr('Aanvraag versturen', 'Send request', 'Enviar solicitud')}</button>
-        </form>
+                  </form>}
         <a className="text-link" href="/?account=confirm">{tr('Geen bevestigingsmail ontvangen?', 'No confirmation email received?', '¿No has recibido el correo de confirmación?')}</a>
       </details>}
       <details className="mt-4" open={inviting || undefined}>
