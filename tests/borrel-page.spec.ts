@@ -198,7 +198,7 @@ for (const lang of languages) {
       await expect(page).toHaveURL(/\/borrel\/$/);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(socialHeading[lang]);
       await page.locator('header.promo-header').getByRole('link', { name: toRegular[lang], exact: true }).click();
-      await expect(page).toHaveURL(/\/ontdek\/$/);
+      await expect(page).toHaveURL(url => url.pathname === '/');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(regularHeading[lang]);
     }
     await page.locator('footer.promo-footer').getByRole('link', { name: toSocial[lang], exact: true }).click();
@@ -209,12 +209,12 @@ for (const lang of languages) {
 
 test('the switch stays reachable in the top bar of a phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const [start, target, name] of [['/ontdek/', '/borrel/', toSocial.nl], ['/borrel/', '/ontdek/', toRegular.nl]]) {
+  for (const [start, target, name] of [['/', '/borrel/', toSocial.nl], ['/borrel/', '/', toRegular.nl]]) {
     await page.goto(start);
     const link = page.locator('header.promo-header').getByRole('link', { name, exact: true });
     await expect(link).toBeVisible();
     await link.click();
-    await expect(page).toHaveURL(new RegExp(`${target}$`));
+    await expect(page).toHaveURL(url => url.pathname === target);
   }
 });
 

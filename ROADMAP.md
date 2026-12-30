@@ -130,6 +130,13 @@ illustration rules, copy voice and share kit are in
   evening and read the results; its targets and owners are marked as owner
   decisions. No analytics or tracking were added.
 
+- A public **practice round** (`/?demo=1`, "Probeer een ronde") lets a visitor try the
+  majority-score rule without an account. It runs only in the browser with fictional
+  players and eight simulated votes: no API call, no stored data, no randomness, and
+  it never counts as a real evening in any metric. Dutch, English and Spanish, reduced
+  motion and keyboard use are covered by `tests/demo-round.spec.ts`. The home page only
+  gained a small secondary link; issue #3 reworks the homepage itself.
+
 - A new **Zelfde antwoord** ("same answer") question type: players type a short
   answer on their phone, equal answers form groups, and only the people in the
   biggest group score (at least two players; tied groups all score). Typed answers

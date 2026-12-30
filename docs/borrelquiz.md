@@ -69,7 +69,7 @@ nooit de opdracht.
 ## Een eigen pagina voor de borrelavond
 
 De borrelavond heeft een eigen promotiepagina op `/borrel/`, naast de gewone op
-`/` en `/ontdek/`, zodat de 18+-spellen niet tussen de gewone quizpagina staan.
+`/` (`/ontdek/` verwijst daar permanent naar door), zodat de 18+-spellen niet tussen de gewone quizpagina staan.
 Bovenin beide pagina's staat een knop (**Borrelspel (18+)** op de gewone pagina,
 **Gewone quiz** op de borrelpagina) om heen en weer te schakelen, en de footer
 verwijst ook naar de andere pagina. De borrelpagina legt de avond uit in drie

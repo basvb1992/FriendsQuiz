@@ -21,6 +21,9 @@ internal sealed class CanonicalHost
         _alias = $"www.{origin.Host}";
     }
 
+    // The public origin without a path, or null when none is usable: robots.txt and the sitemap need absolute URLs.
+    public string? Origin => _origin.Length > 0 ? _origin : null;
+
     public string? RedirectTarget(HttpRequest request) =>
         _alias.Length > 0 && request.Host.Host.Equals(_alias, StringComparison.OrdinalIgnoreCase) &&
         !request.Path.StartsWithSegments("/.well-known", StringComparison.OrdinalIgnoreCase)

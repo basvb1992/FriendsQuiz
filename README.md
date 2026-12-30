@@ -18,6 +18,8 @@ Share the [participants' guide](/#deelnemers) or [quizmaster guide](/#quizmaster
 
 **Inloggen** links to the existing same-origin quizmaster login, not a new identity system. **Meedoen** opens the existing room-code form; sharing the guide does not share a room credential. The app and promotional page share browser storage only for the existing language preference and normal app sign-in.
 
+**Probeer een ronde** (`/?demo=1`) is a public practice round for visitors without an account. It is lazy-loaded in its own client chunk and runs entirely in the browser: no API or live connection, no room, nothing stored, no randomness. The visitor votes on one question; seven fictional friends (Noor, Sam, Jip, Mila, Daan, Lotte and Fenna) complete the eight simulated votes, and the result explains the majority-score rule, ending with **Organiseer een avond** and **Ik heb een kamercode**. It is labelled as a practice round with fictional players in Dutch, English and Spanish, respects reduced motion, can be completed with the keyboard, is marked `noindex` and never counts as an evening or a user for any metric. The regression is `npx playwright test tests/demo-round.spec.ts`.
+
 ### Languages
 
 Use the flag buttons at the top of the website, introductory screens and personal room screens to choose **Nederlands**, **English** or **Español**. The choice is stored as `friendsquiz:language` in that browser and takes effect through a page reload; your existing room identity is retained. Participants choose their interface language independently. The quizmaster selects the **quiz language for TV and scoreboard** in the quiz editor; the shared TV, Chromecast receiver and scoreboard follow that setting instead of the TV browser's preference. New blank quizzes start in the host's interface language. Old quizzes without a language default to Dutch; edit and save them to select another language. A running session keeps its quiz snapshot: start a new session to use a changed quiz language. Dutch remains the default and unsupported saved values fall back to Dutch.
@@ -586,3 +588,13 @@ az rest --method put --url "https://management.azure.com$site/hostNameBindings/<
 - Quizmasters sign in again on the new address, because browser storage is kept per address.
 - The Cast receiver can stay registered on the old address; see [docs/chromecast.md](docs/chromecast.md).
 - A sender address on the new domain, verified in Email Communication Services, also lifts the Azure-managed email domain's limit of 5 mails a minute and 10 an hour (see [Email opt-ins](#email-opt-ins)).
+
+### Search engines
+
+`server/SearchIndexing.cs` decides what crawlers see; it needs `FRIENDSQUIZ_PUBLIC_ORIGIN` (set in production) for absolute URLs.
+
+- `/robots.txt` allows the public pages, closes `/api/`, `/cast-receiver/`, `/live` and `/tv`, and names `<origin>/sitemap.xml`. `/sitemap.xml` lists only `<origin>/` and `<origin>/borrel/`, the pages that answer 200 and are meant to be found. Without a public origin (development, browser tests) the sitemap is a 404 and robots.txt has no `Sitemap:` line.
+- The public pages carry a canonical link and `og:url` on the public origin: `/` (with or without campaign parameters such as `utm_*`, `fbclid`, `gclid`, `ref`, which therefore count as `/`) and `/borrel/`. `/ontdek/` is kept as a build entry for the dev server but redirects permanently (301) to `/` in production, query string included.
+- Every app route answers with `X-Robots-Tag: noindex, nofollow`: any URL with a functional parameter (`room`, `host`, `screen`, `scoreboard`, `tv`, `account`, `contact`, `minigame`, `join`, ...), `/tv`, the Cast receiver, `/api/*`, the SignalR hub, health checks and every other path that falls back to the app shell. robots.txt deliberately does not block those URLs, because a crawler that may not fetch a page never sees its `noindex`. The `index.html` shell also holds the home canonical, so the header is what keeps those routes out of the index. A new functional query parameter must be added to `FunctionalParameters` in `SearchIndexing.cs`.
+- `/en/` and `/es/` are not published; see issue #23. After a release, submit the sitemap in Google Search Console and Bing Webmaster Tools (an owner task) and check `curl -I https://roundmates.net/ontdek/` and `/robots.txt`.
+- Tests: `tests/engine/SearchIndexingChecks.cs` runs the production pipeline against a fake web root; `tests/seo-meta.spec.ts` checks the static heads and the proxied endpoints.

@@ -99,7 +99,7 @@ test('readiness verifies storage and is not cached', async ({ request }) => {
 
 test('Roundmates is installable and launches at the public home', async ({ page }) => {
   await page.goto('/?join=1');
-  await expect(page).toHaveTitle('Roundmates');
+  await expect(page).toHaveTitle(/^Roundmates/);
   await expect(page.getByRole('link', { name: 'Roundmates startpagina', exact: true })).toBeVisible();
   expect(await (await page.request.get('/manifest.webmanifest')).json()).toMatchObject({ name: 'Roundmates', short_name: 'Roundmates', id: '/' });
   const session = await page.context().newCDPSession(page);

@@ -1217,6 +1217,7 @@ Check(AssistantLimits.From(new ConfigurationBuilder().AddInMemoryCollection(
 
 await StaticEntriesChecks.Run();
 CanonicalHostChecks.Run();
+await SearchIndexingChecks.Run();
 AvatarChecks.Run();
 SupportChatChecks.Run();
 PilotFeedbackChecks.Run();

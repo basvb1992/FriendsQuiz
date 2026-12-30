@@ -12,7 +12,7 @@ export function HostInvite() {
       <p>{tr('Zelf een avond organiseren? Jij kiest de vragen. De groep beslist.',
         'Want to host an evening yourself? You pick the questions. The group decides.',
         '¿Quieres organizar una velada tú? Tú eliges las preguntas. El grupo decide.')}</p>
-      <a className="button" href="/ontdek/#organiseer">{tr('Organiseer een avond', 'Host a night', 'Organiza una velada')}</a>
+      <a className="button" href="/#organiseer">{tr('Organiseer een avond', 'Host a night', 'Organiza una velada')}</a>
     </div>
   </section>;
 }
