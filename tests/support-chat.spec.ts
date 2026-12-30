@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type APIResponse, type Browser, type Page, type PlaywrightWorkerArgs } from '@playwright/test';
 import type { ChatSummary, ChatView, HostAccount, SavedQuiz, SupportItem } from '../client/src/api';
 import { ContrastAudit } from './contrast-helper';
-import { confirmSignup } from './support/account-signup';
+import { approveAndSetPassword, confirmSignup } from './support/account-signup';
 
 // "Hulp vragen": the quizmaster asks the administrators for help with a message, the two sides talk about that quiz, and the quizmaster
 // can stop the help at any time. Every test makes its own quizmasters, because the server is shared with the other specs.
@@ -48,8 +48,8 @@ async function signUp(playwright: PlaywrightWorkerArgs['playwright'], baseURL: s
   const displayName = unique(label);
   const host = await playwright.request.newContext({ baseURL });
   await confirmSignup(host, await host.post('/api/host/account/request', { headers: csrf, data: {
-    name, displayName, password, email: `${name}@example.test`, message: 'Ik test het gesprek met beheerders met een eigen account.' } }));
-  expect((await admin.post(`/api/host/accounts/${name}/approve`, { headers: csrf })).status()).toBe(204);
+    name, displayName, email: `${name}@example.test`, message: 'Ik test het gesprek met beheerders met een eigen account.' } }));
+  await approveAndSetPassword(admin, host, name, password);
   expect((await host.post('/api/host/account/login', { headers: csrf, data: { name, password } })).status()).toBe(204);
   return { name, displayName, host };
 }

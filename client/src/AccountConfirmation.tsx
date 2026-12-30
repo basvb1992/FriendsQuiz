@@ -27,12 +27,12 @@ export function AccountConfirmation() {
     setBusy(true);
     setError('');
     try {
-      const answer = await hostApi.resendAccountEmail(String(data.get('name')), String(data.get('password')));
+      const answer = await hostApi.resendAccountEmail(String(data.get('name')), String(data.get('email')));
       form.reset();
       setMessage(answer.confirmation === 'queued'
-        ? tr('Een nieuwe bevestigingsmail staat klaar. Controleer je inbox en spammap.',
-          'A new confirmation email is queued. Check your inbox and spam folder.',
-          'Hay un nuevo correo de confirmación pendiente de envío. Revisa tu bandeja de entrada y el correo no deseado.')
+        ? tr('Klopt je gebruikersnaam met je e-mailadres en is je adres nog niet bevestigd? Dan staat er een nieuwe bevestigingsmail klaar. Controleer je inbox en spammap.',
+          'If your username and email address match and the address is not confirmed yet, a new confirmation email is queued. Check your inbox and spam folder.',
+          'Si tu nombre de usuario y tu correo coinciden y el correo aún no está confirmado, hay un nuevo correo de confirmación pendiente de envío. Revisa tu bandeja de entrada y el correo no deseado.')
         : tr('In deze ontwikkelomgeving wordt geen e-mail verstuurd.', 'This development environment does not send email.', 'Este entorno de desarrollo no envía correos.'));
     } catch (reason) { setError(errorMessage(reason)); }
     finally { setBusy(false); }
@@ -44,9 +44,9 @@ export function AccountConfirmation() {
     <p className="lead">{tr('Bevestig dat jij dit quizmasteraccount hebt aangevraagd. Je krijgt pas toegang na goedkeuring door de beheerder. Dit is geen aanmelding voor nieuws of marketing.',
       'Confirm that you requested this quizmaster account. You only get access after administrator approval. This is not a news or marketing subscription.',
       'Confirma que solicitaste esta cuenta de anfitrión. Solo tendrás acceso después de la aprobación del administrador. Esto no te suscribe a novedades ni a publicidad.')}</p>
-    {done ? <p role="status">{tr('Je e-mailadres is bevestigd. Je aanvraag wacht nu op de beheerder. Als je al bent goedgekeurd, kun je aanmelden.',
-      'Your email address is confirmed. Your request now awaits administrator approval. If already approved, you can sign in.',
-      'Tu correo está confirmado. Tu solicitud espera ahora la aprobación del administrador. Si ya está aprobada, puedes iniciar sesión.')}</p>
+    {done ? <p role="status">{tr('Je e-mailadres is bevestigd. Je aanvraag wacht nu op de beheerder. Bij goedkeuring krijg je een e-mail met een link om je wachtwoord te kiezen.',
+      'Your email address is confirmed. Your request now awaits administrator approval. When approved, you get an email with a link to choose your password.',
+      'Tu correo está confirmado. Tu solicitud espera ahora la aprobación del administrador. Si se aprueba, recibirás un correo con un enlace para elegir tu contraseña.')}</p>
       : result && <p role="status">{result === 'expired'
         ? tr('Deze link is verlopen. Vraag hieronder een nieuwe aan.', 'This link has expired. Request a new one below.', 'Este enlace ha caducado. Solicita otro abajo.')
         : tr('Deze link werkt niet meer. Vraag hieronder een nieuwe aan of neem contact op met de beheerder.', 'This link no longer works. Request a new one below or contact the administrator.', 'Este enlace ya no funciona. Solicita otro abajo o contacta con el administrador.')}</p>}
@@ -55,12 +55,12 @@ export function AccountConfirmation() {
     </button>}
     {!done && <details className="mt-4" open={!token || undefined}>
       <summary>{tr('Nieuwe bevestigingsmail aanvragen', 'Request a new confirmation email', 'Solicitar otro correo de confirmación')}</summary>
-      <p className="muted">{tr('Gebruik de gegevens van je aanvraag. Maximaal drie mails, met minstens een uur ertussen.',
-        'Use your sign-up credentials. At most three emails, at least one hour apart.',
-        'Usa los datos de tu solicitud. Como máximo tres correos, con al menos una hora entre ellos.')}</p>
+      <p className="muted">{tr('Vul de gebruikersnaam en het e-mailadres van je aanvraag in. Maximaal drie mails, met minstens een uur ertussen.',
+        'Enter the username and email address of your request. At most three emails, at least one hour apart.',
+        'Introduce el nombre de usuario y el correo de tu solicitud. Como máximo tres correos, con al menos una hora entre ellos.')}</p>
       <form className="grid gap-4 mt-4" onSubmit={resend}>
         <label>{tr('Gebruikersnaam', 'Username', 'Nombre de usuario')}<input name="name" required autoComplete="username" maxLength={32} /></label>
-        <label>{tr('Wachtwoord', 'Password', 'Contraseña')}<input name="password" type="password" required autoComplete="current-password" maxLength={256} /></label>
+        <label>{tr('E-mailadres', 'Email address', 'Correo electrónico')}<input name="email" type="email" required autoComplete="email" maxLength={254} /></label>
         <button className="button" disabled={busy}>{tr('Opnieuw versturen', 'Resend', 'Volver a enviar')}</button>
       </form>
     </details>}

@@ -202,14 +202,17 @@ export type SessionDetail = { title: string; finishedUtc: string | null; leaderb
   questions: AnswerRecap[] };
 export type HostAccount = { name: string; state: 'pending' | 'active' | 'revoked' | 'requested' | 'declined'; createdUtc: string;
   message?: string | null; contact?: string | null; decidedUtc?: string | null; displayName?: string | null;
-  email?: string | null; emailConfirmedUtc?: string | null; mailStatus?: 'queued' | 'sending' | 'accepted' | 'retry' | 'failed' | null };
+  email?: string | null; emailConfirmedUtc?: string | null; mailStatus?: 'queued' | 'sending' | 'accepted' | 'retry' | 'failed' | null;
+  requestId?: string | null };
 export type HostProfile = { username: string; displayName: string };
 export type HostInvite = { name: string; code: string; expiresUtc: string; displayName?: string | null };
 export type HostAudit = { occurredUtc: string; name: string; action: 'created' | 'reissued' | 'reset' | 'revoked' | 'deleted'
-  | 'requested' | 'approved' | 'declined' | 'request-expired'; actor: string };
+  | 'requested' | 'email-confirmed' | 'approved' | 'declined' | 'password-set' | 'setup-expired' | 'request-expired'; actor: string;
+  requestId?: string | null };
 export type HostAuth = { authenticated: boolean; development: boolean; administrator: boolean; invitationEmail: boolean;
   assistant?: boolean; assistantSession?: string | null; accountEmail?: boolean; requestsOpen?: boolean; pendingRequests?: number | null; profile?: HostProfile | null };
 export type AccountRequestAnswer = { confirmation: 'queued' | 'unavailable'; devToken: string | null };
+export type AccountApproval = { mode: 'password-link' | 'existing-password'; mail: 'queued' | 'unavailable'; devToken: string | null };
 export type AdminHost = { kind: 'administrator' | 'quizmaster' | 'unknown'; name: string | null; state: HostAccount['state'] | null;
   quizzes: number; sessions: number; players: number; lastActiveUtc: string | null; displayName?: string | null };
 export type AdminOverview = { generatedUtc: string; requestsOpen: boolean; activeHosts: number;
@@ -388,17 +391,18 @@ export const hostApi = {
   accountLogin: async (name: string, password: string) => { await request('/host/account/login', 'POST', undefined, { name, password }); },
   redeem: async (code: string, password: string, displayName?: string) => { await request('/host/account/redeem', 'POST', undefined, { code, password, displayName }); },
   saveProfile: (displayName: string) => hostJson<HostProfile>('/account/profile', 'PUT', { displayName }),
-  requestAccess: (data: { name: string; displayName?: string; password: string; message: string; email: string; language: string; leaveEmpty: string }) =>
+  requestAccess: (data: { name: string; displayName?: string; message: string; email: string; language: string; leaveEmpty: string }) =>
     hostJson<AccountRequestAnswer>('/account/request', 'POST', data),
   confirmAccountEmail: (token: string) => hostJson<{ outcome: 'confirmed' | 'already' | 'expired' | 'unavailable' }>('/account/confirm', 'POST', { token }),
-  resendAccountEmail: (name: string, password: string) => hostJson<AccountRequestAnswer>('/account/resend', 'POST', { name, password }),
+  resendAccountEmail: (name: string, email: string) => hostJson<AccountRequestAnswer>('/account/resend', 'POST', { name, email }),
   retryApprovalEmail: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}/retry-email`, 'POST'); },
-  approveAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}/approve`, 'POST'); },
+  approveAccount: (name: string) => hostJson<AccountApproval>(`/accounts/${encodeURIComponent(name)}/approve`, 'POST'),
   declineAccount: async (name: string) => { await request(`/host/accounts/${encodeURIComponent(name)}/decline`, 'POST'); },
   setRequestsOpen: async (requestsOpen: boolean) => { await request('/host/access', 'PUT', undefined, { requestsOpen }); },
   adminOverview: () => hostJson<AdminOverview>('/admin/overview'),
   accounts: () => hostJson<HostAccount[]>('/accounts'),
   accountAudit: () => hostJson<HostAudit[]>('/accounts/audit'),
+  requestAudit: (name: string) => hostJson<HostAudit[]>(`/accounts/${encodeURIComponent(name)}/audit`),
   createAccount: (name: string, displayName?: string) => hostJson<HostInvite>('/accounts', 'POST', { name, displayName }),
   sendInvite: async (code: string, recipient: string, language: import('./language').Language) => {
     await request('/host/accounts/email', 'POST', undefined, { code, recipient, language });

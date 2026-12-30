@@ -39,6 +39,7 @@ builder.Services.AddSingleton(new HostAccountStore(hostsTable));
 builder.Services.AddSingleton(new AppearanceStore(settingsTable));
 builder.Services.AddSingleton(new AccessSettings(settingsTable));
 builder.Services.AddSingleton(new InvitationEmail(builder.Configuration));
+builder.Services.AddSingleton(new AccessLimiter(AccessLimits.From(builder.Configuration, builder.Environment.IsDevelopment())));
 builder.Services.AddSingleton(assistantUsage);
 builder.Services.AddSingleton(assistantBudget);
 builder.Services.AddSingleton(new ContactStore(contactsTable));

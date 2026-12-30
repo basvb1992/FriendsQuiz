@@ -7,7 +7,7 @@ import { quizTemplatesFor, quizTemplateTopics } from '../client/src/quizTemplate
 import { regularTemplatesPerTopic, socialTemplateCount, templatesPerLanguage } from '../client/src/templateCounts';
 import { sampleQuiz } from '../client/src/sample';
 import { eveningPackIds } from '../client/src/eveningPacks';
-import { confirmSignup } from './support/account-signup';
+import { approveAndSetPassword, confirmSignup } from './support/account-signup';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
@@ -191,8 +191,8 @@ test.describe('a brand-new quizmaster', () => {
     admin = await playwright.request.newContext({ baseURL, storageState: adminSession });
     host = await playwright.request.newContext({ baseURL });
     const message = 'Ik organiseer elke maand een quizavond voor vrienden.';
-    await confirmSignup(host, await host.post('/api/host/account/request', { headers: csrf, data: { name, password, message, email: `${name}@example.test` } }));
-    expect((await admin.post(`/api/host/accounts/${name}/approve`, { headers: csrf })).status()).toBe(204);
+    await confirmSignup(host, await host.post('/api/host/account/request', { headers: csrf, data: { name, message, email: `${name}@example.test` } }));
+    await approveAndSetPassword(admin, host, name, password);
     expect((await host.post('/api/host/account/login', { headers: csrf, data: { name, password } })).status()).toBe(204);
   });
 
