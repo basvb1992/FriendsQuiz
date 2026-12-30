@@ -201,6 +201,8 @@ html[data-theme="dark"] .promo {
 .promo-join input { flex: 1 1 7rem; min-width: 0; width: 100%; min-height: 3rem; padding: .5rem .85rem; border: var(--p-ctl-w) solid var(--p-ctl); border-radius: var(--p-radius); background: var(--cp-surface); color: var(--cp-text); font-family: var(--font-mono); font-size: 1rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
 .promo-join input::placeholder { color: var(--cp-text-muted); opacity: .8; letter-spacing: .15em; }
 .promo-join .promo-button { flex: none; }
+.promo-try { margin-top: .75rem; font-size: .9375rem; color: var(--cp-text-muted); }
+.promo-try a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--cp-text); font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
 .promo-trust { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; margin-top: 1.75rem; font-size: .9375rem; color: var(--cp-text-muted); }
 .promo-trust li { position: relative; padding-left: 1.1rem; }
 .promo-trust li::before { content: ""; position: absolute; left: 0; top: .55em; width: .5rem; height: .5rem; border-radius: 50%; background: var(--cp-lamp); box-shadow: 0 0 0 2px var(--cp-text); }

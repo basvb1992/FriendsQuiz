@@ -42,6 +42,7 @@ import { useRoomSound, useRoomTransitions } from './useRoomEffects';
 const paths = (code: string) => new URL(`/?room=${encodeURIComponent(code)}`, location.origin).href;
 const MiniGameLab = lazy(() => import('./MiniGameLab').then(module => ({ default: module.MiniGameLab })));
 const MiniGamePractice = lazy(() => import('./MiniGamePractice').then(module => ({ default: module.MiniGamePractice })));
+const DemoRound = lazy(() => import('./DemoRound').then(module => ({ default: module.DemoRound })));
 const lazyPage = (page: ReactNode) => <Shell participant><Suspense fallback={<p role="status" className="muted">{tr('Laden…', 'Loading…', 'Cargando…')}</p>}>{page}</Suspense></Shell>;
 const tokenKey = (role: Role, code: string) => `friendsquiz:${role}:${code}`;
 const awakeKey = 'roundmates:awake';
@@ -65,6 +66,7 @@ export function App() {
   if (host === 'admin') return <Shell><AdminConsole /></Shell>;
   if (host === 'minigames') return lazyPage(<MiniGameLab />);
   if (route.has('minigame')) return lazyPage(<MiniGamePractice />);
+  if (route.get('demo') === '1') return lazyPage(<DemoRound />);
   if (host === 'new') return <StartForm mode="host" />;
   if (host) return <Room role="host" code={host.toUpperCase()} />;
   if (contact === 'confirm' || contact === 'unsubscribe' || contact === 'delete') {

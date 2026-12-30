@@ -12,8 +12,10 @@ import './moments.css';
 const PreviewFrame = lazy(() => import('./PreviewFrame'));
 // The builder's preview renders the real stage and phone screens inside iframes of this same page.
 const previewFrame = new URLSearchParams(location.search).get('preview') === 'frame';
+// The practice round makes no API call at all, so the shared appearance request is skipped there too.
+const practiceRound = new URLSearchParams(location.search).get('demo') === '1';
 
 document.documentElement.lang = language;
-createRoot(document.getElementById('root')!).render(<StrictMode><AppearanceProvider>{previewFrame
+createRoot(document.getElementById('root')!).render(<StrictMode><AppearanceProvider remote={!practiceRound}>{previewFrame
   ? <Suspense fallback={null}><PreviewFrame /></Suspense>
   : <App />}</AppearanceProvider></StrictMode>);
