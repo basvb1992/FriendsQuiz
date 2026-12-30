@@ -30,6 +30,7 @@ import './library.css';
 import './editor.css';
 
 const QuizPreview = lazy(() => import('./QuizPreview'));
+const QuickstartChoice = lazy(() => import('./QuickstartChoice'));
 const formatWhen = (iso: string) => new Date(iso).toLocaleString(locale,
   { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 export const roundsLabel = (count: number) => tr(`${count} ${count === 1 ? 'ronde' : 'rondes'}`, `${count} ${count === 1 ? 'round' : 'rounds'}`, `${count} ${count === 1 ? 'ronda' : 'rondas'}`);
@@ -247,11 +248,13 @@ export function HostDashboard() {
   const [startQuiz] = useState(() => new URLSearchParams(location.search).get('quiz'));
   const [templateTopic, setTemplateTopic] = useState(startTopic ?? 'all');
   const [templateLanguage, setTemplateLanguage] = useState<Language | 'all'>(language);
+  const [eveningPacks, setEveningPacks] = useState<typeof import('./eveningPacks') | null>(null);
   const templateChooser = useRef<HTMLDetailsElement>(null);
   const dirty = editing !== null && editing.quiz !== initialQuiz;
   const inviting = new URLSearchParams(location.search).get('invite') === '1';
   const activating = new URLSearchParams(location.search).get('activate') === '1';
   const requesting = new URLSearchParams(location.search).get('request') === '1';
+  const startChoice = new URLSearchParams(location.search).get('start') === '1';
   const templateLanguages: Language[] = templateLanguage === 'all' ? ['nl', 'en', 'es'] : [templateLanguage];
   const languageLabel = (value: Language) => ({ nl: 'Nederlands', en: 'English', es: 'Español' })[value];
 
@@ -280,6 +283,8 @@ export function HostDashboard() {
   }, [reveal]);
 
   useEffect(() => { if (!editing) setAssistantRequest(null); }, [editing]);
+  // The evening packs live in their own chunk so they stay out of the entry bundle.
+  useEffect(() => { void import('./eveningPacks').then(setEveningPacks); }, []);
 
   // Success messages fade after a while; errors stay until the next action.
   function flash(text: string) {
@@ -604,6 +609,8 @@ export function HostDashboard() {
         <p className="muted mt-3">{tr('Roundmates is in bèta. We keuren quizmasteraanvragen handmatig goed. Kies een weergavenaam, een gebruikersnaam zonder spaties en een wachtwoord. Bevestig je e-mailadres via de mail die je ontvangt; daarna beoordelen we je aanvraag en krijg je bericht als je bent goedgekeurd.         Dit meldt je niet aan voor marketing. Nieuw hier? Dit is de aanvraag voor toegang; heb je al een account, log dan hierboven in. Vragen? Zet ze in het bericht.',
                   'Roundmates is in beta. We review and approve quizmaster requests by hand. Choose a display name, a username without spaces and a password. Confirm your email address using the email we send; we then review your request and let you know if it is approved. This does not subscribe you to marketing. New here? This is the request for access; if you already have an account, sign in above. Questions? Put them in the message.',
                   'Roundmates está en fase beta. Revisamos y aprobamos manualmente las solicitudes de anfitrión. Elige un nombre para mostrar, un nombre de usuario sin espacios y una contraseña. Confirma tu correo con el mensaje que recibirás; después revisaremos tu solicitud y te avisaremos si se aprueba. Esto no te suscribe a publicidad. ¿Eres nuevo? Esta es la solicitud de acceso; si ya tienes cuenta, inicia sesión arriba. ¿Preguntas? Escríbelas en el mensaje.')}</p>
+        <p className="rq-form-note">{tr('Na goedkeuring kies je hoe je begint: Snel spelen, Persoonlijk maken of Alles zelf maken.', 'After approval you choose how to start: Quick play, Make it personal or Build it all yourself.', 'Tras la aprobación eliges cómo empezar: Jugar ya, Hacerlo personal o Hacerlo todo tú.')}{' '}
+          <a href="/?host=dashboard&start=1">{tr('Bekijk de opties na het inloggen', 'See the options after signing in', 'Ver las opciones tras iniciar sesión')}</a>.</p>
         <RequestSteps stage={requestStage} />
         {requestStage === 'before' && <form className="grid gap-4 mt-4" onSubmit={requestAccess}>
           <p className="rq-form-note">{tr('Na het versturen gebeurt er nog meer: bekijk eerst', 'Sending is only the first step: first read', 'Enviar es solo el primer paso: lee primero')}{' '}
@@ -703,6 +710,14 @@ export function HostDashboard() {
             const first = quizzes.find(item => !item.quiz.draft);
             if (first && mayLeave()) void act(async () => { const room = await hostApi.play(first.id); openEditor(null); enterHostRoom(room); });
           }} />}
+        {loaded && !editing && (quizzes.length === 0 || startChoice) && <Suspense fallback={null}><QuickstartChoice busy={busy} assistant={Boolean(auth?.assistant && auth.assistantSession)}
+          onAdvanced={() => { if (mayLeave()) startEditing({ quiz: blankQuiz() }); }}
+          onQuiz={quiz => {
+            if (!mayLeave()) return;
+            startEditing({ quiz });
+            flash(tr('Je quiz staat klaar als concept. Bekijk hem, pas aan wat je wilt en publiceer hem om te starten.', 'Your quiz is ready as a draft. Review it, change what you like and publish it to start.',
+              'Tu concurso está listo como borrador. Revísalo, cambia lo que quieras y publícalo para empezar.'));
+          }} /></Suspense>}
         {loaded && quizzes.length === 0 && <div className="empty-state empty-art-row">
           <EmptyArt id="empty-library" />
           <div>
@@ -729,9 +744,29 @@ export function HostDashboard() {
           <label className="template-filter">{tr('Onderwerp', 'Topic', 'Tema')}
             <select value={templateTopic} onChange={event => setTemplateTopic(event.target.value)}>
               <option value="all">{tr('Alle onderwerpen', 'All topics', 'Todos los temas')}</option>
+              <option value="packs">{tr('Avondklare packs', 'Evening-ready packs', 'Packs listos para la noche')}</option>
               {quizTemplateTopics.map(topic => <option key={topic.id} value={topic.id}>{tr(topic.label, topic.labelEn, topic.label)}</option>)}
             </select>
           </label>
+          {eveningPacks && (templateTopic === 'all' || templateTopic === 'packs') && <div className="template-topic pack-section" role="group" aria-label={tr('Avondklare packs', 'Evening-ready packs', 'Packs listos para la noche')}>
+            <h3>{tr('Avondklare packs', 'Evening-ready packs', 'Packs listos para la noche')} <span className="muted">· {eveningPacks.eveningPackIds.length * templateLanguages.length}</span></h3>
+            <p className="muted">{tr('Klaar voor één avond, met sfeer, tempo en duur erbij. Alles blijft vriendelijk.', 'Ready for one evening, with mood, pace and duration. Everything stays friendly.', 'Listos para una noche, con ambiente, ritmo y duración. Todo sigue siendo amable.')}</p>
+            <ul className="library-list">{templateLanguages.flatMap(quizLanguage => eveningPacks.eveningPacksFor(quizLanguage)).map(pack => <li key={`${pack.quizLanguage}-${pack.id}`} data-pack={pack.id}>
+              <div className="min-w-0">
+                <h4>{pack.title}</h4>
+                <p>{pack.description}</p>
+                <ul className="pack-tags" aria-label={tr('Kenmerken', 'Characteristics', 'Características')}>
+                  {pack.tags.map(tag => <li key={tag} className="pack-tag">{eveningPacks.packTagLabel(tag)}</li>)}
+                  <li className="pack-tag" data-sensitivity={pack.sensitivity}>{eveningPacks.packSensitivityLabel(pack.sensitivity)}</li>
+                  <li className="pack-tag" data-pace={pack.pace}>{eveningPacks.packPaceLabel(pack.pace)}</li>
+                </ul>
+                <p className="muted">{languageLabel(pack.quizLanguage)} · {tr(`± ${pack.minutes} min`, `~${pack.minutes} min`, `~${pack.minutes} min`)} · {questionsLabel(pack.questionCount)}</p>
+              </div>
+              <button className="button" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz: pack.create() }); }}>
+                {tr(`Open pack ${pack.title}`, `Open pack ${pack.title}`, `Abrir pack ${pack.title}`)}{templateLanguage === 'all' && ` (${languageLabel(pack.quizLanguage)})`}
+              </button>
+            </li>)}</ul>
+          </div>}
           {(templateTopic === 'all' || templateTopic === 'friends') && <div className="template-topic">
             <h3>{tr('Voorbeeld met 50 vragen', 'Example with 50 questions', 'Ejemplo con 50 preguntas')}</h3>
             <ul className="library-list">{templateLanguages.map(quizLanguage => {
