@@ -31,6 +31,8 @@ jobs:
       - run: npm ci
       - name: Build the web client
         run: npm run build
+      - name: Check the bundle size budget of the public pages
+        run: node tests/support/bundle-budget.mjs
       - name: Build the API
         run: dotnet build server
       - name: Run the game engine checks

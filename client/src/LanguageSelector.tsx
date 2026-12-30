@@ -30,7 +30,7 @@ export function LanguageSelector() {
     <div className="language-options">{languages.map(({ code, name }) =>
       <button key={code} type="button" className="language-option" aria-label={name} title={name}
         lang={code} aria-pressed={language === code} onClick={() => { if (language !== code) switchLanguage(code); }}>
-        <Flag code={code} /><span aria-hidden="true">{code.toUpperCase()}</span>
+        <Flag code={code} /><span className="language-code" data-code={code.toUpperCase()} aria-hidden="true" />
       </button>)}</div>
   </div>;
 }

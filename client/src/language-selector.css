@@ -7,5 +7,7 @@
 .language-option[aria-pressed=true] { border: 2px solid var(--cp-text); background: var(--cp-accent-soft); }
 .language-option:hover { background: var(--cp-accent-soft); }
 .language-option:focus-visible { outline: 3px solid var(--cp-you); outline-offset: 2px; }
+/* The code is generated content so the visible text does not have to match the full language name used as the accessible name. */
+.language-code::before { content: attr(data-code); }
 .language-flag { display: block; flex: none; width: 1.5rem; height: 1rem; border: 1px solid rgb(0 0 0 / .2); border-radius: 2px; }
 .shell > .language-selector { justify-content: flex-end; margin: -.25rem 0 1rem; }
