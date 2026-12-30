@@ -45,6 +45,10 @@ evening happens, or does not. Players are the growth loop: every evening puts a 
 | "The group decides." | A price or "free forever" before the pricing decision is made |
 | "Answers can be anonymous." | Anything that implies we read private answers |
 
+Numbers we quote (players, teams, rounds, questions, mini-games, question types, templates, languages) come from one module,
+`client/src/claims.ts`. `tests/claims-sync.spec.ts` fails when copy, README or this guide quotes a different number than the
+real data, and lints the built-in packs for complete NL/EN/ES content.
+
 The only proof we show is **the demo**: a live join, a real reveal, the real screens.
 Testimonials appear only when a real quizmaster has agreed to be quoted in writing.
 

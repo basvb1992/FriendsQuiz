@@ -18,6 +18,7 @@ import { SpreadsheetImport } from './SpreadsheetImport';
 import { AdminHelpSwitch } from './AdminHelpSwitch';
 import { type HelpChat, QuizHelp, useHelpChats } from './SupportChat';
 import { EmptyArt } from './BrandArt';
+import { HostQuickstart } from './HostQuickstart';
 import { applyRevision, fingerprint, type RevisionTarget } from './assistantRevision';
 import { editorMode, modeChips } from './questionModes';
 import { EveningOverview, TeamScores } from './EveningOverview';
@@ -691,6 +692,11 @@ export function HostDashboard() {
             <button className="button" disabled={busy}>{tr('Weergavenaam opslaan', 'Save display name', 'Guardar nombre para mostrar')}</button>
           </form>
         </details>}
+        {loaded && <HostQuickstart hasQuiz={quizzes.length > 0} canPlay={quizzes.some(item => !item.quiz.draft)} busy={busy} onChooseTemplate={showTemplates}
+          onPlay={() => {
+            const first = quizzes.find(item => !item.quiz.draft);
+            if (first && mayLeave()) void act(async () => { const room = await hostApi.play(first.id); openEditor(null); enterHostRoom(room); });
+          }} />}
         {loaded && quizzes.length === 0 && <div className="empty-state empty-art-row">
           <EmptyArt id="empty-library" />
           <div>
