@@ -245,7 +245,7 @@ export type MailFailureReason = 'not-configured' | 'address' | 'auth' | 'refused
 export type MailHealth = { generatedUtc: string; state: MailHealthState; reasons: MailHealthReason[]; configured: boolean;
   counts: { pending: number; retrying: number; sending: number; sent: number; failed: number };
   oldestPendingSeconds: number | null; lastSentUtc: string | null; lastFailedUtc: string | null;
-  lastFailureReason: MailFailureReason | null; usedThisHour: number; hourlyCap: number };
+  lastFailureReason: MailFailureReason | null; usedThisHour: number; hourlyCap: number; transport: string };
 export type NorthStarPoint = { period: string; evenings: number };
 export type NorthStarSummary = { generatedUtc: string; minPlayers: number; minReveals: number; windowDays: number;
   funnel: { created: number; joined: number; revealed: number; finale: number; evenings: number };
