@@ -68,7 +68,8 @@ test('participants keep a personal light or dark view in every quiz theme withou
         await page.getByRole('dialog').getByLabel('Weergave').selectOption('dark');
         await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(42, 18, 48)');
         await expect(page.locator('main')).toHaveCSS('color', 'rgb(251, 243, 228)');
-        expect((await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()).violations).toEqual([]);
+        // The menu sheet animates in; poll so axe does not measure colours mid-animation on a slow runner.
+        await expect.poll(async () => (await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()).violations).toEqual([]);
         await expect(tv.locator('body')).toHaveCSS('background-color', tvBackground);
         await page.reload();
         await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(42, 18, 48)');
@@ -76,7 +77,7 @@ test('participants keep a personal light or dark view in every quiz theme withou
         await expect(page.getByRole('dialog').getByLabel('Weergave')).toHaveValue('dark');
         await page.getByRole('dialog').getByLabel('Weergave').selectOption('light');
         await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(251, 243, 228)');
-        expect((await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()).violations).toEqual([]);
+        await expect.poll(async () => (await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()).violations).toEqual([]);
       } finally {
         expect((await request.delete(`/api/host/sessions/${room.code}`, { headers: csrf })).status()).toBe(204);
         expect((await request.delete(`/api/host/quizzes/${id}`, { headers: csrf })).status()).toBe(204);
