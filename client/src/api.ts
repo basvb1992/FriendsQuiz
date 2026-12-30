@@ -267,6 +267,9 @@ export class ApiError extends Error {
   constructor(public readonly status: number, message: string, public readonly code?: string) { super(message); }
 }
 
+export const connectionLostMessage = () => tr('Geen verbinding. Probeer het opnieuw zodra je weer online bent.',
+  'No connection. Try again once you are back online.', 'Sin conexión. Inténtalo de nuevo cuando vuelvas a tener conexión.');
+
 async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', token?: string, data?: object,
   signal?: AbortSignal, ifMatch?: string) {
   const headers = new Headers();
@@ -279,6 +282,9 @@ async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
     method, headers, body: data && JSON.stringify(data), signal,
     // App Service Authentication requires a same-origin referrer on authenticated writes.
     referrerPolicy: method === 'GET' ? 'no-referrer' : 'strict-origin',
+  }).catch((reason: unknown) => {
+    // Browsers word a dropped connection in English ("Failed to fetch", "Load failed"); an abort is not a connection problem.
+    throw reason instanceof TypeError ? new Error(connectionLostMessage()) : reason;
   });
   if (!response.ok) {
     const problem: { title?: string; code?: string } | null = response.headers.get('content-type')?.includes('application/problem+json')

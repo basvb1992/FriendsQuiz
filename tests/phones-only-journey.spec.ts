@@ -716,3 +716,73 @@ async function serveTone(context: BrowserContext, seconds = 24) {
       body: body.subarray(start, end + 1) });
   });
 }
+
+// Focused checks do not click through the lobby: the room, the players and the question come from the API, so the phone starts in the state under test.
+async function openRoom(editor: APIRequestContext, anonymous: APIRequestContext, quiz: Quiz, people: string[]) {
+  const saved = await (await editor.post('/api/host/quizzes', { headers: csrf, data: quiz })).json() as SavedQuiz;
+  const room = await (await editor.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf })).json() as RoomAccess;
+  const tokens: string[] = [];
+  for (const name of people) {
+    const joined = await anonymous.post(`/api/rooms/${room.code}/join`, { headers: csrf, data: { name, avatar: 'star' } });
+    expect(joined.ok(), `${name} joins`).toBe(true);
+    tokens.push((await joined.json() as { token: string }).token);
+  }
+  const control = async (action: string) =>
+    expect((await editor.post(`/api/rooms/${room.code}/control`, { headers: roomHeader(room.hostToken), data: { action } })).ok(), action).toBe(true);
+  const dispose = async () => {
+    await editor.delete(`/api/host/sessions/${room.code}`, { headers: csrf });
+    await editor.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf });
+  };
+  return { ...room, tokens, control, dispose };
+}
+
+async function playerPhone(browser: Browser, baseURL: string | undefined, code: string, token: string, options: Context, language = 'nl') {
+  const context = await browser.newContext({ ...options, baseURL });
+  await context.addInitScript(([room, secret, lang]) => {
+    localStorage.setItem(`friendsquiz:player:${room}`, secret);
+    localStorage.setItem('friendsquiz:language', lang);
+  }, [code, token, language]);
+  const page = await context.newPage();
+  await page.goto(`/?room=${code}`);
+  return { context, page };
+}
+
+const pollQuiz = (title: string): Quiz => ({
+  title, language: 'nl', theme: 'party', draft: false, anonymous: false, hostVotes: false, doubleFinale: false, jokers: false,
+  rounds: [{ name: 'Ronde 1', description: '', multiplier: 1, questions: [
+    question('Wat eten we straks?', { mode: 'poll', answers: ['Pizza', 'Pasta', 'Patat'] }),
+    question('Wat drinken we?', { mode: 'poll', answers: ['Bier', 'Wijn', 'Water'] }),
+  ] }],
+});
+
+const dropRoomApi = (page: Page, pattern = '**/api/rooms/**') => page.route(pattern, route => route.abort('connectionfailed'));
+
+test.describe('a phone that loses its connection', () => {
+  const lines = [['nl', /Geen verbinding/], ['en', /No connection/], ['es', /Sin conexión/]] as const;
+
+  test('says so in the interface language instead of the browser\'s English error', async ({ browser, playwright, baseURL }) => {
+    const editor = await playwright.request.newContext({ baseURL, storageState: editorSession });
+    const anonymous = await playwright.request.newContext({ baseURL });
+    const room = await openRoom(editor, anonymous, pollQuiz(`Verbinding ${Date.now()}`), ['Anna', 'Bram']);
+    try {
+      await room.control('start');
+      await room.control('open');
+      for (const [language, wording] of lines) {
+        const { context, page } = await playerPhone(browser, baseURL, room.code, room.tokens[0], se, language);
+        try {
+          await expect(page.locator('button.answer').first()).toBeEnabled(live);
+          await dropRoomApi(page, '**/api/rooms/*/vote');
+          await page.locator('button.answer').first().click();
+          await expect(page.getByRole('alert').first()).toContainText(wording);
+          expect(await page.getByRole('alert').allInnerTexts()).not.toContainEqual(expect.stringMatching(/Failed to fetch|Load failed|NetworkError/i));
+        } finally {
+          await context.close();
+        }
+      }
+    } finally {
+      await room.dispose();
+      await editor.dispose();
+      await anonymous.dispose();
+    }
+  });
+});
