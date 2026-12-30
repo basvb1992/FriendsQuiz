@@ -72,6 +72,7 @@ resource site 'Microsoft.Web/sites@2024-04-01' = {
       healthCheckPath: '/health'
       appSettings: concat([
         { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
+        { name: 'ASPNETCORE_FORWARDEDHEADERS_ENABLED', value: 'true' }
         { name: 'FRIENDSQUIZ_TABLE_ENDPOINT', value: store.properties.primaryEndpoints.table }
         { name: 'FRIENDSQUIZ_ENTRA_TENANT', value: tenantId }
         { name: 'FRIENDSQUIZ_HOST_OBJECT_IDS', value: hostObjectIds }
