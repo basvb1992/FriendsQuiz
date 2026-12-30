@@ -7,6 +7,7 @@ Meetpunt van de publieke pagina's `/`, `/borrel/`, `/privacy/`, `/voorwaarden/`,
 | Check | Waar | Wat het afdwingt |
 |---|---|---|
 | Toegankelijkheid | `tests/a11y-public.spec.ts` (axe-core, shard `rest`) | Nul serieuze/kritieke axe-bevindingen op alle zes publieke pagina's in NL licht en donker; `/`, `/borrel/`, `/privacy/` ook in EN en ES (licht en donker). Plus een toetsenbordcheck (zichtbare focus) met `prefers-reduced-motion`. |
+| Zoom en reflow | `tests/zoom-public.spec.ts` (shard `rest`) | WCAG 1.4.4/1.4.10 op `/`, `/en/`, `/es/`, `/borrel/`, `/privacy/`, `/voorwaarden/`, `/contact/` en `/?demo=1`, bij 200% zoom (viewport 640x360, gelijk aan 1280x720 op 200%) en bij 320 CSS px breed: geen horizontaal scrollen of afgekapte inhoud, hoofdknop en navigatie zichtbaar binnen de breedte, zichtbare en in beeld blijvende toetsenbordfocus. Geen defecten gevonden. Echte-device controle blijft een owner-taak. |
 | Bundelbudget | `node tests/support/bundle-budget.mjs` (na `npm run build`; stap in de CI-job `validate`) | Gzip-grootte van alles wat de HTML vooraf laadt (entry-script, modulepreloads, stylesheets), per pagina. Lazy chunks tellen niet mee. |
 | Labmetingen | `node tests/support/lab-metrics.mjs` (na `npm run build`) | Alleen rapportage, geen gate: FCP, LCP, CLS, laadtijd. |
 
@@ -15,7 +16,7 @@ Meetpunt van de publieke pagina's `/`, `/borrel/`, `/privacy/`, `/voorwaarden/`,
 | Pagina | JS | CSS | Budget JS / CSS |
 |---|---|---|---|
 | `/`, `/en/`, `/es/` (prerender, `home.html` en `en/`, `es/`) | 122,6 KiB (5 bestanden) | 9,4 KiB | 128 / 9,9 |
-| app-shell `index.html` (alle andere routes) | 353,5 KiB (9 bestanden) | 39,3 KiB | 365 / 41 |
+| app-shell `index.html` (alle andere routes) | 354,6 KiB (9 bestanden) | 39,5 KiB | 365 / 41 |
 | `/borrel/` | 105,9 KiB | 10,6 KiB | 111 / 11,2 |
 | `/privacy/`, `/voorwaarden/`, `/contact/` | 88,4 KiB | 8,9 KiB | 93 / 9,4 |
 
@@ -44,5 +45,4 @@ De homepage (circa 1,4 MiB ongecomprimeerd) is de duidelijke performance-schuld.
 
 ## Nog open
 
-- 200%-zoom en reflow zijn niet geautomatiseerd.
 - De app-shell verder verkleinen en echte Core Web Vitals meten.
