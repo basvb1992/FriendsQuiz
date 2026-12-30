@@ -785,4 +785,32 @@ test.describe('a phone that loses its connection', () => {
       await anonymous.dispose();
     }
   });
+
+  test('reports the outage once and recovers by itself while the live connection stays up', async ({ browser, playwright, baseURL }) => {
+    const editor = await playwright.request.newContext({ baseURL, storageState: editorSession });
+    const anonymous = await playwright.request.newContext({ baseURL });
+    const room = await openRoom(editor, anonymous, pollQuiz(`Herstel ${Date.now()}`), ['Anna', 'Bram']);
+    try {
+      await room.control('start');
+      await room.control('open');
+      const { context, page } = await playerPhone(browser, baseURL, room.code, room.tokens[0], se);
+      try {
+        await expect(page.getByRole('img', { name: 'Live' })).toBeVisible(live);
+        await expect(page.locator('button.answer').first()).toBeEnabled();
+        await dropRoomApi(page);
+        await page.locator('button.answer').first().click();
+        await expect(page.getByRole('alert')).toHaveCount(1);
+        await expect(page.getByRole('alert')).toContainText(/Geen verbinding/);
+        await page.unroute('**/api/rooms/**');
+        await expect(page.getByRole('alert')).toHaveCount(0, { timeout: 10_000 });
+        await expect(page.locator('button.answer').first()).toBeEnabled();
+      } finally {
+        await context.close();
+      }
+    } finally {
+      await room.dispose();
+      await editor.dispose();
+      await anonymous.dispose();
+    }
+  });
 });

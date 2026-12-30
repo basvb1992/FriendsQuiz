@@ -2,7 +2,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { type CSSProperties, type FormEvent, type ReactNode, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BorrelRules } from './BorrelRules';
 import { createPortal } from 'react-dom';
-import { ApiError, chooseTeam, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, hostApi, joinRoom, playMiniGame, readRoom, setPlayerReady, suggestInRoom, typeAnswerInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
+import { ApiError, chooseTeam, connectionLostMessage, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, hostApi, joinRoom, playMiniGame, readRoom, setPlayerReady, suggestInRoom, typeAnswerInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
 import { MusicFragment } from './MusicFragment';
 import { useCountdown, useGame } from './useGame';
 import { HostDashboard } from './HostDashboard';
@@ -284,6 +284,16 @@ function Room({ role, code }: { role: Role; code: string }) {
       localStorage.removeItem(tokenKey(role, code));
   }, [role, code, errorStatus, game]);
 
+  // The "no connection" notice from a failed action would otherwise outlive the outage it describes.
+  const outage = useRef(false);
+  useEffect(() => {
+    if (error) outage.current = true;
+    else if (outage.current) {
+      outage.current = false;
+      setActionError(current => current === connectionLostMessage() ? '' : current);
+    }
+  }, [error]);
+
   useEffect(() => {
     if (role !== 'player' || autoAwake.current || sessionStorage.getItem(awakeKey) !== '1') return;
     autoAwake.current = true;
@@ -530,7 +540,7 @@ function Room({ role, code }: { role: Role; code: string }) {
           <label>{tr('Je spelersnaam', 'Your player name', "Tu nombre de participante")}<input value={hostName} onChange={event => setHostName(event.target.value)} maxLength={24} required /></label>
           <button className="button" disabled={busy}>{tr('Speel als quizmaster', 'Play as quizmaster', "Jugar como anfitrión")}</button>
         </form>}
-      {actionError && !menuOpen && !(host && game.phase === 'ReviewingAnswers') && <p className="error mt-4" role="alert">{actionError}</p>}
+      {actionError && actionError !== error && !menuOpen && !(host && game.phase === 'ReviewingAnswers') && <p className="error mt-4" role="alert">{actionError}</p>}
       {copyStatus && <p className="notice mt-4" role="status">{copyStatus}</p>}
       {host && <div className="cockpit-spacer" aria-hidden="true" />}
       {host && <div className="cockpit">

@@ -21,6 +21,8 @@ export function useGame(code: string, token: string, screen = false) {
     let subscribed = false;
     let reading = false;
     let refreshRequested = false;
+    // A failed read must keep retrying even while the live connection is up, otherwise the phone stays frozen behind its error.
+    let failing = false;
     const controller = new AbortController();
     const connection = new HubConnectionBuilder()
       .withUrl('/live')
@@ -44,9 +46,11 @@ export function useGame(code: string, token: string, screen = false) {
               setSnapshot({ game, observedAt: performance.now() });
               setError('');
               setErrorStatus(null);
+              failing = false;
             }
           } catch (reason) {
             if (active) {
+              failing = !(reason instanceof ApiError) || reason.status >= 500;
               if (reason instanceof ApiError) {
                 setErrorStatus(reason.status);
                 if ([401, 403, 404].includes(reason.status)) setSnapshot(null);
@@ -106,10 +110,8 @@ export function useGame(code: string, token: string, screen = false) {
     document.addEventListener('visibilitychange', onVisibilityChange);
     void read().then(() => { if (active) void reconnect(); });
     const recovery = window.setInterval(() => {
-      if (!subscribed) {
-        void read();
-        void reconnect();
-      }
+      if (!subscribed || failing) void read();
+      if (!subscribed) void reconnect();
     }, 3_000);
 
     return () => {
