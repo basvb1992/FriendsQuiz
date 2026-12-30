@@ -63,6 +63,7 @@ To rerun the ten-player browser rehearsal in isolation, run `npx playwright test
 - [docs/expert-review-roundmates.md](docs/expert-review-roundmates.md): ten-perspective review, improvements and remaining limitations.
 - [docs/hosting-research.md](docs/hosting-research.md): official-app research and the host/participant facilitation pack.
 - [docs/pilot/PILOT-CHECKLIST.md](docs/pilot/PILOT-CHECKLIST.md): Dutch checklist for running a beta pilot evening, what to observe and how to read the [pilot feedback](#pilot-feedback); owner decisions are marked.
+- [docs/legal/README.md](docs/legal/README.md): Dutch legal documentation set (draft, not yet reviewed by a lawyer): processing register, processors, risk screening, data-subject rights, incident runbook and open questions for the jurist.
 - [BEOORDELING.md](BEOORDELING.md): the architecture and marketing assessment.
 
 ## Customize the appearance
