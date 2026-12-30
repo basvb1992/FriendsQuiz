@@ -4,7 +4,7 @@ using Azure.Data.Tables;
 
 namespace FriendsQuiz;
 
-internal sealed class GameStore(TableClient table)
+internal sealed class GameStore(TableClient table, NorthStarStore? northStar = null)
 {
     private const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private const string RowKey = "game";
@@ -27,8 +27,9 @@ internal sealed class GameStore(TableClient table)
             try
             {
                 var entity = new TableEntity(code, RowKey);
-                Serialize(entity, game);
+                var reached = Serialize(entity, game);
                 await table.AddEntityAsync(entity, ct);
+                await CountNorthStar(entity, reached);
                 return code;
             }
             catch (RequestFailedException error) when (error.Status == 409)
@@ -59,10 +60,11 @@ internal sealed class GameStore(TableClient table)
                 var entity = await Load(code, ct);
                 var game = TablePayload.Read<Game>(entity);
                 change(game);
-                Serialize(entity, game);
+                var reached = Serialize(entity, game);
                 try
                 {
                     await table.UpdateEntityAsync(entity, entity.ETag, TableUpdateMode.Replace, ct);
+                    await CountNorthStar(entity, reached);
                     return;
                 }
                 catch (RequestFailedException error) when (error.Status == 412)
@@ -169,7 +171,11 @@ internal sealed class GameStore(TableClient table)
             : throw new GameError(404, "Kamer niet gevonden.");
     }
 
-    private static void Serialize(TableEntity entity, Game game)
+    private Task CountNorthStar(TableEntity entity, NorthStarStep reached) =>
+        northStar is null ? Task.CompletedTask : northStar.Record(reached, entity.GetInt32("PeakPlayers") ?? 0, DateTimeOffset.UtcNow);
+
+    // Stores what the North Star needs on the room row and returns the steps this write reached for the first time.
+    private static NorthStarStep Serialize(TableEntity entity, Game game)
     {
         TablePayload.Write(entity, game);
         entity["OwnerKey"] = game.Owner;
@@ -180,6 +186,14 @@ internal sealed class GameStore(TableClient table)
         entity["PlayerCount"] = game.Players.Count(player => !player.Removed);
         if (game.QuizId is { } quizId) entity["QuizId"] = quizId.ToString("N");
         entity["ExpiresUtc"] = game.FinishedUtc?.AddDays(90) ?? DateTimeOffset.UtcNow.AddDays(7);
+
+        var peak = Math.Max(entity.GetInt32("PeakPlayers") ?? 0, game.Players.Count(player => !player.Removed));
+        entity["PeakPlayers"] = peak;
+        var counted = (NorthStarStep)(entity.GetInt32("NorthStar") ?? 0);
+        var revealed = game.History.Count(question => question.IsMiniGame || question.Total > 0);
+        var now = NorthStarRules.Reached(game.Quiz is null, peak, revealed, game.FinishedUtc is not null);
+        entity["NorthStar"] = (int)(counted | now);
+        return now & ~counted;
     }
 }
 
