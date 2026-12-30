@@ -1,8 +1,15 @@
 import { createRoot } from 'react-dom/client';
 import './fonts';
 import { AppearanceProvider } from './Appearance';
-import { language } from './language';
+import { opensApp } from './appParameters';
+import { language, rememberRouteLanguage } from './language';
 import { Promotion } from './promotion';
 
-document.documentElement.lang = language;
-createRoot(document.getElementById('root')!).render(<AppearanceProvider><Promotion /></AppearanceProvider>);
+rememberRouteLanguage();
+// /en/ and /es/ are public pages only: a room or app parameter belongs to the app, which lives on /.
+if (/^\/(en|es)\/?$/i.test(location.pathname) && opensApp(location.search)) {
+  location.replace(`/${location.search}${location.hash}`);
+} else {
+  document.documentElement.lang = language;
+  createRoot(document.getElementById('root')!).render(<AppearanceProvider><Promotion /></AppearanceProvider>);
+}

@@ -19,7 +19,7 @@ internal static class SearchIndexingChecks
             ("/", ""), ("/borrel/", ""), ("/borrel", ""), ("/", "?utm_source=whatsapp&utm_medium=chat&utm_campaign=beta"),
             ("/", "?fbclid=IwAR123"), ("/", "?gclid=abc&msclkid=def"), ("/", "?ref=vriend&source=whatsapp"),
             ("/", "?_ga=1.2.3&unknown=1"), ("/borrel/", "?utm_source=x"), ("/robots.txt", ""), ("/sitemap.xml", ""),
-            ("/privacy/", ""), ("/privacy", ""), ("/voorwaarden/", ""), ("/contact/", "?utm_source=x"), ("/contact", ""),
+            ("/en/", ""), ("/es/", ""), ("/en", ""), ("/en/", "?utm_source=x&fbclid=y"), ("/es/", "?ref=vriend"), ("/privacy/", ""), ("/privacy", ""), ("/voorwaarden/", ""), ("/contact/", "?utm_source=x"), ("/contact", ""),
             ("/assets/app.js", ""), ("/brand/share/og-roundmates.jpg", ""), ("/favicon.svg", ""), ("/manifest.webmanifest", ""),
         })
             Check(!NoIndex(path, query), $"{path}{query} is public and must stay indexable.");
@@ -33,7 +33,8 @@ internal static class SearchIndexingChecks
             ("/", "?ro%6Fm=ABC123"), ("/", "?room="), ("/borrel/", "?host=dashboard&topic=social"),
             ("/tv", ""), ("/tv/", ""), ("/TV", ""), ("/cast-receiver/", ""), ("/cast-receiver/?screen=ABC123", ""),
             ("/api/appearance", ""), ("/api/rooms/ABC123", ""), ("/live", ""), ("/live/negotiate", ""), ("/health/ready", ""),
-            ("/rooms/ABC123", ""), ("/host/dashboard", ""), ("/ontdekken", ""), ("/borrel/deep/link", ""),
+            ("/rooms/ABC123", ""), ("/host/dashboard", ""), ("/ontdekken", ""), ("/borrel/deep/link", ""), ("/en/", "?room=ABC123"), ("/es/", "?demo=1"), ("/en/", "?join=1&utm_source=x"),
+            ("/en/deep/link", ""), ("/home.html", ""), ("/index.html", ""), ("/en/index.html", ""),
         })
             Check(NoIndex(path, query), $"{path}{query} belongs to the app and must be noindex.");
 
@@ -62,17 +63,21 @@ internal static class SearchIndexingChecks
         Check(!SearchIndexing.Robots(null).Contains("Sitemap:") && SearchIndexing.Robots(null).Contains("Disallow: /api/"),
             "Without a public origin robots.txt has the rules but no sitemap line.");
         Check(SearchIndexing.Sitemap(null) is null, "Without a public origin there is no sitemap.");
+        const string Alternates = "<xhtml:link rel=\"alternate\" hreflang=\"nl\" href=\"https://roundmates.net/\"/><xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"https://roundmates.net/en/\"/>" +
+            "<xhtml:link rel=\"alternate\" hreflang=\"es\" href=\"https://roundmates.net/es/\"/><xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"https://roundmates.net/\"/>";
         Check(SearchIndexing.Sitemap(Origin) == """
             <?xml version="1.0" encoding="UTF-8"?>
-            <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-              <url><loc>https://roundmates.net/</loc></url>
+            <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+              <url><loc>https://roundmates.net/</loc>{Alternates}</url>
+              <url><loc>https://roundmates.net/en/</loc>{Alternates}</url>
+              <url><loc>https://roundmates.net/es/</loc>{Alternates}</url>
               <url><loc>https://roundmates.net/borrel/</loc></url>
               <url><loc>https://roundmates.net/privacy/</loc></url>
               <url><loc>https://roundmates.net/voorwaarden/</loc></url>
               <url><loc>https://roundmates.net/contact/</loc></url>
             </urlset>
 
-            """.ReplaceLineEndings("\n"), "The sitemap lists the home page, /borrel/ and the legal pages and nothing that redirects, has a query or belongs to the app.");
+            """.ReplaceLineEndings("\n").Replace("{Alternates}", Alternates), "The sitemap lists the home page in three languages with mutual alternates, /borrel/ and the legal pages and nothing that redirects, has a query or belongs to the app.");
         Check(new CanonicalHost("https://roundmates.net/some/path?q=1").Origin == Origin && new CanonicalHost("https://roundmates.net/").Origin == Origin,
             "The public origin is the scheme and host only.");
         Check(new CanonicalHost(null).Origin is null && new CanonicalHost("http://roundmates.net").Origin is null &&
@@ -87,13 +92,14 @@ internal static class SearchIndexingChecks
         var webRoot = Directory.CreateTempSubdirectory("roundmates-seo-").FullName;
         try
         {
-            foreach (var directory in new[] { "", "ontdek", "borrel", "cast-receiver", "privacy", "voorwaarden", "contact" })
+            foreach (var directory in new[] { "", "ontdek", "borrel", "cast-receiver", "privacy", "voorwaarden", "contact", "en", "es" })
             {
                 Directory.CreateDirectory(Path.Combine(webRoot, directory));
                 File.WriteAllText(Path.Combine(webRoot, directory, "index.html"), $"<!doctype html><title>{directory}</title>");
             }
             Directory.CreateDirectory(Path.Combine(webRoot, "assets"));
             File.WriteAllText(Path.Combine(webRoot, "assets", "app.js"), "// asset");
+            File.WriteAllText(Path.Combine(webRoot, "home.html"), "<!doctype html><title>home</title>");
 
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { WebRootPath = webRoot, ContentRootPath = webRoot });
             builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -143,6 +149,20 @@ internal static class SearchIndexingChecks
             using var sitemap = await Get("/sitemap.xml");
             Check(sitemap.Content.Headers.ContentType?.MediaType == "application/xml", "The sitemap is XML.");
             Check((await sitemap.Content.ReadAsStringAsync()).Contains("<loc>https://roundmates.net/borrel/</loc>"), "The sitemap names /borrel/.");
+
+            async Task<string> Page(string path, HttpStatusCode status = HttpStatusCode.OK) => await (await Get(path, status)).Content.ReadAsStringAsync();
+            foreach (var path in new[] { "/", "/?utm_source=whatsapp&fbclid=x", "/?unknown=1" })
+                { var body = await Page(path); Check(body.Contains("<title>home</title>"), $"{path} must be the prerendered home page, got {body}."); }
+            foreach (var path in new[] { "/?room=ABC123", "/?join=1", "/?demo=1", "/?ROOM=ABC123", "/?host=dashboard&utm_source=x", "/rooms/ABC123" })
+                Check((await Page(path)).Contains("<title></title>"), $"{path} must be the app shell.");
+            foreach (var (path, title) in new[] { ("/en/", "en"), ("/es/", "es"), ("/en/?utm_source=x", "en"), ("/en/?room=ABC123", "en") })
+                Check((await Page(path)).Contains($"<title>{title}</title>"), $"{path} must be the {title} page.");
+            foreach (var path in new[] { "/en/deep/link", "/es/deep", "/en/?room=ABC123" })
+                Check(Robots(await Get(path)) == "noindex, nofollow", $"{path} must carry X-Robots-Tag: noindex, nofollow.");
+            foreach (var path in new[] { "/en/deep/link", "/es/deep" })
+                Check((await Page(path)).Contains("<title></title>"), $"{path} is not a page and must be the app shell.");
+            Check(Robots(await Get("/home.html")) == "noindex, nofollow", "home.html is a duplicate of / and must be noindex.");
+            using (var head = await Get("/", method: HttpMethod.Head)) Check(head.Content.Headers.ContentLength > 0, "HEAD / answers like GET.");
             foreach (var path in new[] { "/robots.txt", "/sitemap.xml" })
             {
                 using var head = await Get(path, method: HttpMethod.Head);

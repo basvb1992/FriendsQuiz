@@ -6,7 +6,7 @@ type ColorMode = 'light' | 'dark';
 
 export function ThemeSelector() {
   const [mode, setMode] = useState<ColorMode>(() =>
-    document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+    typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
   function change(next: ColorMode) {
     localStorage.setItem('roundmates:color-mode', next);

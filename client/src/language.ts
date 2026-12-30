@@ -1,8 +1,16 @@
 import { spanishErrors } from './spanishErrors';
 
 export type Language = 'nl' | 'en' | 'es';
+import { opensApp } from './appParameters';
+
+// The public home page exists in three languages: / (Dutch, or the stored choice), /en/ and /es/. The language in the URL wins over
+// the stored choice; the prerender sets a fake location to get the same module state per language.
+const routeMatch = typeof location === 'undefined' ? null : /^\/(en|es)\/?$/i.exec(location.pathname);
+const routeCode = routeMatch ? routeMatch[1].toLowerCase() as Language : null;
+export const publicRoute = (code: Language) => code === 'nl' ? '/' : `/${code}/`;
+const onPublicHome = () => /^\/(?:(?:en|es)\/?)?$/i.test(location.pathname) && !opensApp(location.search);
 const savedLanguage = typeof window === 'undefined' ? null : localStorage.getItem('friendsquiz:language');
-const personalLanguage: Language = savedLanguage === 'en' || savedLanguage === 'es' ? savedLanguage : 'nl';
+const personalLanguage: Language = routeCode ?? (savedLanguage === 'en' || savedLanguage === 'es' ? savedLanguage : 'nl');
 export let language: Language = personalLanguage;
 export let english = language === 'en';
 export let spanish = language === 'es';
@@ -20,7 +28,16 @@ export function setScreenLanguage(value?: Language | null) {
 
 export function switchLanguage(next: Language = language === 'nl' ? 'en' : language === 'en' ? 'es' : 'nl') {
   localStorage.setItem('friendsquiz:language', next);
-  location.reload();
+  // On the public home page the language is a route; app screens and rooms keep the stored choice and reload.
+  if (onPublicHome() && location.pathname !== publicRoute(next)) location.assign(`${publicRoute(next)}${location.search}${location.hash}`);
+  else location.reload();
+}
+
+/** Visiting /en/ or /es/ is a language choice too, so the app links on that page open in the same language. */
+export function rememberRouteLanguage() {
+  if (!routeCode) return;
+  try { localStorage.setItem('friendsquiz:language', routeCode); }
+  catch (error) { console.warn('Could not save the language preference.', error); }
 }
 
 export const avatars: Record<string, string> = {

@@ -17,10 +17,13 @@ internal static class StaticEntries
             .Order(StringComparer.Ordinal)];
     }
 
+    // The language pages of the home page are exact: /en/ and /es/ are pages, anything below them is not.
+    private static readonly string[] ExactEntries = ["en", "es"];
+
     public static void MapFallbacks(IEndpointRouteBuilder endpoints, string? webRoot)
     {
         foreach (var name in Find(webRoot))
-            endpoints.MapFallbackToFile($"{name}/{{**path:nonfile}}", $"{name}/index.html");
+            endpoints.MapFallbackToFile(ExactEntries.Contains(name) ? name : $"{name}/{{**path:nonfile}}", $"{name}/index.html");
         endpoints.MapFallbackToFile("index.html");
     }
 

@@ -14,11 +14,14 @@ Meetpunt van de publieke pagina's `/`, `/borrel/`, `/privacy/`, `/voorwaarden/`,
 
 | Pagina | JS | CSS | Budget JS / CSS |
 |---|---|---|---|
-| `/` | 349,9 KiB (9 bestanden) | 39,1 KiB | 365 / 41 |
-| `/borrel/` | 105,5 KiB | 10,6 KiB | 111 / 11,2 |
-| `/privacy/`, `/voorwaarden/`, `/contact/` | 88,1 KiB | 8,9 KiB | 93 / 9,4 |
+| `/`, `/en/`, `/es/` (prerender, `home.html` en `en/`, `es/`) | 122,6 KiB (5 bestanden) | 9,4 KiB | 128 / 9,9 |
+| app-shell `index.html` (alle andere routes) | 353,5 KiB (9 bestanden) | 39,3 KiB | 365 / 41 |
+| `/borrel/` | 105,9 KiB | 10,6 KiB | 111 / 11,2 |
+| `/privacy/`, `/voorwaarden/`, `/contact/` | 88,4 KiB | 8,9 KiB | 93 / 9,4 |
 
-De budgetten staan circa 4-6% boven de gemeten waarde. Wie ze verhoogt, doet dat bewust in dezelfde wijziging en werkt deze tabel bij. De homepage is zwaar omdat de hele app (`App` chunk, circa 230 KiB gzip) vooraf geladen wordt; lazy laden of prerender is een vervolgstap (buiten R17).
+Voor R12 (prerender) was `/` de app-shell: 349,9 KiB JS en 39,1 KiB CSS. De publieke homepage (`/`, `/en/`, `/es/`) laadt nu 122,6 KiB JS en 9,4 KiB CSS: circa 65% minder JS en 76% minder CSS, omdat zij alleen de promotiepagina laadt en niet de hele app. De prerendered HTML is circa 18 KiB gzip groter (74 KiB ongecomprimeerd), de hero, kernteksten en links staan er zonder JS al in (`node tests/support/prerender-check.mjs`, ook een CI-stap). De app-shell groeide met 3,6 KiB JS en 0,2 KiB CSS door de taalroute-logica; het budget bleef 365 / 41. Een gebruiker die via `/?room=...`, `/?join=1` of `/?demo=1` binnenkomt krijgt `index.html` (de app) en dus de oude bundel; de server kiest in `SearchIndexing.cs` per verzoek tussen `home.html` en `index.html`.
+
+De budgetten staan circa 4-6% boven de gemeten waarde. Wie ze verhoogt, doet dat bewust in dezelfde wijziging en werkt deze tabel bij. De app-shell is zwaar omdat de hele app (`App` chunk, circa 230 KiB gzip) vooraf geladen wordt; verder lazy laden is een vervolgstap.
 
 ## Labmetingen
 
@@ -42,4 +45,4 @@ De homepage (circa 1,4 MiB ongecomprimeerd) is de duidelijke performance-schuld.
 ## Nog open
 
 - 200%-zoom en reflow zijn niet geautomatiseerd.
-- Homepage-bundel verkleinen en echte Core Web Vitals meten.
+- De app-shell verder verkleinen en echte Core Web Vitals meten.

@@ -33,6 +33,8 @@ jobs:
         run: npm run build
       - name: Check the bundle size budget of the public pages
         run: node tests/support/bundle-budget.mjs
+      - name: Check the prerendered public pages
+        run: node tests/support/prerender-check.mjs
       - name: Build the API
         run: dotnet build server
       - name: Run the game engine checks
