@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light;
+  color-scheme: only light;
   --system-font: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-display: "Bricolage Grotesque Variable", var(--system-font);
   --font-body: "Atkinson Hyperlegible Next", var(--system-font);
@@ -170,7 +170,7 @@ body:has(.shell[data-theme=lounge]) { background: #142C35; }
 :root:not([data-custom], :has(.preview-frame)):has(.shell.screen[data-theme=party]:not([data-stage=light])) { color-scheme: dark; background-color: transparent; }
 /* Participants choose their own readable palette without changing the host's quiz theme or TV. */
 :root[data-theme] .shell[data-participant] {
-  color-scheme: light;
+  color-scheme: only light;
   --cp-bg: #FBF3E4; --cp-surface: #FFFDF8; --cp-text: #2A1230; --cp-text-muted: #5B5168;
   --cp-accent: #B11F4B; --cp-accent-fg: #FFFFFF; --cp-border: #E4D8C4; --cp-border-strong: #5B5168;
   --cp-you: #3036B5; --cp-ok: #0B7A4B; --cp-bad: #C2410C; --cp-runner: #D9CDB8;

@@ -36,7 +36,7 @@ function colorStyle(settings: Appearance): Record<string, string> {
     '--cp-bad': semantic('#AB2529', '#FF9A6B'),
     '--cp-you': semantic('#3036B5', '#9AA5FF'),
     '--ctl-border': settings.text,
-    'color-scheme': luminance(settings.background) < 0.2 ? 'dark' : 'light',
+    'color-scheme': luminance(settings.background) < 0.2 ? 'dark' : 'only light',
   };
 }
 function shapeStyle(settings: Appearance): Record<string, string> {
