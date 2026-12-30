@@ -2,6 +2,8 @@
 .pilot-card { display: grid; gap: .9rem; margin-top: 1.5rem; padding: 1.25rem; border: 2px solid var(--cp-border-strong); border-radius: var(--r-card);
   background: var(--cp-surface-soft); color: var(--cp-text); text-align: left; overflow-wrap: anywhere; }
 .pilot-card h2, .pilot-card p, .pilot-card legend { margin: 0; }
+/* Deliberately not the shared .eyebrow class: game screens and their tests address that class as the single round label. */
+.pilot-card .pilot-eyebrow { color: var(--cp-accent-ink); font-weight: 600; font-size: .875rem; }
 .pilot-card h2, .pilot-card summary, .pilot-card .error { text-wrap: balance; }
 .pilot-card h2:focus { outline: none; }
 .pilot-card form { display: grid; gap: 1.1rem; }
