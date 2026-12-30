@@ -33,13 +33,24 @@ async Task Reject(int status, Func<Task> action)
     throw new InvalidOperationException($"Expected account rejection {status}.");
 }
 
-Task<string> Request(string name) => store.Request(name, null, password, "I want to host quizzes with my friends.",
+Task<string> Request(string name) => store.Request(name, null, "I want to host quizzes with my friends.",
     $"{name}@example.test", "en", ct);
+string Email(string name) => $"{name}@example.test";
 async Task<TableEntity> Account(string name) => (await table.GetEntityAsync<TableEntity>("hosts", "u_" + name)).Value;
 Task Update(TableEntity entity) => table.UpdateEntityAsync(entity, entity.ETag, TableUpdateMode.Replace);
+async Task<string[]> Actions(string name) => [.. (await store.AccountAudit(name, ct)).Select(entry => entry.Action)];
 
 try
 {
+    // The motivation is optional; an over-long or control-character one is still refused.
+    await store.Request("nomotive", null, null, Email("nomotive"), null, ct);
+    var bare0 = await Account("nomotive");
+    Check(!bare0.ContainsKey("Message") && bare0.GetString("Language") == "nl" && bare0.GetString("RequestId") is { Length: 12 } &&
+        !bare0.ContainsKey("PasswordHash"), "A request needs neither a motivation nor a password.");
+    await Reject(400, () => store.Request("longmotive", null, new string('x', 301), Email("longmotive"), null, ct));
+    await Reject(400, () => store.Request("ctlmotive", null, "bad\u0007text", Email("ctlmotive"), null, ct));
+    await Reject(409, () => store.Request("nomotive", null, null, Email("nomotive"), null, ct));
+
     var token = await Request("expired");
     var verification = (await table.GetEntityAsync<TableEntity>("hosts", "v_" + Tokens.Hash(token))).Value;
     verification["ExpiresUtc"] = now.AddMinutes(-1);
@@ -50,13 +61,19 @@ try
     var expired = await Account("expired");
     Check(expired.GetString("MailStatus") == "failed" && expired.GetString("MailToken") is null &&
         expired.GetDateTimeOffset("MailDueUtc") is null, "Expired mail must leave the outbox and discard its raw token.");
+    Check(await store.ResendConfirmation("expired", Email("expired"), ct) is null, "A resend within the hour must be a quiet no-op.");
     expired["LastConfirmationUtc"] = now.AddHours(-2);
     await Update(expired);
-    var replacement = await store.ResendConfirmation("expired", password, ct);
+    Check(await store.ResendConfirmation("expired", Email("someone-else"), ct) is null &&
+        await store.ResendConfirmation("expired", null, ct) is null && await store.ResendConfirmation("nobody-here", Email("expired"), ct) is null &&
+        await store.ResendConfirmation("not valid", Email("expired"), ct) is null,
+        "A resend must stay silent unless the name and the stored address both match.");
+    var replacement = await store.ResendConfirmation("expired", Email("expired").ToUpperInvariant(), ct)
+        ?? throw new InvalidOperationException("A matching resend must issue a new link.");
     Check(replacement != token && await store.ConfirmEmail(token, ct) == "unavailable", "Resend must invalidate the previous token.");
     Check(await store.ConfirmEmail(replacement, ct) == "confirmed", "Replacement links must confirm.");
     Check(await store.ConfirmEmail(replacement, ct) == "already", "Confirmation must be idempotent.");
-    await Reject(409, () => store.ResendConfirmation("expired", password, ct));
+    Check(await store.ResendConfirmation("expired", Email("expired"), ct) is null, "A confirmed request must not be mailed again.");
 
     await Request("resends");
     for (var attempt = 2; attempt <= 3; attempt++)
@@ -64,10 +81,14 @@ try
         var account = await Account("resends");
         account["LastConfirmationUtc"] = now.AddHours(-2);
         await Update(account);
-        await store.ResendConfirmation("resends", password, ct);
+        Check(await store.ResendConfirmation("resends", Email("resends"), ct) is not null, "A due resend must issue a link.");
         Check((await Account("resends")).GetInt32("ConfirmationCount") == attempt, "Resend counts must persist.");
     }
-    await Reject(429, () => store.ResendConfirmation("resends", password, ct));
+    var capped = await Account("resends");
+    capped["LastConfirmationUtc"] = now.AddHours(-2);
+    await Update(capped);
+    Check(await store.ResendConfirmation("resends", Email("resends"), ct) is null && (await Account("resends")).GetInt32("ConfirmationCount") == 3,
+        "A request must not receive more than three confirmation mails.");
 
     var leaseToken = await Request("leases");
     var clock = DateTimeOffset.UtcNow.AddSeconds(1);
@@ -86,36 +107,71 @@ try
     Check(retry.GetString("MailStatus") == "retry" && retry.GetDateTimeOffset("MailDueUtc") == clock.AddMinutes(51),
         "The second attempt must retry after forty minutes.");
     Check(await store.LeaseAccountMail("leases", clock.AddMinutes(50), ct) is null, "Retries cannot run early.");
+    await Reject(409, () => store.Approve("leases", "test-admin", ct));
     Check(await store.ConfirmEmail(leaseToken, ct) == "confirmed", "Confirmation must cancel any outstanding confirmation job.");
-    await store.Approve("leases", "test-admin", ct);
+    var firstDecision = await store.Approve("leases", "test-admin", ct);
+    Check(firstDecision.Mode == "password-link" && firstDecision.Code is { Length: 43 }, "A request without a password must be approved into a password link.");
+    var pendingSetup = await Account("leases");
+    Check(pendingSetup.GetString("State") == "pending" && pendingSetup.GetString("PasswordHash") is null &&
+        pendingSetup.GetString("MailKind") == "setup" && pendingSetup.GetString("MailStatus") == "queued",
+        "Approval must wait for the applicant's own password and queue the setup mail.");
+    Check(!(await table.GetEntityIfExistsAsync<TableEntity>("hosts", "i_" + firstDecision.Code)).HasValue &&
+        (await table.GetEntityAsync<TableEntity>("hosts", "i_" + Tokens.Hash(firstDecision.Code!))).Value.GetString("Account") == "u_leases",
+        "Setup links must be stored under their hash, never as the raw token.");
+    await Reject(401, () => store.Authenticate("leases", password, ct));
     await store.CompleteAccountMail(reclaimed, true, clock.AddMinutes(52), ct);
-    Check((await Account("leases")).GetString("MailKind") == "approved" &&
-        (await Account("leases")).GetString("MailStatus") == "queued", "Stale confirmation jobs cannot complete approval mail.");
+    Check((await Account("leases")).GetString("MailKind") == "setup" &&
+        (await Account("leases")).GetString("MailStatus") == "queued", "Stale confirmation jobs cannot complete the setup mail.");
 
     clock = DateTimeOffset.UtcNow.AddSeconds(1);
     HostAccountMail? lastJob = null;
     for (var attempt = 1; attempt <= 5; attempt++)
     {
         lastJob = await store.LeaseAccountMail("leases", clock, ct)
-            ?? throw new InvalidOperationException("Approval notification must be retryable.");
-        Check(lastJob.Kind == "approved" && lastJob.Token is null && lastJob.Language == "en" && lastJob.Attempt == attempt,
-            "Approval mail must use the stored language and contain no verification token.");
+            ?? throw new InvalidOperationException("The setup notification must be retryable.");
+        Check(lastJob.Kind == "setup" && lastJob.Token == firstDecision.Code && lastJob.Language == "en" && lastJob.Attempt == attempt,
+            "Setup mail must use the stored language and carry the link's own token.");
         await store.CompleteAccountMail(lastJob, false, clock, ct);
         clock = clock.AddMinutes(20 * attempt).AddSeconds(1);
     }
     Check((await Account("leases")).GetString("MailStatus") == "failed" &&
         !(await store.DueAccountMail(clock, ct)).Contains("leases"), "Mail must stop retrying after five failures.");
-    await store.RetryApprovalMail("leases", ct);
+    Check((await Account("leases")).GetString("MailToken") is null, "A mail that gave up must not keep the raw link.");
+    await store.RetryApprovalMail("leases", "test-admin", ct);
     var manual = await store.LeaseAccountMail("leases", clock, ct)
         ?? throw new InvalidOperationException("An administrator retry must queue a new job.");
+    Check(manual.Token is { Length: 43 } && manual.Token != firstDecision.Code, "A retry must replace the link that was never delivered.");
+    await Reject(400, () => store.Redeem(firstDecision.Code, password, null, ct));
     await store.CompleteAccountMail(lastJob!, true, clock, ct);
     Check((await Account("leases")).GetString("MailStatus") == "sending", "A prior generation cannot complete an administrator retry.");
     await store.CompleteAccountMail(manual, true, clock, ct);
     var accepted = await Account("leases");
     Check(accepted.GetString("MailStatus") == "accepted" && accepted.GetDateTimeOffset("MailDueUtc") is null &&
         accepted.GetString("MailToken") is null, "Acceptance must stop delivery and discard sensitive job data.");
-    await Reject(409, () => store.RetryApprovalMail("leases", ct));
-    Check((await store.Authenticate("leases", password, ct)).Identity?.IsAuthenticated == true, "Approved accounts must sign in.");
+    await Reject(409, () => store.RetryApprovalMail("leases", "test-admin", ct));
+
+    // The link is single-use, needs a proper password and leaves no trace of either in the account.
+    await Reject(400, () => store.Redeem(manual.Token, "too short", null, ct));
+    await Reject(400, () => store.Redeem(manual.Token![..42], password, null, ct));
+    await store.Redeem(manual.Token, password, null, ct);
+    await Reject(400, () => store.Redeem(manual.Token, password + " again", null, ct));
+    Check((await store.Authenticate("leases", password, ct)).Identity?.IsAuthenticated == true, "The chosen password must sign in.");
+    var chosen = await Account("leases");
+    Check(chosen.GetString("State") == "active" && chosen.GetString("MailKind") is null && chosen.GetString("MailToken") is null &&
+        chosen.GetString("InviteVersion") is null && chosen.GetString("PasswordHash") is { } storedHash && !storedHash.Contains(password),
+        "Choosing a password must activate the account and clear the setup state.");
+    var rows = new List<TableEntity>();
+    await foreach (var row in table.QueryAsync<TableEntity>(cancellationToken: ct)) rows.Add(row);
+    Check(rows.All(row => ((IDictionary<string, object>)row).Values.All(value => value as string is not { } text || !text.Contains(password) &&
+        !text.Contains(firstDecision.Code!) && !text.Contains(manual.Token!))), "Neither a password nor a raw link may be stored.");
+    var trail = await store.AccountAudit("leases", ct);
+    Check(trail.Select(entry => entry.Action).SequenceEqual(["password-set", "reissued", "approved", "email-confirmed", "requested"]),
+        "Every state change of a request must be audited, newest first.");
+    Check(trail.Select(entry => entry.Actor).SequenceEqual(["applicant", "test-admin", "test-admin", "applicant", "applicant"]) &&
+        trail.Select(entry => entry.RequestId).Distinct().Count() == 1 && trail[0].RequestId == (await Account("leases")).GetString("RequestId") &&
+        trail.Zip(trail.Skip(1)).All(pair => pair.First.OccurredUtc >= pair.Second.OccurredUtc),
+        "Audit entries must carry the actor, the request id and an ordered timestamp.");
+    Check((await store.AccountAudit("nobody-here", ct)).Length == 0, "An unknown account has no trail.");
     var reset = await store.Reset("leases", "test-admin", ct);
     await store.CompleteAccountMail(manual, false, clock, ct);
     Check((await Account("leases")).GetString("MailStatus") is null, "Reset must cancel account notification jobs.");
@@ -139,6 +195,35 @@ try
         (await Account("crashes")).GetString("MailStatus") == "failed" &&
         (await Account("crashes")).GetDateTimeOffset("MailDueUtc") is null,
         "Repeated worker crashes must stop at five attempts instead of sending indefinitely.");
+
+    var lapsedToken = await Request("lapsed");
+    await store.ConfirmEmail(lapsedToken, ct);
+    var lapsedDecision = await store.Approve("lapsed", "test-admin", ct);
+    var lapsedInvitation = (await table.GetEntityAsync<TableEntity>("hosts", "i_" + Tokens.Hash(lapsedDecision.Code!))).Value;
+    lapsedInvitation["ExpiresUtc"] = DateTimeOffset.UtcNow.AddSeconds(1);
+    await Update(lapsedInvitation);
+    var lapsedAccount = await Account("lapsed");
+    lapsedAccount["SetupExpiresUtc"] = DateTimeOffset.UtcNow.AddSeconds(1);
+    await Update(lapsedAccount);
+    var afterExpiry = DateTimeOffset.UtcNow.AddMinutes(10);
+    Check(await store.LeaseAccountMail("lapsed", afterExpiry, ct) is null, "A lapsed setup link must never be mailed.");
+    await store.PruneVerifications(afterExpiry, ct);
+    await store.PruneVerifications(afterExpiry.AddMinutes(1), ct);
+    Check((await Actions("lapsed")).SequenceEqual(["setup-expired", "approved", "email-confirmed", "requested"]),
+        "A lapsed link must be recorded once and leave the request approved.");
+    Check((await Account("lapsed")).GetString("State") == "pending" && (await store.AccountAudit("lapsed", ct))[0].Actor == "system",
+        "A lapsed link must not decline the request; the administrator issues a new one.");
+    await Task.Delay(1500);
+    await Reject(400, () => store.Redeem(lapsedDecision.Code, password, null, ct));
+    var renewed = await store.Reissue("lapsed", "test-admin", ct);
+    await store.Redeem(renewed.Code, password, null, ct);
+    Check((await store.Authenticate("lapsed", password, ct)).Identity?.IsAuthenticated == true, "An administrator must be able to renew a lapsed link.");
+
+    var declinedToken = await Request("declined");
+    await store.ConfirmEmail(declinedToken, ct);
+    await store.Decline("declined", "test-admin", ct);
+    Check((await Actions("declined")).SequenceEqual(["declined", "email-confirmed", "requested"]), "A declined request must be audited too.");
+    Check((await Account("declined")).GetString("Email") is null, "A declined request must release its address.");
 
     var invitation = await store.Create("legacy", null, "test-admin", ct);
     await store.Redeem(invitation.Code, password, null, ct);
@@ -165,36 +250,72 @@ try
         pruned.GetString("PasswordHash") is null && pruned.GetString("VerificationHash") is null &&
         pruned.GetString("MailToken") is null, "Old unverified requests must release their slot and remove sensitive data.");
     Check(!(await table.GetEntityIfExistsAsync<TableEntity>("hosts", "v_" + Tokens.Hash(staleToken))).HasValue, "Expired verification rows must be removed.");
-    Check((await store.RecentAudit(ct)).Any(entry => entry.Name == "unconfirmed" && entry.Action == "request-expired"),
+    Check((await store.RecentAudit(ct)).Any(entry => entry.Name == "unconfirmed" && entry.Action == "request-expired" && entry.Actor == "system"),
         "Automatic expiry must be audited.");
     Check((await Account("verified")).GetString("State") == "requested", "Retention must preserve verified requests.");
     Check((await Account("legacy")).GetString("State") == "requested", "Retention must preserve legacy requests.");
-    await store.Approve("legacy", "test-admin", ct);
-    Check((await store.Authenticate("legacy", password, ct)).Identity?.IsAuthenticated == true &&
+    var legacyDecision = await store.Approve("legacy", "test-admin", ct);
+    Check(legacyDecision.Mode == "existing-password" && legacyDecision.Code is null &&
+        (await store.Authenticate("legacy", password, ct)).Identity?.IsAuthenticated == true &&
         (await Account("legacy")).GetString("MailKind") is null, "Legacy requests must remain approvable without email.");
+    var legacyTrail = await store.AccountAudit("legacy", ct);
+    Check(legacyTrail.Length >= 3 && legacyTrail.All(entry => entry.RequestId is { Length: 12 }) &&
+        (await store.AccountAudit("legacy", ct))[0].RequestId == legacyTrail[0].RequestId,
+        "Accounts from before request ids must get a stable derived id in the trail.");
+    Check((await store.List(ct)).Any(account => account.Name == "legacy"), "Accounts without a request id must still be listed.");
+
+    // A request filed before this change chose its password in the form: it keeps that password and the old approval mail.
+    var heldToken = await Request("held");
+    await store.ConfirmEmail(heldToken, ct);
+    var held = await Account("held");
+    held["PasswordHash"] = new Microsoft.AspNetCore.Identity.PasswordHasher<string>().HashPassword("u_held", password);
+    held.Remove("RequestId");
+    await Update(held);
+    var heldDecision = await store.Approve("held", "test-admin", ct);
+    Check(heldDecision.Mode == "existing-password" && (await Account("held")).GetString("State") == "active" &&
+        (await Account("held")).GetString("MailKind") == "approved" && (await Account("held")).GetString("MailStatus") == "queued" &&
+        (await store.Authenticate("held", password, ct)).Identity?.IsAuthenticated == true,
+        "A request that already holds a password must still become active at once and receive the approval mail.");
+    Check((await store.AccountAudit("held", ct)).All(entry => entry.RequestId is { Length: 12 }), "Entries without a request id must not break the trail.");
+    var heldLease = await store.LeaseAccountMail("held", DateTimeOffset.UtcNow.AddSeconds(1), ct);
+    Check(heldLease is { Kind: "approved", Token: null }, "The old approval mail must stay free of links and passwords.");
+
+    await store.Create("noaddress", null, "test-admin", ct);
+    var bare = await Account("noaddress");
+    bare["State"] = "requested";
+    bare.Remove("InviteVersion");
+    await Update(bare);
+    await Reject(409, () => store.Approve("noaddress", "test-admin", ct));
 
     var oldToken = await Request("recreated");
     await table.DeleteEntityAsync("hosts", "u_recreated");
     await Request("recreated");
     Check(await store.ConfirmEmail(oldToken, ct) == "unavailable", "Tokens cannot confirm a recreated account owned by someone else.");
 
-    foreach (var (language, confirmationSubject, approvalSubject) in new[]
+    foreach (var (language, confirmationSubject, approvalSubject, setupSubject) in new[]
     {
-        ("nl", "Bevestig je Roundmates-quizmasteraanmelding", "Je Roundmates-quizmasteraccount is goedgekeurd"),
-        ("en", "Confirm your Roundmates quizmaster sign-up", "Your Roundmates quizmaster account is approved"),
-        ("es", "Confirma tu solicitud de anfitrión de Roundmates", "Tu cuenta de anfitrión de Roundmates está aprobada")
+        ("nl", "Bevestig je Roundmates-quizmasteraanmelding", "Je Roundmates-quizmasteraccount is goedgekeurd",
+            "Je Roundmates-quizmasteraanvraag is goedgekeurd: kies je wachtwoord"),
+        ("en", "Confirm your Roundmates quizmaster sign-up", "Your Roundmates quizmaster account is approved",
+            "Your Roundmates quizmaster request is approved: choose your password"),
+        ("es", "Confirma tu solicitud de anfitrión de Roundmates", "Tu cuenta de anfitrión de Roundmates está aprobada",
+            "Tu solicitud de anfitrión de Roundmates está aprobada: elige tu contraseña")
     })
     {
         var site = new Uri("https://roundmates.example");
         var confirmation = InvitationEmail.CreateAccountConfirmation(site, token, language);
         var approval = InvitationEmail.CreateAccountApproval(site, "quizmaster", language);
+        var setup = InvitationEmail.CreateAccountSetup(site, manual.Token!, "quizmaster", language);
         Check(confirmation.Subject == confirmationSubject && confirmation.PlainText.Contains("/?account=confirm#" + token) &&
             !confirmation.PlainText.Contains("&token="), "Verification email must be localized and keep the token in the fragment.");
         Check(approval.Subject == approvalSubject && approval.PlainText.Contains("/?host=dashboard") &&
             approval.PlainText.Contains("quizmaster") && !approval.PlainText.Contains(token) && !approval.PlainText.Contains(password),
             "Approval notification must be localized and must not contain a password or verification token.");
+        Check(setup.Subject == setupSubject && setup.PlainText.Contains("/?account=setup#" + manual.Token) && !setup.PlainText.Contains("?account=setup&") &&
+            setup.PlainText.Contains("quizmaster") && !setup.PlainText.Contains(token) && !setup.PlainText.Contains(password),
+            "Setup mail must be localized and keep the single-use token in the fragment.");
     }
-    Console.WriteLine("Account email checks passed: expiry, resends, concurrent leases, stale jobs, retries, retention, legacy accounts and localized mail.");
+    Console.WriteLine("Account email checks passed: expiry, resends, concurrent leases, stale jobs, retries, setup links, audit trail, retention, legacy accounts and localized mail.");
 }
 finally
 {

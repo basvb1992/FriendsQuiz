@@ -1,6 +1,7 @@
 import { createContext, type CSSProperties, type ReactNode, useContext, useEffect, useState } from 'react';
 import { errorMessage, hostApi } from './api';
 import { tr } from './language';
+import { syncThemeColor } from './themeColor';
 
 export type Appearance = {
   background: string; surface: string; text: string; muted: string; accent: string; accentText: string; border: string;
@@ -35,7 +36,7 @@ function colorStyle(settings: Appearance): Record<string, string> {
     '--cp-bad': semantic('#AB2529', '#FF9A6B'),
     '--cp-you': semantic('#3036B5', '#9AA5FF'),
     '--ctl-border': settings.text,
-    'color-scheme': luminance(settings.background) < 0.2 ? 'dark' : 'light',
+    'color-scheme': luminance(settings.background) < 0.2 ? 'dark' : 'only light',
   };
 }
 function shapeStyle(settings: Appearance): Record<string, string> {
@@ -61,6 +62,7 @@ function applyAppearance(settings: Appearance) {
   for (const property of ['--font-body', '--font-display']) root.style.removeProperty(property);
   for (const [property, value] of Object.entries(shapeStyle(settings))) root.style.setProperty(property, value);
   root.toggleAttribute('data-custom', !house);
+  syncThemeColor();
 }
 function luminance(color: string) {
   const channels = [1, 3, 5].map(start => {

@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { type AdminHost, type AdminOverview, type AdminProposal, type AssistantAccount, type AssistantBudget, type AssistantMonitor, clearAssistantHistory, type ContactSummary, errorMessage, type HostAccount,
+import { type AccountApproval, type AdminHost, type AdminOverview, type AdminProposal, type AssistantAccount, type AssistantBudget, type AssistantMonitor, clearAssistantHistory, type ContactSummary, errorMessage, type HostAccount,
   type HostAudit, type HostAuth, hostApi, type HostInvite, type Quiz, type SupportItem } from './api';
 import { AdminPilotFeedback } from './AdminPilotFeedback';
 import { AppearanceEditor } from './Appearance';
@@ -34,8 +34,11 @@ const auditActions: Record<HostAudit['action'], string> = {
   revoked: tr('Toegang ingetrokken', 'Access revoked', 'Acceso revocado'),
   deleted: tr('Account verwijderd', 'Account deleted', 'Cuenta eliminada'),
   requested: tr('Toegang aangevraagd', 'Access requested', 'Acceso solicitado'),
+  'email-confirmed': tr('E-mailadres bevestigd', 'Email address confirmed', 'Correo confirmado'),
   approved: tr('Aanvraag goedgekeurd', 'Request approved', 'Solicitud aprobada'),
   declined: tr('Aanvraag afgewezen', 'Request declined', 'Solicitud rechazada'),
+  'password-set': tr('Wachtwoord gekozen', 'Password chosen', 'Contraseña elegida'),
+  'setup-expired': tr('Wachtwoordlink verlopen', 'Password link expired', 'Enlace de contraseña caducado'),
   'request-expired': tr('Onbevestigde aanvraag verlopen', 'Unverified request expired', 'Solicitud sin verificar caducada'),
 };
 const stateLabels: Record<HostAccount['state'], string> = {
@@ -45,6 +48,10 @@ const stateLabels: Record<HostAccount['state'], string> = {
   requested: tr('Aanvraag', 'Requested', 'Solicitud'),
   declined: tr('Afgewezen', 'Declined', 'Rechazado'),
 };
+const actorLabel = (actor: string) => actor === 'applicant' ? tr('Aanvrager', 'Applicant', 'Solicitante')
+  : actor === 'system' ? tr('Systeem', 'System', 'Sistema')
+    : actor === 'invitee' ? tr('Uitgenodigde', 'Invitee', 'Invitado')
+      : `${tr('Beheerder', 'Administrator', 'Administrador')} ${actor}`;
 const mailLabels = {
   queued: tr('E-mail staat in de wachtrij', 'Email queued', 'Correo pendiente de envío'),
   sending: tr('E-mail wordt verstuurd', 'Email being sent', 'Enviando correo'),
@@ -61,8 +68,32 @@ function initialTab(): Tab {
 const stateGlyphs: Record<HostAccount['state'], string> = { active: '✓', pending: '✉', revoked: '–', requested: '…', declined: '✕' };
 const when = (value: string) => new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 
-function Badge({ state }: { state: HostAccount['state'] }) {
-  return <span className="admin-badge" data-state={state}><span aria-hidden="true">{stateGlyphs[state]}</span>{stateLabels[state]}</span>;
+function Badge({ state, approved }: { state: HostAccount['state']; approved?: boolean }) {
+  const label = state === 'pending' && approved
+    ? tr('Goedgekeurd, kiest wachtwoord', 'Approved, choosing password', 'Aprobado, eligiendo contraseña')
+    : stateLabels[state];
+  return <span className="admin-badge" data-state={state}><span aria-hidden="true">{stateGlyphs[state]}</span>{label}</span>;
+}
+
+// The durable trail of one request, loaded when it is opened: who did what and when, newest first.
+function RequestHistory({ name, requestId }: { name: string; requestId?: string | null }) {
+  const [entries, setEntries] = useState<HostAudit[] | null>(null);
+  const [failed, setFailed] = useState('');
+  return <details className="admin-history" onToggle={event => {
+    if (!event.currentTarget.open || entries) return;
+    hostApi.requestAudit(name).then(setEntries).catch(reason => setFailed(errorMessage(reason)));
+  }}>
+    <summary>{tr('Verloop van deze aanvraag', 'History of this request', 'Historial de esta solicitud')}</summary>
+    {requestId && <p className="muted">{tr('Aanvraag-ID', 'Request ID', 'ID de solicitud')}: <code>{requestId}</code></p>}
+    {failed && <p role="alert" className="error">{failed}</p>}
+    {!entries && !failed && <p role="status" className="muted">{tr('Laden…', 'Loading…', 'Cargando…')}</p>}
+    {entries?.length === 0 && <p className="muted">{tr('Nog geen gebeurtenissen.', 'No events yet.', 'Todavía no hay eventos.')}</p>}
+    {entries && entries.length > 0 && <ol className="admin-history-list">{entries.map((entry, index) => <li key={index}>
+      <strong>{auditActions[entry.action]}</strong>
+      <time dateTime={entry.occurredUtc}>{when(entry.occurredUtc)}</time>
+      <span className="admin-history-actor">{actorLabel(entry.actor)}</span>
+    </li>)}</ol>}
+  </details>;
 }
 
 function Empty({ title, art, children }: { title: string; art?: BrandArtId; children?: string }) {
@@ -72,9 +103,17 @@ function Empty({ title, art, children }: { title: string; art?: BrandArtId; chil
     : <div className="admin-empty">{text}</div>;
 }
 
-const decisionMessage = (name: string, approve: boolean) => approve
-  ? tr(`${name} is nu quizmaster.`, `${name} is now a quizmaster.`, `${name} ya es anfitrión.`)
-  : tr(`De aanvraag van ${name} is afgewezen.`, `The request from ${name} was declined.`, `Se ha rechazado la solicitud de ${name}.`);
+const decisionMessage = (name: string, approve: boolean, approval?: AccountApproval) => !approve
+  ? tr(`De aanvraag van ${name} is afgewezen.`, `The request from ${name} was declined.`, `Se ha rechazado la solicitud de ${name}.`)
+  : approval?.mode === 'password-link'
+    ? approval.mail === 'queued'
+      ? tr(`${name} is goedgekeurd. Er gaat een e-mail met een link om een wachtwoord te kiezen naar de aanvrager.`,
+        `${name} is approved. An email with a link to choose a password is on its way to the applicant.`,
+        `${name} está aprobado. Se enviará al solicitante un correo con un enlace para elegir su contraseña.`)
+      : tr(`${name} is goedgekeurd, maar er wordt geen e-mail verstuurd: Azure Email is niet ingesteld.`,
+        `${name} is approved, but no email is sent: Azure Email is not configured.`,
+        `${name} está aprobado, pero no se envía ningún correo: Azure Email no está configurado.`)
+    : tr(`${name} is nu quizmaster.`, `${name} is now a quizmaster.`, `${name} ya es anfitrión.`);
 
 export function AdminConsole() {
   const [auth, setAuth] = useState<HostAuth | null>(null);
@@ -149,9 +188,9 @@ export function AdminConsole() {
   // The assistant only proposes; this runs after the administrator confirmed on the card, which shows any failure itself.
   async function decideFromAssistant(proposal: AdminProposal) {
     const approve = proposal.action === 'approve';
-    if (approve) await hostApi.approveAccount(proposal.name); else await hostApi.declineAccount(proposal.name);
+    const approval = approve ? await hostApi.approveAccount(proposal.name) : (await hostApi.declineAccount(proposal.name), undefined);
     await load().catch(() => undefined);
-    setMessage(decisionMessage(proposal.name, approve));
+    setMessage(decisionMessage(proposal.name, approve, approval));
   }
 
   return <div className="admin">
@@ -218,9 +257,10 @@ export function AdminConsole() {
           : <p role="status">{tr('Overzicht laden…', 'Loading overview…', 'Cargando resumen…')}</p>)}
         {tab === 'requests' && <Requests accounts={requests} open={auth.requestsOpen !== false} busy={busy}
           decide={(name, approve) => void act(async () => {
-            if (approve) await hostApi.approveAccount(name); else await hostApi.declineAccount(name);
+            const approval = approve ? await hostApi.approveAccount(name) : (await hostApi.declineAccount(name), undefined);
+            setMessage(decisionMessage(name, approve, approval));
             await load();
-          }, decisionMessage(name, approve))}
+          })}
           toggle={next => void act(async () => { await hostApi.setRequestsOpen(next); await load(); },
             next ? tr('Aanvragen zijn geopend.', 'Requests are open.', 'Las solicitudes están abiertas.') : tr('Aanvragen zijn gesloten.', 'Requests are closed.', 'Las solicitudes están cerradas.'))} />}
         {tab === 'support' && <SupportDesk items={shared} desk={desk} busy={busy} act={act} notify={setMessage} refresh={refreshSupport} />}
@@ -258,14 +298,15 @@ export function AdminConsole() {
           <ul className="admin-list">{accounts.map(account => <li key={account.name} className="admin-row">
             <div className="admin-who"><strong>{account.displayName ?? account.name}</strong>
               {account.displayName && account.displayName !== account.name && <span className="muted">@{account.name}</span>}
-              <Badge state={account.state} />
+              <Badge state={account.state} approved={Boolean(account.requestId)} />
               {account.email && <span className="muted">{account.email}</span>}
               {account.mailStatus && <span className="muted">{mailLabels[account.mailStatus]}</span>}
             </div>
             <div className="admin-row-actions">
-              {account.state === 'active' && account.mailStatus === 'failed' && <button className="button" disabled={busy || !auth.accountEmail}
+              {(account.state === 'active' || account.state === 'pending' && account.requestId) && account.mailStatus === 'failed' && <button className="button" disabled={busy || !auth.accountEmail}
                 onClick={() => void act(async () => { await hostApi.retryApprovalEmail(account.name); await load(); })}>
-                {tr('Goedkeuringsmail opnieuw versturen', 'Retry approval email', 'Reintentar correo de aprobación')}
+                {account.state === 'pending' ? tr('Wachtwoordlink opnieuw versturen', 'Resend password link', 'Reenviar enlace de contraseña')
+                  : tr('Goedkeuringsmail opnieuw versturen', 'Retry approval email', 'Reintentar correo de aprobación')}
               </button>}
               {account.state === 'requested' && <button className="button" onClick={() => choose('requests')}>
                 {tr('Bekijk aanvraag', 'View request', 'Ver solicitud')}
@@ -291,6 +332,7 @@ export function AdminConsole() {
                 void act(async () => { await hostApi.deleteAccount(account.name); setInvite(null); await load(); });
               }}>{tr('Account en gegevens verwijderen', 'Delete account and data', 'Eliminar cuenta y datos')}</button>}
             </div>
+            {(account.requestId || account.message) && <RequestHistory key={`${account.name}-${account.state}`} name={account.name} requestId={account.requestId} />}
           </li>)}</ul>
         </section>}
         {tab === 'appearance' && <AppearanceEditor />}
@@ -797,9 +839,9 @@ function Requests({ accounts, open, busy, decide, toggle }: {
     <h2>{tr('Aanvragen om quizmaster te worden', 'Quizmaster access requests', 'Solicitudes de acceso para organizar concursos')}</h2>
     <p className="muted mt-2">{tr('Mensen vragen toegang aan via de quizbibliotheek. Pas na jouw goedkeuring kunnen ze quizzen maken en organiseren.',
       'People can ask for access from the quiz library. They can only create and host quizzes after you approve.', 'Las personas pueden solicitar acceso desde la biblioteca de concursos. Solo podrán crear y organizar concursos cuando las apruebes.')}</p>
-    <p className="muted">{tr('Nieuwe aanvragers moeten eerst hun e-mailadres bevestigen. Bij goedkeuring wordt automatisch een accountmail klaargezet.',
-      'New applicants must confirm their email address first. Approval automatically queues an account email.',
-      'Los nuevos solicitantes deben confirmar primero su correo. Al aprobarlos se prepara automáticamente un correo de cuenta.')}</p>
+    <p className="muted">{tr('Nieuwe aanvragers moeten eerst hun e-mailadres bevestigen. Bij goedkeuring krijgen ze automatisch een e-mail met een link om zelf een wachtwoord te kiezen.',
+      'New applicants must confirm their email address first. When you approve, they automatically receive an email with a link to choose their own password.',
+      'Los nuevos solicitantes deben confirmar primero su correo. Al aprobarlos reciben automáticamente un correo con un enlace para elegir su propia contraseña.')}</p>
     <div className="admin-switch" data-open={open}>
       <div>
         <p role="status"><strong>{open ? tr('Aanvragen staan open.', 'Requests are open.', 'Las solicitudes están abiertas.') : tr('Aanvragen zijn gesloten.', 'Requests are closed.', 'Las solicitudes están cerradas.')}</strong></p>
@@ -825,7 +867,9 @@ function Requests({ accounts, open, busy, decide, toggle }: {
         ? tr('E-mailadres bevestigd', 'Email verified', 'Correo verificado')
         : tr('Wacht op e-mailbevestiging', 'Awaiting email verification', 'Pendiente de verificar el correo')}</p>}
       {account.mailStatus && <p className="muted">{mailLabels[account.mailStatus]}</p>}
-      {account.message && <blockquote className="admin-message">{account.message}</blockquote>}
+      {account.message ? <blockquote className="admin-message">{account.message}</blockquote>
+        : <p className="muted">{tr('Geen motivatie opgegeven.', 'No motivation given.', 'No se ha indicado motivación.')}</p>}
+      <RequestHistory name={account.name} requestId={account.requestId} />
       <div className="admin-decision">
         <button className="button primary" disabled={busy || Boolean(account.email && !account.emailConfirmedUtc)} aria-label={tr(`Keur ${account.name} goed`, `Approve ${account.name}`, `Aprobar a ${account.name}`)} onClick={() => {
           if (window.confirm(tr(`${account.name} goedkeuren als quizmaster?`, `Approve ${account.name} as a quizmaster?`, `¿Aprobar a ${account.name} como anfitrión?`))) decide(account.name, true);

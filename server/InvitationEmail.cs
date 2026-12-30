@@ -150,9 +150,56 @@ internal sealed class InvitationEmail
         if (!IsAddress(job.Email)) throw new GameError(400, "Vul één geldig e-mailadres in.");
         var content = job.Kind == "confirm"
             ? CreateAccountConfirmation(_site!, job.Token ?? throw new InvalidOperationException("Account mail token is missing."), job.Language)
+            : job.Kind == "setup"
+                ? CreateAccountSetup(_site!, job.Token ?? throw new InvalidOperationException("Account mail token is missing."), job.Name, job.Language)
             : job.Kind == "approved" ? CreateAccountApproval(_site!, job.Name, job.Language)
             : throw new InvalidOperationException("Unknown account mail kind.");
         await Dispatch(content, job.Email, false, logger, ct);
+    }
+
+    // The mail that follows an approval: the link to choose a password. As with the confirmation link, the secret sits in the fragment.
+    internal static EmailContent CreateAccountSetup(Uri site, string token, string username, string language)
+    {
+        var link = new Uri(site, $"/?account=setup#{Uri.EscapeDataString(token)}");
+        return language switch
+        {
+            "en" => new EmailContent("Your Roundmates quizmaster request is approved: choose your password")
+            {
+                PlainText = $"""
+                    Good news: your Roundmates quizmaster request has been approved. Your username is {username}.
+                    Open the link to choose your own password and finish your account:
+
+                    {link}
+
+                    The link can be used once and is valid for seven days. Missed it? Ask the administrator for a new link.
+                    This is an account notification, not a news or marketing subscription. If you did not request an account, ignore this email.
+                    """
+            },
+            "es" => new EmailContent("Tu solicitud de anfitrión de Roundmates está aprobada: elige tu contraseña")
+            {
+                PlainText = $"""
+                    Buenas noticias: tu solicitud de anfitrión de Roundmates ha sido aprobada. Tu nombre de usuario es {username}.
+                    Abre el enlace para elegir tu propia contraseña y terminar tu cuenta:
+
+                    {link}
+
+                    El enlace solo se puede usar una vez y es válido durante siete días. ¿Se te pasó el plazo? Pide un enlace nuevo al administrador.
+                    Es un aviso de tu cuenta, no una suscripción a novedades ni a publicidad. Si no solicitaste una cuenta, ignora este correo.
+                    """
+            },
+            _ => new EmailContent("Je Roundmates-quizmasteraanvraag is goedgekeurd: kies je wachtwoord")
+            {
+                PlainText = $"""
+                    Goed nieuws: je Roundmates-quizmasteraanvraag is goedgekeurd. Je gebruikersnaam is {username}.
+                    Open de link om zelf een wachtwoord te kiezen en je account af te ronden:
+
+                    {link}
+
+                    De link kan één keer worden gebruikt en is zeven dagen geldig. Te laat? Vraag de beheerder om een nieuwe link.
+                    Dit is een accountmelding, geen aanmelding voor nieuws of marketing. Heb je geen account aangevraagd? Negeer dan deze e-mail.
+                    """
+            }
+        };
     }
 
     internal static EmailContent CreateAccountConfirmation(Uri site, string token, string language)
@@ -169,7 +216,7 @@ internal sealed class InvitationEmail
 
                     {link}
 
-                    The link is valid for seven days and can only confirm this sign-up. The administrator must still approve your request before you can sign in.
+                    The link is valid for seven days and can only confirm this sign-up. The administrator must still approve your request. After approval you will get a second email with a link to choose your own password.
                     This is not a news or marketing subscription. If you did not request an account, ignore this email.
                     """
             },
@@ -181,7 +228,7 @@ internal sealed class InvitationEmail
 
                     {link}
 
-                    El enlace es válido durante siete días y solo confirma esta solicitud. El administrador todavía debe aprobarla antes de que puedas iniciar sesión.
+                    El enlace es válido durante siete días y solo confirma esta solicitud. El administrador todavía debe aprobarla. Tras la aprobación recibirás un segundo correo con un enlace para elegir tu propia contraseña.
                     Esto no te suscribe a novedades ni a publicidad. Si no solicitaste una cuenta, ignora este correo.
                     """
             },
@@ -193,7 +240,7 @@ internal sealed class InvitationEmail
 
                     {link}
 
-                    De link is zeven dagen geldig en bevestigt alleen deze aanmelding. De beheerder moet je aanvraag nog goedkeuren voordat je kunt aanmelden.
+                    De link is zeven dagen geldig en bevestigt alleen deze aanmelding. De beheerder moet je aanvraag nog goedkeuren. Na goedkeuring krijg je een tweede e-mail met een link om zelf je wachtwoord te kiezen.
                     Dit is geen aanmelding voor nieuws of marketing. Heb je geen account aangevraagd? Negeer dan deze e-mail.
                     """
             }

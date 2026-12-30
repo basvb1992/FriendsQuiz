@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import type { AccountRequestAnswer, HostAccount } from '../client/src/api';
+import { approveRequest, setPassword } from './support/account-signup';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const password = 'a sufficiently long test password';
@@ -20,7 +21,7 @@ test.afterEach(async () => {
     const accounts = await (await admin.get('/api/host/accounts')).json() as HostAccount[];
     const account = accounts.find(item => item.name === name);
     if (account?.state === 'requested') await admin.post(`/api/host/accounts/${name}/decline`, { headers: csrf });
-    if (account?.state === 'active') await admin.delete(`/api/host/accounts/${name}`, { headers: csrf });
+    if (account?.state === 'active' || account?.state === 'pending') await admin.delete(`/api/host/accounts/${name}`, { headers: csrf });
     await admin.delete(`/api/host/accounts/${name}/data`, { headers: csrf });
   }
   await admin.dispose();
@@ -29,14 +30,14 @@ test.afterEach(async () => {
 function applicant() {
   const name = `email-${Math.random().toString(36).slice(2, 8)}`;
   names.push(name);
-  return { name, password, email: `${name}@example.test`, language: 'en', message: 'I want to host quizzes for my friends.' };
+  return { name, email: `${name}@example.test`, language: 'en', message: 'I want to host quizzes for my friends.' };
 }
 
 async function listed(name: string) {
   return (await (await admin.get('/api/host/accounts')).json() as HostAccount[]).find(account => account.name === name)!;
 }
 
-test('email verification is required before approval and approval queues an account notification', async ({ request }) => {
+test('email verification is required before approval and approval mails a one-time password link', async ({ request }) => {
   const data = applicant();
   const response = await request.post('/api/host/account/request', { headers: csrf, data });
   expect(response.status()).toBe(200);
@@ -47,9 +48,10 @@ test('email verification is required before approval and approval queues an acco
   const tooEarly = await admin.post(`/api/host/accounts/${data.name}/approve`, { headers: csrf });
   expect(tooEarly.status()).toBe(409);
   expect(await tooEarly.json()).toMatchObject({ title: 'Het e-mailadres moet eerst bevestigd worden.' });
-  const login = await request.post('/api/host/account/login', { headers: csrf, data });
-  expect(login.status()).toBe(403);
-  expect(await login.json()).toMatchObject({ title: 'Bevestig eerst je e-mailadres via de link in je e-mail.' });
+  // Nobody has a password yet, so a request signs in exactly like an unknown name.
+  const login = await request.post('/api/host/account/login', { headers: csrf, data: { name: data.name, password } });
+  expect(login.status()).toBe(401);
+  expect(await login.json()).toMatchObject({ title: 'Onjuiste quizmasternaam of wachtwoord.' });
   expect((await request.post('/api/host/account/confirm', { data: { token: answer.devToken } })).status()).toBe(403);
   for (const token of ['', 'invalid', `${answer.devToken!.slice(0, 42)}${answer.devToken!.endsWith('x') ? 'y' : 'x'}`]) {
     const invalid = await request.post('/api/host/account/confirm', { headers: csrf, data: { token } });
@@ -58,20 +60,30 @@ test('email verification is required before approval and approval queues an acco
   const confirm = await request.post('/api/host/account/confirm', { headers: csrf, data: { token: answer.devToken } });
   expect(await confirm.json()).toEqual({ outcome: 'confirmed' });
   expect((await request.post(`/api/host/accounts/${data.name}/approve`, { headers: csrf })).status()).toBe(403);
-  expect((await request.post('/api/host/account/login', { headers: csrf, data })).status()).toBe(403);
-  expect((await admin.post(`/api/host/accounts/${data.name}/approve`, { headers: csrf })).status()).toBe(204);
-  expect(await listed(data.name)).toMatchObject({ state: 'active', email: data.email, emailConfirmedUtc: expect.any(String), mailStatus: 'queued' });
+  const approval = await approveRequest(admin, data.name);
+  expect(approval).toMatchObject({ mode: 'password-link', mail: 'unavailable' });
+  expect(await listed(data.name)).toMatchObject({ state: 'pending', email: data.email, emailConfirmedUtc: expect.any(String), mailStatus: 'queued' });
   const again = await request.post('/api/host/account/confirm', { headers: csrf, data: { token: answer.devToken } });
   expect(await again.json()).toEqual({ outcome: 'already' });
   expect((await admin.post(`/api/host/accounts/${data.name}/approve`, { headers: csrf })).status()).toBe(409);
-  expect((await request.post('/api/host/account/login', { headers: csrf, data })).status()).toBe(204);
+  expect((await request.post('/api/host/account/login', { headers: csrf, data: { name: data.name, password } })).status()).toBe(401);
+  // The mailed link works exactly once and sets the password the applicant chose.
+  expect((await request.post('/api/host/account/redeem', { headers: csrf, data: { code: approval.devToken, password: 'short' } })).status()).toBe(400);
+  await setPassword(request, approval.devToken, password);
+  expect((await request.post('/api/host/account/redeem', { headers: csrf, data: { code: approval.devToken, password: `${password} again` } })).status()).toBe(400);
+  expect(await listed(data.name)).toMatchObject({ state: 'active' });
+  expect((await request.post('/api/host/account/login', { headers: csrf, data: { name: data.name, password } })).status()).toBe(204);
   const text = await (await admin.get('/api/host/accounts')).text();
-  expect(text).not.toContain(answer.devToken!);
-  expect(text).not.toContain(password);
-  expect(text).not.toContain('VerificationHash');
+  const audit = await (await admin.get(`/api/host/accounts/${data.name}/audit`)).text();
+  for (const secret of [answer.devToken!, approval.devToken, password, 'VerificationHash', 'PasswordHash']) {
+    expect(text).not.toContain(secret);
+    expect(audit).not.toContain(secret);
+  }
+  expect(audit).not.toContain(data.email);
+  expect(JSON.parse(audit).map((entry: { action: string }) => entry.action)).toEqual(['password-set', 'approved', 'email-confirmed', 'requested']);
 });
 
-test('requires a valid email and rate-limits resends without letting others send to a different address', async ({ request }) => {
+test('requires a valid email and answers resends the same way whatever the request looks like', async ({ request }) => {
   const data = applicant();
   for (const email of [undefined, '', 'bad', 'a@example.test,b@example.test', 'Name <a@example.test>', 'a@example.test\r\nBcc:b@example.test']) {
     expect((await request.post('/api/host/account/request', { headers: csrf, data: { ...data, email } })).status()).toBe(400);
@@ -79,8 +91,17 @@ test('requires a valid email and rate-limits resends without letting others send
   expect((await request.post('/api/host/account/request', { headers: csrf, data: { ...data, language: 'de' } })).status()).toBe(400);
   expect((await request.post('/api/host/account/request', { headers: csrf, data })).status()).toBe(200);
   expect((await request.post('/api/host/account/resend', { data })).status()).toBe(403);
-  expect((await request.post('/api/host/account/resend', { headers: csrf, data: { ...data, password: 'wrong' } })).status()).toBe(401);
-  expect((await request.post('/api/host/account/resend', { headers: csrf, data: { ...data, email: 'other@example.test' } })).status()).toBe(429);
+  // A wrong address, an unknown name and a request that was only just made all look the same, and none of them sends anything.
+  const answers = [];
+  for (const body of [
+    { name: data.name, email: `other-${data.name}@example.test` }, { name: `nobody-${data.name}`, email: data.email }, { name: data.name, email: data.email },
+    { name: data.name, email: '' }, { name: '', email: data.email },
+  ]) {
+    const response = await request.post('/api/host/account/resend', { headers: csrf, data: body });
+    expect(response.status(), JSON.stringify(body)).toBe(200);
+    answers.push(await response.json());
+  }
+  for (const answer of answers) expect(answer).toEqual({ confirmation: 'unavailable', devToken: null });
   expect(await listed(data.name)).toMatchObject({ email: data.email, emailConfirmedUtc: null });
   expect((await request.post(`/api/host/accounts/${data.name}/retry-email`, { headers: csrf })).status()).toBe(403);
 });
@@ -93,7 +114,8 @@ test('a declined request cannot be confirmed or emailed afterwards', async ({ re
   expect(await listed(data.name)).toMatchObject({ state: 'declined', email: null, mailStatus: null });
   const confirm = await request.post('/api/host/account/confirm', { headers: csrf, data: { token: answer.devToken } });
   expect(await confirm.json()).toEqual({ outcome: 'unavailable' });
-  expect((await request.post('/api/host/account/resend', { headers: csrf, data })).status()).toBe(409);
+  const resend = await request.post('/api/host/account/resend', { headers: csrf, data: { name: data.name, email: data.email } });
+  expect(await resend.json()).toEqual({ confirmation: 'unavailable', devToken: null });
 });
 
 for (const [language, title, button, done] of [

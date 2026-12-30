@@ -397,20 +397,15 @@ export function HostDashboard() {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const password = String(data.get('password'));
-    if (password !== String(data.get('confirm'))) {
-      setError(tr('De wachtwoorden komen niet overeen.', 'The passwords do not match.', 'Las contraseñas no coinciden.'));
-      return;
-    }
     await act(async () => {
-      const result = await hostApi.requestAccess({ name: String(data.get('name')), displayName: String(data.get('displayName')), password, message: String(data.get('message')),
+      const result = await hostApi.requestAccess({ name: String(data.get('name')), displayName: String(data.get('displayName')), message: String(data.get('message')),
         email: String(data.get('email')), language, leaveEmpty: String(data.get('leave_empty')) });
       form.reset();
       setRequestStage(result.confirmation === 'queued' ? 'sent' : 'sent-dev');
       setMessage(result.confirmation === 'queued'
-        ? tr('Je aanvraag is ontvangen. Controleer je inbox en spammap en bevestig je e-mailadres. Daarna beoordeelt de beheerder je aanvraag; bij goedkeuring ontvang je een e-mail.',
-          'Your request was received. Check your inbox and spam folder and confirm your email address. The administrator then reviews your request; you receive an email when approved.',
-          'Tu solicitud se ha recibido. Revisa tu bandeja de entrada y el correo no deseado y confirma tu correo. Después el administrador la revisa; recibirás un correo si se aprueba.')
+        ? tr('Je aanvraag is ontvangen. Controleer je inbox en spammap en bevestig je e-mailadres. Daarna beoordeelt de beheerder je aanvraag; bij goedkeuring ontvang je een e-mail met een link om zelf je wachtwoord te kiezen.',
+          'Your request was received. Check your inbox and spam folder and confirm your email address. The administrator then reviews your request; when approved you receive an email with a link to choose your own password.',
+          'Tu solicitud se ha recibido. Revisa tu bandeja de entrada y el correo no deseado y confirma tu correo. Después el administrador la revisa; si se aprueba, recibirás un correo con un enlace para elegir tu propia contraseña.')
         : tr('Je aanvraag is opgeslagen, maar in deze ontwikkelomgeving wordt geen e-mail verstuurd.',
           'Your request was saved, but this development environment does not send email.',
           'Tu solicitud se ha guardado, pero este entorno de desarrollo no envía correos.'));
@@ -606,15 +601,15 @@ export function HostDashboard() {
       </details>
       {auth.requestsOpen !== false && <details className="mt-4" open={requesting || undefined}>
         <summary>{tr('Ik wil een avond organiseren', 'I want to host a quiz night', 'Quiero organizar una noche de concursos')}</summary>
-        <p className="muted mt-3">{tr('Roundmates is in bèta. We keuren quizmasteraanvragen handmatig goed. Kies een weergavenaam, een gebruikersnaam zonder spaties en een wachtwoord. Bevestig je e-mailadres via de mail die je ontvangt; daarna beoordelen we je aanvraag en krijg je bericht als je bent goedgekeurd.         Dit meldt je niet aan voor marketing. Nieuw hier? Dit is de aanvraag voor toegang; heb je al een account, log dan hierboven in. Vragen? Zet ze in het bericht.',
-                  'Roundmates is in beta. We review and approve quizmaster requests by hand. Choose a display name, a username without spaces and a password. Confirm your email address using the email we send; we then review your request and let you know if it is approved. This does not subscribe you to marketing. New here? This is the request for access; if you already have an account, sign in above. Questions? Put them in the message.',
-                  'Roundmates está en fase beta. Revisamos y aprobamos manualmente las solicitudes de anfitrión. Elige un nombre para mostrar, un nombre de usuario sin espacios y una contraseña. Confirma tu correo con el mensaje que recibirás; después revisaremos tu solicitud y te avisaremos si se aprueba. Esto no te suscribe a publicidad. ¿Eres nuevo? Esta es la solicitud de acceso; si ya tienes cuenta, inicia sesión arriba. ¿Preguntas? Escríbelas en el mensaje.')}</p>
+        <p className="muted mt-3">{tr('Roundmates is in bèta. We keuren quizmasteraanvragen handmatig goed. Kies een weergavenaam en een gebruikersnaam zonder spaties; een wachtwoord kies je pas na goedkeuring. Bevestig je e-mailadres via de mail die je ontvangt; daarna beoordelen we je aanvraag en krijg je na goedkeuring een mail met een link om je wachtwoord te kiezen. Dit meldt je niet aan voor marketing. Nieuw hier? Dit is de aanvraag voor toegang; heb je al een account, log dan hierboven in. Vragen? Zet ze in het bericht.',
+                  'Roundmates is in beta. We review and approve quizmaster requests by hand. Choose a display name and a username without spaces; you choose a password only after approval. Confirm your email address using the email we send; we then review your request and, once approved, you get an email with a link to choose your password. This does not subscribe you to marketing. New here? This is the request for access; if you already have an account, sign in above. Questions? Put them in the message.',
+                  'Roundmates está en fase beta. Revisamos y aprobamos manualmente las solicitudes de anfitrión. Elige un nombre para mostrar y un nombre de usuario sin espacios; la contraseña la eliges solo tras la aprobación. Confirma tu correo con el mensaje que recibirás; después revisaremos tu solicitud y, una vez aprobada, recibirás un correo con un enlace para elegir tu contraseña. Esto no te suscribe a publicidad. ¿Eres nuevo? Esta es la solicitud de acceso; si ya tienes cuenta, inicia sesión arriba. ¿Preguntas? Escríbelas en el mensaje.')}</p>
         <p className="rq-form-note">{tr('Na goedkeuring kies je hoe je begint: Snel spelen, Persoonlijk maken of Alles zelf maken.', 'After approval you choose how to start: Quick play, Make it personal or Build it all yourself.', 'Tras la aprobación eliges cómo empezar: Jugar ya, Hacerlo personal o Hacerlo todo tú.')}{' '}
           <a href="/?host=dashboard&start=1">{tr('Bekijk de opties na het inloggen', 'See the options after signing in', 'Ver las opciones tras iniciar sesión')}</a>.</p>
         <RequestSteps stage={requestStage} />
         {requestStage === 'before' && <form className="grid gap-4 mt-4" onSubmit={requestAccess}>
           <p className="rq-form-note">{tr('Na het versturen gebeurt er nog meer: bekijk eerst', 'Sending is only the first step: first read', 'Enviar es solo el primer paso: lee primero')}{' '}
-            <a href="#rq-steps">{tr('de drie stappen', 'the three steps', 'los tres pasos')}</a>.</p>
+            <a href="#rq-steps">{tr('de vier stappen', 'the four steps', 'los cuatro pasos')}</a>.</p>
           <label>{tr('Weergavenaam', 'Display name', 'Nombre para mostrar')}
             <input name="displayName" required maxLength={60} autoComplete="nickname" aria-describedby="request-display-hint" />
           </label>
@@ -624,10 +619,8 @@ export function HostDashboard() {
               autoCapitalize="none" spellCheck={false} aria-describedby="request-name-hint" />
           </label>
           <small className="muted font-normal" id="request-name-hint">{hostNameHint}</small>
-          <label>{tr('Kies een wachtwoord', 'Choose a password', 'Elige una contraseña')}<input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256} /></label>
-          <label>{tr('Herhaal je wachtwoord', 'Repeat your password', 'Repite tu contraseña')}<input name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={256} /></label>
-          <label>{tr('Waarom wil je quizzen organiseren?', 'Why do you want to host quizzes?', '¿Por qué quieres organizar concursos?')}
-            <textarea name="message" required minLength={10} maxLength={300} rows={3} />
+          <label>{tr('Waarom wil je quizzen organiseren? (optioneel)', 'Why do you want to host quizzes? (optional)', '¿Por qué quieres organizar concursos? (opcional)')}
+            <textarea name="message" maxLength={300} rows={3} />
           </label>
           <label>{tr('E-mailadres', 'Email address', 'Correo electrónico')}
             <input name="email" type="email" required maxLength={254} autoComplete="email" aria-describedby="request-email-hint" />

@@ -63,7 +63,7 @@ scenario('every administrator account route refuses visitors and quizmasters, an
       category: 'idea', title: 'Refusal matrix', details: 'Only the administrator may change a status.' } })).json() as FeedbackItem;
 
     const routes: [string, string, object?][] = [
-      ['GET', '/api/host/accounts'], ['GET', '/api/host/accounts/audit'], ['GET', '/api/host/admin/overview'],
+      ['GET', '/api/host/accounts'], ['GET', '/api/host/accounts/audit'], ['GET', `/api/host/accounts/${requested}/audit`], ['GET', '/api/host/admin/overview'],
       ['POST', '/api/host/accounts', { name: unique('new') }],
       ['POST', '/api/host/accounts/email', { code: 'nope', recipient: 'someone@example.test' }],
       ['POST', `/api/host/accounts/${requested}/approve`], ['POST', `/api/host/accounts/${requested}/decline`],
@@ -89,8 +89,8 @@ scenario('every administrator account route refuses visitors and quizmasters, an
     expect(await stateOf(admin, requested)).toBe('requested');
     expect(await stateOf(admin, active)).toBe('active');
     expect(await trailOf(admin, pending)).toEqual(['created']);
-    expect(await trailOf(admin, requested)).toEqual(['requested']);
-    expect(await trailOf(admin, active)).toEqual(['approved', 'requested']);
+    expect(await trailOf(admin, requested)).toEqual(['email-confirmed', 'requested']);
+    expect(await trailOf(admin, active)).toEqual(['password-set', 'approved', 'email-confirmed', 'requested']);
     expect((await overviewOf(admin)).requestsOpen).toBe(true);
     expect(await (await admin.get('/api/host/feedback')).json()).toContainEqual(expect.objectContaining({ id: feedback.id, status: 'new' }));
   } finally {
@@ -155,7 +155,8 @@ scenario('the account state machine refuses impossible transitions in every stat
       (await visitor.post('/api/host/account/login', { headers: csrf, data: { name: name(state), password } })).status();
     const logins: number[] = [];
     for (const state of states) logins.push(await login(state));
-    expect(logins).toEqual([403, 401, 204, 401, 403]);
+    // Nobody chooses a password at request time, so requested and declined accounts answer like any wrong password.
+    expect(logins).toEqual([401, 401, 204, 401, 401]);
 
     expect((await actOn(admin, 'data', name('declined'))).status()).toBe(204);
     expect(await stateOf(admin, name('declined'))).toBeUndefined();
@@ -221,7 +222,7 @@ scenario('a revoked quizmaster keeps quizzes and sessions until the account data
     expect(reused.status()).toBe(200);
     expect((await overviewOf(admin)).quizmasters).toEqual({ ...before.quizmasters, invited: before.quizmasters.invited + 1 });
     expect((await overviewOf(admin)).hosts.some(row => row.name === name)).toBe(false);
-    expect(await trailOf(admin, name)).toEqual(['created', 'deleted', 'revoked', 'approved', 'requested']);
+    expect(await trailOf(admin, name)).toEqual(['created', 'deleted', 'revoked', 'password-set', 'approved', 'email-confirmed', 'requested']);
   } finally {
     await member?.dispose();
     await removeAccount(admin, name);
@@ -312,7 +313,7 @@ scenario('the console takes an invitation through renewal, redemption, reset, re
     await tabOf(page, 'Activiteit').click();
     const log = page.locator('ul.admin-log li').filter({ hasText: name });
     await expect(log.locator('.admin-action')).toHaveText([
-      'Account verwijderd', 'Toegang ingetrokken', 'Wachtwoordherstel gestart', 'Code vernieuwd', 'Uitgenodigd']);
+      'Account verwijderd', 'Toegang ingetrokken', 'Wachtwoordherstel gestart', 'Wachtwoord gekozen', 'Code vernieuwd', 'Uitgenodigd']);
   } finally {
     await removeAccount(admin, name);
   }
@@ -454,7 +455,7 @@ test.describe('admin console layout', () => {
     const admin = await playwright.request.newContext({ baseURL, storageState: adminSession });
     const visitor = await playwright.request.newContext({ baseURL });
     try {
-      expect((await askAccess(visitor, requested, { displayName: 'W'.repeat(60), email: `${'q'.repeat(40)}@example.test` })).status()).toBe(200);
+      expect((await askAccess(visitor, requested, { displayName: 'W'.repeat(60), email: `${'q'.repeat(40)}.${stamp}@example.test` })).status()).toBe(200);
       expect((await createInvite(admin, invited, 'N'.repeat(60))).status()).toBe(200);
       expect((await createInvite(admin, revoked, 'V'.repeat(60))).status()).toBe(200);
       expect((await actOn(admin, 'revoke', revoked)).status()).toBe(204);

@@ -1,6 +1,6 @@
 /* Promo page for /ontdek/ and the public home. Everything is scoped under .promo because the home route also loads styles.css. */
 :root {
-  color-scheme: light;
+  color-scheme: only light;
   --font-display: "Bricolage Grotesque Variable", "Segoe UI", Aptos, Calibri, sans-serif;
   --font-body: "Atkinson Hyperlegible Next", "Segoe UI", Aptos, Calibri, sans-serif;
   --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;

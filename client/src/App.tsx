@@ -10,6 +10,7 @@ import { AdminConsole } from './AdminConsole';
 import { tr } from './language';
 import { LanguageSelector } from './LanguageSelector';
 import { ThemeSelector } from './ThemeSelector';
+import { syncThemeColor } from './themeColor';
 import { AnswerChoices, AnswerDisplay, AvatarIcon } from './AnswerChoices';
 import { RevealStage, prefersReducedMotion } from './RevealStage';
 import { TvApproval, TvCheck, TvSetup } from './TvSetup';
@@ -20,6 +21,7 @@ import { ProfilePhoto } from './ProfilePhoto';
 import { Promotion } from './promotion';
 import { ContactLink } from './ContactLink';
 import { AccountConfirmation } from './AccountConfirmation';
+import { AccountSetup } from './AccountSetup';
 import { ContactSignup } from './ContactSignup';
 import { PilotFeedback } from './PilotFeedback';
 import { FinaleReferral } from './FinaleReferral';
@@ -59,6 +61,7 @@ export function App() {
   const room = route.get('room')?.toUpperCase();
   const contact = route.get('contact');
   if (route.get('account') === 'confirm') return <Shell><AccountConfirmation /></Shell>;
+  if (route.get('account') === 'setup') return <Shell><AccountSetup /></Shell>;
   if (scoreboard) return <ScoreboardPage code={scoreboard} />;
   if (screen) return <Room role="screen" code={screen} />;
   if (location.pathname.replace(/\/+$/, '') === '/tv') return <Shell><TvSetup /></Shell>;
@@ -84,6 +87,12 @@ export function App() {
 function Shell({ children, screen = false, bare = false, compact = false, participant = false, legal = true, theme = 'party', stage, bar, onMenu }: {
   children: ReactNode; screen?: boolean; bare?: boolean; compact?: boolean; participant?: boolean; legal?: boolean; theme?: Game['theme']; stage?: 'light'; bar?: ReactNode; onMenu?: () => void;
 }) {
+  useEffect(() => {
+    syncThemeColor();
+    const scheme = matchMedia('(prefers-color-scheme: dark)');
+    scheme.addEventListener('change', syncThemeColor);
+    return () => scheme.removeEventListener('change', syncThemeColor);
+  }, [theme, stage, screen, participant]);
   return <main className={screen ? 'shell screen' : 'shell'} data-theme={theme} data-stage={stage} data-participant={participant ? '' : undefined}>
     <MateSprite />
     {!bare && <header className="brand">

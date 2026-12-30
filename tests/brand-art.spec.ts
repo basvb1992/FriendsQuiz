@@ -6,7 +6,7 @@ import path from 'node:path';
 import type { AssistantQuota, HostAccount, Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
 import { brandArt, type BrandArt } from '../client/src/brandArt.generated';
 import { ContrastAudit } from './contrast-helper';
-import { confirmSignup } from './support/account-signup';
+import { approveAndSetPassword, confirmSignup } from './support/account-signup';
 
 // The checks a build can make for docs/brand/STYLEGUIDE.md: the files that ship, where the app places them, how the one-pagers
 // behave around them, and that the product screens that borrow the art stay readable. Whether a picture is on brand is judged by eye
@@ -583,8 +583,8 @@ test.describe('the empty states of the quizmaster tools', () => {
     name = unique('brand');
     host = await playwright.request.newContext({ baseURL });
     const message = 'Ik organiseer elke maand een quizavond voor vrienden.';
-    await confirmSignup(host, await host.post('/api/host/account/request', { headers: csrf, data: { name, password, message, email: `${name}@example.test` } }));
-    expect((await admin.post(`/api/host/accounts/${name}/approve`, { headers: csrf })).status()).toBe(204);
+    await confirmSignup(host, await host.post('/api/host/account/request', { headers: csrf, data: { name, message, email: `${name}@example.test` } }));
+    await approveAndSetPassword(admin, host, name, password);
     expect((await host.post('/api/host/account/login', { headers: csrf, data: { name, password } })).status()).toBe(204);
   });
 

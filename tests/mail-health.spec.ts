@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { MailHealth } from '../client/src/api';
 import { administrator, askAccess, csrf, removeAccount, unique, type Session } from './builder-helpers';
+import { approveRequest } from './support/account-signup';
 
 const endpoint = '/api/host/admin/mail-health';
 let adminSession: Session;
@@ -113,8 +114,8 @@ test('the real summary is administrator-only, carries no addresses and counts a 
     expect(start.reasons).toContain('not-configured');
 
     expect((await askAccess(visitor, name)).status()).toBe(200);
-    // Approval queues the notification mail; with no sender it stays waiting.
-    expect((await admin.post(`/api/host/accounts/${name}/approve`, { headers: csrf })).status()).toBe(204);
+    // Approval queues the mail with the password link; with no sender it stays waiting.
+    await approveRequest(admin, name);
     const after = await (await admin.get(endpoint)).text();
     expect((JSON.parse(after) as MailHealth).counts.pending).toBe(start.counts.pending + 1);
     expect(after).not.toMatch(/@|example\.test/);

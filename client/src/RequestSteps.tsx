@@ -2,7 +2,7 @@ import { tr } from './language';
 
 export type RequestStage = 'before' | 'sent' | 'sent-dev';
 
-// The three steps of the beta request, shown before the form and again, with progress, after sending.
+// The four steps of the beta request, shown before the form and again, with progress, after sending.
 export function RequestSteps({ stage }: { stage: RequestStage }) {
   const sent = stage !== 'before';
   const mail = stage === 'sent';
@@ -15,10 +15,15 @@ export function RequestSteps({ stage }: { stage: RequestStage }) {
       title: tr('We beoordelen je aanvraag', 'We review your request', 'Revisamos tu solicitud'),
       text: tr('Een beheerder bekijkt je aanvraag handmatig, pas nadat je e-mailadres is bevestigd.',
         'An administrator reviews your request by hand, once your email address is confirmed.', 'Un administrador revisa tu solicitud manualmente, una vez confirmado tu correo.') },
+    { id: 'password', current: false,
+      title: tr('Kies je wachtwoord via een link in de mail', 'Choose your password with a link in the email', 'Elige tu contraseña con un enlace del correo'),
+      text: tr('Na goedkeuring sturen we een e-mail met een persoonlijke link. Daarmee kies je zelf je wachtwoord. De link werkt één keer en is zeven dagen geldig.',
+        'After approval we send an email with a personal link. You use it to choose your own password. The link works once and is valid for seven days.',
+        'Tras la aprobación te enviamos un correo con un enlace personal. Con él eliges tu propia contraseña. El enlace funciona una vez y es válido durante siete días.') },
     { id: 'access', current: false,
       title: tr('Je krijgt toegang', 'You get access', 'Obtienes acceso'),
-      text: tr('Bij goedkeuring krijg je een e-mail. Daarna meld je je aan met je gebruikersnaam en wachtwoord.',
-        'You receive an email when approved. Then sign in with your username and password.', 'Recibirás un correo si se aprueba. Después inicia sesión con tu nombre de usuario y contraseña.') },
+      text: tr('Daarna meld je je aan met je gebruikersnaam en het wachtwoord dat je zelf hebt gekozen.',
+        'Then sign in with your username and the password you chose yourself.', 'Después inicia sesión con tu nombre de usuario y la contraseña que elegiste.') },
   ];
   return <section className="rq-steps" id="rq-steps" aria-labelledby="rq-steps-title" data-stage={stage}>
     <h3 id="rq-steps-title">{sent

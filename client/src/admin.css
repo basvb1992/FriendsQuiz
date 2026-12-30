@@ -125,6 +125,13 @@
 .admin .admin-row-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .admin .admin-log .admin-row { justify-content: flex-start; gap: .25rem 1rem; }
 .admin .admin-log time { margin-left: auto; color: var(--cp-text-muted); font-size: .9375rem; }
+.admin .admin-history { flex: 1 1 100%; width: 100%; min-width: 0; margin-top: .25rem; padding: .5rem .75rem; border: 1px solid var(--cp-border); border-radius: var(--app-radius); background: var(--cp-surface); }
+.admin .admin-history summary { min-height: 2.75rem; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.admin .admin-history p { margin: .25rem 0; overflow-wrap: anywhere; }
+.admin .admin-history-list { display: grid; gap: .5rem; margin: .5rem 0 .25rem; padding: 0; list-style: none; }
+.admin .admin-history-list li { display: grid; grid-template-columns: minmax(0, 1fr); gap: .1rem; padding: .5rem .75rem; border-left: 4px solid var(--cp-accent); background: var(--cp-surface-soft); overflow-wrap: anywhere; }
+.admin .admin-history-list time, .admin .admin-history-actor { color: var(--cp-text-muted); font-size: .9375rem; }
+@media (min-width: 40rem) { .admin .admin-history-list li { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr); align-items: baseline; gap: .25rem 1rem; } }
 .admin .admin-invite { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "hint" "display" "displayhint" "send"; gap: .5rem; margin-top: 1rem; }
 .admin .admin-invite > label:first-of-type { grid-area: name; }
 .admin .admin-invite > label:nth-of-type(2) { grid-area: display; }
