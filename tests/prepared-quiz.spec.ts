@@ -463,8 +463,7 @@ test('a quizmaster can invite another host through the dashboard', async ({ page
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
     configurable: true, value: { writeText: async (value: string) => sessionStorage.setItem('test:copied-invitation', value) },
   }));
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Quizmaster uitnodigen' }).click();
+  await page.goto('/?host=admin&tab=quizmasters');
   await expect(page).toHaveURL(/host=admin&tab=quizmasters/);
   await expect(page.getByRole('heading', { name: 'Quizmasters beheren' })).toBeVisible();
   const nameInput = page.getByLabel('Nieuwe gebruikersnaam');

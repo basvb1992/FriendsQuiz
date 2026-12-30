@@ -108,6 +108,8 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public string HostHash { get; set; } = hostHash;
     public string ScreenHash { get; set; } = screenHash;
     public List<string> PairedScreenHashes { get; set; } = [];
+    public string? ScoreboardHash { get; set; }
+    public DateTimeOffset? ScoreboardExpiresUtc { get; set; }
     public string? PairingHash { get; set; }
     public DateTimeOffset? PairingExpiresUtc { get; set; }
     public Phase Stage { get; set; }

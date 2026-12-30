@@ -1,34 +1,48 @@
 using System.Globalization;
-using Azure;
-using Azure.Communication.Email;
-using Azure.Identity;
+using EmailContent = FriendsQuiz.MailContent;
 
 namespace FriendsQuiz;
 
 internal sealed class InvitationEmail
 {
-    private readonly EmailClient? _client;
-    private readonly string _sender = "";
-    private readonly Uri? _site;
-    private readonly Uri? _activation;
+    private IMailTransport? _transport;
+    private string _sender = "";
+    private Uri? _site;
+    private Uri? _activation;
 
-    public InvitationEmail(IConfiguration config)
+    public InvitationEmail(IConfiguration config, IMailTransport? transport = null)
     {
+        TransportName = transport?.Name ?? MailTransports.Select(config["FRIENDSQUIZ_MAIL_TRANSPORT"]);
         var endpoint = config["FRIENDSQUIZ_EMAIL_ENDPOINT"];
         var sender = config["FRIENDSQUIZ_EMAIL_SENDER"];
         var origin = config["FRIENDSQUIZ_PUBLIC_ORIGIN"];
-        if (string.IsNullOrEmpty(endpoint) && string.IsNullOrEmpty(sender) && string.IsNullOrEmpty(origin)) return;
-        if (!TryOrigin(endpoint, out var service) || !TryOrigin(origin, out var site) || !IsAddress(sender))
-            throw new InvalidOperationException("Set valid FRIENDSQUIZ_EMAIL_ENDPOINT, FRIENDSQUIZ_EMAIL_SENDER and FRIENDSQUIZ_PUBLIC_ORIGIN.");
-        _sender = sender!;
-        _site = site;
-        _activation = new(site!, "/?host=dashboard&activate=1");
-        var options = new EmailClientOptions();
-        options.Retry.MaxRetries = 0;
-        _client = new(service!, new ManagedIdentityCredential(), options);
+        if (TransportName == MailTransports.Acs && transport is null)
+        {
+            if (string.IsNullOrEmpty(endpoint) && string.IsNullOrEmpty(sender) && string.IsNullOrEmpty(origin)) return;
+            if (!TryOrigin(endpoint, out var service) || !TryOrigin(origin, out var site) || !IsAddress(sender))
+                throw new InvalidOperationException("Set valid FRIENDSQUIZ_EMAIL_ENDPOINT, FRIENDSQUIZ_EMAIL_SENDER and FRIENDSQUIZ_PUBLIC_ORIGIN.");
+            Configure(new AcsMailTransport(service!), sender!, site!);
+            return;
+        }
+
+        // The log and noop transports (or an injected one) need no provider endpoint or sender, only the public origin for links.
+        if (string.IsNullOrEmpty(origin)) return;
+        if (!TryOrigin(origin, out var origin2)) throw new InvalidOperationException("Set a valid FRIENDSQUIZ_PUBLIC_ORIGIN.");
+        Configure(transport ?? (TransportName == MailTransports.Log ? new LogMailTransport() : new NoopMailTransport()),
+            IsAddress(sender) ? sender! : "roundmates@localhost.invalid", origin2!);
     }
 
-    public bool Enabled => _client is not null;
+    private void Configure(IMailTransport transport, string sender, Uri site)
+    {
+        _transport = transport;
+        _sender = sender;
+        _site = site;
+        _activation = new(site, "/?host=dashboard&activate=1");
+    }
+
+    public string TransportName { get; }
+
+    public bool Enabled => _transport is not null;
 
     public static bool IsAddress(string? value) => EmailAddresses.IsValid(value);
 
@@ -111,34 +125,34 @@ internal sealed class InvitationEmail
 
     public async Task Send(HostInvite invite, string recipient, string language, ILogger logger, CancellationToken ct)
     {
-        if (_client is null) throw new GameError(503, "Verzenden via Azure is nog niet ingesteld.");
-        await Dispatch(CreateContent(invite, _activation!, language), recipient, WaitUntil.Completed, logger, ct);
+        if (_transport is null) throw new GameError(503, "Verzenden via Azure is nog niet ingesteld.");
+        await Dispatch(CreateContent(invite, _activation!, language), recipient, true, logger, ct);
     }
 
     // Asks a visitor to confirm a marketing opt-in. The mail is only handed to Azure (not waited for): the contact mailer paces
     // these sends itself, and Azure's status polling has a much lower quota than sending.
     public async Task SendConfirmation(string recipient, string language, string token, ILogger logger, CancellationToken ct)
     {
-        if (_client is null) throw new GameError(503, "Verzenden via Azure is nog niet ingesteld.");
-        await Dispatch(CreateConfirmation(_site!, token, language), recipient, WaitUntil.Started, logger, ct);
+        if (_transport is null) throw new GameError(503, "Verzenden via Azure is nog niet ingesteld.");
+        await Dispatch(CreateConfirmation(_site!, token, language), recipient, false, logger, ct);
     }
 
     // Tells someone that their address was kept for an account, and gives them the link to have it removed again.
     public async Task SendReceipt(string recipient, string language, string token, ILogger logger, CancellationToken ct)
     {
-        if (_client is null) throw new GameError(503, "Verzenden via Azure is nog niet ingesteld.");
-        await Dispatch(CreateReceipt(_site!, token, language), recipient, WaitUntil.Started, logger, ct);
+        if (_transport is null) throw new GameError(503, "Verzenden via Azure is nog niet ingesteld.");
+        await Dispatch(CreateReceipt(_site!, token, language), recipient, false, logger, ct);
     }
 
     public async Task SendAccountMail(HostAccountMail job, ILogger logger, CancellationToken ct)
     {
-        if (_client is null) throw new GameError(503, "Verzenden via Azure is nog niet ingesteld.");
+        if (_transport is null) throw new GameError(503, "Verzenden via Azure is nog niet ingesteld.");
         if (!IsAddress(job.Email)) throw new GameError(400, "Vul één geldig e-mailadres in.");
         var content = job.Kind == "confirm"
             ? CreateAccountConfirmation(_site!, job.Token ?? throw new InvalidOperationException("Account mail token is missing."), job.Language)
             : job.Kind == "approved" ? CreateAccountApproval(_site!, job.Name, job.Language)
             : throw new InvalidOperationException("Unknown account mail kind.");
-        await Dispatch(content, job.Email, WaitUntil.Started, logger, ct);
+        await Dispatch(content, job.Email, false, logger, ct);
     }
 
     internal static EmailContent CreateAccountConfirmation(Uri site, string token, string language)
@@ -301,34 +315,12 @@ internal sealed class InvitationEmail
         };
     }
 
-    private async Task Dispatch(EmailContent content, string recipient, WaitUntil wait, ILogger logger, CancellationToken ct)
+    private async Task Dispatch(EmailContent content, string recipient, bool wait, ILogger logger, CancellationToken ct)
     {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(25));
-        try
-        {
-            var message = new EmailMessage(_sender, recipient, content);
-            var operation = await _client!.SendAsync(wait, message, deadline.Token);
-            if (wait == WaitUntil.Started || operation.Value.Status == EmailSendStatus.Succeeded) return;
-            logger.LogWarning("Azure Email returned send status {Status}.", operation.Value.Status);
-            throw new GameError(502, "Azure heeft de uitnodigingsmail niet geaccepteerd.", "mail-refused");
-        }
-        catch (RequestFailedException error)
-        {
-            logger.LogWarning("Azure Email request failed with status {Status}, error code {ErrorCode}.", error.Status, error.ErrorCode);
-            throw new GameError(502, "Het verzenden van de uitnodigingsmail is niet bevestigd.",
-                error.Status switch { 401 or 403 => "mail-auth", 429 => "mail-throttled", _ => "mail-provider" });
-        }
-        catch (AuthenticationFailedException)
-        {
-            logger.LogWarning("Azure Email managed identity authentication failed.");
-            throw new GameError(502, "Azure Email kon niet worden aangemeld.", "mail-auth");
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            logger.LogWarning("Azure Email send confirmation timed out.");
-            throw new GameError(504, "Het verzenden van de uitnodigingsmail is niet bevestigd.", "mail-timeout");
-        }
+        var result = await _transport!.SendAsync(new MailMessage(_sender, recipient, content, wait), ct);
+        if (result.Succeeded) return;
+        logger.LogWarning("Mail transport {Transport} failed ({Outcome}): reason {Reason}, {Diagnostic}.", _transport.Name, result.Outcome, result.Reason, result.Diagnostic);
+        throw result.ToError();
     }
 
     private static bool TryOrigin(string? input, out Uri? uri) =>

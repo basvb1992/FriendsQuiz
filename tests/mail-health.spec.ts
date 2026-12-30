@@ -10,7 +10,7 @@ test.beforeAll(async ({ playwright, baseURL }) => { adminSession = await adminis
 const health = (over: Partial<MailHealth> = {}): MailHealth => ({
   generatedUtc: '2030-01-15T12:00:00Z', state: 'ok', reasons: [], configured: true,
   counts: { pending: 0, retrying: 0, sending: 0, sent: 12, failed: 0 }, oldestPendingSeconds: null,
-  lastSentUtc: '2030-01-15T11:30:00Z', lastFailedUtc: null, lastFailureReason: null, usedThisHour: 2, hourlyCap: 6, ...over,
+  lastSentUtc: '2030-01-15T11:30:00Z', lastFailedUtc: null, lastFailureReason: null, usedThisHour: 2, hourlyCap: 6, transport: 'acs', ...over,
 });
 
 async function openOverview(page: Page, answer: MailHealth, language?: 'en' | 'es') {
@@ -105,7 +105,8 @@ test('the real summary is administrator-only, carries no addresses and counts a 
     expect(before.status()).toBe(200);
     const start = await before.json() as MailHealth;
     expect(Object.keys(start).sort()).toEqual(['configured', 'counts', 'generatedUtc', 'hourlyCap', 'lastFailedUtc', 'lastFailureReason',
-      'lastSentUtc', 'oldestPendingSeconds', 'reasons', 'state', 'usedThisHour']);
+      'lastSentUtc', 'oldestPendingSeconds', 'reasons', 'state', 'transport', 'usedThisHour']);
+    expect(start.transport).toBe('acs');
     expect(start.hourlyCap).toBeGreaterThan(0);
     // The end-to-end server runs without an email sender.
     expect(start).toMatchObject({ configured: false, state: 'problem' });

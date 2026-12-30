@@ -2,7 +2,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { type CSSProperties, type FormEvent, type ReactNode, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BorrelRules } from './BorrelRules';
 import { createPortal } from 'react-dom';
-import { ApiError, chooseTeam, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, joinRoom, playMiniGame, readRoom, setPlayerReady, suggestInRoom, typeAnswerInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
+import { ApiError, chooseTeam, controlRoom, createPairingCode, createRoom, enterHostRoom, errorMessage, hostApi, joinRoom, playMiniGame, readRoom, setPlayerReady, suggestInRoom, typeAnswerInRoom, voteInRoom, type Control, type Game, type QuestionMedia, type Role, type Standing } from './api';
 import { MusicFragment } from './MusicFragment';
 import { useCountdown, useGame } from './useGame';
 import { HostDashboard } from './HostDashboard';
@@ -249,6 +249,7 @@ function Room({ role, code }: { role: Role; code: string }) {
   const [actionError, setActionError] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
   const [pairing, setPairing] = useState<{ pairingCode: string; expiresUtc: string } | null>(null);
+  const [sharedBoard, setSharedBoard] = useState<{ href: string; expiresUtc: string | null } | null>(null);
   const [hostName, setHostName] = useState('');
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [rejoining, setRejoining] = useState(false);
@@ -586,6 +587,36 @@ function Room({ role, code }: { role: Role; code: string }) {
             })
               .catch(reason => setActionError(errorMessage(reason)));
           }}>{tr('Kopieer tv-link', 'Copy TV link', "Copiar enlace de TV")}</button>}
+          <details>
+            <summary>{tr('Scorebord delen', 'Share scoreboard', "Compartir marcador")}</summary>
+            <p className="mt-2 muted">{tr('Een alleen-lezen link met een eigen sleutel: alleen de stand, geen quizmasterrechten. De link verloopt vanzelf en je kunt hem intrekken.',
+              'A read-only link with its own key: standings only, no host powers. The link expires by itself and you can revoke it.',
+              'Un enlace de solo lectura con su propia clave: solo la clasificación, sin permisos de anfitrión. Caduca solo y puedes revocarlo.')}</p>
+            <button type="button" className="button" disabled={busy} onClick={() => void act(async () => {
+              const issued = await hostApi.issueScoreboardToken(code);
+              setSharedBoard({ href: new URL(`/?scoreboard=${code}#${issued.token}`, location.origin).href, expiresUtc: issued.expiresUtc });
+            })}>{sharedBoard ? tr('Nieuwe scorebordlink', 'New scoreboard link', "Nuevo enlace de marcador") : tr('Scorebordlink maken', 'Create scoreboard link', "Crear enlace de marcador")}</button>
+            {sharedBoard && <>
+              <div className="qr-card"><QRCodeSVG value={sharedBoard.href} size={152} marginSize={3} title={tr('Scan voor het scorebord', 'Scan for the scoreboard', "Escanea para el marcador")} /></div>
+              {sharedBoard.expiresUtc && <p className="muted">{tr('Geldig tot', 'Valid until', "Válido hasta")} {new Date(sharedBoard.expiresUtc).toLocaleString()}</p>}
+              <button type="button" className="button" onClick={() => {
+                setCopyStatus('');
+                if (!navigator.clipboard) {
+                  setActionError(tr('Kopiëren is niet beschikbaar in deze browser.', 'Copying is not available in this browser.', "Este navegador no permite copiar."));
+                  return;
+                }
+                void navigator.clipboard.writeText(sharedBoard.href).then(() => {
+                  setActionError('');
+                  setCopyStatus(tr('Scorebordlink gekopieerd.', 'Scoreboard link copied.', "Enlace del marcador copiado."));
+                }).catch(reason => setActionError(errorMessage(reason)));
+              }}>{tr('Kopieer scorebordlink', 'Copy scoreboard link', "Copiar enlace del marcador")}</button>
+            </>}
+            <button type="button" className="button" disabled={busy} onClick={() => void act(async () => {
+              await hostApi.revokeScoreboardToken(code);
+              setSharedBoard(null);
+              setCopyStatus(tr('Scorebordlink ingetrokken.', 'Scoreboard link revoked.', "Enlace del marcador revocado."));
+            })}>{tr('Scorebordlink intrekken', 'Revoke scoreboard link', "Revocar enlace del marcador")}</button>
+          </details>
           <button type="button" className="button" disabled={busy} onClick={() => void act(async () => {
             await issuePairing();
             closeMenu();

@@ -581,3 +581,12 @@ html[data-theme="dark"] .promo {
   .promo-news-copy:has(.promo-news-art) > :not(.promo-news-art) { grid-column: 2; }
 }
 .promo-emblem { width: 4.5rem; justify-self: start; }
+
+/* R03/R04: value-first hero, beta status and "more" divider. */
+.promo-example-question { margin-top: .75rem; max-width: 34rem; font-size: 1rem; padding: .625rem .875rem; border-left: .25rem solid var(--cp-text-muted); background: color-mix(in srgb, var(--cp-text-muted) 10%, transparent); }
+.promo-actions { align-items: stretch; }
+.promo-beta-note { margin-top: .75rem; font-size: .9375rem; color: var(--cp-text); font-weight: 600; }
+.promo-beta-note a { color: var(--cp-text); text-decoration: underline; text-underline-offset: .2em; }
+.promo-hero-copy .promo-join { margin-top: 1rem; }
+.promo-beta h3 { margin-top: 1rem; }
+.promo-more { padding-bottom: 0; }
