@@ -3,6 +3,7 @@ import { errorMessage, hostApi, type NorthStarPoint, type NorthStarSummary } fro
 import { locale, tr } from './language';
 
 const count = (value: number) => value.toLocaleString(locale);
+const hours = (value: number | null) => value === null ? '–' : `${value.toLocaleString(locale, { maximumFractionDigits: 1 })} ${tr('uur', 'h', 'h')}`;
 const date = (value: string, options: Intl.DateTimeFormatOptions) => new Date(`${value.length === 7 ? `${value}-01` : value}T00:00:00Z`)
   .toLocaleDateString(locale, { ...options, timeZone: 'UTC' });
 
@@ -32,9 +33,9 @@ export function NorthStarCard() {
     {!data && !error && <p className="muted mt-2">{tr('Statistieken laden…', 'Loading statistics…', 'Cargando estadísticas…')}</p>}
     {data && <>
       <p className="muted mt-2">{tr(
-        `Een echte avond heeft minstens ${data.minPlayers} spelers, minstens ${data.minReveals} onthulde scorende vragen en haalt de finale. Testkamers tellen niet mee.`,
-        `A real evening has at least ${data.minPlayers} players, at least ${data.minReveals} revealed scoring questions and reaches the finale. Test rooms do not count.`,
-        `Una velada real tiene al menos ${data.minPlayers} jugadores, al menos ${data.minReveals} preguntas con puntos reveladas y llega a la final. Las salas de prueba no cuentan.`)}</p>
+        `Een echte avond heeft minstens ${data.minPlayers} spelers, minstens ${data.minReveals} onthulde scorende vragen en haalt de finale. Testkamers en repetities van de beheerder tellen niet mee.`,
+        `A real evening has at least ${data.minPlayers} players, at least ${data.minReveals} revealed scoring questions and reaches the finale. Test rooms and rehearsals by the administrator do not count.`,
+        `Una velada real tiene al menos ${data.minPlayers} jugadores, al menos ${data.minReveals} preguntas con puntos reveladas y llega a la final. Las salas de prueba y los ensayos del administrador no cuentan.`)}</p>
       <dl className="admin-kpis">
         <div className="admin-kpi" data-metric="evenings">
           <dt>{tr(`Afgeronde avonden, ${data.windowDays} dagen`, `Completed evenings, ${data.windowDays} days`, `Veladas completadas, ${data.windowDays} días`)}</dt>
@@ -53,6 +54,23 @@ export function NorthStarCard() {
         <div className="admin-kpi" data-metric="revealed"><dt>{tr('Eerste onthulling', 'First reveal', 'Primera revelación')}</dt><dd>{count(data.funnel.revealed)}</dd></div>
         <div className="admin-kpi" data-metric="finale"><dt>{tr('Finale bereikt', 'Finale reached', 'Final alcanzada')}</dt><dd>{count(data.funnel.finale)}</dd></div>
         <div className="admin-kpi" data-metric="funnel-evenings"><dt>{tr('Echte avonden', 'Real evenings', 'Veladas reales')}</dt><dd>{count(data.funnel.evenings)}</dd></div>
+        <div className="admin-kpi" data-metric="rehearsals"><dt>{tr('Repetities (door beheerder, geen North Star)', 'Rehearsals (by the administrator, not North Star)', 'Ensayos (del administrador, no Estrella polar)')}</dt><dd>{count(data.funnel.rehearsals)}</dd></div>
+      </dl>
+      <h3 className="mt-3">{tr(`Toegangsaanvragen, ${data.windowDays} dagen`, `Access requests, ${data.windowDays} days`, `Solicitudes de acceso, ${data.windowDays} días`)}</h3>
+      <dl className="admin-kpis">
+        <div className="admin-kpi" data-metric="requests-created"><dt>{tr('Aangevraagd', 'Requested', 'Solicitadas')}</dt><dd>{count(data.requests.created)}</dd></div>
+        <div className="admin-kpi" data-metric="requests-approved"><dt>{tr('Goedgekeurd', 'Approved', 'Aprobadas')}</dt><dd>{count(data.requests.approved)}</dd></div>
+        <div className="admin-kpi" data-metric="requests-open"><dt>{tr('Nog open', 'Still open', 'Abiertas')}</dt><dd>{count(data.requests.open)}</dd></div>
+        <div className="admin-kpi" data-metric="requests-median"><dt>{tr('Mediaan tot goedkeuring', 'Median time to approval', 'Mediana hasta la aprobación')}</dt><dd>{hours(data.requests.medianHours)}</dd></div>
+        <div className="admin-kpi" data-metric="requests-max"><dt>{tr('Langste tot goedkeuring', 'Longest to approval', 'Máximo hasta la aprobación')}</dt><dd>{hours(data.requests.maxHours)}</dd></div>
+      </dl>
+      <h3 className="mt-3">{tr(`Feedback na een avond, ${data.windowDays} dagen`, `Feedback after an evening, ${data.windowDays} days`, `Opiniones tras una velada, ${data.windowDays} días`)}</h3>
+      <dl className="admin-kpis">
+        <div className="admin-kpi" data-metric="feedback-total"><dt>{tr('Ingestuurd', 'Received', 'Recibidas')}</dt><dd>{count(data.feedback.total)}</dd></div>
+        <div className="admin-kpi" data-metric="feedback-rating"><dt>{tr('Mediaan waardering (1-5)', 'Median rating (1-5)', 'Valoración mediana (1-5)')}</dt><dd>{data.feedback.medianRating === null ? '–' : data.feedback.medianRating.toLocaleString(locale, { maximumFractionDigits: 1 })}</dd>
+          <dd className="admin-kpi-note"><small className="muted">{tr(`op basis van ${count(data.feedback.rated)}`, `based on ${count(data.feedback.rated)}`, `sobre ${count(data.feedback.rated)}`)}</small></dd></div>
+        <div className="admin-kpi" data-metric="feedback-repeat"><dt>{tr('Zou het opnieuw doen', 'Would do it again', 'Lo repetiría')}</dt><dd>{count(data.feedback.wouldRepeat)}</dd></div>
+        <div className="admin-kpi" data-metric="feedback-trouble"><dt>{tr('Meldde problemen', 'Reported trouble', 'Informó de problemas')}</dt><dd>{count(data.feedback.trouble)}</dd></div>
       </dl>
       <Series title={tr('Per dag (laatste 28 dagen, alleen dagen met een avond)', 'Per day (last 28 days, days with an evening only)', 'Por día (últimos 28 días, solo días con velada)')}
         points={data.daily.filter(point => point.evenings > 0)} format={period => date(period, { day: 'numeric', month: 'short' })} />

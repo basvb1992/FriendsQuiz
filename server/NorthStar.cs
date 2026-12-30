@@ -8,7 +8,7 @@ namespace FriendsQuiz;
 internal sealed class NorthStarStore(TableClient table)
 {
     private static readonly NorthStarStep[] Steps = [NorthStarStep.Created, NorthStarStep.Joined, NorthStarStep.Revealed,
-        NorthStarStep.Finale, NorthStarStep.Evening];
+        NorthStarStep.Finale, NorthStarStep.Evening, NorthStarStep.Rehearsal];
     private readonly SemaphoreSlim gate = new(1, 1);
     private bool ready;
 
@@ -48,7 +48,7 @@ internal sealed class NorthStarStore(TableClient table)
         await foreach (var entity in table.QueryAsync<TableEntity>(
             TableClient.CreateQueryFilter($"PartitionKey ge {NorthStarRules.FirstMonth(now)}"), cancellationToken: ct))
             days.Add(new(entity.RowKey, Get(entity, "Created"), Get(entity, "Joined"), Get(entity, "Revealed"), Get(entity, "Finale"),
-                Get(entity, "Evening"), [.. Enumerable.Range(0, NorthStarRules.PlayerBuckets).Select(i => Get(entity, $"P{i}"))]));
+                Get(entity, "Evening"), [.. Enumerable.Range(0, NorthStarRules.PlayerBuckets).Select(i => Get(entity, $"P{i}"))], Get(entity, "Rehearsal")));
         return NorthStarRules.Summarize(days, now);
     }
 

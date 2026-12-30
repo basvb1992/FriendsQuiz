@@ -8,13 +8,21 @@ const endpoint = '/api/host/admin/north-star';
 const roomHeaders = (token: string) => ({ ...csrf, 'X-FriendsQuiz-Room': token });
 let admin: APIRequestContext;
 let guests: APIRequestContext;
+let quizmaster: APIRequestContext;
+const quizmasterName = unique('nsq');
 
 test.beforeAll(async ({ playwright, baseURL }) => {
   admin = await playwright.request.newContext({ baseURL, storageState: await administrator(playwright, baseURL) });
   guests = await playwright.request.newContext({ baseURL });
+  quizmaster = await playwright.request.newContext({ baseURL, storageState: await approvedQuizmaster(playwright, baseURL, admin, quizmasterName) });
 });
 
-test.afterAll(async () => { await admin.dispose(); await guests.dispose(); });
+test.afterAll(async () => {
+  await quizmaster.dispose();
+  await removeAccount(admin, quizmasterName);
+  await admin.dispose();
+  await guests.dispose();
+});
 
 async function summary(): Promise<NorthStarSummary> {
   const response = await admin.get(endpoint);
@@ -30,13 +38,16 @@ async function measure(play: () => Promise<void>) {
     created: after.funnel.created - before.funnel.created, joined: after.funnel.joined - before.funnel.joined,
     revealed: after.funnel.revealed - before.funnel.revealed, finale: after.funnel.finale - before.funnel.finale,
     evenings: after.funnel.evenings - before.funnel.evenings, today: after.daily.at(-1)!.evenings - before.daily.at(-1)!.evenings,
+    rehearsals: after.funnel.rehearsals - before.funnel.rehearsals,
     after,
   };
 }
 
+let controller: APIRequestContext;
+
 async function control(code: string, hostToken: string, ...actions: string[]) {
   for (const action of actions)
-    expect((await admin.post(`/api/rooms/${code}/control`, { headers: roomHeaders(hostToken), data: { action } })).status(), action).toBe(204);
+    expect((await (controller ?? admin).post(`/api/rooms/${code}/control`, { headers: roomHeaders(hostToken), data: { action } })).status(), action).toBe(204);
 }
 
 // Every player votes for someone else, so the question really scores.
@@ -48,10 +59,12 @@ async function everyoneVotes(code: string, tokens: string[]) {
   }
 }
 
-async function evening(players: number, questions: number, finish: boolean) {
+async function evening(players: number, questions: number, finish: boolean, host: APIRequestContext = quizmaster,
+  afterFinish?: (code: string, tokens: string[]) => Promise<void>) {
   const quiz: Quiz = quizOf(`Northstar ${unique('q')}`, Array.from({ length: questions }, (_, index) => question(`Vraag ${index + 1}?`)));
-  const saved = await saveQuiz(admin, quiz);
-  const access: RoomAccess = await (await admin.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf })).json();
+  const saved = await saveQuiz(host, quiz);
+  const access: RoomAccess = await (await host.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf })).json();
+  controller = host;
   const tokens: string[] = [];
   for (let index = 0; index < players; index++) {
     const joined = await guests.post(`/api/rooms/${access.code}/join`, { headers: csrf, data: { name: `Speler${index + 1}`, avatar: `mate-0${index + 1}` } });
@@ -67,11 +80,40 @@ async function evening(players: number, questions: number, finish: boolean) {
       if (index < questions - 1) await control(access.code, access.hostToken, 'next');
     }
     if (finish) await control(access.code, access.hostToken, 'finish');
+    await afterFinish?.(access.code, tokens);
   } finally {
-    await admin.delete(`/api/host/sessions/${access.code}`, { headers: csrf });
-    await admin.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf });
+    await host.delete(`/api/host/sessions/${access.code}`, { headers: csrf });
+    await host.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf });
   }
 }
+
+test('a finished evening hosted by the administrator is a rehearsal, not an evening', async () => {
+  const change = await measure(() => evening(3, 5, true, admin));
+  expect(change).toMatchObject({ created: 1, joined: 1, revealed: 1, finale: 1, evenings: 0, rehearsals: 1, today: 0 });
+  const short = await measure(() => evening(2, 5, true, admin));
+  expect(short).toMatchObject({ created: 1, joined: 0, evenings: 0, rehearsals: 0 });
+});
+
+test('requests and feedback are summarized without personal data', async ({ playwright, baseURL }) => {
+  const before = await summary();
+  const name = unique('nsr');
+  try {
+    await approvedQuizmaster(playwright, baseURL, admin, name);
+    await evening(3, 5, true, quizmaster, async (code, tokens) => {
+      const sent = await guests.post(`/api/rooms/${code}/pilot-feedback`, { headers: roomHeaders(tokens[0]), data: { language: 'nl', rating: 4, repeat: 'yes' } });
+      expect(sent.status(), await sent.text()).toBe(204);
+    });
+    const after = await summary();
+    expect(after.requests.created - before.requests.created).toBe(1);
+    expect(after.requests.approved - before.requests.approved).toBe(1);
+    expect(after.requests.medianHours).not.toBeNull();
+    expect(after.requests.maxHours!).toBeGreaterThanOrEqual(after.requests.medianHours!);
+    expect(after.feedback.total - before.feedback.total).toBe(1);
+    expect(after.feedback.wouldRepeat - before.feedback.wouldRepeat).toBe(1);
+    expect(after.feedback.medianRating).not.toBeNull();
+    expect(JSON.stringify(after)).not.toContain(name);
+  } finally { await removeAccount(admin, name); }
+});
 
 test('a finished evening with three players and five reveals is counted once', async () => {
   const change = await measure(() => evening(3, 5, true));
@@ -135,6 +177,13 @@ test('the administrator sees the metrics in the overview', async ({ page }) => {
   await expect(card.locator('[data-metric=evenings] dd').first()).toHaveText(String(data.funnel.evenings));
   await expect(card.locator('[data-metric=created] dd')).toHaveText(String(data.funnel.created));
   await expect(card.locator('[data-metric=finale] dd')).toHaveText(String(data.funnel.finale));
+  await expect(card.locator('[data-metric=funnel-evenings] dd')).toHaveText(String(data.funnel.evenings));
+  await expect(card.locator('[data-metric=rehearsals] dd')).toHaveText(String(data.funnel.rehearsals));
+  await expect(card.locator('[data-metric=requests-created] dd')).toHaveText(String(data.requests.created));
+  await expect(card.locator('[data-metric=requests-approved] dd')).toHaveText(String(data.requests.approved));
+  await expect(card.locator('[data-metric=requests-median] dd')).toContainText(/\d|–/);
+  await expect(card.locator('[data-metric=feedback-total] dd')).toHaveText(String(data.feedback.total));
+  await expect(card.getByRole('heading', { name: /Toegangsaanvragen/ })).toBeVisible();
   await expect(card.locator('[data-metric=median] .admin-kpi-note')).toContainText(`${data.players.evenings} avonden`);
   await expect(card.getByText(/minstens 3 spelers, minstens 5 onthulde/)).toBeVisible();
 });
