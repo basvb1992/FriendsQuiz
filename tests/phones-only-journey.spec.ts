@@ -814,3 +814,38 @@ test.describe('a phone that loses its connection', () => {
     }
   });
 });
+
+test('a picked answer keeps every name on one readable line on the smallest phones', async ({ browser, playwright, baseURL }) => {
+  const editor = await playwright.request.newContext({ baseURL, storageState: editorSession });
+  const anonymous = await playwright.request.newContext({ baseURL });
+  const who: Quiz = { ...pollQuiz(`Gekozen ${Date.now()}`), rounds: [{ name: 'Ronde 1', description: '', multiplier: 1, questions: [question('Wie komt altijd te laat?')] }] };
+  const room = await openRoom(editor, anonymous, who, [names.anna, names.bram, 'Cleo']);
+  try {
+    await room.control('start');
+    await room.control('open');
+    for (const [label, size, voter] of [['320', se, 0], ['360', android, 2]] as const) {
+      const { context, page } = await playerPhone(browser, baseURL, room.code, room.tokens[voter], size);
+      try {
+        await button(page, new RegExp(names.bram)).click();
+        const picked = page.locator('button.answer[aria-pressed=true]');
+        await expect(picked).toContainText('Jouw keuze');
+        const name = picked.locator('.answer-name');
+        const lines = await name.evaluate(element => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size;
+        });
+        expect(lines, `${label}px: "${names.bram}" is broken over several lines`).toBe(1);
+        const box = await picked.boundingBox();
+        expect(box!.width, `${label}px: the pick stays inside the screen`).toBeLessThanOrEqual(size.viewport!.width);
+        await page.screenshot({ path: `.artifacts/ux/pick-${label}.png` });
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await room.dispose();
+    await editor.dispose();
+    await anonymous.dispose();
+  }
+});

@@ -7,6 +7,10 @@
   background: var(--cp-accent-soft); color: var(--cp-text); border: 2px solid currentColor; font: 800 1rem/1 var(--font-display); }
 .answer-name { min-width: 0; overflow-wrap: anywhere; text-align: left; flex: 1 1 auto; }
 .answer-picked { flex: none; font-size: .875rem; font-weight: 700; }
+/* In the row layouts the tag drops under the name on a narrow phone instead of squeezing the name into a broken word. */
+.answer-grid:is(.answer-classic, .answer-arcade) .answer:has(> .answer-picked) { flex-wrap: wrap; row-gap: .1rem; }
+.answer-grid:is(.answer-classic, .answer-arcade) .answer:has(> .answer-picked) .answer-name { flex-basis: 4.5rem; }
+.answer-grid:is(.answer-classic, .answer-arcade) .answer-picked { margin-inline-start: auto; }
 .answer[aria-pressed=true] { background: var(--cp-accent); color: var(--cp-accent-fg); opacity: 1; }
 .answer[aria-pressed=true] .answer-glyph { color: var(--cp-accent-fg); background: transparent; }
 @keyframes tile-pop { from { scale: .6; opacity: 0; } to { scale: 1; opacity: 1; } }
