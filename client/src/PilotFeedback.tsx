@@ -90,7 +90,7 @@ export function PilotFeedback({ code, token, role }: { code: string; token: stri
     : [tr('Helemaal niet leuk', 'Not at all', 'Nada'), tr('Heel erg leuk', 'A lot', 'Muchísimo')];
 
   return <section className="pilot-card" aria-labelledby={`${id}-title`}>
-    <p className="eyebrow">{tr('Feedback · 60 seconden', 'Feedback · 60 seconds', 'Opiniones · 60 segundos')}</p>
+    <p className="pilot-eyebrow">{tr('Feedback · 60 seconden', 'Feedback · 60 seconds', 'Opiniones · 60 segundos')}</p>
     <h2 id={`${id}-title`} ref={heading} tabIndex={-1}>{step === 'done' ? tr('Bedankt!', 'Thank you!', '¡Gracias!')
       : tr('Help ons Roundmates beter te maken', 'Help us make Roundmates better', 'Ayúdanos a mejorar Roundmates')}</h2>
 
