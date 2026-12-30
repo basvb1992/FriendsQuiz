@@ -5,7 +5,8 @@ import { opensApp } from './appParameters';
 
 // The public home page exists in three languages: / (Dutch, or the stored choice), /en/ and /es/. The language in the URL wins over
 // the stored choice; the prerender sets a fake location to get the same module state per language.
-const routeMatch = typeof location === 'undefined' ? null : /^\/(en|es)\/?$/i.exec(location.pathname);
+// The occasion pages (/en/game-night/, /es/noche-de-amigos/) are language routes as well.
+const routeMatch = typeof location === 'undefined' ? null : /^\/(en|es)(?:\/(?:game-night|noche-de-amigos))?\/?$/i.exec(location.pathname);
 const routeCode = routeMatch ? routeMatch[1].toLowerCase() as Language : null;
 export const publicRoute = (code: Language) => code === 'nl' ? '/' : `/${code}/`;
 const onPublicHome = () => /^\/(?:(?:en|es)\/?)?$/i.test(location.pathname) && !opensApp(location.search);

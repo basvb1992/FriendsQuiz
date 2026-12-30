@@ -34,6 +34,25 @@ for (const { file, lang, path, hero } of pages) {
 
 const shell = readFileSync(join(dist, 'index.html'), 'utf8');
 expect(shell.includes('<div id="root"></div>'), 'index.html (the app shell) stays an empty root');
+console.log(`${'(shell)'.padEnd(14)} app shell stays an empty root`);
+
+// The friends' night pages: own title and hreflang pair (en <-> es only, no x-default), a demo link and a prerendered root.
+const occasions = [
+  { file: 'en/game-night/index.html', lang: 'en', path: '/en/game-night/', other: ['es', '/es/noche-de-amigos/'], hero: 'A game night that’s actually about the people in the room.' },
+  { file: 'es/noche-de-amigos/index.html', lang: 'es', path: '/es/noche-de-amigos/', other: ['en', '/en/game-night/'], hero: 'Una noche de amigos que acaba en sobremesa.' },
+];
+for (const { file, lang, path, other, hero } of occasions) {
+  if (!existsSync(join(dist, file))) { failures.push(`${file}: not found in client/dist, run npm run build first`); continue; }
+  const html = readFileSync(join(dist, file), 'utf8');
+  expect(html.includes(`<html lang="${lang}"`), `${file}: html lang is ${lang}`);
+  expect(html.includes(`<h1 id="hero-title">${hero}</h1>`), `${file}: the hero heading is in the HTML`);
+  expect(html.includes(`<link rel="canonical" href="${origin}${path}" />`), `${file}: self-canonical`);
+  expect(html.includes(`hreflang="${lang}" href="${origin}${path}"`) && html.includes(`hreflang="${other[0]}" href="${origin}${other[1]}"`), `${file}: hreflang pair`);
+  expect(!html.includes('hreflang="x-default"') && !html.includes('hreflang="nl"'), `${file}: no hreflang without a real equivalent`);
+  expect(html.includes('href="/?demo=1'), `${file}: demo link`);
+  expect(html.includes('<div id="root"><') && html.length > 15000, `${file}: the root is prerendered`);
+  console.log(`${file.padEnd(14)} ${(Buffer.byteLength(html) / 1024).toFixed(1)} KiB, lang ${lang}, hero, hreflang pair and demo link present`);
+}
 
 if (failures.length) {
   console.error(`\nPrerender check failed:\n${failures.map(line => `  ${line}`).join('\n')}`);

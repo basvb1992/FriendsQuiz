@@ -1,0 +1,40 @@
+/* The friends' night pages (/en/game-night/, /es/noche-de-amigos/). They build on promotion.css and reuse its colours, cards and footer. */
+
+.occ-lang a { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: .5rem; color: var(--cp-text-muted); font-size: .875rem; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.occ-lang a:hover { color: var(--cp-accent-ink); }
+
+.occ-note { max-width: 34rem; margin-top: 1rem; font-size: .9375rem; color: var(--cp-text-muted); }
+
+/* The example question, as it looks on a phone */
+.occ-phone { display: grid; gap: 1rem; justify-items: center; margin: 0; }
+.occ-phone-screen { width: min(100%, 22rem); padding: 1.25rem; border: 3px solid var(--p-ctl); border-radius: 1.75rem; background: var(--cp-surface); box-shadow: var(--p-card-shadow); }
+.occ-phone-kind { display: inline-block; padding: .2rem .75rem; border-radius: 99px; background: var(--cp-lamp); color: #2A1230; font-size: .8125rem; font-weight: 800; }
+.occ-phone-question { margin-top: .85rem; font-family: var(--font-display); font-size: 1.3125rem; font-weight: 700; line-height: 1.2; text-wrap: balance; }
+.occ-phone-options { display: grid; gap: .6rem; margin-top: 1.1rem; }
+.occ-phone-options li { display: flex; align-items: center; min-height: 2.75rem; padding: .5rem 1rem; border: 2px solid var(--p-ctl); border-radius: var(--p-radius); font-weight: 700; }
+.occ-phone-options li[data-lead="true"] { background: var(--cp-accent-soft); }
+.occ-phone figcaption { max-width: 22rem; font-size: .9375rem; text-align: center; color: var(--cp-text-muted); }
+@media (min-width: 64rem) { .occ-hero-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: center; } }
+
+.occ-scene { padding-bottom: clamp(1rem, 3vw, 2rem); }
+
+/* The three parts of the evening, each with its own questions */
+.occ-moments { display: grid; gap: 1.5rem; }
+.occ-moments > li { position: relative; padding: 1.75rem 1.5rem 1.5rem; border: var(--p-card-border); border-radius: var(--p-card-r); background: var(--cp-surface); box-shadow: var(--p-card-shadow); }
+.occ-moment-number { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; margin-bottom: .75rem; border-radius: 50%; background: var(--cp-lamp); color: #2A1230; font-family: var(--font-display); font-weight: 800; }
+.occ-moments h3 { font-size: 1.375rem; }
+.occ-kind { margin-top: .35rem; font-size: .875rem; font-weight: 700; color: var(--cp-text-muted); }
+.occ-hint { margin-top: .5rem; color: var(--cp-text-muted); }
+.occ-questions { display: grid; gap: .6rem; margin-top: 1.1rem; }
+.occ-questions li { padding: .7rem .9rem; border-radius: var(--p-radius); background: var(--cp-accent-soft); color: var(--cp-text); font-weight: 600; line-height: 1.35; }
+@media (min-width: 64rem) { .occ-moments { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* The running order */
+.occ-plan { display: grid; gap: 1rem; max-width: 52rem; counter-reset: occ-step; }
+.occ-plan > li { position: relative; padding: 1.1rem 1.25rem 1.25rem 4rem; border: var(--p-card-border); border-radius: var(--p-card-r); background: var(--cp-surface); counter-increment: occ-step; }
+.occ-plan > li::before { content: counter(occ-step); position: absolute; left: 1.1rem; top: 1.1rem; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--cp-accent); color: var(--cp-accent-fg); font-family: var(--font-display); font-weight: 800; }
+.occ-plan-time { display: block; font-size: .875rem; font-weight: 700; color: var(--cp-text-muted); }
+.occ-plan h3 { margin-top: .15rem; font-size: 1.1875rem; }
+.occ-plan p { margin-top: .35rem; color: var(--cp-text-muted); }
+
+.occ-final-actions { display: flex; flex-wrap: wrap; gap: .75rem; }

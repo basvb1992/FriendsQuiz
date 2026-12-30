@@ -23,6 +23,8 @@ internal static class StaticEntriesChecks
             Page("ontdek", "promo");
             Page("borrel", "borrel");
             Page("cast-receiver", "receiver");
+            Page("en/game-night", "game-night");
+            Page("es/noche-de-amigos", "noche");
             Page("Not A Route", "ignored");
             Directory.CreateDirectory(Path.Combine(webRoot, "assets"));
             File.WriteAllText(Path.Combine(webRoot, "assets", "app.js"), "// asset");
@@ -56,6 +58,9 @@ internal static class StaticEntriesChecks
                 await Serves(path, "receiver");
             foreach (var path in new[] { "/ontdek/", "/ontdek/deep/link" }) await Serves(path, "promo");
             await Serves("/borrel/", "borrel");
+            foreach (var path in new[] { "/en/game-night/", "/en/game-night" }) await Serves(path, "game-night");
+            foreach (var path in new[] { "/es/noche-de-amigos/", "/es/noche-de-amigos" }) await Serves(path, "noche");
+            await Serves("/en/other", "shell");
             Check(await Get("/assets/app.js") == "// asset", "Built assets are served as files.");
             await Get("/assets/missing.js", 404);
             await Get("/cast-receiver/missing.js", 404);

@@ -204,3 +204,7 @@ Met de vastgelegde stemmen zijn de eindscores
 `[6, 6, 6, 6, 12, 12, 6, 6, 6, 6]`: samen **72 quizpunten**.
 Dit is een browserrepetitie met fictieve deelnemers, geen test met echte
 gebruikers, alcohol of fysieke telefoons en tv's.
+
+## Gelegenheidspagina's per taal
+
+NL heeft /borrel/. Voor EN en ES staan er twee eigen, apart geschreven pagina's (geen vertaling van elkaar of van /borrel/): /en/game-night/ (gezellige game night) en /es/noche-de-amigos/ (vriendenavond met sobremesa), elk met eigen voorbeeldvragen, titel/OG en een demo-link. Alleen deze twee zijn echte equivalenten en verwijzen met hreflang naar elkaar (geen x-default); /borrel/ heeft geen hreflang. Ze worden geprerenderd (scripts/prerender-public-home.mjs), staan met alternates in de sitemap en hebben een eigen bundelbudget. Tekst is nog niet door een moedertaalspreker gelezen.

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta name="theme-color" content="#FBF3E4" />
+    <script>
+      (() => {
+        let theme = "light";
+        try { if (localStorage.getItem("roundmates:color-mode") === "dark") theme = "dark"; }
+        catch (error) { console.warn("Could not load appearance preference.", error); }
+        document.documentElement.setAttribute("data-theme", theme);
+        document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#2A1230" : "#FBF3E4";
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="same-origin" />
+    <meta name="description" content="Preparad una noche de amigos que no termina con el postre: un concurso sobre vuestro propio grupo, con preguntas para romper el hielo, para la sobremesa y para cuando ya nadie mira el reloj. Una tele y el móvil de cada persona; sin app ni cuenta para jugar." />
+    <link rel="canonical" href="https://roundmates.net/es/noche-de-amigos/" />
+    <link rel="alternate" hreflang="es" href="https://roundmates.net/es/noche-de-amigos/" />
+    <link rel="alternate" hreflang="en" href="https://roundmates.net/en/game-night/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://roundmates.net/es/noche-de-amigos/" />
+    <meta property="og:site_name" content="Roundmates" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:locale:alternate" content="en_GB" />
+    <meta property="og:title" content="Roundmates — Noche de amigos con sobremesa: un concurso sobre vosotros" />
+    <meta property="og:description" content="Preparad una noche de amigos que no termina con el postre: un concurso sobre vuestro propio grupo, con preguntas para romper el hielo, para la sobremesa y para cuando ya nadie mira el reloj. Una tele y el móvil de cada persona; sin app ni cuenta para jugar." />
+    <meta property="og:image" content="https://roundmates.net/brand/share/og-roundmates.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Roundmates: ¿Cuánto os conocéis de verdad? El concurso en la tele y el móvil en el que decide el grupo. Amigos alrededor de una mesa redonda bajo una lámpara." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Roundmates — Noche de amigos con sobremesa: un concurso sobre vosotros" />
+    <meta name="twitter:description" content="Preparad una noche de amigos que no termina con el postre: un concurso sobre vuestro propio grupo, con preguntas para romper el hielo, para la sobremesa y para cuando ya nadie mira el reloj. Una tele y el móvil de cada persona; sin app ni cuenta para jugar." />
+    <meta name="twitter:image" content="https://roundmates.net/brand/share/og-roundmates.jpg" />
+    <meta name="twitter:image:alt" content="Roundmates: ¿Cuánto os conocéis de verdad? El concurso en la tele y el móvil en el que decide el grupo. Amigos alrededor de una mesa redonda bajo una lámpara." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Roundmates — Noche de amigos con sobremesa: un concurso sobre vosotros</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/occasion-main.tsx"></script>
+  </body>
+</html>

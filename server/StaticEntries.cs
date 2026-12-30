@@ -20,10 +20,16 @@ internal static class StaticEntries
     // The language pages of the home page are exact: /en/ and /es/ are pages, anything below them is not.
     private static readonly string[] ExactEntries = ["en", "es"];
 
+    // The occasion pages inside those directories; like the language pages they are exact, and without the trailing slash they are
+    // answered with the page instead of the app shell.
+    private static readonly string[] OccasionPages = ["en/game-night", "es/noche-de-amigos"];
+
     public static void MapFallbacks(IEndpointRouteBuilder endpoints, string? webRoot)
     {
         foreach (var name in Find(webRoot))
             endpoints.MapFallbackToFile(ExactEntries.Contains(name) ? name : $"{name}/{{**path:nonfile}}", $"{name}/index.html");
+        foreach (var page in OccasionPages)
+            if (webRoot is not null && File.Exists(Path.Combine(webRoot, page, "index.html"))) endpoints.MapFallbackToFile(page, $"{page}/index.html");
         endpoints.MapFallbackToFile("index.html");
     }
 
