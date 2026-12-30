@@ -126,6 +126,10 @@ export function Promotion() {
               <a className="promo-button promo-primary promo-button-large" href="#organiseer">{tr('Organiseer een avond', 'Host a night', "Organiza una velada")}</a>
               <JoinCodeForm id="code-hero" label={tr('Heb je al een kamercode?', 'Already have a room code?', "¿Ya tienes un código de sala?")} />
             </div>
+            <p className="promo-try">
+              <a href="/?demo=1">{tr('Probeer een ronde', 'Try a round', "Prueba una ronda")}</a>{' '}
+              {tr('zonder account, met fictieve spelers', 'no account, fictional players', "sin cuenta, con participantes ficticios")}
+            </p>
             <ul className="promo-trust">
               <li>{tr('Elke quizmaster is handmatig goedgekeurd', 'Every quizmaster is approved by hand', "Cada anfitrión recibe aprobación manual")}</li>
               <li>{tr('Geen app of account nodig', 'No app or account needed', "No hace falta app ni cuenta")}</li>
