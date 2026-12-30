@@ -459,6 +459,8 @@ export const hostApi = {
   sessions: () => hostJson<Session[]>('/sessions'),
   session: (code: string) => hostJson<SessionDetail>(`/sessions/${code}`),
   resume: (code: string) => hostJson<RoomAccess>(`/sessions/${code}/access`, 'POST'),
+  issueScoreboardToken: (code: string) => hostJson<{ token: string; expiresUtc: string | null }>(`/sessions/${code}/scoreboard-token`, 'POST'),
+  revokeScoreboardToken: async (code: string) => { await request(`/host/sessions/${code}/scoreboard-token`, 'DELETE'); },
   deleteSession: async (code: string) => { await request(`/host/sessions/${code}`, 'DELETE'); },
 };
 

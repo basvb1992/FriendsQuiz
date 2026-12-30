@@ -23,5 +23,6 @@
     <Compile Include="..\..\server\SupportChatRules.cs" Link="SupportChatRules.cs" />
     <Compile Include="..\..\server\MailHealth.cs" Link="MailHealth.cs" />
     <Compile Include="..\..\server\PilotFeedbackRules.cs" Link="PilotFeedbackRules.cs" />
+    <Compile Include="..\..\server\ScoreboardToken.cs" Link="ScoreboardToken.cs" />
   </ItemGroup>
 </Project>

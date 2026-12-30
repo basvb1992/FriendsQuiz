@@ -351,11 +351,36 @@ internal static class HostEndpoints
                 game.PairedScreenHashes.Clear();
                 game.PairingHash = null;
                 game.PairingExpiresUtc = null;
+                ScoreboardTokens.Revoke(game);
             }, ct);
             await hub.Clients.Group(code).SendAsync("GameChanged", ct);
             return Results.Ok(new { code, hostToken, screenToken });
         });
-        host.MapDelete("/sessions/{code}", async (string code, HttpContext http, HostAccess access, GameStore store,
+        host.MapPost("/sessions/{code}/scoreboard-token", async (string code, HttpContext http, HostAccess access, GameStore store,
+            IConfiguration configuration, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            var now = DateTimeOffset.UtcNow;
+            string? token = null;
+            DateTimeOffset? expires = null;
+            await store.Change(GameStore.NormalizeCode(code), game =>
+            {
+                RequireRoomOwner(http, access, game);
+                token = ScoreboardTokens.Issue(game, now, ScoreboardTokens.Lifetime(configuration.GetValue<int?>("Scoreboard:TokenHours")));
+                expires = ScoreboardTokens.EffectiveExpiry(game);
+            }, ct);
+            return Results.Ok(new { token, expiresUtc = expires });
+        });
+        host.MapDelete("/sessions/{code}/scoreboard-token", async (string code, HttpContext http, HostAccess access, GameStore store,
+            CancellationToken ct) =>
+        {
+            await store.Change(GameStore.NormalizeCode(code), game =>
+            {
+                RequireRoomOwner(http, access, game);
+                ScoreboardTokens.Revoke(game);
+            }, ct);
+            return Results.NoContent();
+        });         host.MapDelete("/sessions/{code}", async (string code, HttpContext http, HostAccess access, GameStore store,
             IHubContext<GameHub> hub, CancellationToken ct) =>
         {
             code = GameStore.NormalizeCode(code);
