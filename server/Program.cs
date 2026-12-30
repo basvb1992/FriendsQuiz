@@ -25,6 +25,8 @@ var contactsTable = tables.GetTableClient("FriendsQuizContacts");
 var supportTable = tables.GetTableClient("FriendsQuizSupport");
 var supportChatTable = tables.GetTableClient("FriendsQuizSupportChat");
 var assistantUsage = new AssistantUsageStore(assistantUsageTable, AssistantLimits.From(builder.Configuration));
+var assistantBudgetTable = tables.GetTableClient("FriendsQuizAssistantBudget");
+var assistantBudget = new AssistantBudget(new TableAssistantBudgetStorage(assistantBudgetTable), AssistantBudgetSettings.From(builder.Configuration));
 var hourlyMail = ContactRules.HourlyMail(builder.Configuration);
 builder.Services.AddSingleton(hostAccess);
 builder.Services.AddSingleton(new GameStore(gamesTable));
@@ -35,6 +37,7 @@ builder.Services.AddSingleton(new AppearanceStore(settingsTable));
 builder.Services.AddSingleton(new AccessSettings(settingsTable));
 builder.Services.AddSingleton(new InvitationEmail(builder.Configuration));
 builder.Services.AddSingleton(assistantUsage);
+builder.Services.AddSingleton(assistantBudget);
 builder.Services.AddSingleton(new ContactStore(contactsTable));
 builder.Services.AddSingleton(new SupportStore(supportTable));
 builder.Services.AddSingleton(new SupportChatStore(supportChatTable));
@@ -45,9 +48,10 @@ builder.Services.AddSingleton(new MailBudget(hourlyMail, ContactRules.MailGap(ho
 builder.Services.AddSingleton(new MailHealthLog(settingsTable));
 builder.Services.AddSingleton<ContactMailer>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ContactMailer>());
-builder.Services.AddSingleton(new QuizAssistant(builder.Configuration, builder.Environment, assistantUsage));
+builder.Services.AddSingleton(new QuizAssistant(builder.Configuration, builder.Environment, assistantUsage, assistantBudget));
 builder.Services.AddSingleton<RoomPresence>();
 builder.Services.AddHostedService<GameRetention>();
+PilotFeedbackEndpoints.Register(builder.Services, tables);
 builder.Services.AddAuthentication(HostAccess.Cookie).AddCookie(HostAccess.Cookie, options =>
 {
     options.Cookie.Name = "FriendsQuiz.LocalHost";
@@ -85,6 +89,7 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("screenpair", context => Limit(context, 12, development));
     options.AddPolicy("vote", context => Limit(context, 240, development));
     options.AddPolicy("supportchat", context => Limit(context, 240, development));
+    options.AddPolicy("pilotfeedback", context => Limit(context, 20, development));
     options.AddPolicy("reactions", context =>
     {
         var token = context.Request.Headers["X-FriendsQuiz-Room"].ToString();
@@ -108,7 +113,7 @@ var app = builder.Build();
 await Task.WhenAll(gamesTable.CreateIfNotExistsAsync(), quizzesTable.CreateIfNotExistsAsync(),
     quizSharesTable.CreateIfNotExistsAsync(), feedbackTable.CreateIfNotExistsAsync(), hostsTable.CreateIfNotExistsAsync(),
     settingsTable.CreateIfNotExistsAsync(), assistantUsageTable.CreateIfNotExistsAsync(), contactsTable.CreateIfNotExistsAsync(),
-    supportTable.CreateIfNotExistsAsync(), supportChatTable.CreateIfNotExistsAsync());
+    supportTable.CreateIfNotExistsAsync(), supportChatTable.CreateIfNotExistsAsync(), assistantBudgetTable.CreateIfNotExistsAsync());
 var canonicalHost = new CanonicalHost(builder.Configuration["FRIENDSQUIZ_PUBLIC_ORIGIN"]);
 app.Use(async (context, next) =>
 {
@@ -131,12 +136,7 @@ app.Use(async (context, next) =>
             .Resolve(context.User, context.RequestAborted);
     await next(context);
 });
-app.Use(async (context, next) =>
-{
-    // The public mini-game practice page is for people holding a QR code, not for search results.
-    if (context.Request.Query.ContainsKey("minigame")) context.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
-    await next(context);
-});
+SearchIndexing.Use(app);
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.Use(async (context, next) =>
@@ -161,11 +161,13 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
         context.Response.StatusCode == StatusCodes.Status200OK ? "Ready" : "Not ready"),
 }).RequireRateLimiting("readiness");
 app.MapHub<GameHub>("/live");
+SearchIndexing.Map(app, canonicalHost);
 HostEndpoints.Map(app);
 CastConfig.Map(app);
 ScoreboardEndpoints.Map(app);
 ReactionEndpoints.Map(app);
 ContactEndpoints.Map(app);
+PilotFeedbackEndpoints.Map(app);
 app.MapGet("/api/appearance", async (AppearanceStore store, CancellationToken ct) => Results.Ok(await store.Read(ct)));
 
 app.MapPost("/api/rooms", async (CreateRequest request, HttpContext context, GameStore store, HostAccess access, CancellationToken ct) =>

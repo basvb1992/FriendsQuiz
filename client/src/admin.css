@@ -22,6 +22,8 @@
 .admin .admin-tab:hover { background: var(--cp-surface-soft); color: var(--cp-text); }
 .admin .admin-tab[aria-selected=true] { background: var(--cp-accent-soft); color: var(--cp-text); font-weight: 800; box-shadow: inset 0 -4px 0 var(--cp-accent); }
 .admin .admin-tab:focus-visible { outline: 3px solid var(--cp-you); outline-offset: -3px; }
+/* Nine tabs have to fit the 64rem content width on a desktop without scrolling. */
+@media (min-width: 48rem) { .admin .admin-tab { padding-inline: .7rem; gap: .4rem; } }
 .admin .admin-count { display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; margin: 0; padding: 0 .4rem; border-radius: var(--r-pill); background: var(--cp-accent); color: var(--cp-accent-fg); font-size: .8125rem; font-weight: 800; }
 
 /* Callout when requests are waiting */
@@ -81,6 +83,9 @@
 .admin .admin-mail-notes { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
 .admin .admin-mail-notes li { display: flex; align-items: baseline; gap: .5rem; padding: .5rem .8rem; border: 1px solid var(--cp-border); border-left: 6px solid var(--cp-lamp); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
 .admin .admin-mail-notes li[data-health=problem] { border-left-color: var(--cp-bad); }
+.admin .admin-badge[data-budget=ok] { --badge: var(--cp-ok); }
+.admin .admin-badge[data-budget=warn50], .admin .admin-badge[data-budget=warn80] { --badge: var(--cp-lamp); }
+.admin .admin-badge[data-budget=stopped] { --badge: var(--cp-bad); }
 .admin .admin-table[data-usage] { min-width: 54rem; }
 .admin .admin-table[data-usage] :is(td, th):nth-child(n + 3):nth-child(-n + 7) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .admin .admin-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
@@ -90,6 +95,18 @@
 .admin .admin-switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; margin-top: 1rem; padding: .85rem 1.1rem; border: 1px solid var(--cp-border); border-left: 6px solid var(--cp-ok); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
 .admin .admin-switch[data-open=false] { border-left-color: var(--cp-bad); }
 .admin .admin-switch p { margin: 0; }
+
+/* Assistmate monthly budget */
+.admin .admin-badge[data-budget] { max-width: 100%; white-space: normal; }
+.admin .admin-meter { height: .9rem; margin-top: 1rem; overflow: hidden; border: 1px solid var(--cp-border-strong); border-radius: var(--r-pill); background: var(--cp-surface-soft); }
+.admin .admin-meter > span { display: block; height: 100%; background: var(--cp-ok); }
+.admin .admin-meter[data-budget=warn50] > span, .admin .admin-meter[data-budget=warn80] > span { background: var(--cp-lamp); }
+.admin .admin-meter[data-budget=stopped] > span { background: var(--cp-bad); }
+.admin .admin-budget-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem 1rem; margin-top: 1rem; }
+.admin .admin-budget-form > label { min-width: 12rem; }
+.admin .admin-trend { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: .3rem; height: 8rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.admin .admin-trend > li { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; justify-items: center; align-items: end; height: 100%; min-width: 0; padding: 0; border: 0; }
+.admin .admin-trend .admin-bar-label { visibility: visible; }
 .admin .admin-queue, .admin .admin-list { display: grid; gap: 1rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .admin .admin-list { gap: .6rem; }
 .admin .admin-request { display: grid; gap: .4rem; padding: 1.1rem 1.25rem; border: 1px solid var(--cp-border-strong); border-radius: var(--r-card); background: var(--cp-surface-soft); }

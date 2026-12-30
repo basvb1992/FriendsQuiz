@@ -383,24 +383,24 @@ scenario('the console asks for the administrator key, rejects a wrong one and si
 const chrome = {
   en: {
     heading: 'Admin console', tablist: 'Admin sections', library: 'Quiz library', refresh: 'Refresh', signOut: 'Sign out',
-    tabs: ['Overview', 'Requests', 'Support', 'Quizmasters', 'Assistmate', 'Contacts', 'Appearance', 'Activity'],
+    tabs: ['Overview', 'Requests', 'Support', 'Quizmasters', 'Assistmate', 'Contacts', 'Feedback', 'Appearance', 'Activity'],
     heads: ['Usage at a glance', 'Quizmaster access requests', 'Quiz support', 'Manage quizmasters', 'Assistmate usage', 'Contacts and consent',
-      'Your look, throughout the app', 'Recent admin activity'],
+      'Feedback after an evening', 'Your look, throughout the app', 'Recent admin activity'],
     close: 'Close requests', open: 'Open requests', closed: 'Requests are closed.', opened: 'Requests are open.', kpi: 'Active quizmasters',
     username: 'New username', create: 'Create invitation', share: 'Share invitation', invited: 'Invited', actions: ['New code', 'Revoke access'],
     customize: 'Customize appearance',
   },
   es: {
     heading: 'Panel de administración', tablist: 'Secciones de administración', library: 'Biblioteca de concursos', refresh: 'Actualizar', signOut: 'Cerrar sesión',
-    tabs: ['Resumen', 'Solicitudes', 'Ayuda', 'Anfitriones', 'Assistmate', 'Contactos', 'Apariencia', 'Actividad'],
+    tabs: ['Resumen', 'Solicitudes', 'Ayuda', 'Anfitriones', 'Assistmate', 'Contactos', 'Opiniones', 'Apariencia', 'Actividad'],
     heads: ['Uso de un vistazo', 'Solicitudes de acceso para organizar concursos', 'Ayuda con concursos', 'Gestionar anfitriones', 'Uso de Assistmate',
-      'Contactos y consentimientos', 'Tu estilo en toda la aplicación', 'Actividad administrativa reciente'],
+      'Contactos y consentimientos', 'Opiniones tras una velada', 'Tu estilo en toda la aplicación', 'Actividad administrativa reciente'],
     close: 'Cerrar solicitudes', open: 'Abrir solicitudes', closed: 'Las solicitudes están cerradas.', opened: 'Las solicitudes están abiertas.',
     kpi: 'Anfitriones activos', username: 'Nuevo nombre de usuario', create: 'Crear invitación', share: 'Compartir invitación', invited: 'Invitado',
     actions: ['Nuevo código', 'Revocar acceso'], customize: 'Personalizar apariencia',
   },
 } as const;
-const tabIds = ['overview', 'requests', 'support', 'quizmasters', 'assistant', 'contacts', 'appearance', 'activity'] as const;
+const tabIds = ['overview', 'requests', 'support', 'quizmasters', 'assistant', 'contacts', 'feedback', 'appearance', 'activity'] as const;
 
 for (const language of ['en', 'es'] as const) {
   scenario(`the admin console speaks ${language === 'en' ? 'English' : 'Spanish'}: tabs, headings, requests switch and invitations`, async ({ page, admin }) => {
@@ -448,7 +448,7 @@ test.describe('admin console layout', () => {
   const stamp = unique('lay');
   const names = ['q', 'i', 'v', 'a'].map(kind => `${stamp}-${kind.repeat(19)}`);
   const [requested, invited, revoked, active] = names;
-  const labels = ['Overzicht', 'Aanvragen', 'Hulp', 'Quizmasters', 'Assistmate', 'Contacten', 'Weergave', 'Activiteit'];
+  const labels = ['Overzicht', 'Aanvragen', 'Hulp', 'Quizmasters', 'Assistmate', 'Contacten', 'Feedback', 'Weergave', 'Activiteit'];
 
   test.beforeAll(async ({ playwright, baseURL }) => {
     const admin = await playwright.request.newContext({ baseURL, storageState: adminSession });

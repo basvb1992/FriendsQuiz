@@ -1,0 +1,30 @@
+/* The voluntary feedback card at the end of an evening, on a phone only. It reuses the look of the contact card and adds no motion. */
+.pilot-card { display: grid; gap: .9rem; margin-top: 1.5rem; padding: 1.25rem; border: 2px solid var(--cp-border-strong); border-radius: var(--r-card);
+  background: var(--cp-surface-soft); color: var(--cp-text); text-align: left; overflow-wrap: anywhere; }
+.pilot-card h2, .pilot-card p, .pilot-card legend { margin: 0; }
+.pilot-card h2, .pilot-card summary, .pilot-card .error { text-wrap: balance; }
+.pilot-card h2:focus { outline: none; }
+.pilot-card form { display: grid; gap: 1.1rem; }
+.pilot-card fieldset { display: grid; gap: .5rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.pilot-card legend { padding: 0; margin-bottom: .25rem; font-weight: 600; }
+.pilot-card textarea { font: inherit; resize: vertical; min-height: 5rem; }
+.pilot-options { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pilot-card label.pilot-option { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .35rem .95rem; border: 2px solid var(--cp-border-strong);
+  border-radius: var(--r-pill); background: var(--panel); font-weight: 600; cursor: pointer; }
+.pilot-option input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--cp-accent); }
+.pilot-option:has(input:checked) { border-color: var(--cp-accent); background: var(--cp-accent-soft); }
+.pilot-option:has(input:focus-visible) { outline: 3px solid var(--cp-you); outline-offset: 3px; }
+.pilot-hint { display: flex; justify-content: space-between; gap: 1rem; color: var(--muted); font-size: .875rem; line-height: 1.4; }
+.pilot-card .actions { margin-top: 0; }
+.pilot-card details p { margin-top: .5rem; color: var(--muted); font-size: .9375rem; line-height: 1.5; }
+.pilot-card summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+
+/* The admin view of that feedback: rating bars and comments. */
+.admin .pf-dist { display: grid; gap: .35rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.admin .pf-dist li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) 2.5rem; align-items: center; gap: .6rem; font-variant-numeric: tabular-nums; }
+.admin .pf-track { display: block; height: .9rem; border: 1px solid var(--cp-border); border-radius: .3rem; background: var(--cp-surface-soft); overflow: hidden; }
+.admin .pf-fill { display: block; height: 100%; background: var(--cp-accent); }
+.admin .pf-comment { display: grid; gap: .35rem; flex: 1 1 18rem; min-width: 0; }
+.admin .pf-comment p { margin: 0; }
+.admin .pf-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; color: var(--cp-text-muted); font-size: .875rem; }
+@media (forced-colors: active) { .admin .pf-fill { background: Highlight; } }

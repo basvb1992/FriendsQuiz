@@ -21,6 +21,7 @@ import { Promotion } from './promotion';
 import { ContactLink } from './ContactLink';
 import { AccountConfirmation } from './AccountConfirmation';
 import { ContactSignup } from './ContactSignup';
+import { PilotFeedback } from './PilotFeedback';
 import { MiniGameRound } from './MiniGameRound';
 import { DuckEasterEgg } from './DuckEasterEgg';
 import { BonusFinalePanel } from './BonusFinale';
@@ -42,6 +43,7 @@ import { useRoomSound, useRoomTransitions } from './useRoomEffects';
 const paths = (code: string) => new URL(`/?room=${encodeURIComponent(code)}`, location.origin).href;
 const MiniGameLab = lazy(() => import('./MiniGameLab').then(module => ({ default: module.MiniGameLab })));
 const MiniGamePractice = lazy(() => import('./MiniGamePractice').then(module => ({ default: module.MiniGamePractice })));
+const DemoRound = lazy(() => import('./DemoRound').then(module => ({ default: module.DemoRound })));
 const lazyPage = (page: ReactNode) => <Shell participant><Suspense fallback={<p role="status" className="muted">{tr('Laden…', 'Loading…', 'Cargando…')}</p>}>{page}</Suspense></Shell>;
 const tokenKey = (role: Role, code: string) => `friendsquiz:${role}:${code}`;
 const awakeKey = 'roundmates:awake';
@@ -65,6 +67,7 @@ export function App() {
   if (host === 'admin') return <Shell><AdminConsole /></Shell>;
   if (host === 'minigames') return lazyPage(<MiniGameLab />);
   if (route.has('minigame')) return lazyPage(<MiniGamePractice />);
+  if (route.get('demo') === '1') return lazyPage(<DemoRound />);
   if (host === 'new') return <StartForm mode="host" />;
   if (host) return <Room role="host" code={host.toUpperCase()} />;
   if (contact === 'confirm' || contact === 'unsubscribe' || contact === 'delete') {
@@ -495,6 +498,7 @@ function Room({ role, code }: { role: Role; code: string }) {
       {host && game.phase === 'Lobby' && <StartGuideSlot game={game} code={code} token={token} joinUrl={paths(code)} screenHref={screenHref}
         pairing={pairing} onHidePairing={() => setPairing(null)} onCreatePairing={issuePairing} busy={busy} />}
       <div ref={phaseTarget} className="room-phase" data-transitions={transitions.enabled ? 'on' : 'off'}>{phaseView}{fragmentView}</div>
+      {gameEnded && token && (host || game.myPlayerId) && <PilotFeedback key={`${code}:${host}`} code={code} token={token} role={host ? 'host' : 'player'} />}
       {host && !error && lobbyMusic.mode !== 'off' &&
         <LobbyMusicPlayer key={musicKey} music={lobbyMusic} suspended={Boolean(game.musicFragment)} />}
       {game.phase === 'Lobby' && game.myPlayerId && <PlayerWarmup game={game} busy={busy || Boolean(error)}

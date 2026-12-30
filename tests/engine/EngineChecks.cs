@@ -751,6 +751,7 @@ Check(AssistantLimits.From(new ConfigurationBuilder().AddInMemoryCollection(
         new Dictionary<string, string?> { ["FRIENDSQUIZ_ASSISTANT_DAILY_TOKENS"] = "250000" }).Build()) is
     { DailyRequests: 30, DailyTokens: 250_000, GlobalRequests: 500, GlobalTokens: 4_000_000 },
     "Assistant limits must default to 30 requests and 400000 tokens per account, and read overrides.");
+await AssistantBudgetChecks.Run();
 
 {
     // Contact opt-ins: what may be stored, and what each step of the double opt-in means.
@@ -1217,8 +1218,10 @@ Check(AssistantLimits.From(new ConfigurationBuilder().AddInMemoryCollection(
 
 await StaticEntriesChecks.Run();
 CanonicalHostChecks.Run();
+await SearchIndexingChecks.Run();
 AvatarChecks.Run();
 SupportChatChecks.Run();
 MailHealthChecks.Run();
+PilotFeedbackChecks.Run();
 
-Console.WriteLine("Engine checks passed: pause/restart, five-minute cap, exact scoring, replay, privacy, partial awards, pair cooldown, presentation styles, assistant drafts, assistant revisions, assistant limits, music fragments, social moods, same-answer questions, contact opt-ins, static page routes, the www redirect and the support chat rules.");
+Console.WriteLine("Engine checks passed: pause/restart, five-minute cap, exact scoring, replay, privacy, partial awards, pair cooldown, presentation styles, assistant drafts, assistant revisions, assistant limits, music fragments, social moods, same-answer questions, contact opt-ins, static page routes, the www redirect, the support chat rules and the pilot feedback rules.");

@@ -749,7 +749,7 @@ test.describe('the invitation to host, after the last question', () => {
     await expect(invite.getByRole('heading', { level: 2, name: words.title })).toBeVisible();
     await expect(invite.getByText(words.text, { exact: true })).toBeVisible();
     const link = invite.getByRole('link', { name: words.link, exact: true });
-    await expect(link).toHaveAttribute('href', '/ontdek/#organiseer');
+    await expect(link).toHaveAttribute('href', '/#organiseer');
     expect((await link.boundingBox())!.height, 'a thumb-sized target').toBeGreaterThanOrEqual(44);
     const picture = invite.locator('img.host-invite-art');
     await expect(picture).toHaveAttribute('alt', '');

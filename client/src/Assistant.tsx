@@ -55,6 +55,15 @@ function failure(error: unknown, supporting = false) {
     'Your assistant text budget for today is used up. You can ask again tomorrow.', 'Tu presupuesto de texto del asistente para hoy se ha agotado. Mañana podrás volver a preguntar.');
   if (code === 'global') return tr('De assistent is vandaag voor alle quizmasters op. Probeer het morgen opnieuw.',
     'The assistant has reached its limit for all quizmasters today. Try again tomorrow.', 'El asistente ha alcanzado hoy su límite para todos los quizmasters. Inténtalo mañana.');
+  if (code === 'budget') return tr('Het maandbudget van de assistent is op. Je quizzen en quizavonden werken gewoon door; de assistent is volgende maand weer beschikbaar.',
+    'The assistant\'s monthly budget is used up. Your quizzes and quiz nights keep working as usual; the assistant is back next month.',
+    'Se ha agotado el presupuesto mensual del asistente. Tus concursos y noches de quiz siguen funcionando con normalidad; el asistente volverá el mes que viene.');
+  if (code === 'paused') return tr('De assistent staat tijdelijk uit. Je quizzen en quizavonden werken gewoon door. Probeer het later opnieuw.',
+    'The assistant is switched off for now. Your quizzes and quiz nights keep working as usual. Please try again later.',
+    'El asistente está desactivado por ahora. Tus concursos y noches de quiz siguen funcionando con normalidad. Inténtalo de nuevo más tarde.');
+  if (code === 'ledger') return tr('De assistent kan het budget even niet controleren en pauzeert daarom. Probeer het zo opnieuw.',
+    'The assistant cannot check its budget right now, so it is paused. Please try again in a moment.',
+    'El asistente no puede comprobar su presupuesto ahora mismo y se ha pausado. Vuelve a intentarlo en un momento.');
   if (status === 429) return tr('Je hebt het limiet van de assistent voor vandaag bereikt. Morgen kun je weer vragen stellen.',
     'You have reached the assistant limit for today. You can ask again tomorrow.', 'Has alcanzado el límite del asistente para hoy. Mañana podrás volver a preguntar.');
   if (status === 400) return tr('De assistent kan dit niet beantwoorden. Formuleer je vraag anders.',

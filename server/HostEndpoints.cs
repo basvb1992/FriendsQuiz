@@ -47,10 +47,16 @@ internal static class HostEndpoints
         host.MapGet("/assistant/usage", async (HttpContext http, HostAccess access, QuizAssistant assistant, CancellationToken ct) =>
             Results.Ok(await assistant.Quota(access.RequireOwner(http), ct))).RequireRateLimiting("hostmanage");
         host.MapGet("/admin/assistant", async (HttpContext http, HostAccess access, HostAccountStore accounts,
-            AssistantUsageStore usage, QuizAssistant assistant, CancellationToken ct) =>
+            AssistantUsageStore usage, AssistantBudget budget, QuizAssistant assistant, CancellationToken ct) =>
         {
             access.RequireAdministrator(http);
-            return Results.Ok(await AssistantMonitor.Build(access, accounts, usage, assistant.Enabled, ct));
+            return Results.Ok(await AssistantMonitor.Build(access, accounts, usage, budget, assistant.Enabled, ct));
+        }).RequireRateLimiting("hostmanage");
+        host.MapPut("/admin/assistant/budget", async (AssistantBudgetUpdate update, HttpContext http, HostAccess access,
+            AssistantBudget budget, ILogger<AssistantBudget> logger, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            return Results.Ok(await budget.Update(update.Paused, update.CapCents, update.ResetCap == true, logger, ct));
         }).RequireRateLimiting("hostmanage");
         host.MapGet("/admin/contacts", async (HttpContext http, HostAccess access, ContactStore contacts, InvitationEmail email,
             MailBudget budget, CancellationToken ct) =>
@@ -403,6 +409,7 @@ internal static class HostEndpoints
     private sealed record AccountToken(string? Token);
     private sealed record AccountProfile(string? DisplayName);
     private sealed record AccessUpdate(bool RequestsOpen);
+    private sealed record AssistantBudgetUpdate(long? CapCents, bool? ResetCap, bool? Paused);
     private sealed record InviteEmailRequest(string? Code, string? Recipient, bool English = false, string? Language = null);
     private sealed record AccountCreate(string? Name, string? DisplayName);
     private sealed record ShareQuizRequest(string? Name);
