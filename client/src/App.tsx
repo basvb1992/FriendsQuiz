@@ -111,6 +111,9 @@ function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
   const [error, setError] = useState('');
   const [joinedRoom, setJoinedRoom] = useState('');
   const host = mode === 'host';
+  const codeReady = /^[A-Za-z0-9]{6}$/.test(code ?? '');
+  const [extrasOpen, setExtrasOpen] = useState(false);
+  useEffect(() => { if (photo || photoBusy) setExtrasOpen(true); }, [photo, photoBusy]);
 
   function enterPlayerRoom(room: string) {
     history.replaceState(null, '', paths(room));
@@ -187,9 +190,12 @@ function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
           <label className="check"><input name="unanimous" type="checkbox" /> {tr('Bonus bij unanimiteit', 'Unanimity bonus', "Bonificación por unanimidad")}</label>
         </> : <>
           <label>{tr('Kamercode', 'Room code', "Código de sala")}<input name="code" className="room-input" defaultValue={code} minLength={6} maxLength={6}
-            autoCapitalize="characters" autoComplete="off" spellCheck={false} required /></label>
-          <label>{tr('Je naam', 'Your name', "Tu nombre")}<input name="name" autoComplete="nickname" maxLength={24} required /></label>
+            autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="next" autoFocus={!codeReady} required /></label>
+          <label>{tr('Je naam', 'Your name', "Tu nombre")}<input name="name" autoComplete="nickname" autoCapitalize="words" autoCorrect="off" enterKeyHint="go"
+            maxLength={24} autoFocus={codeReady} required /></label>
           <ThemeSelector />
+          <details className="join-extras" open={extrasOpen} onToggle={event => setExtrasOpen(event.currentTarget.open)}>
+          <summary>{tr('Pas je avatar aan (optioneel)', 'Customise your avatar (optional)', "Personaliza tu avatar (opcional)")}</summary>
           <fieldset className="mates">
             <legend>{tr('Kies je gezicht', 'Pick your face', "Elige tu avatar")}</legend>
             <div className="mates-grid">{mateNames.map((name, index) => {
@@ -203,6 +209,7 @@ function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
             })}</div>
           </fieldset>
           <ProfilePhoto photo={photo} update={setPhoto} processing={setPhotoBusy} />
+          </details>
           <p className="join-note">{tr('Bij een borrelquiz (18+) is alcohol nooit verplicht en zijn er geen drinkstraffen. Je mag vragen laten verlopen of stoppen.',
             'In a social quiz (18+), alcohol is never required and there are no drinking penalties. You may let questions expire or stop.', "En un concurso social (18+), el alcohol nunca es obligatorio y no hay castigos por beber. Puedes dejar pasar las preguntas o parar.")}</p>
           <p className="join-note">{tr('Jullie zien elkaars naam en score. Kies gerust een bijnaam. Stemmen zijn zichtbaar voor de groep of blijven anoniem; de quizmaster kiest.',

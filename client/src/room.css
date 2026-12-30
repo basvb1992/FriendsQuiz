@@ -89,6 +89,9 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
 .photo-actions .button { padding-inline: .6rem; }
 .photo-preview { display: flex; align-items: center; gap: .75rem; }
 .photo-preview img { width: 4rem; height: 4rem; border-radius: 50%; object-fit: cover; }
+.join-extras { display: grid; gap: 1rem; }
+.join-extras > summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.join-extras[open] > summary { margin-bottom: .25rem; }
 .join-note { font-size: .9375rem; color: var(--muted); }
 .join-actions { position: sticky; bottom: 0; z-index: 2; margin-top: 1rem; padding: .75rem 0 calc(.75rem + env(safe-area-inset-bottom));
   background: linear-gradient(to top, var(--panel) 72%, transparent); }

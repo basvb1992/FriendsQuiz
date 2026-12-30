@@ -69,6 +69,8 @@ test('the join page is one calm screen with a sticky Meedoen button', async ({ b
   try {
     await page.goto('/?join=1');
     await expect(page.getByRole('heading', { name: 'Schuif aan.' })).toBeVisible();
+    await expect(page.getByText('Foto toevoegen (optioneel)')).toBeHidden();
+    await page.getByText('Pas je avatar aan (optioneel)').click();
     await expect(page.locator('.mates-grid input[type=radio]')).toHaveCount(12);
     await expect(page.getByText('Choose File')).toHaveCount(0);
     await expect(page.getByText('Foto toevoegen (optioneel)')).toBeVisible();
