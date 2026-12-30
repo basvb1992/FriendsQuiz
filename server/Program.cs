@@ -42,6 +42,7 @@ builder.Services.AddSingleton<SupportDesk>();
 builder.Services.AddSingleton<SupportChatDesk>();
 builder.Services.AddSingleton<AdminAssistant>();
 builder.Services.AddSingleton(new MailBudget(hourlyMail, ContactRules.MailGap(hourlyMail)));
+builder.Services.AddSingleton(new MailHealthLog(settingsTable));
 builder.Services.AddSingleton<ContactMailer>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ContactMailer>());
 builder.Services.AddSingleton(new QuizAssistant(builder.Configuration, builder.Environment, assistantUsage));

@@ -110,6 +110,19 @@ internal sealed class ContactStore(TableClient table)
         return ContactSummary.Build(records, DateTimeOffset.UtcNow, emailEnabled, hourlyMail);
     }
 
+    // The mail queue for the health summary: state and due time only, so no address and no token leave the table.
+    public async Task<MailQueueItem[]> MailQueue(DateTimeOffset now, CancellationToken ct)
+    {
+        var items = new List<MailQueueItem>();
+        var filter = $"{PeopleFilter} and " + TableClient.CreateQueryFilter($"MailPending eq {true}");
+        await foreach (var entity in table.QueryAsync<TableEntity>(filter, select: ["MailPending", "MailNextUtc", "MailAttempts"],
+            cancellationToken: ct))
+            if (MailQueueItem.FromContact(entity.GetBoolean("MailPending") == true, entity.GetDateTimeOffset("MailNextUtc"),
+                entity.GetInt32("MailAttempts") ?? 0, now) is { } item)
+                items.Add(item);
+        return [.. items];
+    }
+
     // One of the two exports: people who confirmed marketing, or everyone who wants to hear about accounts.
     public async Task<ContactRecord[]> Export(bool marketing, CancellationToken ct)
     {

@@ -313,6 +313,16 @@ internal sealed class MailBudget(int perHour, TimeSpan gap)
 
     public int PerHour => perHour;
 
+    // How many permits the last hour used; read-only, for the administrator's mail health.
+    public int Used(DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            while (_sent.Count > 0 && now - _sent.Peek() >= Window) _sent.Dequeue();
+            return _sent.Count;
+        }
+    }
+
     // Consumes one permit and returns zero, or returns how long to wait first without consuming anything.
     public TimeSpan Reserve(DateTimeOffset now)
     {

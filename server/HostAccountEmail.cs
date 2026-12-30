@@ -109,6 +109,18 @@ internal sealed partial class HostAccountStore
         return token;
     }
 
+    public async Task<MailQueueItem[]> MailQueue(DateTimeOffset now, CancellationToken ct)
+    {
+        var items = new List<MailQueueItem>();
+        var filter = TableClient.CreateQueryFilter($"PartitionKey eq {Partition} and RowKey ge {"u_"} and RowKey lt {"u`"}");
+        await foreach (var account in table.QueryAsync<TableEntity>(filter,
+            select: ["MailStatus", "MailKind", "State", "MailDueUtc", "MailLeaseUtc"], cancellationToken: ct))
+            if (MailQueueItem.FromAccount(account.GetString("MailStatus"), account.GetString("MailKind"), account.GetString("State"),
+                account.GetDateTimeOffset("MailDueUtc"), account.GetDateTimeOffset("MailLeaseUtc"), now) is { } item)
+                items.Add(item);
+        return [.. items];
+    }
+
     public async Task<string[]> DueAccountMail(DateTimeOffset now, CancellationToken ct)
     {
         var names = new List<string>();

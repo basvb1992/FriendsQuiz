@@ -5,7 +5,8 @@ namespace FriendsQuiz;
 // Sends the mails that signups left in the contact table: the opt-in confirmation and the receipt for an address kept for an
 // account. A signup never waits for Azure: it only queues a mail, and this worker sends it later within a small hourly budget,
 // so a burst of signups is delayed instead of lost.
-internal sealed class ContactMailer(ContactStore contacts, HostAccountStore accounts, InvitationEmail email, MailBudget budget, ILogger<ContactMailer> logger)
+internal sealed class ContactMailer(ContactStore contacts, HostAccountStore accounts, InvitationEmail email, MailBudget budget,
+    MailHealthLog health, ILogger<ContactMailer> logger)
     : BackgroundService
 {
     private static readonly TimeSpan Sweep = TimeSpan.FromMinutes(5);
@@ -64,12 +65,14 @@ internal sealed class ContactMailer(ContactStore contacts, HostAccountStore acco
             try
             {
                 await email.SendAccountMail(job, logger, ct);
+                await health.Sent(DateTimeOffset.UtcNow, logger, ct);
                 await accounts.CompleteAccountMail(job, true, DateTimeOffset.UtcNow, ct);
                 sent++;
             }
             catch (Exception error) when (error is GameError or RequestFailedException)
             {
                 logger.LogWarning("Quizmaster account mail failed: {Error}.", error.GetType().Name);
+                await health.Failed(DateTimeOffset.UtcNow, error, logger, ct);
                 await accounts.CompleteAccountMail(job, false, DateTimeOffset.UtcNow, ct);
                 failed++;
             }
@@ -84,11 +87,13 @@ internal sealed class ContactMailer(ContactStore contacts, HostAccountStore acco
                 var token = ContactRules.MakeToken(job.Id, job.Secret);
                 if (job.Confirmation) await email.SendConfirmation(job.Email, job.Language, token, logger, ct);
                 else await email.SendReceipt(job.Email, job.Language, token, logger, ct);
+                await health.Sent(DateTimeOffset.UtcNow, logger, ct);
                 await contacts.Sent(job.Id, DateTimeOffset.UtcNow, job.Confirmation, ct);
                 sent++;
             }
             catch (Exception error) when (error is GameError or RequestFailedException)
             {
+                await health.Failed(DateTimeOffset.UtcNow, error, logger, ct);
                 await contacts.Failed(job.Id, DateTimeOffset.UtcNow, ct);
                 failed++;
             }

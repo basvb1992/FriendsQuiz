@@ -311,22 +311,23 @@ internal sealed class InvitationEmail
             var operation = await _client!.SendAsync(wait, message, deadline.Token);
             if (wait == WaitUntil.Started || operation.Value.Status == EmailSendStatus.Succeeded) return;
             logger.LogWarning("Azure Email returned send status {Status}.", operation.Value.Status);
-            throw new GameError(502, "Azure heeft de uitnodigingsmail niet geaccepteerd.");
+            throw new GameError(502, "Azure heeft de uitnodigingsmail niet geaccepteerd.", "mail-refused");
         }
         catch (RequestFailedException error)
         {
             logger.LogWarning("Azure Email request failed with status {Status}, error code {ErrorCode}.", error.Status, error.ErrorCode);
-            throw new GameError(502, "Het verzenden van de uitnodigingsmail is niet bevestigd.");
+            throw new GameError(502, "Het verzenden van de uitnodigingsmail is niet bevestigd.",
+                error.Status switch { 401 or 403 => "mail-auth", 429 => "mail-throttled", _ => "mail-provider" });
         }
         catch (AuthenticationFailedException)
         {
             logger.LogWarning("Azure Email managed identity authentication failed.");
-            throw new GameError(502, "Azure Email kon niet worden aangemeld.");
+            throw new GameError(502, "Azure Email kon niet worden aangemeld.", "mail-auth");
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             logger.LogWarning("Azure Email send confirmation timed out.");
-            throw new GameError(504, "Het verzenden van de uitnodigingsmail is niet bevestigd.");
+            throw new GameError(504, "Het verzenden van de uitnodigingsmail is niet bevestigd.", "mail-timeout");
         }
     }
 

@@ -290,6 +290,7 @@ Goal: a bigger event or a second quiz night in parallel does not need heroics.
 | Item | Size | Exit criterion |
 | --- | --- | --- |
 | Alerts on availability, error rate and storage health, with an owner | M, **Owner** (budget) | A failure notifies someone within minutes. |
+| Mail health: read-only administrator card (outbox status, oldest waiting mail, last send and failure, hourly budget) | S | **Built** (`/api/host/admin/mail-health`). Still **Owner**: an Azure Monitor alert on mail failures, an SPF/DKIM/DMARC check and a real-mailbox test in NL, EN and ES. |
 | Table restore drill in an isolated environment; documented recovery targets and costs | M | A written, rehearsed runbook; no restore tests on production. |
 | Multi-room load test: many rooms, real reconnects, long sessions, shared networks | M | Measured limits and a documented capacity per instance. |
 | SignalR scale-out design (for example Azure SignalR Service) before adding instances | L | Design and test results; the single-instance rule stays until then. |

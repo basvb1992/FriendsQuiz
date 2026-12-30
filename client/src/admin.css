@@ -74,6 +74,13 @@
 .admin .admin-badge[data-usage=normal] { --badge: var(--cp-ok); }
 .admin .admin-badge[data-usage=high] { --badge: var(--cp-lamp); }
 .admin .admin-badge[data-usage=limited] { --badge: var(--cp-bad); }
+.admin .admin-badge[data-health=ok] { --badge: var(--cp-ok); }
+.admin .admin-badge[data-health=attention] { --badge: var(--cp-lamp); }
+.admin .admin-badge[data-health=problem] { --badge: var(--cp-bad); }
+.admin .admin-mail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.admin .admin-mail-notes { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.admin .admin-mail-notes li { display: flex; align-items: baseline; gap: .5rem; padding: .5rem .8rem; border: 1px solid var(--cp-border); border-left: 6px solid var(--cp-lamp); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
+.admin .admin-mail-notes li[data-health=problem] { border-left-color: var(--cp-bad); }
 .admin .admin-table[data-usage] { min-width: 54rem; }
 .admin .admin-table[data-usage] :is(td, th):nth-child(n + 3):nth-child(-n + 7) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .admin .admin-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }

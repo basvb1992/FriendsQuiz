@@ -58,6 +58,14 @@ internal static class HostEndpoints
             access.RequireAdministrator(http);
             return Results.Ok(await contacts.Summary(email.Enabled, budget.PerHour, ct));
         }).RequireRateLimiting("hostmanage");
+        host.MapGet("/admin/mail-health", async (HttpContext http, HostAccess access, HostAccountStore accounts, ContactStore contacts,
+            MailHealthLog log, InvitationEmail email, MailBudget budget, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            var now = DateTimeOffset.UtcNow;
+            var queue = (await accounts.MailQueue(now, ct)).Concat(await contacts.MailQueue(now, ct));
+            return Results.Ok(MailHealthSummary.Build(queue, await log.Read(ct), email.Enabled, budget.Used(now), budget.PerHour, now));
+        }).RequireRateLimiting("hostmanage");
         host.MapGet("/admin/contacts/export", async (string? audience, HttpContext http, HostAccess access, ContactStore contacts,
             CancellationToken ct) =>
         {

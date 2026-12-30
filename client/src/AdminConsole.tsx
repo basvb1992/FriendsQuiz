@@ -8,6 +8,7 @@ import type { BrandArtId } from './brandArt.generated';
 import { hostDisplayNameHint, hostNameHint, hostNamePattern } from './hostNames';
 import { InvitationDetails } from './InvitationDetails';
 import { locale, tr } from './language';
+import { MailHealthCard } from './MailHealth';
 import { SupportDesk, useSupportSession } from './SupportDesk';
 import './admin.css';
 
@@ -607,6 +608,7 @@ function Overview({ overview, pending, openRequests, waiting, openSupport }: {
         : tr(`${waiting} gedeelde quizzen staan open voor hulp.`, `${waiting} shared quizzes are open for help.`, `Hay ${waiting} concursos compartidos abiertos a ayuda.`)}</strong>
       <button className="button primary" onClick={openSupport}>{tr('Quizhulp bekijken', 'Open quiz support', 'Ver ayuda con concursos')}</button>
     </section>}
+    <MailHealthCard />
     <section className="panel">
       <h2>{tr('Gebruik in één oogopslag', 'Usage at a glance', 'Uso de un vistazo')}</h2>
       <dl className="admin-kpis">

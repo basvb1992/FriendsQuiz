@@ -233,6 +233,13 @@ export type ContactSummary = { generatedUtc: string; emailEnabled: boolean; hour
   totals: { contacts: number; accountInterest: number; confirmed: number; pending: number; unsubscribed: number; queuedMails: number };
   sources: { participant: number; website: number }; languages: { nl: number; en: number; es: number };
   days: { date: string; contacts: number; confirmed: number }[] };
+export type MailHealthState = 'ok' | 'attention' | 'problem';
+export type MailHealthReason = 'not-configured' | 'failed' | 'stuck' | 'delayed' | 'budget' | 'retrying' | 'recent-failure';
+export type MailFailureReason = 'not-configured' | 'address' | 'auth' | 'refused' | 'throttled' | 'provider' | 'timeout' | 'other';
+export type MailHealth = { generatedUtc: string; state: MailHealthState; reasons: MailHealthReason[]; configured: boolean;
+  counts: { pending: number; retrying: number; sending: number; sent: number; failed: number };
+  oldestPendingSeconds: number | null; lastSentUtc: string | null; lastFailedUtc: string | null;
+  lastFailureReason: MailFailureReason | null; usedThisHour: number; hourlyCap: number };
 
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string, public readonly code?: string) { super(message); }
@@ -382,6 +389,7 @@ export const hostApi = {
   assistantUsage: () => hostJson<AssistantQuota>('/assistant/usage'),
   adminAssistant: () => hostJson<AssistantMonitor>('/admin/assistant'),
   adminContacts: () => hostJson<ContactSummary>('/admin/contacts'),
+  adminMailHealth: () => hostJson<MailHealth>('/admin/mail-health'),
   exportContacts: async (audience: 'marketing' | 'accounts') => (await request(`/host/admin/contacts/export?audience=${audience}`, 'GET')).blob(),
   deleteContact: async (email: string) => { await request('/host/admin/contacts/delete', 'POST', undefined, { email }); },
   save: (quiz: Quiz, id?: string, version?: string) =>
