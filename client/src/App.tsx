@@ -22,6 +22,7 @@ import { ContactLink } from './ContactLink';
 import { AccountConfirmation } from './AccountConfirmation';
 import { ContactSignup } from './ContactSignup';
 import { PilotFeedback } from './PilotFeedback';
+import { FinaleReferral } from './FinaleReferral';
 import { MiniGameRound } from './MiniGameRound';
 import { DuckEasterEgg } from './DuckEasterEgg';
 import { BonusFinalePanel } from './BonusFinale';
@@ -509,6 +510,7 @@ function Room({ role, code }: { role: Role; code: string }) {
         pairing={pairing} onHidePairing={() => setPairing(null)} onCreatePairing={issuePairing} busy={busy} />}
       <div ref={phaseTarget} className="room-phase" data-transitions={transitions.enabled ? 'on' : 'off'}>{phaseView}{fragmentView}</div>
       {gameEnded && token && (host || game.myPlayerId) && <PilotFeedback key={`${code}:${host}`} code={code} token={token} role={host ? 'host' : 'player'} />}
+            {gameEnded && (host || game.myPlayerId) && <FinaleReferral role={host ? 'host' : 'player'} />}
       {host && !error && lobbyMusic.mode !== 'off' &&
         <LobbyMusicPlayer key={musicKey} music={lobbyMusic} suspended={Boolean(game.musicFragment)} />}
       {game.phase === 'Lobby' && game.myPlayerId && <PlayerWarmup game={game} busy={busy || Boolean(error)}
