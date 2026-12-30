@@ -57,16 +57,40 @@ const eveningQuiz = (title: string, extra: Partial<Quiz> = {}): Quiz => ({
   ...extra,
 });
 
+type Language = 'nl' | 'en' | 'es';
+type ShortLanguage = { round: string; who: string; ranking: string; herd: string; trivia: string; long: string; unbroken: string };
+const shortTexts: Record<Language, ShortLanguage> = {
+  nl: { round: 'Ronde 1', who: 'Wie komt altijd te laat?', ranking: 'Zet deze in volgorde', herd: 'Noem een kleur', trivia: 'Hoeveel is twee plus twee?',
+    long: 'Een flink lang antwoord dat leesbaar moet blijven', unbroken: 'Zonder spaties: Onwaarschijnlijkheidsverklaring' },
+  en: { round: 'Round 1', who: 'Who is always late?', ranking: 'Put these in order', herd: 'Name a colour', trivia: 'What is two plus two?',
+    long: 'A fairly long answer that has to stay readable', unbroken: 'No spaces: Antidisestablishmentarianism' },
+  es: { round: 'Ronda 1', who: '¿Quién llega siempre tarde?', ranking: 'Ordena estas opciones', herd: 'Nombra un color', trivia: '¿Cuánto es dos más dos?',
+    long: 'Una respuesta larga que debe seguir legible', unbroken: 'Sin espacios: Electroencefalografista' },
+};
+
 // A short quiz with the types that change the layout most: players as answers, a ranking, typed answers and a trivia question.
-const shortQuiz = (title: string, language: 'nl' | 'en' | 'es'): Quiz => ({
-  title, language, theme: 'party', draft: false, anonymous: true, hostVotes: false, doubleFinale: false,
-  rounds: [{ name: 'Ronde 1', description: '', multiplier: 1, questions: [
-    question('Wie komt altijd te laat?'),
-    question('Zet deze in volgorde', { mode: 'ranking', answers: ['Een flink lang antwoord dat leesbaar moet blijven', 'Twee', 'Drie', 'Vier'] }),
-    question('Noem een kleur', { mode: 'herd' }),
-    question('Hoeveel is twee plus twee?', { mode: 'trivia', answers: ['Vier', 'Vijf', 'Een heel lang antwoord zonder spaties: Onwaarschijnlijkheidsverklaring'], correctAnswer: 'Vier' }),
-  ] }],
-});
+const shortQuiz = (title: string, language: Language): Quiz => {
+  const text = shortTexts[language];
+  return {
+    title, language, theme: 'party', draft: false, anonymous: true, hostVotes: false, doubleFinale: false,
+    rounds: [{ name: text.round, description: '', multiplier: 1, questions: [
+      question(text.who),
+      question(text.ranking, { mode: 'ranking', answers: [text.long, '2', '3', '4'] }),
+      question(text.herd, { mode: 'herd' }),
+      question(text.trivia, { mode: 'trivia', answers: ['4', '5', text.unbroken], correctAnswer: '4' }),
+    ] }],
+  };
+};
+
+// What the quizmaster's button and the key headings are called, so one walk-through can be checked in every language.
+const labels = {
+  nl: { start: 'Start quiz', open: 'Open de vraag', close: /^(Stemmen|Antwoorden) sluiten$/, reveal: 'Onthul de uitslag', board: 'Toon scorebord', next: 'Volgende vraag',
+    finale: 'Naar de finale', seated: 'Je zit aan tafel.', closed: 'Stemmen gesloten. Wacht op de uitslag.', result: 'De uitslag', standing: 'Zo staat het ervoor', podium: 'Jullie podium' },
+  en: { start: 'Start quiz', open: 'Open the question', close: /^Close (voting|answers)$/, reveal: 'Reveal results', board: 'Show leaderboard', next: 'Next question',
+    finale: 'To the finale', seated: 'You’re at the table.', closed: 'Voting is closed. Wait for the reveal.', result: 'Results', standing: 'How it stands', podium: 'Your podium' },
+  es: { start: 'Empezar concurso', open: 'Abrir pregunta', close: /^Cerrar (votación|respuestas)$/, reveal: 'Revelar resultados', board: 'Mostrar clasificación', next: 'Siguiente pregunta',
+    finale: 'Ir a la final', seated: 'Ya estás a la mesa.', closed: 'La votación ha terminado. Espera a que se revelen los resultados.', result: 'Resultados', standing: 'Así va la partida', podium: 'Tu podio' },
+} satisfies Record<Language, Record<string, string | RegExp>>;
 
 let editorSession: Awaited<ReturnType<APIRequestContext['storageState']>>;
 
@@ -173,7 +197,7 @@ const measure = (page: Page) => page.evaluate((): Findings => {
     return (style.position === 'fixed' || style.position === 'sticky') && element.checkVisibility() &&
       box.width >= width * 0.5 && box.height > 20 && box.bottom >= height - 2 && box.top > 0;
   });
-  if (bars.length) {
+  if (bars.length && !modal) {
     const before = scrollY;
     scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
     const top = Math.min(...bars.map(bar => bar.getBoundingClientRect().top));
@@ -487,13 +511,12 @@ test('a full evening with only phones: host plus five players, every question ty
     ux.note(`a vote while the phone is offline shows ${await failure.count()} alerts: "${(await failure.allInnerTexts()).join('" and "')}"`);
     await ux.snap(seb.page, 'seb', 'q2-offline');
     await seb.context.setOffline(false);
-    // Without a reload the phone should heal itself; today it does not always, so the journey only records what it sees.
     await expect(seb.page.getByRole('img', { name: 'Live' })).toBeVisible({ timeout: 30_000 });
-    await seb.page.waitForTimeout(4000);
-    ux.note(`${await failure.count()} alert(s) and ${await seb.page.locator('button.answer:disabled').count()} disabled answers remain 4s after the phone is back online; live regions: ${(await liveText(seb.page)).join(' | ')}`);
-    await seb.page.reload();
     await expect(answer(seb, 'Patat')).toBeEnabled(live);
+    ux.note(`${await failure.count()} alert(s) remain once the phone is back online; live regions: ${(await liveText(seb.page)).join(' | ')}`);
+    // The phone heals itself: the same tap works again without a reload, and the old error goes away.
     await choose(seb, 'Patat');
+    await expect(failure).toHaveCount(0, live);
     await choose(wide, 'Pizza');
     await voteCount().toBe(4);
     await wrapUp('q2', nextQuestion);
@@ -718,8 +741,12 @@ async function serveTone(context: BrowserContext, seconds = 24) {
 
 // Focused checks do not click through the lobby: the room, the players and the question come from the API, so the phone starts in the state under test.
 async function openRoom(editor: APIRequestContext, anonymous: APIRequestContext, quiz: Quiz, people: string[]) {
-  const saved = await (await editor.post('/api/host/quizzes', { headers: csrf, data: quiz })).json() as SavedQuiz;
-  const room = await (await editor.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf })).json() as RoomAccess;
+  const save = await editor.post('/api/host/quizzes', { headers: csrf, data: quiz });
+  expect(save.ok(), `saving the quiz: ${save.status()} ${(await save.text()).slice(0, 300)}`).toBe(true);
+  const saved = await save.json() as SavedQuiz;
+  const played = await editor.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf });
+  expect(played.ok(), `opening the room: ${played.status()} ${(await played.text()).slice(0, 200)}`).toBe(true);
+  const room = await played.json() as RoomAccess;
   const tokens: string[] = [];
   for (const name of people) {
     const joined = await anonymous.post(`/api/rooms/${room.code}/join`, { headers: csrf, data: { name, avatar: 'star' } });
@@ -880,6 +907,244 @@ test('a picked answer keeps every name on one readable line on the smallest phon
       }
     }
   } finally {
+    await room.dispose();
+    await editor.dispose();
+    await anonymous.dispose();
+  }
+});
+
+const hostPhone = async (browser: Browser, baseURL: string | undefined, room: { code: string; hostToken: string }, options: Context, language: Language = 'nl') => {
+  const context = await browser.newContext({ ...options, baseURL, storageState: editorSession });
+  await context.addInitScript(([code, token, lang]) => {
+    localStorage.setItem(`friendsquiz:host:${code}`, token);
+    localStorage.setItem('friendsquiz:language', lang);
+    sessionStorage.setItem(`roundmates:startguide:${code}`, JSON.stringify({ open: false, step: 'ready', tv: 'phones' }));
+  }, [room.code, room.hostToken, language]);
+  const page = await context.newPage();
+  await page.goto(`/?host=${room.code}`);
+  return { context, page };
+};
+
+async function castVote(anonymous: APIRequestContext, code: string, token: string, kind: 'pick' | 'text') {
+  const snapshot = await (await anonymous.get(`/api/rooms/${code}`, { headers: roomHeader(token) })).json() as Game;
+  const choice = snapshot.answers.find(answer => answer.id !== snapshot.myPlayerId) ?? snapshot.answers[0];
+  const data = kind === 'text' ? { text: 'Rood', joker: false } : { answerId: choice?.id, joker: false };
+  expect((await anonymous.post(`/api/rooms/${code}/vote`, { headers: roomHeader(token), data })).ok(), `vote (${kind})`).toBe(true);
+}
+
+// The same evening on every phone size and in every language: the quizmaster steps through the quiz and each screen is measured on
+// the quizmaster's phone and on a player's phone. Phones follow over the live connection, exactly as at a real table.
+const passes: { language: Language; sizes: [string, Context][] }[] = [
+  { language: 'nl', sizes: viewports },
+  { language: 'en', sizes: [viewports[2], viewports[0]] },
+  { language: 'es', sizes: [viewports[0], viewports[4]] },
+];
+for (const { language, sizes } of passes) {
+  test(`every key screen holds on ${sizes.map(([label]) => label).join(', ')} (${language.toUpperCase()})`, async ({ browser, playwright, baseURL }, testInfo) => {
+    test.setTimeout(290_000);
+    const w = labels[language];
+    const text = shortTexts[language];
+    const ux = new Ux(testInfo, `matrix-${language}`);
+    const editor = await playwright.request.newContext({ baseURL, storageState: editorSession });
+    const anonymous = await playwright.request.newContext({ baseURL });
+    const room = await openRoom(editor, anonymous, shortQuiz(`Matrix ${language} ${Date.now()}`, language), [names.anna, names.bram, names.long, names.wide]);
+    const contexts: BrowserContext[] = [];
+    const problems: string[] = [];
+    const watch = (who: string, page: Page) => {
+      page.on('pageerror', error => problems.push(`${who}: ${error.message}`));
+      page.on('response', response => { if (response.status() >= 500) problems.push(`${who}: ${response.status()} ${response.url()}`); });
+    };
+    try {
+      const phones: { label: string; slug: string; host: Page; player: Page }[] = [];
+      for (const [index, [label, size]] of sizes.entries()) {
+        const host = await hostPhone(browser, baseURL, room, size, language);
+        const player = await playerPhone(browser, baseURL, room.code, room.tokens[index % room.tokens.length], size, language);
+        contexts.push(host.context, player.context);
+        const slug = label.split(' ').pop()!;
+        watch(`${slug} host`, host.page);
+        watch(`${slug} player`, player.page);
+        phones.push({ label, slug, host: host.page, player: player.page });
+      }
+      const everyone = async (check: (phone: (typeof phones)[number]) => Promise<void>) => { await Promise.all(phones.map(check)); };
+      const steps: { name: string; run: () => Promise<void>; host: (page: Page) => Locator; player: (page: Page) => Locator; seen: number; shot?: boolean }[] = [];
+      const controlThen = (...actions: string[]) => async () => { for (const action of actions) await room.control(action); };
+      const heading = (name: string) => (page: Page) => page.getByRole('heading', { name }).first();
+      const said = (value: string) => (page: Page) => page.getByText(value).first();
+      const add = (name: string, run: () => Promise<void>, host: (page: Page) => Locator, player: (page: Page) => Locator, seen: number, shot = false) =>
+        steps.push({ name, run, host, player, seen, shot });
+      const cast = (kind: 'pick' | 'text') => async () => { for (const token of room.tokens) await castVote(anonymous, room.code, token, kind); };
+      const next = (label: string | RegExp) => (page: Page) => button(page, label);
+      const voted = (page: Page) => page.locator('button.answer[aria-pressed=true]');
+
+      add('lobby', async () => {}, next(w.start), heading(w.seated), 0);
+      add('introduction', controlThen('start'), next(w.open), said(text.round), 0);
+      add('q1 open', controlThen('open'), next(w.close), said(text.who), 1, true);
+      add('q1 voted', cast('pick'), next(w.close), voted, 1);
+      add('q1 voting closed', controlThen('close'), next(w.reveal), said(w.closed), 1);
+      add('q1 result', controlThen('reveal'), next(w.board), heading(w.result), 1, true);
+      add('q1 scoreboard', controlThen('leaderboard'), next(w.next), heading(w.standing), 1);
+      add('q2 ranking', controlThen('next', 'open'), next(w.close), said(text.ranking), 2, true);
+      add('q2 result', controlThen('close', 'reveal'), next(w.board), heading(w.result), 2);
+      add('q3 typed answers', controlThen('leaderboard', 'next', 'open'), next(w.close), said(text.herd), 3);
+      add('q4 trivia', controlThen('close', 'reveal', 'leaderboard', 'next', 'open'), next(w.close), said(text.trivia), 4, true);
+      add('q4 result', async () => { await cast('pick')(); await controlThen('close', 'reveal')(); }, next(w.board), heading(w.result), 4);
+      add('q4 scoreboard', controlThen('leaderboard'), next(w.finale), heading(w.standing), 4, true);
+      add('finale', controlThen('finish'), heading(w.podium), heading(w.podium), 4, true);
+      const questions = [text.who, text.ranking, text.herd, text.trivia];
+
+      for (const step of steps) {
+        await step.run();
+        await everyone(async phone => {
+          await expect(step.host(phone.host), `${step.name}: host ${phone.label}`).toBeVisible(live);
+          await expect(step.player(phone.player), `${step.name}: player ${phone.label}`).toBeVisible(live);
+        });
+        await phones[0].player.waitForTimeout(500);
+        for (const phone of phones) {
+          const moment = `${step.name} on ${phone.label}`;
+          for (const [who, page] of [['host', phone.host], ['player', phone.player]] as const) {
+            await ux.inspect(page, `${phone.slug}-${who}`, moment);
+            if (step.shot) await ux.snap(page, `${phone.slug}-${who}`, step.name.replace(/\s+/g, '-'));
+            if (step.name === 'q1 open') await ux.a11y(page, `${phone.slug}-${who}`, moment);
+          }
+          const body = await phone.player.locator('body').innerText();
+          expect.soft(await phone.player.locator('.cockpit').count(), `${moment}: a player phone has quizmaster controls`).toBe(0);
+          for (const hidden of questions.slice(step.seen)) expect.soft(body, `${moment}: a player sees a question that is not open yet`).not.toContain(hidden);
+          if (language === 'nl') for (const word of hostOnly) expect.soft(body, `${moment}: a player sees "${word}"`).not.toContain(word);
+        }
+      }
+      await ux.finish();
+      expect(problems).toEqual([]);
+    } finally {
+      await Promise.all(contexts.map(context => context.close()));
+      await room.dispose();
+      await editor.dispose();
+      await anonymous.dispose();
+    }
+  });
+}
+
+test('a quizmaster who also plays has the answers and the controls on one small phone', async ({ browser, playwright, baseURL }, testInfo) => {
+  test.setTimeout(120_000);
+  const ux = new Ux(testInfo, 'plays');
+  const editor = await playwright.request.newContext({ baseURL, storageState: editorSession });
+  const anonymous = await playwright.request.newContext({ baseURL });
+  const room = await openRoom(editor, anonymous, { ...shortQuiz(`Meespelen ${Date.now()}`, 'nl'), hostVotes: true, anonymous: false }, [names.anna, names.bram]);
+  const { context, page } = await hostPhone(browser, baseURL, room, se);
+  try {
+    const field = page.getByLabel('Je spelersnaam');
+    await expect(field).toBeVisible(live);
+    expect(await field.evaluate(element => parseFloat(getComputedStyle(element).fontSize)), 'the name field is large enough that iOS does not zoom').toBeGreaterThanOrEqual(16);
+    await ux.inspect(page, 'host', 'lobby with the join-as-player form');
+    await ux.snap(page, 'host', 'lobby-play-form');
+    await field.fill('Quizmaster Bas');
+    await button(page, 'Speel als quizmaster').click();
+    await expect(page.getByText('3 spelers in de lobby')).toBeVisible(live);
+    await expect(field).toHaveCount(0);
+    await ux.inspect(page, 'host', 'lobby after joining as player');
+    await ux.snap(page, 'host', 'lobby-joined');
+    await room.control('start');
+    await room.control('open');
+    await expect(page.locator('button.answer').first()).toBeVisible(live);
+    await ux.inspect(page, 'host', 'answers and controls together');
+    await ux.snap(page, 'host', 'q1-answers-and-controls');
+    await button(page, new RegExp(names.anna)).click();
+    await expect(page.getByText(`Je koos ${names.anna} ✓`)).toBeVisible(live);
+    await expect(button(page, 'Stemmen sluiten')).toBeEnabled();
+    await ux.inspect(page, 'host', 'voted, controls still reachable');
+    await ux.snap(page, 'host', 'q1-voted');
+    await ux.finish();
+  } finally {
+    await context.close();
+    await room.dispose();
+    await editor.dispose();
+    await anonymous.dispose();
+  }
+});
+
+test('the quizmaster can block latecomers and stop the game, and every phone is told in its own words', async ({ browser, playwright, baseURL }, testInfo) => {
+  test.setTimeout(150_000);
+  const ux = new Ux(testInfo, 'lock');
+  const editor = await playwright.request.newContext({ baseURL, storageState: editorSession });
+  const anonymous = await playwright.request.newContext({ baseURL });
+  const room = await openRoom(editor, anonymous, pollQuiz(`Blokkeren ${Date.now()}`), [names.anna, names.bram]);
+  const host = await hostPhone(browser, baseURL, room, regular);
+  const messages: string[] = [];
+  host.page.on('dialog', dialog => { messages.push(dialog.message()); void dialog.accept(); });
+  const latecomer = await browser.newContext({ ...se, baseURL });
+  try {
+    const menu = host.page.getByRole('dialog', { name: 'Menu' });
+    const toggle = async (name: string) => {
+      await button(host.page, 'Meer opties').click();
+      await expect(menu).toBeVisible();
+      await button(menu, name).click();
+      await host.page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+    };
+    await expect(button(host.page, 'Start quiz')).toBeEnabled(live);
+    await toggle('Nieuwe deelnemers blokkeren');
+    await expect.poll(async () => (await (await editor.get(`/api/rooms/${room.code}`, { headers: roomHeader(room.hostToken) })).json() as Game).joiningLocked, live).toBe(true);
+
+    const page = await latecomer.newPage();
+    await page.goto(`/?room=${room.code}`);
+    await page.getByLabel('Je naam').fill('Carla');
+    await button(page, 'Meedoen').click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('tijdelijk geblokkeerd', live);
+    await expect(page.getByLabel('Je naam')).toHaveValue('Carla');
+    await ux.inspect(page, 'latecomer', 'blocked from joining');
+    await ux.snap(page, 'latecomer', 'blocked');
+
+    await toggle('Nieuwe deelnemers toelaten');
+    await button(page, 'Meedoen').click();
+    await expect(page.getByRole('heading', { name: 'Je zit aan tafel.' })).toBeVisible(live);
+    await expect(host.page.getByText('3 spelers in de lobby')).toBeVisible(live);
+
+    await room.control('start');
+    await room.control('open');
+    await expect(button(host.page, 'Stemmen sluiten')).toBeVisible(live);
+    await ux.inspect(host.page, 'host', 'poll question open');
+    await button(host.page, 'Meer opties').click();
+    await expect(menu).toBeVisible();
+    await ux.inspect(host.page, 'host', 'menu during a question', true);
+    await ux.snap(host.page, 'host', 'menu-during-question');
+    await button(menu, 'Stop spel').click();
+    expect(messages).toContain('Dit spel vroegtijdig beëindigen?');
+    await expect.poll(async () => (await (await editor.get(`/api/rooms/${room.code}`, { headers: roomHeader(room.hostToken) })).json() as Game).phase, live).toBe('GameFinished');
+    await expect(page.getByRole('heading', { name: 'Jullie podium' })).toBeVisible(live);
+    await expect(host.page.getByRole('heading', { name: 'Jullie podium' })).toBeVisible(live);
+    await ux.inspect(page, 'latecomer', 'stopped early');
+    await ux.snap(page, 'latecomer', 'stopped-early');
+    await ux.snap(host.page, 'host', 'stopped-early');
+    await ux.finish();
+  } finally {
+    await latecomer.close();
+    await host.context.close();
+    await room.dispose();
+    await editor.dispose();
+    await anonymous.dispose();
+  }
+});
+
+test('a player phone cannot act as the quizmaster, by hand or through the screen key', async ({ browser, playwright, baseURL }) => {
+  const editor = await playwright.request.newContext({ baseURL, storageState: editorSession });
+  const anonymous = await playwright.request.newContext({ baseURL });
+  const room = await openRoom(editor, anonymous, pollQuiz(`Rechten ${Date.now()}`), [names.anna, names.bram]);
+  const { context, page } = await playerPhone(browser, baseURL, room.code, room.tokens[0], se);
+  try {
+    const attempts: [string, string][] = [['a player token', room.tokens[0]], ['a screen token', room.screenToken], ['a made-up token', 'x'.repeat(40)]];
+    for (const [who, token] of attempts) {
+      const response = await anonymous.post(`/api/rooms/${room.code}/control`, { headers: roomHeader(token), data: { action: 'start' } });
+      expect([401, 403], `${who} may not start the quiz`).toContain(response.status());
+    }
+    const read = async () => (await (await editor.get(`/api/rooms/${room.code}`, { headers: roomHeader(room.hostToken) })).json() as Game).phase;
+    expect(await read()).toBe('Lobby');
+    await page.goto(`/?host=${room.code}`);
+    await expect(page.locator('main, #root').first()).toBeVisible(live);
+    await expect(page.locator('.cockpit')).toHaveCount(0);
+    await expect(button(page, 'Start quiz')).toHaveCount(0);
+    await expect(button(page, 'Meer opties')).toHaveCount(0);
+  } finally {
+    await context.close();
     await room.dispose();
     await editor.dispose();
     await anonymous.dispose();
