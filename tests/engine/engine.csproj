@@ -22,6 +22,7 @@
     <Compile Include="..\..\server\SearchIndexing.cs" Link="SearchIndexing.cs" />
     <Compile Include="..\..\server\SupportChatRules.cs" Link="SupportChatRules.cs" />
     <Compile Include="..\..\server\MailHealth.cs" Link="MailHealth.cs" />
+    <Compile Include="..\..\server\AccessLimiter.cs" Link="AccessLimiter.cs" />
     <Compile Include="..\..\server\MailTransport.cs" Link="MailTransport.cs" />
     <Compile Include="..\..\server\PilotFeedbackRules.cs" Link="PilotFeedbackRules.cs" />
     <Compile Include="..\..\server\ScoreboardToken.cs" Link="ScoreboardToken.cs" />

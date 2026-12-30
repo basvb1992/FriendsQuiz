@@ -1296,7 +1296,7 @@ test('invited quizmasters run isolated sessions and revocation removes access', 
     expect(await (await request.get('/api/host/accounts')).json()).not.toContainEqual(expect.objectContaining({ name: 'guesthost' }));
     const audit = await (await request.get('/api/host/accounts/audit')).json();
     expect(audit.filter((entry: { name: string }) => entry.name === 'guesthost').map((entry: { action: string }) => entry.action))
-      .toEqual(['deleted', 'revoked', 'reset', 'reissued', 'created']);
+      .toEqual(['deleted', 'revoked', 'password-set', 'reset', 'password-set', 'reissued', 'created']);
     expect(JSON.stringify(audit)).not.toContain(recovery.code);
     expect((await request.post('/api/host/accounts', { headers: csrf, data: { name: 'guesthost' } })).status()).toBe(200);
   } finally { await Promise.all([guest.dispose(), secondHost.dispose(), players.dispose()]); }

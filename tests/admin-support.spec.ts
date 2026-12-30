@@ -4,7 +4,7 @@ import { expect, test, type APIRequestContext, type APIResponse, type Page, type
 import type { AdminHelpActivity, AssistantQuota, HostAccount, QuizRevision, RoomAccess, SavedQuiz, SupportEvent, SupportItem, SupportQuiz } from '../client/src/api';
 import { defaultAppearance, type Appearance, type SavedAppearance } from '../client/src/Appearance';
 import { ContrastAudit } from './contrast-helper';
-import { confirmSignup } from './support/account-signup';
+import { approveAndSetPassword, confirmSignup } from './support/account-signup';
 
 // The quizmaster's switch "Beheerders mogen meehelpen", the administrators' support queue and the support tools of Assistmate.
 // Every test makes its own quizmasters and filters on them, because the server is shared with the other specs.
@@ -59,8 +59,8 @@ async function signUp(playwright: PlaywrightWorkerArgs['playwright'], baseURL: s
   const displayName = unique(label);
   const host = await playwright.request.newContext({ baseURL });
   await confirmSignup(host, await host.post('/api/host/account/request', { headers: csrf, data: {
-    name, displayName, password, email: `${name}@example.test`, message: 'Ik test de hulp van beheerders met een eigen account.' } }));
-  expect((await admin.post(`/api/host/accounts/${name}/approve`, { headers: csrf })).status()).toBe(204);
+    name, displayName, email: `${name}@example.test`, message: 'Ik test de hulp van beheerders met een eigen account.' } }));
+  await approveAndSetPassword(admin, host, name, password);
   expect((await host.post('/api/host/account/login', { headers: csrf, data: { name, password } })).status()).toBe(204);
   return { name, displayName, host };
 }
@@ -503,7 +503,7 @@ async function applicant(playwright: PlaywrightWorkerArgs['playwright'], baseURL
   const displayName = unique(label);
   const host = await playwright.request.newContext({ baseURL });
   const response = await host.post('/api/host/account/request', { headers: csrf, data: {
-    name, displayName, password, email: `${name}@example.test`, message: 'Ik wil graag quizmaster worden voor mijn vrienden.' } });
+    name, displayName, email: `${name}@example.test`, message: 'Ik wil graag quizmaster worden voor mijn vrienden.' } });
   if (confirmed) await confirmSignup(host, response);
   else expect(response.status()).toBe(200);
   return { name, displayName, host };
@@ -1299,8 +1299,8 @@ test.describe('Assistmate decisions about quizmaster requests', () => {
       await approved.getByRole('button', { name: 'Bevestigen', exact: true }).click();
       await expect(approved).toHaveAttribute('data-state', 'done');
       await expect(approved.getByRole('status')).toHaveText('Goedgekeurd.');
-      await expect(consoleNotice(page)).toHaveText(`${petra.name} is nu quizmaster.`);
-      expect(await stateOf(petra.name)).toBe('active');
+      await expect(consoleNotice(page)).toHaveText(`${petra.name} is goedgekeurd, maar er wordt geen e-mail verstuurd: Azure Email is niet ingesteld.`);
+      expect(await stateOf(petra.name)).toBe('pending');
       await expect(requestsCallout(page).locator('strong')).toHaveText(requestsText(await waitingRequests()));
 
       await say(page, `Wijs ${ursula.displayName} af`);
@@ -1538,7 +1538,7 @@ const english = {
   approveTitle: 'Approve quizmaster', declineTitle: 'Decline request',
   approveHint: 'This quizmaster can only build quizzes after you confirm.', declineHint: 'The request is only declined after you confirm.',
   confirm: 'Confirm', cancel: 'Cancel', approved: 'Approved.', declined: 'Declined.', cancelled: 'Cancelled. Nothing was changed.',
-  nowMaster: (name: string) => `${name} is now a quizmaster.`, wasDeclined: (name: string) => `The request from ${name} was declined.`,
+  approvedWithoutMail: (name: string) => `${name} is approved, but no email is sent: Azure Email is not configured.`, wasDeclined: (name: string) => `The request from ${name} was declined.`,
   requestsLink: 'Open the requests',
 };
 const spanish: typeof english = {
@@ -1590,7 +1590,7 @@ const spanish: typeof english = {
   approveTitle: 'Aprobar anfitrión', declineTitle: 'Rechazar solicitud',
   approveHint: 'Este anfitrión solo podrá crear concursos después de que confirmes.', declineHint: 'La solicitud solo se rechaza después de que confirmes.',
   confirm: 'Confirmar', cancel: 'Cancelar', approved: 'Aprobado.', declined: 'Rechazado.', cancelled: 'Cancelado. No se ha cambiado nada.',
-  nowMaster: name => `${name} ya es anfitrión.`, wasDeclined: name => `Se ha rechazado la solicitud de ${name}.`,
+  approvedWithoutMail: name => `${name} está aprobado, pero no se envía ningún correo: Azure Email no está configurado.`, wasDeclined: name => `Se ha rechazado la solicitud de ${name}.`,
   requestsLink: 'Abrir las solicitudes',
 };
 const wording = { en: english, es: spanish };
@@ -1995,8 +1995,8 @@ for (const language of ['en', 'es'] as const) {
         await approved.getByRole('button', { name: words.confirm, exact: true }).click();
         await expect(approved).toHaveAttribute('data-state', 'done');
         await expect(approved.getByRole('status')).toHaveText(words.approved);
-        await expect(consoleNotice(page)).toHaveText(words.nowMaster(petra.name));
-        expect(await stateOf(petra.name)).toBe('active');
+        await expect(consoleNotice(page)).toHaveText(words.approvedWithoutMail(petra.name));
+        expect(await stateOf(petra.name)).toBe('pending');
 
         await talk(page, 'Decline the other request');
         await expect(cards).toHaveCount(3);

@@ -21,6 +21,7 @@ import { ProfilePhoto } from './ProfilePhoto';
 import { Promotion } from './promotion';
 import { ContactLink } from './ContactLink';
 import { AccountConfirmation } from './AccountConfirmation';
+import { AccountSetup } from './AccountSetup';
 import { ContactSignup } from './ContactSignup';
 import { PilotFeedback } from './PilotFeedback';
 import { FinaleReferral } from './FinaleReferral';
@@ -60,6 +61,7 @@ export function App() {
   const room = route.get('room')?.toUpperCase();
   const contact = route.get('contact');
   if (route.get('account') === 'confirm') return <Shell><AccountConfirmation /></Shell>;
+  if (route.get('account') === 'setup') return <Shell><AccountSetup /></Shell>;
   if (scoreboard) return <ScoreboardPage code={scoreboard} />;
   if (screen) return <Room role="screen" code={screen} />;
   if (location.pathname.replace(/\/+$/, '') === '/tv') return <Shell><TvSetup /></Shell>;

@@ -39,7 +39,7 @@ internal sealed partial class HostAccountStore(TableClient table)
             await table.SubmitTransactionAsync([
                 new(TableTransactionActionType.Add, account),
                 new(TableTransactionActionType.Add, invitation),
-                Audit(name, "created", actor, now)
+                Audit(account, "created", actor, now)
             ], ct);
         }
         catch (RequestFailedException error) when (error.Status == 409)
@@ -51,14 +51,13 @@ internal sealed partial class HostAccountStore(TableClient table)
 
     public const int MaxOpenRequests = 50;
 
-    public async Task<string> Request(string? username, string? displayName, string? password, string? message, string? email,
+    // The password is chosen after approval, through a single-use link (see Decide and Redeem), so a request carries none.
+    public async Task<string> Request(string? username, string? displayName, string? message, string? email,
         string? language, CancellationToken ct)
     {
         var name = Normalize(username);
         var display = DisplayName(displayName, name);
-        if (password is null || password.Length is < 12 or > 256)
-            throw new GameError(400, "Kies een wachtwoord van 12 tot 256 tekens.");
-        var reason = Note(message, 10, 300, "Vertel in 10 tot 300 tekens waarom je quizmaster wilt worden.");
+        var reason = Note(message, 0, 300, "Gebruik maximaal 300 tekens voor je motivatie, zonder bijzondere tekens.");
         var address = ContactRules.Email(email) ?? throw new GameError(400, "Vul één geldig e-mailadres in.");
         if (language is not (null or "nl" or "en" or "es")) throw new GameError(400, "Kies een geldige taal.");
         if (await CountRequests(ct) >= MaxOpenRequests)
@@ -71,19 +70,19 @@ internal sealed partial class HostAccountStore(TableClient table)
             ["Owner"] = "host:" + Guid.NewGuid().ToString("N"),
             ["State"] = "requested",
             ["CreatedUtc"] = now,
-            ["PasswordHash"] = _passwords.HashPassword("u_" + name, password),
-            ["Message"] = reason,
+            ["RequestId"] = Guid.NewGuid().ToString("N")[..12],
             ["Email"] = address,
             ["Language"] = language ?? "nl",
             ["ConfirmationCount"] = 1
         };
+        if (reason.Length > 0) account["Message"] = reason;
         var (token, verification) = PrepareConfirmation(account, now);
         try
         {
             await table.SubmitTransactionAsync([
                 new(TableTransactionActionType.Add, account),
                 new(TableTransactionActionType.Add, verification),
-                Audit(name, "requested", "applicant", now)
+                Audit(account, "requested", "applicant", now)
             ], ct);
         }
         catch (RequestFailedException error) when (error.Status == 409)
@@ -93,11 +92,13 @@ internal sealed partial class HostAccountStore(TableClient table)
         return token;
     }
 
-    public Task Approve(string? username, string actor, CancellationToken ct) => Decide(username, actor, true, ct);
+    public Task<AccountDecision> Approve(string? username, string actor, CancellationToken ct) => Decide(username, actor, true, ct);
 
     public Task Decline(string? username, string actor, CancellationToken ct) => Decide(username, actor, false, ct);
 
-    private async Task Decide(string? username, string actor, bool approve, CancellationToken ct)
+    // A request without a password (every new request) is approved into the "pending" state with a single-use link to choose one.
+    // A request from before this change still holds its own password hash and becomes active right away, as it always did.
+    private async Task<AccountDecision> Decide(string? username, string actor, bool approve, CancellationToken ct)
     {
         var name = Normalize(username);
         var account = await Find(name, ct) ?? throw new GameError(404, "Quizmaster niet gevonden.");
@@ -105,11 +106,22 @@ internal sealed partial class HostAccountStore(TableClient table)
             throw new GameError(409, "Alleen een openstaande aanvraag kan worden beoordeeld.");
         if (approve && account.GetString("Email") is not null && account.GetDateTimeOffset("EmailConfirmedUtc") is null)
             throw new GameError(409, "Het e-mailadres moet eerst bevestigd worden.");
+        var passwordLink = approve && account.GetString("PasswordHash") is null;
+        if (passwordLink && account.GetString("Email") is null)
+            throw new GameError(409, "Deze aanvraag heeft geen e-mailadres, dus er kan geen wachtwoordlink worden verstuurd.");
         var now = DateTimeOffset.UtcNow;
-        account["State"] = approve ? "active" : "declined";
+        var actions = new List<TableTransactionAction>();
+        string? code = null;
+        account["State"] = approve ? passwordLink ? "pending" : "active" : "declined";
         account["DecidedUtc"] = now;
         account.Remove("Contact");
-        if (approve)
+        if (passwordLink)
+        {
+            var setup = PrepareSetup(account, now);
+            code = setup.Code;
+            actions.Add(new(TableTransactionActionType.Add, setup.Invitation));
+        }
+        else if (approve)
         {
             account["SecurityStamp"] = Guid.NewGuid().ToString("N");
             if (account.GetString("Email") is not null) QueueMail(account, "approved", now);
@@ -124,13 +136,15 @@ internal sealed partial class HostAccountStore(TableClient table)
         {
             await table.SubmitTransactionAsync([
                 new(TableTransactionActionType.UpdateReplace, account, account.ETag),
-                Audit(name, approve ? "approved" : "declined", actor, now)
+                .. actions,
+                Audit(account, approve ? "approved" : "declined", actor, now)
             ], ct);
         }
         catch (RequestFailedException error) when (error.Status is 404 or 412)
         {
             throw new GameError(409, "De aanvraag is gewijzigd. Vernieuw de lijst en probeer het opnieuw.");
         }
+        return new(passwordLink ? "password-link" : "existing-password", code);
     }
 
     public async Task<int> CountRequests(CancellationToken ct)
@@ -158,16 +172,22 @@ internal sealed partial class HostAccountStore(TableClient table)
         var (entity, account, _, _) = await PendingInvite(code, ct);
         if (displayName is not null) account["DisplayName"] = DisplayName(displayName, account.GetString("Name")!);
         var accountKey = account.RowKey;
+        var now = DateTimeOffset.UtcNow;
+        var applicant = account.GetString("RequestId") is not null;
         account["PasswordHash"] = _passwords.HashPassword(accountKey, password);
         account["State"] = "active";
         account["SecurityStamp"] = Guid.NewGuid().ToString("N");
         account.Remove("InviteVersion");
-        entity["UsedUtc"] = DateTimeOffset.UtcNow;
+        account.Remove("SetupExpiresUtc");
+        account.Remove("SetupRequestedUtc");
+        ClearMail(account);
+        entity["UsedUtc"] = now;
         try
         {
             await table.SubmitTransactionAsync([
                 new(TableTransactionActionType.UpdateReplace, account, account.ETag),
-                new(TableTransactionActionType.UpdateReplace, entity, entity.ETag)
+                new(TableTransactionActionType.UpdateReplace, entity, entity.ETag),
+                Audit(account, "password-set", applicant ? "applicant" : "invitee", now)
             ], ct);
         }
         catch (RequestFailedException error) when (error.Status is 404 or 409 or 412)
@@ -258,7 +278,7 @@ internal sealed partial class HostAccountStore(TableClient table)
 
     public async Task<HostAccount[]> List(CancellationToken ct) =>
         [.. (await Directory(ct)).Select(row => new HostAccount(row.Name, row.State, row.CreatedUtc,
-            row.Message, row.Contact, row.DecidedUtc, row.DisplayName, row.Email, row.EmailConfirmedUtc, row.MailStatus))];
+            row.Message, row.Contact, row.DecidedUtc, row.DisplayName, row.Email, row.EmailConfirmedUtc, row.MailStatus, row.RequestId))];
 
     public async Task<HostAccountRow[]> Directory(CancellationToken ct)
     {
@@ -269,7 +289,8 @@ internal sealed partial class HostAccountStore(TableClient table)
             accounts.Add(new(account.GetString("Name")!, account.GetString("Owner")!, account.GetString("State")!,
                 account.GetDateTimeOffset("CreatedUtc")!.Value, account.GetString("Message"), account.GetString("Contact"),
                 account.GetDateTimeOffset("DecidedUtc"), account.GetString("DisplayName") ?? account.GetString("Name")!,
-                account.GetString("Email"), account.GetDateTimeOffset("EmailConfirmedUtc"), account.GetString("MailStatus")));
+                account.GetString("Email"), account.GetDateTimeOffset("EmailConfirmedUtc"), account.GetString("MailStatus"),
+                account.GetString("RequestId")));
         return [.. accounts.OrderBy(account => account.Name)];
     }
 
@@ -305,15 +326,26 @@ internal sealed partial class HostAccountStore(TableClient table)
         return account;
     }
 
-    public async Task<HostAudit[]> RecentAudit(CancellationToken ct)
+    public async Task<HostAudit[]> RecentAudit(CancellationToken ct) => await ReadAudit(null, null, ct);
+
+    // The history of one account or request, newest first. Entries hold names, ids and moments, never an address, password or link.
+    public async Task<HostAudit[]> AccountAudit(string? username, CancellationToken ct)
+    {
+        var name = Normalize(username);
+        var account = await Find(name, ct);
+        return await ReadAudit(name, account is null ? null : RequestId(account), ct);
+    }
+
+    private async Task<HostAudit[]> ReadAudit(string? name, string? fallbackRequestId, CancellationToken ct)
     {
         var entries = new List<HostAudit>();
-        await foreach (var entry in table.QueryAsync<TableEntity>(
-            TableClient.CreateQueryFilter($"PartitionKey eq {Partition} and RowKey ge {"a_"} and RowKey lt {"a`"}"),
-            maxPerPage: 50, cancellationToken: ct))
+        var filter = name is null
+            ? TableClient.CreateQueryFilter($"PartitionKey eq {Partition} and RowKey ge {"a_"} and RowKey lt {"a`"}")
+            : TableClient.CreateQueryFilter($"PartitionKey eq {Partition} and RowKey ge {"a_"} and RowKey lt {"a`"} and Name eq {name}");
+        await foreach (var entry in table.QueryAsync<TableEntity>(filter, maxPerPage: 50, cancellationToken: ct))
         {
             entries.Add(new(entry.GetDateTimeOffset("OccurredUtc")!.Value, entry.GetString("Name")!,
-                entry.GetString("Action")!, entry.GetString("Actor")!));
+                entry.GetString("Action")!, entry.GetString("Actor")!, entry.GetString("RequestId") ?? fallbackRequestId));
             if (entries.Count == 50) break;
         }
         return [.. entries];
@@ -331,31 +363,45 @@ internal sealed partial class HostAccountStore(TableClient table)
             throw new GameError(409, "Alleen een actief account kan worden hersteld.");
         if (!reset && account.GetString("State") != "pending")
             throw new GameError(409, "Alleen een openstaande uitnodiging kan opnieuw worden aangemaakt.");
-        var code = Tokens.Generate();
-        var version = Guid.NewGuid().ToString("N");
         var now = DateTimeOffset.UtcNow;
-        var expires = now.AddDays(7);
-        account["InviteVersion"] = version;
-        if (reset)
+        // A request that was approved gets its fresh link by mail as well; invitations and password resets are handed over by the administrator.
+        var requestSetup = !reset && account.GetDateTimeOffset("SetupRequestedUtc") is not null && account.GetString("Email") is not null &&
+            account.GetDateTimeOffset("EmailConfirmedUtc") is not null;
+        string code;
+        TableEntity invitation;
+        DateTimeOffset expires;
+        if (requestSetup)
         {
-            account["State"] = "pending";
-            account.Remove("PasswordHash");
-            account.Remove("SecurityStamp");
-            ClearMail(account);
+            (code, invitation) = PrepareSetup(account, now);
+            expires = now + SetupLifetime;
         }
-        var invitation = new TableEntity(Partition, "i_" + Tokens.Hash(code))
+        else
         {
-            ["Account"] = account.RowKey,
-            ["ExpiresUtc"] = expires,
-            ["Version"] = version,
-            ["Reset"] = reset
-        };
+            code = Tokens.Generate();
+            var version = Guid.NewGuid().ToString("N");
+            expires = now.AddDays(7);
+            account["InviteVersion"] = version;
+            if (reset)
+            {
+                account["State"] = "pending";
+                account.Remove("PasswordHash");
+                account.Remove("SecurityStamp");
+                ClearMail(account);
+            }
+            invitation = new TableEntity(Partition, "i_" + Tokens.Hash(code))
+            {
+                ["Account"] = account.RowKey,
+                ["ExpiresUtc"] = expires,
+                ["Version"] = version,
+                ["Reset"] = reset
+            };
+        }
         try
         {
             await table.SubmitTransactionAsync([
                 new(TableTransactionActionType.UpdateReplace, account, account.ETag),
                 new(TableTransactionActionType.Add, invitation),
-                Audit(name, reset ? "reset" : "reissued", actor, now)
+                Audit(account, reset ? "reset" : "reissued", actor, now)
             ], ct);
         }
         catch (RequestFailedException error) when (error.Status is 404 or 409 or 412)
@@ -386,12 +432,14 @@ internal sealed partial class HostAccountStore(TableClient table)
         account.Remove("PasswordHash");
         account.Remove("SecurityStamp");
         account.Remove("InviteVersion");
+        account.Remove("SetupExpiresUtc");
+        account.Remove("SetupRequestedUtc");
         ClearMail(account);
         try
         {
             await table.SubmitTransactionAsync([
                 new(TableTransactionActionType.UpdateReplace, account, account.ETag),
-                Audit(name, "revoked", actor, DateTimeOffset.UtcNow)
+                Audit(account, "revoked", actor, DateTimeOffset.UtcNow)
             ], ct);
         }
         catch (RequestFailedException error) when (error.Status is 404 or 412)
@@ -432,7 +480,7 @@ internal sealed partial class HostAccountStore(TableClient table)
         {
             await table.SubmitTransactionAsync([
                 new(TableTransactionActionType.Delete, account, account.ETag),
-                Audit(name, "deleted", actor, DateTimeOffset.UtcNow)
+                Audit(account, "deleted", actor, DateTimeOffset.UtcNow)
             ], ct);
         }
         catch (RequestFailedException error) when (error.Status is 404 or 412)
@@ -441,12 +489,16 @@ internal sealed partial class HostAccountStore(TableClient table)
         }
     }
 
-    private static TableTransactionAction Audit(string name, string action, string actor, DateTimeOffset now)
+    private static string RequestId(TableEntity account) => account.GetString("RequestId") ??
+        Tokens.Hash($"request:{account.RowKey}:{account.GetDateTimeOffset("CreatedUtc")?.UtcTicks}")[..12];
+
+    private static TableTransactionAction Audit(TableEntity account, string action, string actor, DateTimeOffset now)
     {
         var reverseTicks = (DateTime.MaxValue.Ticks - now.UtcTicks).ToString("D19", CultureInfo.InvariantCulture);
         return new(TableTransactionActionType.Add, new TableEntity(Partition, $"a_{reverseTicks}_{Guid.NewGuid():N}")
         {
-            ["Name"] = name, ["Action"] = action, ["Actor"] = actor, ["OccurredUtc"] = now
+            ["Name"] = account.GetString("Name"), ["Action"] = action, ["Actor"] = actor, ["OccurredUtc"] = now,
+            ["RequestId"] = RequestId(account)
         });
     }
 
@@ -480,8 +532,12 @@ internal sealed record HostInvite(string Name, string Code, DateTimeOffset Expir
 internal sealed record HostProfile(string Username, string DisplayName);
 internal sealed record HostAccount(string Name, string State, DateTimeOffset CreatedUtc,
     string? Message = null, string? Contact = null, DateTimeOffset? DecidedUtc = null, string? DisplayName = null,
-    string? Email = null, DateTimeOffset? EmailConfirmedUtc = null, string? MailStatus = null);
+    string? Email = null, DateTimeOffset? EmailConfirmedUtc = null, string? MailStatus = null, string? RequestId = null);
 internal sealed record HostAccountRow(string Name, string Owner, string State, DateTimeOffset CreatedUtc,
     string? Message, string? Contact, DateTimeOffset? DecidedUtc, string DisplayName,
-    string? Email = null, DateTimeOffset? EmailConfirmedUtc = null, string? MailStatus = null);
-internal sealed record HostAudit(DateTimeOffset OccurredUtc, string Name, string Action, string Actor);
+    string? Email = null, DateTimeOffset? EmailConfirmedUtc = null, string? MailStatus = null, string? RequestId = null);
+// RequestId groups the steps of one access request; Actor is "applicant", "system", "invitee" or the administrator's id.
+internal sealed record HostAudit(DateTimeOffset OccurredUtc, string Name, string Action, string Actor, string? RequestId = null);
+// Mode says how the approved person gets in: "password-link" (a single-use link to choose a password) or "existing-password"
+// (a request from before the change, which already holds its password). Code is the raw link secret and only leaves the server in Development.
+internal sealed record AccountDecision(string Mode, string? Code);

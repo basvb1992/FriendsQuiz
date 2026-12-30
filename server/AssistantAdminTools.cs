@@ -55,7 +55,7 @@ internal sealed class AdminAssistantSession(string actor, HostAccountStore accou
             "List quizmaster accounts (at most 50): username, display name, state, dates and whether an email address was confirmed. For sign-up requests (state requested) it includes the applicant's message. Never returns email addresses, passwords or invitation codes. " + UntrustedText,
             Properties("""
                 {
-                  "state": { "type": "string", "enum": ["requested", "pending", "active", "declined", "revoked"], "description": "requested = asked for access and waiting for approval, pending = invited and not yet signed up" },
+                  "state": { "type": "string", "enum": ["requested", "pending", "active", "declined", "revoked"], "description": "requested = asked for access and waiting for approval, pending = invited or approved and not yet signed up (an approved request waits for the applicant to choose a password through the mailed link)" },
                   "query": { "type": "string", "description": "Part of a username or display name" }
                 }
                 """)),

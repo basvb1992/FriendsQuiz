@@ -1222,6 +1222,7 @@ await SearchIndexingChecks.Run();
 AvatarChecks.Run();
 SupportChatChecks.Run();
 MailHealthChecks.Run();
+AccessLimiterChecks.Run();
 MailTransportChecks.Run();
 PilotFeedbackChecks.Run();
 ScoreboardTokenChecks.Run();

@@ -1,6 +1,5 @@
 using Azure;
 using Azure.Data.Tables;
-using Microsoft.AspNetCore.Identity;
 
 namespace FriendsQuiz;
 
@@ -10,7 +9,28 @@ internal sealed record HostAccountMail(string Name, string Owner, string Generat
 internal sealed partial class HostAccountStore
 {
     private static readonly TimeSpan VerificationLifetime = TimeSpan.FromDays(7);
+    private static readonly TimeSpan SetupLifetime = TimeSpan.FromDays(7);
     private static readonly TimeSpan MailLease = TimeSpan.FromMinutes(10);
+
+    // The link that lets an approved applicant choose a password: a single-use invitation row (stored under the hash of the code, as for
+    // every invitation) and the raw code on the mail job, which leaves the account row as soon as the mail is accepted or given up.
+    private static (string Code, TableEntity Invitation) PrepareSetup(TableEntity account, DateTimeOffset now)
+    {
+        var code = Tokens.Generate();
+        var version = Guid.NewGuid().ToString("N");
+        account["InviteVersion"] = version;
+        account["SetupExpiresUtc"] = now + SetupLifetime;
+        account["SetupRequestedUtc"] = account.GetDateTimeOffset("SetupRequestedUtc") ?? now;
+        QueueMail(account, "setup", now);
+        account["MailToken"] = code;
+        return (code, new TableEntity(Partition, "i_" + Tokens.Hash(code))
+        {
+            ["Account"] = account.RowKey,
+            ["ExpiresUtc"] = now + SetupLifetime,
+            ["Version"] = version,
+            ["Reset"] = false
+        });
+    }
 
     private static (string Token, TableEntity Verification) PrepareConfirmation(TableEntity account, DateTimeOffset now)
     {
@@ -67,7 +87,8 @@ internal sealed partial class HostAccountStore
         {
             await table.SubmitTransactionAsync([
                 new(TableTransactionActionType.UpdateReplace, account, account.ETag),
-                new(TableTransactionActionType.UpdateReplace, verification, verification.ETag)
+                new(TableTransactionActionType.UpdateReplace, verification, verification.ETag),
+                Audit(account, "email-confirmed", "applicant", now)
             ], ct);
         }
         catch (RequestFailedException error) when (error.Status is 404 or 412)
@@ -77,22 +98,17 @@ internal sealed partial class HostAccountStore
         return "confirmed";
     }
 
-    public async Task<string> ResendConfirmation(string? username, string? password, CancellationToken ct)
+    // The applicant proves nothing here: asking again only repeats the link to the address that is already stored, so the caller learns
+    // nothing and a stranger can only cause one more mail to the real applicant (at most three, an hour apart). Anything else is a quiet no-op.
+    public async Task<string?> ResendConfirmation(string? username, string? email, CancellationToken ct)
     {
         var name = TryNormalize(username);
-        var account = name is null ? null : await Find(name, ct);
-        var valid = _passwords.VerifyHashedPassword("u_" + (name ?? ""),
-            account?.GetString("PasswordHash") ?? _dummyHash, password is { Length: <= 256 } ? password : "");
-        if (password is null || password.Length > 256 || valid == PasswordVerificationResult.Failed || account is null)
-            throw new GameError(401, "Onjuiste quizmasternaam of wachtwoord.");
-        if (account.GetString("State") != "requested" || account.GetString("Email") is null ||
-            account.GetDateTimeOffset("EmailConfirmedUtc") is not null)
-            throw new GameError(409, "Er is geen e-mailadres dat nog bevestigd moet worden.");
-        if (account.GetInt32("ConfirmationCount") >= 3)
-            throw new GameError(429, "Er zijn al drie bevestigingen aangevraagd. Neem contact op met de beheerder.");
+        var address = ContactRules.Email(email);
+        var account = name is null || address is null ? null : await Find(name, ct);
+        if (account is null || account.GetString("State") != "requested" || account.GetString("Email") != address ||
+            account.GetDateTimeOffset("EmailConfirmedUtc") is not null || account.GetInt32("ConfirmationCount") >= 3) return null;
         var now = DateTimeOffset.UtcNow;
-        if (account.GetDateTimeOffset("LastConfirmationUtc") is { } last && now - last < TimeSpan.FromHours(1))
-            throw new GameError(429, "Wacht een uur voordat je opnieuw een bevestigingsmail aanvraagt.");
+        if (account.GetDateTimeOffset("LastConfirmationUtc") is { } last && now - last < TimeSpan.FromHours(1)) return null;
         account["ConfirmationCount"] = (account.GetInt32("ConfirmationCount") ?? 1) + 1;
         var (token, verification) = PrepareConfirmation(account, now);
         try
@@ -102,9 +118,9 @@ internal sealed partial class HostAccountStore
                 new(TableTransactionActionType.Add, verification)
             ], ct);
         }
-        catch (RequestFailedException error) when (error.Status is 404 or 412)
+        catch (RequestFailedException error) when (error.Status is 404 or 409 or 412)
         {
-            throw new GameError(409, "De aanvraag is gewijzigd. Probeer het opnieuw.");
+            return null;
         }
         return token;
     }
@@ -146,7 +162,9 @@ internal sealed partial class HostAccountStore
         var eligible = kind == "confirm" && account.GetString("State") == "requested" &&
             account.GetDateTimeOffset("EmailConfirmedUtc") is null &&
             account.GetDateTimeOffset("LastConfirmationUtc") + VerificationLifetime > now ||
-            kind == "approved" && account.GetString("State") == "active" && account.GetDateTimeOffset("EmailConfirmedUtc") is not null;
+            kind == "approved" && account.GetString("State") == "active" && account.GetDateTimeOffset("EmailConfirmedUtc") is not null ||
+            kind == "setup" && account.GetString("State") == "pending" && account.GetDateTimeOffset("EmailConfirmedUtc") is not null &&
+            account.GetDateTimeOffset("SetupExpiresUtc") > now && account.GetString("MailToken") is not null;
         if (!eligible || account.GetInt32("MailAttempts") >= 5)
         {
             account["MailStatus"] = "failed";
@@ -188,15 +206,34 @@ internal sealed partial class HostAccountStore
         }
     }
 
-    public async Task RetryApprovalMail(string? username, CancellationToken ct)
+    // The approval mail (or, for a request that chooses its password afterwards, the mail with the link to do so) can be queued again
+    // once it failed for good. A new link replaces the old one, so a link that was never delivered can no longer be used.
+    public async Task RetryApprovalMail(string? username, string actor, CancellationToken ct)
     {
         var account = await Find(Normalize(username), ct) ?? throw new GameError(404, "Quizmaster niet gevonden.");
-        if (account.GetString("State") != "active" || account.GetString("MailKind") != "approved" ||
-            account.GetString("MailStatus") != "failed")
+        var kind = account.GetString("MailKind");
+        var setup = account.GetString("State") == "pending" && kind == "setup" && account.GetDateTimeOffset("SetupRequestedUtc") is not null;
+        if (!(setup || account.GetString("State") == "active" && kind == "approved") || account.GetString("MailStatus") != "failed")
             throw new GameError(409, "Alleen een mislukte goedkeuringsmail kan opnieuw worden aangevraagd.");
-        QueueMail(account, "approved", DateTimeOffset.UtcNow);
-        try { await table.UpdateEntityAsync(account, account.ETag, TableUpdateMode.Replace, ct); }
-        catch (RequestFailedException error) when (error.Status is 404 or 412)
+        var now = DateTimeOffset.UtcNow;
+        try
+        {
+            if (setup)
+            {
+                var (_, invitation) = PrepareSetup(account, now);
+                await table.SubmitTransactionAsync([
+                    new(TableTransactionActionType.UpdateReplace, account, account.ETag),
+                    new(TableTransactionActionType.Add, invitation),
+                    Audit(account, "reissued", actor, now)
+                ], ct);
+            }
+            else
+            {
+                QueueMail(account, "approved", now);
+                await table.UpdateEntityAsync(account, account.ETag, TableUpdateMode.Replace, ct);
+            }
+        }
+        catch (RequestFailedException error) when (error.Status is 404 or 409 or 412)
         {
             throw new GameError(409, "De e-mailstatus is gewijzigd. Vernieuw de lijst.");
         }
@@ -208,6 +245,23 @@ internal sealed partial class HostAccountStore
             $"PartitionKey eq {Partition} and RowKey ge {"v_"} and RowKey lt {"v`"} and ExpiresUtc lt {now.AddDays(-7)}");
         await foreach (var verification in table.QueryAsync<TableEntity>(filter, cancellationToken: ct))
             await table.DeleteEntityAsync(verification, ETag.All, ct);
+        // An approved request whose password link ran out stays pending until the administrator issues a new link; the expiry is recorded once.
+        var lapsedLinks = TableClient.CreateQueryFilter(
+            $"PartitionKey eq {Partition} and RowKey ge {"u_"} and RowKey lt {"u`"} and State eq {"pending"} and SetupExpiresUtc lt {now}");
+        await foreach (var account in table.QueryAsync<TableEntity>(lapsedLinks, cancellationToken: ct))
+        {
+            var expired = account.GetDateTimeOffset("SetupExpiresUtc") ?? now;
+            account.Remove("SetupExpiresUtc");
+            ClearMail(account);
+            try
+            {
+                await table.SubmitTransactionAsync([
+                    new(TableTransactionActionType.UpdateReplace, account, account.ETag),
+                    Audit(account, "setup-expired", "system", expired)
+                ], ct);
+            }
+            catch (RequestFailedException error) when (error.Status is 404 or 412) { /* A concurrent password choice or new link takes precedence. */ }
+        }
         var staleRequests = TableClient.CreateQueryFilter(
             $"PartitionKey eq {Partition} and RowKey ge {"u_"} and RowKey lt {"u`"} and State eq {"requested"} and CreatedUtc lt {now.AddDays(-14)}");
         await foreach (var account in table.QueryAsync<TableEntity>(staleRequests, cancellationToken: ct))
@@ -222,7 +276,7 @@ internal sealed partial class HostAccountStore
             {
                 await table.SubmitTransactionAsync([
                     new(TableTransactionActionType.UpdateReplace, account, account.ETag),
-                    Audit(account.GetString("Name")!, "request-expired", "system", now)
+                    Audit(account, "request-expired", "system", now)
                 ], ct);
             }
             catch (RequestFailedException error) when (error.Status is 404 or 412) { /* A concurrent confirmation or decision takes precedence. */ }

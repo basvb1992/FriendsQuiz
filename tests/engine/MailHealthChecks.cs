@@ -83,6 +83,10 @@ internal static class MailHealthChecks
         Check(MailQueueItem.FromAccount("failed", "confirm", "active", null, null, Now) is null && MailQueueItem.FromAccount("failed", "approved", "declined", null, null, Now) is null &&
               MailQueueItem.FromAccount(null, null, "active", null, null, Now) is null && MailQueueItem.FromAccount("surprise", "approved", "active", null, null, Now) is null,
             "A failed mail nobody can act on, no mail and an unknown status are not counted.");
+        Check(MailQueueItem.FromAccount("failed", "setup", "pending", null, null, Now)?.State == MailQueueState.Failed &&
+              MailQueueItem.FromAccount("failed", "setup", "active", null, null, Now) is null &&
+              MailQueueItem.FromAccount("queued", "setup", "pending", Now, null, Now)?.State == MailQueueState.Queued,
+            "The mail with a password link counts as failed only while the approved request is still waiting for its password.");
 
         Check(MailQueueItem.FromContact(false, Now, 0, Now) is null, "A contact without pending mail is not in the queue.");
         Check(MailQueueItem.FromContact(true, Now, 0, Now) == new MailQueueItem(MailQueueState.Queued, Now) &&

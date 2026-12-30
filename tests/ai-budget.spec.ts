@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type { AssistantBudget, AssistantMonitor, AssistantQuota, HostAccount } from '../client/src/api';
-import { confirmSignup } from './support/account-signup';
+import { approveAndSetPassword, confirmSignup } from './support/account-signup';
 
 // The monthly AI budget of Assistmate: an estimate in euro, a cap that stops the model, and a kill switch. The tests use the mock model
 // and always put the cap and the kill switch back, because every spec of a shard shares one server and one ledger.
@@ -230,8 +230,8 @@ test('only an administrator can change the budget, and only to sensible values',
   try {
     const password = 'a sufficiently long test password';
     await confirmSignup(quizmaster, await quizmaster.post('/api/host/account/request', { headers: csrf, data: {
-      name, displayName: 'Budget tester', password, email: `${name}@example.test`, message: 'Ik test het budget van de assistent.' } }));
-    expect((await admin.post(`/api/host/accounts/${name}/approve`, { headers: csrf })).status()).toBe(204);
+      name, displayName: 'Budget tester', email: `${name}@example.test`, message: 'Ik test het budget van de assistent.' } }));
+    await approveAndSetPassword(admin, quizmaster, name, password);
     expect((await quizmaster.post('/api/host/account/login', { headers: csrf, data: { name, password } })).status()).toBe(204);
     expect((await quizmaster.put(budgetUrl, { headers: csrf, data: { paused: true } })).status()).toBe(403);
     expect((await quizmaster.get(monitorUrl)).status()).toBe(403);
