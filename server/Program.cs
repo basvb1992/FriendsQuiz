@@ -47,6 +47,7 @@ builder.Services.AddHostedService(services => services.GetRequiredService<Contac
 builder.Services.AddSingleton(new QuizAssistant(builder.Configuration, builder.Environment, assistantUsage));
 builder.Services.AddSingleton<RoomPresence>();
 builder.Services.AddHostedService<GameRetention>();
+PilotFeedbackEndpoints.Register(builder.Services, tables);
 builder.Services.AddAuthentication(HostAccess.Cookie).AddCookie(HostAccess.Cookie, options =>
 {
     options.Cookie.Name = "FriendsQuiz.LocalHost";
@@ -84,6 +85,7 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("screenpair", context => Limit(context, 12, development));
     options.AddPolicy("vote", context => Limit(context, 240, development));
     options.AddPolicy("supportchat", context => Limit(context, 240, development));
+    options.AddPolicy("pilotfeedback", context => Limit(context, 20, development));
     options.AddPolicy("reactions", context =>
     {
         var token = context.Request.Headers["X-FriendsQuiz-Room"].ToString();
@@ -165,6 +167,7 @@ CastConfig.Map(app);
 ScoreboardEndpoints.Map(app);
 ReactionEndpoints.Map(app);
 ContactEndpoints.Map(app);
+PilotFeedbackEndpoints.Map(app);
 app.MapGet("/api/appearance", async (AppearanceStore store, CancellationToken ct) => Results.Ok(await store.Read(ct)));
 
 app.MapPost("/api/rooms", async (CreateRequest request, HttpContext context, GameStore store, HostAccess access, CancellationToken ct) =>

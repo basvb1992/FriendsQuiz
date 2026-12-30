@@ -59,6 +59,7 @@ To rerun the ten-player browser rehearsal in isolation, run `npx playwright test
 - [docs/borrelquiz.md](docs/borrelquiz.md): social-game research, the nine social templates and three moods, the separate `/borrel/` page, house rules and browser rehearsal.
 - [docs/expert-review-roundmates.md](docs/expert-review-roundmates.md): ten-perspective review, improvements and remaining limitations.
 - [docs/hosting-research.md](docs/hosting-research.md): official-app research and the host/participant facilitation pack.
+- [docs/pilot/PILOT-CHECKLIST.md](docs/pilot/PILOT-CHECKLIST.md): Dutch checklist for running a beta pilot evening, what to observe and how to read the [pilot feedback](#pilot-feedback); owner decisions are marked.
 - [BEOORDELING.md](BEOORDELING.md): the architecture and marketing assessment.
 
 ## Customize the appearance
@@ -372,7 +373,7 @@ A quizmaster can let the administrators help with **one quiz at a time**, for ex
 
 ## Administrator console
 
-The configured administrator controls who may host quizzes from `/?host=admin` (the **Beheerpaneel** link in the quiz library). The console has eight tabs, kept in the URL as `?tab=`:
+The configured administrator controls who may host quizzes from `/?host=admin` (the **Beheerpaneel** link in the quiz library). The console has nine tabs, kept in the URL as `?tab=`:
 
 - **Overzicht:** aggregate counts only: quizmasters, open requests, quizzes, sessions, players, live sessions, new feedback and per-quizmaster activity. It never shows quiz titles, questions, player names, room codes or tokens. A callout with the number of quizzes waiting for support links to **Hulp**.
 - **Aanvragen:** approve or decline quizmaster requests. New self-service requests must verify their email before approval; the page shows verification and mail status. Approving activates the account and queues an account notification. **Aanvragen sluiten/openen** switches the public request form off and on.
@@ -380,6 +381,7 @@ The configured administrator controls who may host quizzes from `/?host=admin` (
 - **Quizmasters:** invite, reset, revoke and delete accounts (see below); see approval-notification status and retry a failed notification.
 - **Assistmate:** usage of the AI helper per day and per account, with the limits and the accounts that are close to or over them (see [Assistmate](#assistmate-ai-quiz-helper-for-quizmasters)).
 - **Contacten:** counts of email opt-ins (people who left an address, interest in an account, confirmed, pending and unsubscribed news, mails waiting, origin and language, a 14-day chart), a warning when email is not configured, the two CSV downloads and **Adres verwijderen** for one address (see [Email opt-ins](#email-opt-ins)). Addresses leave the page only through the downloads.
+- **Feedback:** the anonymous answers of the [pilot feedback](#pilot-feedback) form: counts and averages per role, a 1-5 distribution, would-play-again, trouble reports, host sources, the last eight weeks and the free-text comments (no room code), with **Verwijderen** per comment.
 - **Weergave:** the global appearance editor.
 - **Activiteit:** the latest 50 account-management actions.
 
@@ -425,6 +427,16 @@ Roundmates captures two optional permissions, kept apart: **interest in a future
 - **Administrator.** The **Contacten** tab of the [administrator console](#administrator-console) shows counts only. Addresses leave the page through two CSV downloads: **Nieuwslijst** (confirmed news addresses only) and **Accountlijst** (everyone interested in an account, unverified). A cell that starts with `=`, `+`, `-` or `@` is prefixed with an apostrophe so spreadsheets do not run it, but the file is still personal data: store it securely and delete it afterwards. **Adres verwijderen** erases one address with all its consents for a data-erasure request. Quizmasters and visitors get HTTP 403 from these endpoints.
 - **API.** `POST /api/contacts` takes `email`, `language`, `source`, `accountInterest`, `marketing` and a hidden `leaveEmpty` spam trap. `POST /api/contacts/confirm`, `/unsubscribe` and `/delete` take a `token`. For the administrator: `GET /api/host/admin/contacts`, `GET /api/host/admin/contacts/export?audience=marketing|accounts` and `POST /api/host/admin/contacts/delete`. Every POST needs the same-origin `X-FriendsQuiz-Request: 1` header. Only in Development does the sign-up answer carry the link token (`devToken`), so browser tests can follow a link without an inbox; the Playwright suite blanks the email settings and never sends mail.
 - **Before you send marketing.** Someone can request a mail for another person's address; the per-IP limit, three mails per request and the hourly budget bound that, but ignoring such a mail does not delete the address when it was given for an account. Refresh consent before a campaign, send the confirmed list only, and put a working unsubscribe link in every mail (the stored token already allows one). The browser regression is `npx playwright test tests/contacts.spec.ts`; it is a simulation, not legal advice or a GDPR assessment.
+
+## Pilot feedback
+
+After the finale, the quizmaster's and each player's phone offers a short, voluntary and anonymous form (about 60 seconds, Dutch, English or Spanish) for the beta pilot, next to the [email opt-in](#email-opt-ins) card. Run a pilot evening with [docs/pilot/PILOT-CHECKLIST.md](docs/pilot/PILOT-CHECKLIST.md). It is separate from the quizmaster's app feedback (ideas and issues) in the library.
+
+- **What people see.** An invitation (**Ja, graag** / **Nu niet**) that never blocks the finale. The form asks the host how easy it was to start (1-5) and the players how much they enjoyed it (1-5), would they play again (yes, maybe, no), what should improve (at most 300 characters), whether anything went wrong or felt uncomfortable, and, for the host only, how they heard of Roundmates. Every question is optional, but an empty form is not sent. After sending or **Nu niet**, `localStorage` (`friendsquiz:pilot-feedback:{room}:{role}`) keeps the form from returning for that room and role. It is never shown on the TV or cast screen, and it has labelled fieldsets, keyboard use and no animation.
+- **What is stored.** The `FriendsQuizPilotFeedback` Azure Table (created on first use) holds role, language, the answers, the free text and Azure's timestamp, partitioned by UTC day. There is no room code, room token, player name, email, IP address or user agent, so a row cannot be linked to an evening or person. Retention is 90 days: a sweep every six hours removes older rows, and the administrator can delete one earlier. Free text is only trimmed and length-checked, so review it for personal data (see the checklist).
+- **API.** `POST /api/rooms/{code}/pilot-feedback` needs the `X-FriendsQuiz-Request: 1` and `X-FriendsQuiz-Room` headers: the room token of a player or the quizmaster (a screen token gets 403), and a finished quiz (HTTP 409 before that). Invalid values get HTTP 400, and the answer is HTTP 204. A room may send at most 3 forms for the host and 60 for players per hour (HTTP 429); that counter is in memory per app process, so it resets on restart, and there is also a per-IP limit of 20 requests a minute. There is no deduplication per person on the server. For the administrator: `GET /api/host/admin/pilot-feedback` returns the aggregates and `POST /api/host/admin/pilot-feedback/delete` removes one comment.
+- **Administrator.** The **Feedback** tab shows the counts, averages, medians and distributions per role, would-play-again (a percentage only from five answers, otherwise `x / n`), trouble reports, host sources, the last eight weeks and the latest 100 comments with date, role and language, without a room code.
+- **Regression.** `dotnet run --project tests/engine` checks the validation, the aggregation and the throttle, and `npx playwright test tests/pilot-feedback.spec.ts` covers the form as player and host, dismissal, the rate limit and the admin tab. No analytics or tracking are involved.
 
 ## Set up the TV
 
