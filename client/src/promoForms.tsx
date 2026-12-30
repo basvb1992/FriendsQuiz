@@ -154,6 +154,9 @@ export function RequestForm() {
       <p className="promo-request-intro">{tr('Roundmates is in bèta. We keuren quizmasteraanvragen handmatig goed. Kies een naam en wachtwoord en vertel kort waarom je quizzen wilt organiseren.',
         'Roundmates is in beta. We review and approve quizmaster requests by hand. Choose a name and password and briefly say why you want to host quizzes.',
         'Roundmates está en fase beta. Revisamos y aprobamos manualmente las solicitudes de anfitrión. Elige un nombre y una contraseña y explica brevemente por qué quieres organizar concursos.')}</p>
+      <p className="promo-small">{tr('Verloop: je bevestigt je e-mailadres, een beheerder beoordeelt je aanvraag handmatig, daarna kun je inloggen. Vragen? Zet ze in je bericht.',
+        'Steps: you confirm your email address, an administrator reviews your request by hand, then you can sign in. Questions? Put them in your message.',
+        'Pasos: confirmas tu correo, un administrador revisa tu solicitud manualmente y después puedes iniciar sesión. ¿Preguntas? Escríbelas en tu mensaje.')}</p>
       <div className="promo-field">
         <label htmlFor="promo-name">{tr('Gewenste quizmasternaam', 'Preferred quizmaster name', "Nombre de anfitrión que prefieres")}</label>
         <input id="promo-name" name="name" required maxLength={32} pattern={hostNamePattern} autoComplete="username" aria-describedby="promo-name-hint" />

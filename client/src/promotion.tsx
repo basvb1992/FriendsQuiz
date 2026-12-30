@@ -120,20 +120,23 @@ export function Promotion() {
           <div className="promo-hero-copy">
             <h1 id="hero-title">{tr('Wie kent jullie écht?', 'How well do you really know each other?', "¿Cuánto os conocéis de verdad?")}</h1>
             <p className="promo-lead">{tr('De quiz op tv en telefoon waarin de groep beslist.', 'The TV and phone quiz where the group decides.', "El concurso en la tele y el móvil en el que el grupo decide.")}</p>
-            <p className="promo-sub">{tr('Vragen over jullie eigen groep. Iedereen kiest op de eigen telefoon, de uitslag verschijnt op het grote scherm.',
-              'Questions about your own group. Everyone chooses on their own phone, the result appears on the big screen.', "Preguntas sobre vuestro grupo. Cada persona elige en su móvil y el resultado aparece en la pantalla grande.")}</p>
+            <p className="promo-sub" id="meerderheidsregel">{tr('Vragen over jullie eigen groep. Iedereen kiest op de eigen telefoon; de keuze met de meeste stemmen scoort.',
+              'Questions about your own group. Everyone chooses on their own phone; the choice with the most votes scores.', "Preguntas sobre vuestro grupo. Cada persona elige en su móvil; puntúa la opción con más votos.")}</p>
+            <p className="promo-example-question">
+              <strong>{tr('Voorbeeld:', 'Example:', "Ejemplo:")}</strong>{' '}
+              {tr('“Wie zou altijd te laat komen voor het etentje?”', '“Who would always be late for dinner?”', "«¿Quién llegaría siempre tarde a la cena?»")}
+            </p>
             <div className="promo-actions" id="hero-acties">
               <a className="promo-button promo-primary promo-button-large" href="#organiseer">{tr('Organiseer een avond', 'Host a night', "Organiza una velada")}</a>
-              <JoinCodeForm id="code-hero" label={tr('Heb je al een kamercode?', 'Already have a room code?', "¿Ya tienes un código de sala?")} />
+              <a className="promo-button promo-button-large" href="/?demo=1">{tr('Probeer een ronde', 'Try a round', "Prueba una ronda")}</a>
             </div>
-            <p className="promo-try">
-              <a href="/?demo=1">{tr('Probeer een ronde', 'Try a round', "Prueba una ronda")}</a>{' '}
-              {tr('zonder account, met fictieve spelers', 'no account, fictional players', "sin cuenta, con participantes ficticios")}
-            </p>
+            <p className="promo-beta-note" id="beta-status">{tr('Bèta: aanvragen worden handmatig beoordeeld.', 'Beta: requests are reviewed by hand.', "Beta: las solicitudes se revisan manualmente.")}{' '}
+              <a href="#beta">{tr('Wat werkt nu?', 'What works today?', "¿Qué funciona hoy?")}</a></p>
+            <JoinCodeForm id="code-hero" label={tr('Heb je al een kamercode?', 'Already have a room code?', "¿Ya tienes un código de sala?")} />
             <ul className="promo-trust">
-              <li>{tr('Elke quizmaster is handmatig goedgekeurd', 'Every quizmaster is approved by hand', "Cada anfitrión recibe aprobación manual")}</li>
-              <li>{tr('Geen app of account nodig', 'No app or account needed', "No hace falta app ni cuenta")}</li>
+              <li>{tr('Geen app of account nodig om mee te spelen', 'No app or account needed to play', "No hace falta app ni cuenta para jugar")}</li>
               <li>{tr('2–50 spelers', '2–50 players', "2–50 participantes")}</li>
+              <li>{tr('Demo met fictieve spelers', 'Demo with fictional players', "Demo con participantes ficticios")}</li>
             </ul>
           </div>
           <StageMock />
@@ -162,6 +165,75 @@ export function Promotion() {
         </div>
       </section>
 
+      <section className="promo-section" id="gelegenheden" aria-labelledby="gelegenheden-title">
+        <div className="promo-wrap">
+          <h2 id="gelegenheden-title">{tr('Voor elke reden om samen te komen.', 'For every reason to get together.', "Para cualquier motivo de reunión.")}</h2>
+          <p className="promo-section-lead">{tr('Jullie schrijven de vragen zelf, dus de avond is altijd over jullie. Een paar ideeën om mee te beginnen:',
+            'You write the questions yourselves, so the night is always about you. A few ideas to start with:', "Vosotros escribís las preguntas, así que la velada siempre trata sobre vuestro grupo. Algunas ideas para empezar:")}</p>
+          <ul className="promo-occasions promo-scenes">
+            {occasions.map(item => <li key={item.title}>
+              <BrandImage id={item.scene} decorative sizes="(min-width: 64rem) 17rem, (min-width: 40rem) 45vw, calc(100vw - 2.5rem)" />
+              <div className="promo-scene-body">
+                <h3>{item.title}</h3>
+                <p>{item.text}</p>
+              </div>
+            </li>)}
+          </ul>
+        </div>
+      </section>
+
+      <section className="promo-section promo-tint" id="beta" aria-labelledby="beta-title">
+        <div className="promo-wrap promo-beta">
+          <h2 id="beta-title">{tr('Bèta: wat werkt nu en hoe vraag je toegang?', 'Beta: what works today and how to request access?', "Beta: qué funciona hoy y cómo pedir acceso")}</h2>
+          <p className="promo-section-lead">{tr('Meespelen kan zonder account. Een avond organiseren kan alleen met een quizmasteraccount, en aanvragen worden handmatig beoordeeld.',
+            'Playing needs no account. Hosting a night needs a quizmaster account, and requests are reviewed by hand.', "Jugar no requiere cuenta. Organizar una velada requiere una cuenta de anfitrión, y las solicitudes se revisan manualmente.")}</p>
+          <div className="promo-two-col">
+            <div>
+              <h3>{tr('Wat werkt nu', 'What works today', "Qué funciona hoy")}</h3>
+              <ul className="promo-list">
+                <li>{tr('Quizzen op tv en telefoon voor 2 tot 50 spelers, met eigen of voorbeeldvragen.', 'Quizzes on TV and phones for 2 to 50 players, with your own or example questions.', "Concursos en la tele y el móvil para 2 a 50 participantes, con preguntas propias o de ejemplo.")}</li>
+                <li>{tr('Tot nu toe getest met geautomatiseerde tests en gesimuleerde spelers, nog niet op een echt evenement: doe vooraf een proefronde.', 'So far tested with automated tests and simulated players, not yet at a real event: run a rehearsal first.', "Hasta ahora se ha probado con tests automatizados y participantes simulados, aún no en un evento real: haced antes una prueba.")}</li>
+                <li>{tr('Casten naar de tv is in voorbereiding; een tv-browser of schermspiegeling werkt wel.', 'Casting to the TV is in preparation; a TV browser or screen mirroring does work.', "La transmisión a la tele está en preparación; funciona con el navegador de la tele o duplicando la pantalla.")}</li>
+              </ul>
+            </div>
+            <div>
+              <h3>{tr('Zo vraag je toegang aan', 'How to request access', "Cómo pedir acceso")}</h3>
+              <ol className="promo-list">
+                <li>{tr('Vul het aanvraagformulier hieronder in.', 'Fill in the request form below.', "Rellena el formulario de solicitud de abajo.")}</li>
+                <li>{tr('Bevestig je e-mailadres via de mail die je ontvangt.', 'Confirm your email address using the email you receive.', "Confirma tu correo con el mensaje que recibirás.")}</li>
+                <li>{tr('Een beheerder beoordeelt je aanvraag handmatig; daarna kun je inloggen.', 'An administrator reviews your request by hand; after that you can sign in.', "Un administrador revisa tu solicitud manualmente; después podrás iniciar sesión.")}</li>
+              </ol>
+              <p className="promo-small" id="contact">{tr('Contact: vragen of een uitnodigingscode? Zet je vraag in het bericht van het aanvraagformulier, of log in als je al toegang hebt.',
+                'Contact: questions or an invitation code? Put your question in the message field of the request form, or sign in if you already have access.', "Contacto: ¿tienes preguntas o un código de invitación? Escribe tu pregunta en el mensaje del formulario de solicitud o inicia sesión si ya tienes acceso.")}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="promo-section promo-final" id="organiseer" aria-labelledby="organiseer-title">
+        <div className="promo-wrap promo-final-grid">
+          <div className="promo-final-copy">
+            <h2 id="organiseer-title">{tr('Schuif aan.', 'Take a seat.', "Únete.")}</h2>
+            <p className="promo-lead">{tr('Vraag een avond aan, of vul de kamercode in als jullie al spelen.', 'Request a night, or enter the room code if your game is already on.', "Solicita organizar una velada o introduce el código de sala si ya estáis jugando.")}</p>
+            <JoinCodeForm id="code-slot" label={tr('Heb je al een kamercode?', 'Already have a room code?', "¿Ya tienes un código de sala?")} />
+            <ul className="promo-trust">
+              <li>{tr('Elke quizmaster is handmatig goedgekeurd', 'Every quizmaster is approved by hand', "Cada anfitrión recibe aprobación manual")}</li>
+              <li>{tr('Geen app of account nodig', 'No app or account needed', "No hace falta app ni cuenta")}</li>
+              <li>{tr('2–50 spelers', '2–50 players', "2–50 participantes")}</li>
+            </ul>
+            <ArtFrame id="scene-empty-chair" decorative sizes="(min-width: 64rem) 30rem, calc(100vw - 2.5rem)" className="promo-final-art" />
+          </div>
+          <RequestForm />
+        </div>
+      </section>
+
+      <section className="promo-section promo-more" id="meer" aria-labelledby="meer-title">
+        <div className="promo-wrap">
+          <h2 id="meer-title">{tr('Meer over Roundmates', 'More about Roundmates', "Más sobre Roundmates")}</h2>
+          <p className="promo-section-lead">{tr('Details, spelregels, vragen en gidsen.', 'Details, rules, questions and guides.', "Detalles, reglas, preguntas y guías.")}</p>
+        </div>
+      </section>
+
       <section className="promo-section promo-band" id="jij-tegen-de-groep" aria-labelledby="groep-title">
         <div className="promo-wrap">
           <div className="promo-band-grid">
@@ -179,23 +251,6 @@ export function Promotion() {
             <LoneFaceLoop />
           </div>
           <VideoCard id="reveal-and-recap" layout="wide" />
-        </div>
-      </section>
-
-      <section className="promo-section" id="gelegenheden" aria-labelledby="gelegenheden-title">
-        <div className="promo-wrap">
-          <h2 id="gelegenheden-title">{tr('Voor elke reden om samen te komen.', 'For every reason to get together.', "Para cualquier motivo de reunión.")}</h2>
-          <p className="promo-section-lead">{tr('Jullie schrijven de vragen zelf, dus de avond is altijd over jullie. Een paar ideeën om mee te beginnen:',
-            'You write the questions yourselves, so the night is always about you. A few ideas to start with:', "Vosotros escribís las preguntas, así que la velada siempre trata sobre vuestro grupo. Algunas ideas para empezar:")}</p>
-          <ul className="promo-occasions promo-scenes">
-            {occasions.map(item => <li key={item.title}>
-              <BrandImage id={item.scene} decorative sizes="(min-width: 64rem) 17rem, (min-width: 40rem) 45vw, calc(100vw - 2.5rem)" />
-              <div className="promo-scene-body">
-                <h3>{item.title}</h3>
-                <p>{item.text}</p>
-              </div>
-            </li>)}
-          </ul>
         </div>
       </section>
 
@@ -355,23 +410,6 @@ export function Promotion() {
           <CutOut id="cast-lineup" decorative className="art-edge"           sizes="(min-width: 46.5rem) 44rem, calc(100vw - 2.5rem)" />
         </div>
       </section>
-
-      <section className="promo-section promo-final" id="organiseer" aria-labelledby="organiseer-title">
-        <div className="promo-wrap promo-final-grid">
-          <div className="promo-final-copy">
-            <h2 id="organiseer-title">{tr('Schuif aan.', 'Take a seat.', "Únete.")}</h2>
-            <p className="promo-lead">{tr('Vraag een avond aan, of vul de kamercode in als jullie al spelen.', 'Request a night, or enter the room code if your game is already on.', "Solicita organizar una velada o introduce el código de sala si ya estáis jugando.")}</p>
-            <JoinCodeForm id="code-slot" label={tr('Heb je al een kamercode?', 'Already have a room code?', "¿Ya tienes un código de sala?")} />
-            <ul className="promo-trust">
-              <li>{tr('Elke quizmaster is handmatig goedgekeurd', 'Every quizmaster is approved by hand', "Cada anfitrión recibe aprobación manual")}</li>
-              <li>{tr('Geen app of account nodig', 'No app or account needed', "No hace falta app ni cuenta")}</li>
-              <li>{tr('2–50 spelers', '2–50 players', "2–50 participantes")}</li>
-            </ul>
-            <ArtFrame id="scene-empty-chair" decorative sizes="(min-width: 64rem) 30rem, calc(100vw - 2.5rem)" className="promo-final-art" />
-          </div>
-          <RequestForm />
-        </div>
-      </section>
     </main>
 
     <footer className="promo-footer">
@@ -396,8 +434,8 @@ export function Promotion() {
           <a href="/#quizmastergids">{tr('Quizmastergids', 'Host guide', "Guía para anfitriones")}</a>
           <a href="/#vragen">{tr('Vragen & privacy', 'FAQ & privacy', "Preguntas frecuentes y privacidad")}</a>
           <a href="/#nieuws">{tr('Nieuws ontvangen', 'Get news', "Recibir novedades")}</a>
+          <a href="/#contact">{tr('Contact', 'Contact', "Contacto")}</a>
           <a href="/borrel/">{tr('Borrelspel (18+)', 'Social edition (18+)', "Edición social (18+)")}</a>
-          <a href="/?host=admin&tab=quizmasters">{tr('Quizmaster uitnodigen', 'Invite a quizmaster', "Invitar a un anfitrión")}</a>
           <a href={`${loginPath}&request=1`}>{tr('Quizmaster worden', 'Become a quizmaster', "Ser anfitrión")}</a>
           <a href={joinPath}>{tr('Meedoen', 'Join', "Entrar")}</a>
         </nav>
