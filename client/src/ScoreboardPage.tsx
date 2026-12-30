@@ -55,11 +55,13 @@ export function ScoreboardPage({ code }: { code: string }) {
           });
           if (!active) return;
           if (!response.ok) {
-            if ([401, 403, 404].includes(response.status)) {
+            if ([401, 403, 404, 410].includes(response.status)) {
               terminal = true;
               setData(null);
               sessionStorage.removeItem(screenKey(code));
-              setError(tr('Geen toegang tot deze kamer. Open een geldige scorebordlink.', 'No access to this room. Open a valid scoreboard link.', "No tienes acceso a esta sala. Abre un enlace de marcador válido."));
+              setError(response.status === 410
+                ? tr('Deze scorebordlink is verlopen. Vraag de quizmaster om een nieuwe.', 'This scoreboard link has expired. Ask the host for a new one.', "Este enlace del marcador ha caducado. Pide uno nuevo al anfitrión.")
+                : tr('Geen toegang tot deze kamer. Open een geldige scorebordlink.', 'No access to this room. Open a valid scoreboard link.', "No tienes acceso a esta sala. Abre un enlace de marcador válido."));
             } else {
               failures++;
               setError(tr('Scorebord tijdelijk niet beschikbaar. Opnieuw proberen…', 'Scoreboard temporarily unavailable. Retrying…', "El marcador no está disponible temporalmente. Reintentando…"));

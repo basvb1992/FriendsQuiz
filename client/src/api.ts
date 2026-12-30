@@ -245,7 +245,12 @@ export type MailFailureReason = 'not-configured' | 'address' | 'auth' | 'refused
 export type MailHealth = { generatedUtc: string; state: MailHealthState; reasons: MailHealthReason[]; configured: boolean;
   counts: { pending: number; retrying: number; sending: number; sent: number; failed: number };
   oldestPendingSeconds: number | null; lastSentUtc: string | null; lastFailedUtc: string | null;
-  lastFailureReason: MailFailureReason | null; usedThisHour: number; hourlyCap: number };
+  lastFailureReason: MailFailureReason | null; usedThisHour: number; hourlyCap: number; transport: string };
+export type NorthStarPoint = { period: string; evenings: number };
+export type NorthStarSummary = { generatedUtc: string; minPlayers: number; minReveals: number; windowDays: number;
+  funnel: { created: number; joined: number; revealed: number; finale: number; evenings: number };
+  players: { value: number | null; evenings: number };
+  daily: NorthStarPoint[]; weekly: NorthStarPoint[]; monthly: NorthStarPoint[] };
 export type PilotFeedbackRole = 'host' | 'player';
 export type PilotFeedbackForm = { language: string; rating?: number; repeat?: 'yes' | 'maybe' | 'no'; improve?: string; trouble?: boolean;
   troubleText?: string; source?: 'friend' | 'search' | 'other' };
@@ -411,6 +416,7 @@ export const hostApi = {
     hostJson<AssistantBudget>('/admin/assistant/budget', 'PUT', change),
   adminContacts: () => hostJson<ContactSummary>('/admin/contacts'),
   adminMailHealth: () => hostJson<MailHealth>('/admin/mail-health'),
+  adminNorthStar: () => hostJson<NorthStarSummary>('/admin/north-star'),
   adminPilotFeedback: () => hostJson<PilotFeedbackSummary>('/admin/pilot-feedback'),
   deletePilotFeedback: async (id: string) => { await request('/host/admin/pilot-feedback/delete', 'POST', undefined, { id }); },
   exportContacts: async (audience: 'marketing' | 'accounts') => (await request(`/host/admin/contacts/export?audience=${audience}`, 'GET')).blob(),
@@ -459,6 +465,8 @@ export const hostApi = {
   sessions: () => hostJson<Session[]>('/sessions'),
   session: (code: string) => hostJson<SessionDetail>(`/sessions/${code}`),
   resume: (code: string) => hostJson<RoomAccess>(`/sessions/${code}/access`, 'POST'),
+  issueScoreboardToken: (code: string) => hostJson<{ token: string; expiresUtc: string | null }>(`/sessions/${code}/scoreboard-token`, 'POST'),
+  revokeScoreboardToken: async (code: string) => { await request(`/host/sessions/${code}/scoreboard-token`, 'DELETE'); },
   deleteSession: async (code: string) => { await request(`/host/sessions/${code}`, 'DELETE'); },
 };
 

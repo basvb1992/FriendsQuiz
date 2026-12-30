@@ -12,10 +12,18 @@ internal static class ScoreboardEndpoints
             var token = context.Request.Headers["X-FriendsQuiz-Room"].ToString();
             if (token.Length != 43) throw new GameError(401, "Een sessiesleutel is vereist.");
             var game = await store.Read(code, ct);
-            var viewer = game.Authorize(token);
-            if (viewer.Audience == Audience.Host && (game.Quiz is not null || !access.Development) &&
-                access.RequireOwner(context) != game.Owner)
-                throw new GameError(404, "Kamer niet gevonden.");
+            // The read-only scoreboard token is checked first. Screen and host keys still work, so links shared before it existed keep working.
+            switch (ScoreboardTokens.Check(game, token, DateTimeOffset.UtcNow))
+            {
+                case ScoreboardAccess.Expired: throw new GameError(410, "Deze scorebordlink is verlopen.");
+                case ScoreboardAccess.Valid: break;
+                default:
+                    var viewer = game.Authorize(token);
+                    if (viewer.Audience == Audience.Host && (game.Quiz is not null || !access.Development) &&
+                        access.RequireOwner(context) != game.Owner)
+                        throw new GameError(404, "Kamer niet gevonden.");
+                    break;
+            }
 
             var last = game.History.LastOrDefault();
             var legacy = last is null && game.Stage == Phase.ResultsRevealed && game.Result is not null;

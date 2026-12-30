@@ -40,6 +40,7 @@
 .admin .admin-kpi[data-attention] { border: 2px solid var(--cp-accent); background: var(--cp-accent-soft); }
 .admin .admin-tag { padding: .1rem .65rem; border-radius: var(--r-pill); background: var(--cp-accent); color: var(--cp-accent-fg); font-weight: 800; }
 @media (min-width: 40rem) { .admin .admin-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.admin .admin-north-star-series { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; margin-top: .4rem; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
 
 /* Chart */
 .admin .admin-bars { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); align-items: end; gap: .3rem; height: 11rem; margin-top: 1rem; padding: 0; }
