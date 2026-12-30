@@ -254,6 +254,7 @@ function Room({ role, code }: { role: Role; code: string }) {
     ? location.hash.slice(1) || sessionStorage.getItem(tokenKey(role, code)) || ''
     : localStorage.getItem(tokenKey(role, code)) || '');
   const [busy, setBusy] = useState(false);
+  const [settling, setSettling] = useState(false);
   const [actionError, setActionError] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
   const [pairing, setPairing] = useState<{ pairingCode: string; expiresUtc: string } | null>(null);
@@ -389,6 +390,11 @@ function Room({ role, code }: { role: Role; code: string }) {
   const canPause = game?.phase === 'QuestionActive' && remaining !== 0;
   const needsPlayers = game !== undefined && (game.phase === 'Lobby' || primary?.action === 'open') && game.players.length < 2;
   const needsBonusScoring = game?.phase === 'BonusFinale' && Boolean(game.bonusFinale?.awards?.some(award => award.points === null));
+  // The next step appears under the same thumb. For a moment after a tap the cockpit stays still, so a double tap advances one step, not two.
+  const settle = () => {
+    setSettling(true);
+    window.setTimeout(() => setSettling(false), 400);
+  };
   const runStep = (step: Step) => {
     if (!game) return;
     if (step.action === 'review' && game.suggestionCount < game.eligibleCount &&
@@ -396,6 +402,7 @@ function Room({ role, code }: { role: Role; code: string }) {
         'Not everyone has submitted an answer. Close submissions now?', "Aún faltan respuestas. ¿Cerrar el envío de respuestas ahora?"))) return;
     if (step.action === 'finish' && game.phase === 'Leaderboard' && game.bonusFinale &&
       !window.confirm(tr('De bonusfinale overslaan en het eindpodium tonen?', 'Skip the bonus finale and show the final podium?', "¿Omitir la final de bonificación y mostrar el podio final?"))) return;
+    settle();
     void act(() => controlRoom(code, token, step.action));
   };
   const closeMenu = () => setMenuOpen(false);
@@ -549,16 +556,16 @@ function Room({ role, code }: { role: Role; code: string }) {
         {needsBonusScoring && <p className="cockpit-hint" role="status">{tr('Bevestig voor iedere speler punten, ook nul.', 'Confirm points for every player, including zero.', "Confirma los puntos de todos los participantes, incluso si son cero.")}</p>}
         {!needsPlayers && allVoted && primary?.action === 'close' && <p className="cockpit-hint" role="status">{tr('Iedereen heeft gestemd.', 'Everyone has voted.', "Todos han votado.")}</p>}
         <div className="cockpit-row">
-          {canPause && <button type="button" className="icon-button" aria-label={tr('Pauzeren', 'Pause', "Pausar")} disabled={busy || Boolean(error)}
-            onClick={() => void act(() => controlRoom(code, token, 'pause'))}><span aria-hidden="true">❚❚</span></button>}
-          {game.reviewAnswer && host ? <button type="button" className="button primary" disabled={busy || Boolean(error)}
-            onClick={() => void act(() => controlRoom(code, token, 'closeAnswerReview'))}>
+          {canPause && <button type="button" className="icon-button" aria-label={tr('Pauzeren', 'Pause', "Pausar")} disabled={busy || settling || Boolean(error)}
+            onClick={() => { settle(); void act(() => controlRoom(code, token, 'pause')); }}><span aria-hidden="true">❚❚</span></button>}
+          {game.reviewAnswer && host ? <button type="button" className="button primary" disabled={busy || settling || Boolean(error)}
+            onClick={() => { settle(); void act(() => controlRoom(code, token, 'closeAnswerReview')); }}>
             {tr('Sluit terugblik', 'Close review', "Cerrar revisión")}</button>
           : game.phase === 'ReviewingAnswers'
             ? <div className="cockpit-slot" ref={setPrimarySlot} />
-            : primary && <button type="button" className="button primary" disabled={busy || Boolean(error) || needsPlayers || needsBonusScoring}
+            : primary && <button type="button" className="button primary" disabled={busy || settling || Boolean(error) || needsPlayers || needsBonusScoring}
               onClick={() => runStep(primary)}>{primary.label}</button>}
-          {!game.reviewAnswer && secondary && <button type="button" className="button" disabled={busy || Boolean(error)} onClick={() => runStep(secondary)}>{secondary.label}</button>}
+          {!game.reviewAnswer && secondary && <button type="button" className="button" disabled={busy || settling || Boolean(error)} onClick={() => runStep(secondary)}>{secondary.label}</button>}
           <button type="button" className="icon-button" aria-label={tr('Meer opties', 'More options', "Más opciones")} onClick={() => setMenuOpen(true)}><span aria-hidden="true">⋯</span></button>
         </div>
       </div>}

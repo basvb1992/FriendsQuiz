@@ -1150,3 +1150,42 @@ test('a player phone cannot act as the quizmaster, by hand or through the screen
     await anonymous.dispose();
   }
 });
+
+test('a quick double tap on the quizmaster buttons advances one step, not two', async ({ browser, playwright, baseURL }, testInfo) => {
+  test.setTimeout(90_000);
+  const editor = await playwright.request.newContext({ baseURL, storageState: editorSession });
+  const anonymous = await playwright.request.newContext({ baseURL });
+  const room = await openRoom(editor, anonymous, pollQuiz(`Dubbeltik ${Date.now()}`), [names.anna, names.bram]);
+  const { context, page } = await hostPhone(browser, baseURL, room, regular);
+  const phase = async () => (await (await editor.get(`/api/rooms/${room.code}`, { headers: roomHeader(room.hostToken) })).json() as Game).phase;
+  const seen: string[] = [];
+  try {
+    await room.control('start');
+    await room.control('open');
+    await expect(button(page, 'Stemmen sluiten')).toBeEnabled(live);
+    // A good connection answers within a few dozen milliseconds, faster than a person can double tap.
+    await page.route('**/api/rooms/**', async route => { await new Promise(resolve => setTimeout(resolve, 25)); await route.continue(); });
+    const tapTwice = async (name: string | RegExp) => {
+      const target = button(page, name);
+      await expect(target).toBeEnabled(live);
+      const box = (await target.boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(150);
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(1500);
+    };
+    for (const [name, expected] of [['Pauzeren', 'Paused'], ['Verder spelen', 'QuestionActive'], ['Stemmen sluiten', 'VotingClosed'],
+      ['Onthul de uitslag', 'ResultsRevealed'], ['Toon scorebord', 'Leaderboard']] as const) {
+      if (name === 'Verder spelen') { await button(page, name).click(); await page.waitForTimeout(1500); } else await tapTwice(name);
+      const reached = await phase();
+      seen.push(`${name}: ${reached}`);
+      expect(reached, `two taps 150ms apart on "${name}" should advance one step`).toBe(expected);
+    }
+  } finally {
+    testInfo.annotations.push({ type: 'double tap', description: seen.join(' | ') });
+    await context.close();
+    await room.dispose();
+    await editor.dispose();
+    await anonymous.dispose();
+  }
+});
