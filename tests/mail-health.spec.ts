@@ -10,7 +10,7 @@ test.beforeAll(async ({ playwright, baseURL }) => { adminSession = await adminis
 const health = (over: Partial<MailHealth> = {}): MailHealth => ({
   generatedUtc: '2030-01-15T12:00:00Z', state: 'ok', reasons: [], configured: true,
   counts: { pending: 0, retrying: 0, sending: 0, sent: 12, failed: 0 }, oldestPendingSeconds: null,
-  lastSentUtc: '2030-01-15T11:30:00Z', lastFailedUtc: null, lastFailureReason: null, usedThisHour: 2, hourlyCap: 6, ...over,
+  lastSentUtc: '2030-01-15T11:30:00Z', lastFailedUtc: null, lastFailureReason: null, usedThisHour: 2, hourlyCap: 6, transport: 'acs', ...over,
 });
 
 async function openOverview(page: Page, answer: MailHealth, language?: 'en' | 'es') {
