@@ -23,13 +23,14 @@ internal static class StaticEntriesChecks
             Page("ontdek", "promo");
             Page("borrel", "borrel");
             Page("cast-receiver", "receiver");
+            Page("vriendenavond", "vriendenavond");
             Page("en/game-night", "game-night");
             Page("es/noche-de-amigos", "noche");
             Page("Not A Route", "ignored");
             Directory.CreateDirectory(Path.Combine(webRoot, "assets"));
             File.WriteAllText(Path.Combine(webRoot, "assets", "app.js"), "// asset");
 
-            Check(string.Join(',', StaticEntries.Find(webRoot)) == "borrel,cast-receiver,ontdek",
+            Check(string.Join(',', StaticEntries.Find(webRoot)) == "borrel,cast-receiver,ontdek,vriendenavond",
                 "Only directories with an index.html and a plain name are entries.");
             Check(StaticEntries.Find(null).Length == 0 && StaticEntries.Find(Path.Combine(webRoot, "missing")).Length == 0,
                 "A missing web root has no entries.");
@@ -60,6 +61,9 @@ internal static class StaticEntriesChecks
             await Serves("/borrel/", "borrel");
             foreach (var path in new[] { "/en/game-night/", "/en/game-night" }) await Serves(path, "game-night");
             foreach (var path in new[] { "/es/noche-de-amigos/", "/es/noche-de-amigos" }) await Serves(path, "noche");
+            await Serves("/vriendenavond/", "vriendenavond");
+            await Serves("/vriendenavond", "vriendenavond");
+            await Serves("/vriendenavond/deep/link", "shell");
             await Serves("/en/other", "shell");
             Check(await Get("/assets/app.js") == "// asset", "Built assets are served as files.");
             await Get("/assets/missing.js", 404);

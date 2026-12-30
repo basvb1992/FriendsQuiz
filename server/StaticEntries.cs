@@ -17,8 +17,8 @@ internal static class StaticEntries
             .Order(StringComparer.Ordinal)];
     }
 
-    // The language pages of the home page are exact: /en/ and /es/ are pages, anything below them is not.
-    private static readonly string[] ExactEntries = ["en", "es"];
+    // The language pages of the home page and the Dutch friends' night page are exact: /en/, /es/ and /vriendenavond/ are pages, anything below them is not.
+    private static readonly string[] ExactEntries = ["en", "es", "vriendenavond"];
 
     // The occasion pages inside those directories; like the language pages they are exact, and without the trailing slash they are
     // answered with the page instead of the app shell.

@@ -5,40 +5,46 @@ import { join } from 'node:path';
 
 const origin = 'https://roundmates.net';
 const pages = [
-  { code: 'en', path: '/en/game-night/', file: 'en/game-night/index.html', locale: 'en_GB', other: { code: 'es', path: '/es/noche-de-amigos/' }, h1: /game night/i, moment: /warm-up|sofa|snack/i, join: /^Join/i },
-  { code: 'es', path: '/es/noche-de-amigos/', file: 'es/noche-de-amigos/index.html', locale: 'es_ES', other: { code: 'en', path: '/en/game-night/' }, h1: /noche de amigos/i, moment: /sobremesa|tortilla/i, join: /^Unirse|^Entrar|^Unirme/i },
+  { code: 'nl', path: '/vriendenavond/', file: 'vriendenavond/index.html', locale: 'nl_NL', h1: /vriendenavond/i, moment: /opwarmer|bitterballen|groepsapp/i, stored: 'en' },
+  { code: 'en', path: '/en/game-night/', file: 'en/game-night/index.html', locale: 'en_GB', h1: /game night/i, moment: /warm-up|sofa|snack/i, stored: 'es' },
+  { code: 'es', path: '/es/noche-de-amigos/', file: 'es/noche-de-amigos/index.html', locale: 'es_ES', h1: /noche de amigos/i, moment: /sobremesa|tortilla/i, stored: 'en' },
 ] as const;
 const client = join(process.cwd(), 'client');
 const head = (file: string) => readFileSync(join(client, file), 'utf8');
 const attribute = (html: string, pattern: RegExp) => pattern.exec(html)?.[1];
 
-test('the occasion pair has its own metadata and hreflang only between real equivalents', () => {
-  const [en, es] = pages.map(item => head(item.file));
-  for (const [item, html] of [[pages[0], en], [pages[1], es]] as const) {
+test('the occasion trio has its own metadata and a complete hreflang cluster, independent of /borrel/', () => {
+  const titles = new Set<string | undefined>();
+  const descriptions = new Set<string | undefined>();
+  for (const item of pages) {
+    const html = head(item.file);
     expect(html).toContain(`<html lang="${item.code}"`);
     expect(html).toContain(`<link rel="canonical" href="${origin}${item.path}" />`);
     expect(html).toContain(`property="og:url" content="${origin}${item.path}"`);
     expect(html).toContain(`property="og:locale" content="${item.locale}"`);
-    expect(html).toContain(`hreflang="${item.code}" href="${origin}${item.path}"`);
-    expect(html).toContain(`hreflang="${item.other.code}" href="${origin}${item.other.path}"`);
-    expect(html).not.toContain('hreflang="x-default"');
-    expect(html).not.toContain('hreflang="nl"');
+    for (const other of pages) expect(html).toContain(`hreflang="${other.code}" href="${origin}${other.path}"`);
+    expect(html).toContain(`hreflang="x-default" href="${origin}/vriendenavond/"`);
+    expect(html).not.toContain('/borrel/');
     expect(html).not.toMatch(/gratis|\bfree\b|€|\bprijs\b|\bprice\b|\bprecio\b/i);
     const title = attribute(html, /<title>([^<]*)<\/title>/);
     expect(attribute(html, /property="og:title" content="([^"]*)"/)).toEqual(title);
     expect(attribute(html, /name="twitter:title" content="([^"]*)"/)).toEqual(title);
-    expect(attribute(html, /name="description" content="([^"]*)"/)!.length).toBeGreaterThan(100);
+    const description = attribute(html, /name="description" content="([^"]*)"/);
+    expect(description!.length).toBeGreaterThan(100);
+    expect(attribute(html, /property="og:description" content="([^"]*)"/)).toEqual(description);
+    titles.add(title);
+    descriptions.add(description);
   }
-  expect(attribute(en, /<title>([^<]*)<\/title>/)).not.toEqual(attribute(es, /<title>([^<]*)<\/title>/));
-  expect(attribute(en, /name="description" content="([^"]*)"/)).not.toEqual(attribute(es, /name="description" content="([^"]*)"/));
-  // /borrel/ and the home routes have no equivalent of the friends' night pair, so they must not point at it.
+  expect(titles.size).toBe(3);
+  expect(descriptions.size).toBe(3);
+  // /borrel/ is an 18+ drinks quiz and no equivalent: it stays out of the cluster, and nothing else points into it.
+  expect(head('borrel/index.html')).not.toContain('hreflang=');
   for (const file of ['borrel/index.html', 'en/index.html', 'es/index.html', 'home.html'])
-    expect(head(file)).not.toMatch(/hreflang="[a-z-]+" href="[^"]*(game-night|noche-de-amigos)/);
+    expect(head(file)).not.toMatch(/hreflang="[a-z-]+" href="[^"]*(game-night|noche-de-amigos|vriendenavond)/);
 });
-
 for (const item of pages) {
   test(`${item.path} is a real ${item.code} page with its own questions and local CTAs`, async ({ page }) => {
-    await page.addInitScript(value => localStorage.setItem('friendsquiz:language', value), item.code === 'en' ? 'es' : 'en');
+    await page.addInitScript(value => localStorage.setItem('friendsquiz:language', value), item.stored);
     const response = await page.goto(item.path);
     expect(response?.headers()['x-robots-tag']).toBeUndefined();
     await expect(page.locator('html')).toHaveAttribute('lang', item.code);
@@ -49,7 +55,8 @@ for (const item of pages) {
     await expect(page.locator('#organiseer a[href$="#organiseer"]')).toBeVisible();
     await expect(page.locator('#organiseer')).toContainText(/c[oó]d/i);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${origin}${item.path}`);
-    await expect(page.getByRole('link', { name: item.code === 'en' ? 'Español' : 'English' }).first()).toHaveAttribute('href', item.other.path);
+    for (const other of pages.filter(candidate => candidate !== item))
+      await expect(page.locator(`.occ-lang a[hreflang="${other.code}"]`)).toHaveAttribute('href', other.path);
     expect(await page.locator('body').innerText()).not.toMatch(/gratis|\bfree\b|€|\bprijs\b|\bprice\b|\bprecio\b/i);
   });
 

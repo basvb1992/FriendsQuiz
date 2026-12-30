@@ -1,10 +1,10 @@
 import { language } from './language';
 
-// The friends' night page exists twice, written separately for each language rather than translated: /en/game-night/ is about a game
+// The friends' night page exists three times, written separately for each language rather than translated: /en/game-night/ is about a game
 // night on the sofa, /es/noche-de-amigos/ about a dinner that turns into a sobremesa. The questions differ too. The static heads of
-// both HTML files repeat title and description (tests/occasion-pages.spec.ts compares them). The Dutch occasion page is /borrel/.
+// all HTML files repeat title and description (tests/occasion-pages.spec.ts compares them). /vriendenavond/ is the Dutch one, in its own\n// Dutch style. /borrel/ is a different page (an 18+ drinks quiz) and not part of this trio.
 
-export type OccasionCode = 'en' | 'es';
+export type OccasionCode = 'nl' | 'en' | 'es';
 
 type Moment = { id: string; title: string; hint: string; kind: string; questions: string[] };
 
@@ -12,12 +12,12 @@ export type OccasionCopy = {
   code: OccasionCode;
   path: string;
   homePath: string;
-  otherPath: string;
+  others: { path: string; lang: OccasionCode; label: string }[];
   title: string;
   description: string;
   chrome: {
-    skip: string; logo: string; mainNav: string; questions: string; plan: string; tips: string; faq: string; host: string; other: string;
-    otherLang: OccasionCode; tryRound: string; join: string; joinLabel: string; footer: string; footerNote: string; demoNote: string;
+    skip: string; logo: string; mainNav: string; questions: string; plan: string; tips: string; faq: string; host: string; signIn: string; languages: string; footerNav: string; contact: string;
+    tryRound: string; join: string; joinLabel: string; footer: string; footerNote: string; demoNote: string;
     homeName: string;
   };
   badge: string;
@@ -45,13 +45,13 @@ const english: OccasionCopy = {
   code: 'en',
   path: '/en/game-night/',
   homePath: '/en/',
-  otherPath: '/es/noche-de-amigos/',
+  others: [{ path: '/vriendenavond/', lang: 'nl', label: 'Deze pagina in het Nederlands' }, { path: '/es/noche-de-amigos/', lang: 'es', label: 'Esta página en español' }],
   title: 'Roundmates — A game night with friends, with a quiz about your own group',
   description: 'Plan a game night around a quiz about the people in the room: sample questions for the warm-up, the debate and the late round, a rough running order, one TV and everyone’s phone. No app or account needed to play.',
   chrome: {
     skip: 'Skip to content', logo: 'Roundmates, the English home page', mainNav: 'Main navigation',
-    questions: 'Questions', plan: 'Running order', tips: 'Hosting tips', faq: 'FAQ', host: 'Host a game night', other: 'Esta página en español',
-    otherLang: 'es', tryRound: 'Try a round', join: 'Join', joinLabel: 'Already have a room code?',
+    questions: 'Questions', plan: 'Running order', tips: 'Hosting tips', faq: 'FAQ', host: 'Host a game night', signIn: 'Sign in', languages: 'Other languages', footerNav: 'Footer', contact: 'Contact',
+    tryRound: 'Try a round', join: 'Join', joinLabel: 'Already have a room code?',
     footer: 'A good reason to get together again.', footerNote: 'The demo and the screens on this page use fictional players.',
     demoNote: 'The demo plays a short round with fictional players, so you can see it before you plan anything.',
     homeName: 'Roundmates home page',
@@ -133,13 +133,13 @@ const spanish: OccasionCopy = {
   code: 'es',
   path: '/es/noche-de-amigos/',
   homePath: '/es/',
-  otherPath: '/en/game-night/',
+  others: [{ path: '/vriendenavond/', lang: 'nl', label: 'Deze pagina in het Nederlands' }, { path: '/en/game-night/', lang: 'en', label: 'This page in English' }],
   title: 'Roundmates — Noche de amigos con sobremesa: un concurso sobre vosotros',
   description: 'Preparad una noche de amigos que no termina con el postre: un concurso sobre vuestro propio grupo, con preguntas para romper el hielo, para la sobremesa y para cuando ya nadie mira el reloj. Una tele y el móvil de cada persona; sin app ni cuenta para jugar.',
   chrome: {
     skip: 'Saltar al contenido', logo: 'Roundmates, la página de inicio en español', mainNav: 'Navegación principal',
-    questions: 'Preguntas', plan: 'Cómo plantearla', tips: 'Consejos', faq: 'Preguntas frecuentes', host: 'Organiza una noche', other: 'This page in English',
-    otherLang: 'en', tryRound: 'Prueba una ronda', join: 'Entrar', joinLabel: '¿Ya tienes un código de sala?',
+    questions: 'Preguntas', plan: 'Cómo plantearla', tips: 'Consejos', faq: 'Preguntas frecuentes', host: 'Organiza una noche', signIn: 'Iniciar sesión', languages: 'Otros idiomas', footerNav: 'Pie de página', contact: 'Contacto',
+    tryRound: 'Prueba una ronda', join: 'Entrar', joinLabel: '¿Ya tienes un código de sala?',
     footer: 'Un buen motivo para volver a reuniros.', footerNote: 'La demo y las pantallas de esta página usan participantes ficticios.',
     demoNote: 'La demo juega una ronda corta con participantes ficticios, para que lo veáis antes de preparar nada.',
     homeName: 'Página de inicio de Roundmates',
@@ -217,5 +217,94 @@ const spanish: OccasionCopy = {
   finalLead: 'Solicita una noche como anfitrión o prueba primero una ronda de demo. ¿Ya estáis jugando? Escribe el código de sala.',
 };
 
-export const copies: Record<OccasionCode, OccasionCopy> = { en: english, es: spanish };
-export const copy: OccasionCopy = language === 'es' ? spanish : english;
+const dutch: OccasionCopy = {
+  code: 'nl',
+  path: '/vriendenavond/',
+  homePath: '/',
+  others: [{ path: '/en/game-night/', lang: 'en', label: 'This page in English' }, { path: '/es/noche-de-amigos/', lang: 'es', label: 'Esta página en español' }],
+  title: 'Roundmates — Vriendenavond met een quiz over jullie eigen groep',
+  description: 'Een vriendenavond waar de groep zelf de show is: voorbeeldvragen voor de opwarmer, de discussie en het late uur, een globaal draaiboek, één tv en ieders telefoon. Geen app of account nodig om mee te spelen.',
+  chrome: {
+    skip: 'Naar de inhoud', logo: 'Roundmates, de Nederlandse startpagina', mainNav: 'Hoofdmenu',
+    questions: 'Vragen', plan: 'Draaiboek', tips: 'Tips', faq: 'Veelgestelde vragen', host: 'Organiseer een avond', signIn: 'Inloggen',
+    languages: 'Andere talen', footerNav: 'Voettekst', contact: 'Contact',
+    tryRound: 'Probeer een ronde', join: 'Meedoen', joinLabel: 'Heb je al een roomcode?',
+    footer: 'Een goede reden om weer af te spreken.', footerNote: 'De demo en de schermen op deze pagina gebruiken verzonnen spelers.',
+    demoNote: 'De demo speelt een korte ronde met verzonnen spelers, zodat je het ziet voordat je iets plant.',
+    homeName: 'Roundmates startpagina',
+  },
+  badge: 'Vriendenavond',
+  heading: 'Een vriendenavond waarop iedereen aan het woord komt.',
+  lead: 'Tv aan, telefoons erbij en dan stemmen: wie van jullie doet dit nou altijd? Wie kent jullie écht?',
+  sub: 'Je schrijft vragen over jullie eigen groep, iedereen kiest op zijn of haar eigen telefoon en het antwoord met de meeste stemmen scoort. De beste momenten zijn de discussies die daarna losbarsten.',
+  trust: ['Geen app of account nodig om mee te spelen', 'Eén tv, ieders telefoon', '2–50 spelers'],
+  sample: {
+    kind: 'Groepsvraag', question: 'Wie zegt na afloop “ik ga echt zo” en staat een uur later nog in de gang?', options: ['Sanne', 'Daan', 'Fatima', 'Joost'],
+    note: 'Iedereen kiest op de eigen telefoon. De naam met de meeste stemmen scoort, en de tafel doet de rest.',
+    label: 'Voorbeeld met demogegevens: een groepsvraag zoals die op een telefoon verschijnt, met vier verzonnen spelers als antwoord.',
+  },
+  momentsTitle: 'Voorbeeldvragen voor een avondje thuis.',
+  momentsLead: 'De definitieve lijst schrijf je zelf, maar een goede avond heeft een opbouw. Deze twaalf passen bij een bank, een schaal bitterballen of pizza en een vriendengroep met een volle groepsapp.',
+  moments: [
+    {
+      id: 'opwarmer', title: 'De opwarmer', kind: 'Groepsvragen: je antwoordt met een naam',
+      hint: 'Makkelijk te beantwoorden, makkelijk om om te lachen. Niemand hoeft lang na te denken.',
+      questions: [
+        'Wie reageert op een datumprikker pas als iedereen al gekozen heeft?',
+        'Wie stuurt de meeste spraakberichten van drie minuten in de groepsapp?',
+        'Wie zegt “ik kom alleen even” en is er om twaalf uur nog?',
+        'Wie weet in elk gezelschap precies wie er met wie iets heeft?',
+      ],
+    },
+    {
+      id: 'discussie', title: 'De groep beslist', kind: 'Eigen antwoorden en kleine discussies',
+      hint: 'Vragen zonder goed antwoord. Reken op veel “dat meen je niet”.',
+      questions: [
+        'Wat hoort er altijd op tafel bij een vriendenavond: kaas en worst, pizza, chips of iets zoets?',
+        'Wat is het beste moment om naar huis te gaan: voor de laatste tram, na het toetje of als de afwas al gedaan is?',
+        'Welk onderwerp komt bij ons altijd terug, hoe vaak we ook zeggen dat het nu klaar is?',
+        'Wie moet voortaan bepalen welke muziek er op staat?',
+      ],
+    },
+    {
+      id: 'dichterbij', title: 'Dichter bij huis', kind: 'Vragen over jullie gedeelde geschiedenis',
+      hint: 'Bewaar deze voor later, als de borden leeg zijn en de sfeer ontspannen is.',
+      questions: [
+        'Wie zou je als eerste bellen als je fiets midden in de nacht kapot is?',
+        'Wie is het minst veranderd sinds we elkaar kennen?',
+        'Welke herinnering hoort bij ons: het weekendje weg in de regen, de gemiste trein, de verrassingsparty of die nacht in de keuken?',
+        'Wie regelt als eerste iets leuks voor een ander als die het even zwaar heeft?',
+      ],
+    },
+  ],
+  planTitle: 'Een globaal draaiboek voor de avond.',
+  planLead: 'Een voorstel om aan te passen, geen regel. De quizmaster bepaalt het tempo, dus je kunt elk onderdeel rekken of overslaan.',
+  plan: [
+    { time: 'Voordat iemand komt', title: 'Kies 15 tot 20 vragen', text: 'Pak een paar vragen uit elk onderdeel hierboven, voeg minstens één vraag toe over iedereen die komt en open de room. Zet de tv op het welkomstscherm met de QR-code.' },
+    { time: 'Als de eerste mensen binnenkomen', title: 'Scan, kies een gezicht, pak een hapje', text: 'Iedereen scant de code of typt de roomcode in. Er wordt niets geïnstalleerd, dus wie later komt, sluit gewoon aan.' },
+    { time: 'Het eerste half uur', title: 'De opwarmer', text: 'Begin met de makkelijke groepsvragen. Het doel is lachen en dat iedereen snapt hoe het stemmen werkt.' },
+    { time: 'Het middenstuk', title: 'Laat de groep beslissen', text: 'Schakel over op de discussievragen. Pauzeer na een uitslag als de tafel wil napraten: dat gesprek is het beste deel.' },
+    { time: 'Het slot', title: 'Dichter bij huis, en dan stoppen', text: 'Sluit af met de vragen over jullie gedeelde geschiedenis, kijk naar de hoogtepunten en stop als het nog leuk is.' },
+  ],
+  tipsTitle: 'Zo organiseer je een goede avond.',
+  tips: [
+    ['Schrijf over iedereen', 'Zorg dat elke deelnemer in minstens één vraag voorkomt, zodat niemand alleen toeschouwer is.'],
+    ['Houd het vriendelijk', 'Goede vragen plagen met liefde. Als een vraag iemand stil maakt, laat je hem weg.'],
+    ['Laat de tafel praten', 'De scores zijn maar een aanleiding. Zet de quiz even stil zodra het gesprek op gang komt.'],
+    ['Doe eerst een proefronde', 'Roundmates is in bèta en is nog niet getest bij een echt evenement. Speel vooraf een korte ronde met de demo, voordat de gasten komen.'],
+  ],
+  faqTitle: 'Vragen over een vriendenavond.',
+  faqLead: 'Korte antwoorden, ook over wat Roundmates niet doet.',
+  faq: [
+    ['Moeten mijn vrienden iets installeren?', 'Nee. Ze scannen de QR-code of typen de roomcode in de browser van hun telefoon. Je hebt geen app en geen account nodig om mee te spelen.'],
+    ['Heb ik een account nodig om de avond te organiseren?', 'Meespelen kan zonder account. Een avond organiseren vraagt een quizmasteraccount. In de bèta worden aanvragen handmatig beoordeeld.'],
+    ['Hoeveel vragen passen er in een avond?', 'Een redelijk startpunt is 15 tot 20 vragen voor ongeveer een uur. Houd er een paar achter de hand en stop als de energie zakt.'],
+    ['En als iemand liever niet meedoet?', 'Iedereen kiest op de eigen telefoon, dus niemand hoeft iets hardop te zeggen. Meekijken naar het scherm kan ook.'],
+    ['Kan ik eerst zien hoe het werkt?', 'Ja. “Probeer een ronde” opent een demo met verzonnen spelers. Je eigen vragen en de gegevens van jullie groep worden daarbij niet gebruikt.'],
+  ],
+  finalTitle: 'Organiseer jullie vriendenavond.',
+  finalLead: 'Vraag een avond aan als quizmaster of probeer eerst een korte demoronde. Speel je al mee? Typ de roomcode.',
+};
+
+export const copies: Record<OccasionCode, OccasionCopy> = { nl: dutch, en: english, es: spanish };
+export const copy: OccasionCopy = language === 'es' ? spanish : language === 'en' ? english : dutch;

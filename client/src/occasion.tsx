@@ -28,15 +28,15 @@ export function Occasion() {
           <a className="promo-nav-detail" href="#verloop">{chrome.plan}</a>
           <a className="promo-nav-detail" href="#tips">{chrome.tips}</a>
           <a className="promo-nav-detail" href="#faq">{chrome.faq}</a>
-          <a className="promo-login" href={loginPath}>{copy.code === 'es' ? 'Iniciar sesión' : 'Sign in'}</a>
+          <a className="promo-login" href={loginPath}>{chrome.signIn}</a>
           <a className="promo-button promo-primary promo-button-small promo-nav-cta" href="#organiseer">{chrome.host}</a>
         </nav>
       </div>
     </header>
     <div className="promo-utility">
       <div className="promo-wrap promo-utility-inner">
-        <nav className="occ-lang" aria-label={copy.code === 'es' ? 'Otros idiomas' : 'Other languages'}>
-          <a href={copy.otherPath} hrefLang={chrome.otherLang} lang={chrome.otherLang}>{chrome.other}</a>
+        <nav className="occ-lang" aria-label={chrome.languages}>
+          {copy.others.map(other => <a key={other.path} href={other.path} hrefLang={other.lang} lang={other.lang}>{other.label}</a>)}
         </nav>
         <div className="promo-tools"><ThemeSelector /></div>
       </div>
@@ -149,12 +149,12 @@ export function Occasion() {
           <p>{chrome.footer}</p>
           <p className="promo-small">{chrome.footerNote}</p>
         </div>
-        <nav aria-label={copy.code === 'es' ? 'Pie de página' : 'Footer'}>
+        <nav aria-label={chrome.footerNav}>
           <a href={copy.homePath}>{chrome.homeName}</a>
-          <a href={copy.otherPath} hrefLang={chrome.otherLang} lang={chrome.otherLang}>{chrome.other}</a>
+          {copy.others.map(other => <a key={other.path} href={other.path} hrefLang={other.lang} lang={other.lang}>{other.label}</a>)}
           <a href={joinPath}>{chrome.join}</a>
           <a href="/privacy/">Privacy</a>
-          <a href="/contact/">{copy.code === 'es' ? 'Contacto' : 'Contact'}</a>
+          <a href="/contact/">{chrome.contact}</a>
         </nav>
       </div>
     </footer>

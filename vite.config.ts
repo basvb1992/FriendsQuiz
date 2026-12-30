@@ -17,6 +17,7 @@ export default defineConfig({
         en: fileURLToPath(new URL('./client/en/index.html', import.meta.url)),
         es: fileURLToPath(new URL('./client/es/index.html', import.meta.url)),
         gameNight: fileURLToPath(new URL('./client/en/game-night/index.html', import.meta.url)),
+        vriendenavond: fileURLToPath(new URL('./client/vriendenavond/index.html', import.meta.url)),
         nocheDeAmigos: fileURLToPath(new URL('./client/es/noche-de-amigos/index.html', import.meta.url)),
         promotion: fileURLToPath(new URL('./client/ontdek/index.html', import.meta.url)),
         borrel: fileURLToPath(new URL('./client/borrel/index.html', import.meta.url)),

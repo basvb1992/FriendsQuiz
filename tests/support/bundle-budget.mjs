@@ -18,6 +18,7 @@ export const budgets = {
   'en/index.html': { js: 128, css: 9.9 },
   'es/index.html': { js: 128, css: 9.9 },
   'borrel/index.html': { js: 111, css: 11.2 },
+  'vriendenavond/index.html': { js: 99, css: 10.6 },
   'en/game-night/index.html': { js: 99, css: 10.6 },
   'es/noche-de-amigos/index.html': { js: 99, css: 10.6 },
   'privacy/index.html': { js: 93, css: 9.4 },

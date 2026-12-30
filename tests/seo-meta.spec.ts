@@ -30,6 +30,7 @@ const publicEntries = [
   { entry: 'es/index.html', html: read('es'), canonical: `${origin}/es/` },
   { entry: 'ontdek/index.html', html: read('ontdek'), canonical: `${origin}/` },
   { entry: 'borrel/index.html', html: read('borrel'), canonical: `${origin}/borrel/` },
+  { entry: 'vriendenavond/index.html', html: read('vriendenavond'), canonical: `${origin}/vriendenavond/` },
   { entry: 'en/game-night/index.html', html: read('en/game-night'), canonical: `${origin}/en/game-night/` },
   { entry: 'es/noche-de-amigos/index.html', html: read('es/noche-de-amigos'), canonical: `${origin}/es/noche-de-amigos/` },
   { entry: 'privacy/index.html', html: read('privacy'), canonical: `${origin}/privacy/` },

@@ -19,7 +19,7 @@ internal static class SearchIndexingChecks
             ("/", ""), ("/borrel/", ""), ("/borrel", ""), ("/", "?utm_source=whatsapp&utm_medium=chat&utm_campaign=beta"),
             ("/", "?fbclid=IwAR123"), ("/", "?gclid=abc&msclkid=def"), ("/", "?ref=vriend&source=whatsapp"),
             ("/", "?_ga=1.2.3&unknown=1"), ("/borrel/", "?utm_source=x"), ("/robots.txt", ""), ("/sitemap.xml", ""),
-            ("/en/", ""), ("/es/", ""), ("/en", ""), ("/en/game-night/", ""), ("/en/game-night", ""), ("/es/noche-de-amigos/", ""), ("/es/noche-de-amigos", ""), ("/en/game-night/", "?utm_source=x"), ("/en/", "?utm_source=x&fbclid=y"), ("/es/", "?ref=vriend"), ("/privacy/", ""), ("/privacy", ""), ("/voorwaarden/", ""), ("/contact/", "?utm_source=x"), ("/contact", ""),
+            ("/en/", ""), ("/es/", ""), ("/en", ""), ("/vriendenavond/", ""), ("/vriendenavond", ""), ("/vriendenavond/", "?utm_source=x"), ("/en/game-night/", ""), ("/en/game-night", ""), ("/es/noche-de-amigos/", ""), ("/es/noche-de-amigos", ""), ("/en/game-night/", "?utm_source=x"), ("/en/", "?utm_source=x&fbclid=y"), ("/es/", "?ref=vriend"), ("/privacy/", ""), ("/privacy", ""), ("/voorwaarden/", ""), ("/contact/", "?utm_source=x"), ("/contact", ""),
             ("/assets/app.js", ""), ("/brand/share/og-roundmates.jpg", ""), ("/favicon.svg", ""), ("/manifest.webmanifest", ""),
         })
             Check(!NoIndex(path, query), $"{path}{query} is public and must stay indexable.");
@@ -33,7 +33,7 @@ internal static class SearchIndexingChecks
             ("/", "?ro%6Fm=ABC123"), ("/", "?room="), ("/borrel/", "?host=dashboard&topic=social"),
             ("/tv", ""), ("/tv/", ""), ("/TV", ""), ("/cast-receiver/", ""), ("/cast-receiver/?screen=ABC123", ""),
             ("/api/appearance", ""), ("/api/rooms/ABC123", ""), ("/live", ""), ("/live/negotiate", ""), ("/health/ready", ""),
-            ("/rooms/ABC123", ""), ("/host/dashboard", ""), ("/ontdekken", ""), ("/borrel/deep/link", ""), ("/en/", "?room=ABC123"), ("/es/", "?demo=1"), ("/en/", "?join=1&utm_source=x"), ("/en/game-night/", "?room=ABC123"), ("/es/noche-de-amigos/", "?demo=1"),
+            ("/rooms/ABC123", ""), ("/host/dashboard", ""), ("/ontdekken", ""), ("/borrel/deep/link", ""), ("/en/", "?room=ABC123"), ("/es/", "?demo=1"), ("/en/", "?join=1&utm_source=x"), ("/en/game-night/", "?room=ABC123"), ("/vriendenavond/", "?join=1"), ("/vriendenavond/deep/link", ""), ("/es/noche-de-amigos/", "?demo=1"),
             ("/en/deep/link", ""), ("/home.html", ""), ("/index.html", ""), ("/en/index.html", ""),
         })
             Check(NoIndex(path, query), $"{path}{query} belongs to the app and must be noindex.");
@@ -65,7 +65,7 @@ internal static class SearchIndexingChecks
         Check(SearchIndexing.Sitemap(null) is null, "Without a public origin there is no sitemap.");
         const string Alternates = "<xhtml:link rel=\"alternate\" hreflang=\"nl\" href=\"https://roundmates.net/\"/><xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"https://roundmates.net/en/\"/>" +
             "<xhtml:link rel=\"alternate\" hreflang=\"es\" href=\"https://roundmates.net/es/\"/><xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"https://roundmates.net/\"/>";
-        const string OccasionAlternates = "<xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"https://roundmates.net/en/game-night/\"/><xhtml:link rel=\"alternate\" hreflang=\"es\" href=\"https://roundmates.net/es/noche-de-amigos/\"/>";
+        const string OccasionAlternates = "<xhtml:link rel=\"alternate\" hreflang=\"nl\" href=\"https://roundmates.net/vriendenavond/\"/><xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"https://roundmates.net/en/game-night/\"/><xhtml:link rel=\"alternate\" hreflang=\"es\" href=\"https://roundmates.net/es/noche-de-amigos/\"/><xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"https://roundmates.net/vriendenavond/\"/>";
         Check(SearchIndexing.Sitemap(Origin) == """
             <?xml version="1.0" encoding="UTF-8"?>
             <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
@@ -73,6 +73,7 @@ internal static class SearchIndexingChecks
               <url><loc>https://roundmates.net/en/</loc>{Alternates}</url>
               <url><loc>https://roundmates.net/es/</loc>{Alternates}</url>
               <url><loc>https://roundmates.net/borrel/</loc></url>
+              <url><loc>https://roundmates.net/vriendenavond/</loc>{OccasionAlternates}</url>
               <url><loc>https://roundmates.net/en/game-night/</loc>{OccasionAlternates}</url>
               <url><loc>https://roundmates.net/es/noche-de-amigos/</loc>{OccasionAlternates}</url>
               <url><loc>https://roundmates.net/privacy/</loc></url>
@@ -80,7 +81,7 @@ internal static class SearchIndexingChecks
               <url><loc>https://roundmates.net/contact/</loc></url>
             </urlset>
 
-            """.ReplaceLineEndings("\n").Replace("{Alternates}", Alternates).Replace("{OccasionAlternates}", OccasionAlternates), "The sitemap lists the home page in three languages with mutual alternates, /borrel/, the en/es friends' night pair with only their own alternates and the legal pages and nothing that redirects, has a query or belongs to the app.");
+            """.ReplaceLineEndings("\n").Replace("{Alternates}", Alternates).Replace("{OccasionAlternates}", OccasionAlternates), "The sitemap lists the home page in three languages with mutual alternates, /borrel/, the nl/en/es friends' night trio with its own alternates and x-default (/borrel/ none) and the legal pages and nothing that redirects, has a query or belongs to the app.");
         Check(new CanonicalHost("https://roundmates.net/some/path?q=1").Origin == Origin && new CanonicalHost("https://roundmates.net/").Origin == Origin,
             "The public origin is the scheme and host only.");
         Check(new CanonicalHost(null).Origin is null && new CanonicalHost("http://roundmates.net").Origin is null &&
@@ -95,7 +96,7 @@ internal static class SearchIndexingChecks
         var webRoot = Directory.CreateTempSubdirectory("roundmates-seo-").FullName;
         try
         {
-            foreach (var directory in new[] { "", "ontdek", "borrel", "cast-receiver", "privacy", "voorwaarden", "contact", "en", "es", "en/game-night", "es/noche-de-amigos" })
+            foreach (var directory in new[] { "", "ontdek", "borrel", "cast-receiver", "privacy", "voorwaarden", "contact", "en", "es", "en/game-night", "es/noche-de-amigos", "vriendenavond" })
             {
                 Directory.CreateDirectory(Path.Combine(webRoot, directory));
                 File.WriteAllText(Path.Combine(webRoot, directory, "index.html"), $"<!doctype html><title>{directory}</title>");

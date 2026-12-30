@@ -12,6 +12,7 @@ const pages = [
   { file: 'en/index.html', path: '/en/' },
   { file: 'es/index.html', path: '/es/' },
   { file: 'en/game-night/index.html', path: '/en/game-night/', render: 'renderOccasion' },
+  { file: 'vriendenavond/index.html', path: '/vriendenavond/', render: 'renderOccasion' },
   { file: 'es/noche-de-amigos/index.html', path: '/es/noche-de-amigos/', render: 'renderOccasion' },
 ];
 

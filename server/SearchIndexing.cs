@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace FriendsQuiz;
 
 // What search engines may index. Only the public pages are indexable: the home page (with or without campaign parameters such as
-// utm_*, fbclid or ref, which all canonicalise to the page itself), its language versions /en/ and /es/, /borrel/, the occasion pages /en/game-night/ and /es/noche-de-amigos/ and the legal pages /privacy/, /voorwaarden/ and /contact/
+// utm_*, fbclid or ref, which all canonicalise to the page itself), its language versions /en/ and /es/, /borrel/, the friends' night pages /vriendenavond/, /en/game-night/ and /es/noche-de-amigos/ and the legal pages /privacy/, /voorwaarden/ and /contact/
 // (drafts, but meant to be found). Everything else the server answers is part of the
 // app: functional query parameters (room, host, screen, ...), /tv, the Cast receiver, the API, the SignalR hub and every other
 // path that is served the app shell. Those get X-Robots-Tag: noindex, nofollow. The header, not robots.txt, keeps app pages out of
@@ -20,16 +20,17 @@ internal static class SearchIndexing
     public const string NoIndexValue = "noindex, nofollow";
 
     // The pages that exist, answer 200 and are meant to be found. /ontdek/ is not one of them: it redirects to /.
-    private static readonly string[] SitemapPaths = ["/", "/en/", "/es/", "/borrel/", "/en/game-night/", "/es/noche-de-amigos/", "/privacy/", "/voorwaarden/", "/contact/"];
+    private static readonly string[] SitemapPaths = ["/", "/en/", "/es/", "/borrel/", "/vriendenavond/", "/en/game-night/", "/es/noche-de-amigos/", "/privacy/", "/voorwaarden/", "/contact/"];
 
     // The home page in its three languages; every one of them lists all three as alternates.
     private static readonly (string Language, string Path)[] HomeLanguages = [("nl", "/"), ("en", "/en/"), ("es", "/es/")];
 
-    // The occasion pages that have a real equivalent in the other language: the friends' night in English and in Spanish, each with its
-    // own copy and questions. /borrel/ is Dutch only (an 18+ social quiz) and has no equivalent, so it carries no alternates.
-    private static readonly (string Language, string Path)[] OccasionLanguages = [("en", "/en/game-night/"), ("es", "/es/noche-de-amigos/")];
+    // The friends' night in its three languages: /vriendenavond/, /en/game-night/ and /es/noche-de-amigos/, each written separately with
+    // its own copy and questions. They are real equivalents of each other, so each lists all three plus x-default (the Dutch page, like
+    // the home page). /borrel/ is an 18+ drinks quiz and no equivalent, so it carries no alternates.
+    private static readonly (string Language, string Path)[] OccasionLanguages = [("nl", "/vriendenavond/"), ("en", "/en/game-night/"), ("es", "/es/noche-de-amigos/")];
 
-    private static readonly string[] PublicPaths = ["", "/en", "/es", "/borrel", "/en/game-night", "/es/noche-de-amigos", "/privacy", "/voorwaarden", "/contact"];
+    private static readonly string[] PublicPaths = ["", "/en", "/es", "/borrel", "/vriendenavond", "/en/game-night", "/es/noche-de-amigos", "/privacy", "/voorwaarden", "/contact"];
 
     private static readonly string[] AppPaths = ["/api", "/live", "/health", "/tv", "/cast-receiver"];
 
@@ -88,6 +89,7 @@ internal static class SearchIndexing
                 foreach (var (language, alternate) in group)
                     text.Append($"<xhtml:link rel=\"alternate\" hreflang=\"{language}\" href=\"{SecurityElement.Escape(origin + alternate)}\"/>");
                 if (group == HomeLanguages) text.Append($"<xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"{SecurityElement.Escape(origin + "/")}\"/>");
+                else text.Append($"<xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"{SecurityElement.Escape(origin + group[0].Path)}\"/>");
             }
             text.Append("</url>\n");
         }
