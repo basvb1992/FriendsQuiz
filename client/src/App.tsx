@@ -72,8 +72,8 @@ export function App() {
   }
   if (room && localStorage.getItem(tokenKey('player', room))) return <Room role="player" code={room} />;
   if (route.get('join') === '1' || room) return <StartForm mode="player" code={room} />;
-  if (route.size === 0) return <Promotion />;
-  return <StartForm mode="player" code={room} />;
+  // Campaign parameters (utm_*, fbclid, ref, …) must not turn the public page into the player form.
+  return <Promotion />;
 }
 
 function Shell({ children, screen = false, bare = false, compact = false, participant = false, theme = 'party', stage, bar, onMenu }: {
