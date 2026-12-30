@@ -4,7 +4,7 @@ using Azure.Data.Tables;
 
 namespace FriendsQuiz;
 
-internal sealed class GameStore(TableClient table, NorthStarStore? northStar = null)
+internal sealed class GameStore(TableClient table, NorthStarStore? northStar = null, Func<string, bool>? isAdministrator = null)
 {
     private const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private const string RowKey = "game";
@@ -175,7 +175,7 @@ internal sealed class GameStore(TableClient table, NorthStarStore? northStar = n
         northStar is null ? Task.CompletedTask : northStar.Record(reached, entity.GetInt32("PeakPlayers") ?? 0, DateTimeOffset.UtcNow);
 
     // Stores what the North Star needs on the room row and returns the steps this write reached for the first time.
-    private static NorthStarStep Serialize(TableEntity entity, Game game)
+    private NorthStarStep Serialize(TableEntity entity, Game game)
     {
         TablePayload.Write(entity, game);
         entity["OwnerKey"] = game.Owner;
@@ -191,7 +191,8 @@ internal sealed class GameStore(TableClient table, NorthStarStore? northStar = n
         entity["PeakPlayers"] = peak;
         var counted = (NorthStarStep)(entity.GetInt32("NorthStar") ?? 0);
         var revealed = game.History.Count(question => question.IsMiniGame || question.Total > 0);
-        var now = NorthStarRules.Reached(game.Quiz is null, peak, revealed, game.FinishedUtc is not null);
+        var now = NorthStarRules.Reached(game.Quiz is null, peak, revealed, game.FinishedUtc is not null,
+            isAdministrator?.Invoke(game.Owner) == true);
         entity["NorthStar"] = (int)(counted | now);
         return now & ~counted;
     }

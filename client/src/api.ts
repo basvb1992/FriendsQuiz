@@ -248,9 +248,11 @@ export type MailHealth = { generatedUtc: string; state: MailHealthState; reasons
   lastFailureReason: MailFailureReason | null; usedThisHour: number; hourlyCap: number; transport: string };
 export type NorthStarPoint = { period: string; evenings: number };
 export type NorthStarSummary = { generatedUtc: string; minPlayers: number; minReveals: number; windowDays: number;
-  funnel: { created: number; joined: number; revealed: number; finale: number; evenings: number };
+  funnel: { created: number; joined: number; revealed: number; finale: number; evenings: number; rehearsals: number };
   players: { value: number | null; evenings: number };
-  daily: NorthStarPoint[]; weekly: NorthStarPoint[]; monthly: NorthStarPoint[] };
+  daily: NorthStarPoint[]; weekly: NorthStarPoint[]; monthly: NorthStarPoint[];
+  requests: { created: number; approved: number; declined: number; open: number; medianHours: number | null; maxHours: number | null };
+  feedback: { total: number; rated: number; medianRating: number | null; wouldRepeat: number; trouble: number } };
 export type PilotFeedbackRole = 'host' | 'player';
 export type PilotFeedbackForm = { language: string; rating?: number; repeat?: 'yes' | 'maybe' | 'no'; improve?: string; trouble?: boolean;
   troubleText?: string; source?: 'friend' | 'search' | 'other' };

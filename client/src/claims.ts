@@ -1,4 +1,4 @@
-import { regularTemplatesPerTopic, socialTemplateCount, templatesPerLanguage } from './templateCounts';
+import { eveningPackCount, regularTemplatesPerTopic, socialTemplateCount, templatesPerLanguage } from './templateCounts';
 
 // The one place for the numbers Roundmates quotes publicly (promo pages, README, MARKETING-GUIDE). It has no imports from the
 // quiz data so the promo bundle can use it. tests/claims-sync.spec.ts compares every value with the real data (server limits,
@@ -20,4 +20,5 @@ export const claims = {
   templatesPerLanguage,
   regularTemplatesPerTopic,
   socialTemplateCount,
+  eveningPackCount,
 } as const;

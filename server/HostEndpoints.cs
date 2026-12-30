@@ -72,10 +72,18 @@ internal static class HostEndpoints
             var queue = (await accounts.MailQueue(now, ct)).Concat(await contacts.MailQueue(now, ct));
             return Results.Ok(MailHealthSummary.Build(queue, await log.Read(ct), email.Enabled, budget.Used(now), budget.PerHour, now, email.TransportName));
         }).RequireRateLimiting("hostmanage");
-        host.MapGet("/admin/north-star", async (HttpContext http, HostAccess access, NorthStarStore northStar, CancellationToken ct) =>
+        host.MapGet("/admin/north-star", async (HttpContext http, HostAccess access, NorthStarStore northStar, HostAccountStore accounts,
+            PilotFeedbackStore feedback, CancellationToken ct) =>
         {
             access.RequireAdministrator(http);
-            return Results.Ok(await northStar.Summary(DateTimeOffset.UtcNow, ct));
+            var now = DateTimeOffset.UtcNow;
+            var summary = await northStar.Summary(now, ct);
+            return Results.Ok(summary with
+            {
+                Requests = NorthStarRules.Requests((await accounts.Directory(ct))
+                    .Select(account => new NorthStarAccount(account.State, account.CreatedUtc, account.DecidedUtc, account.Message is not null)), now),
+                Feedback = NorthStarRules.Feedback(await feedback.List(now, ct), now),
+            });
         }).RequireRateLimiting("hostmanage");
         host.MapGet("/admin/contacts/export", async (string? audience, HttpContext http, HostAccess access, ContactStore contacts,
             CancellationToken ct) =>

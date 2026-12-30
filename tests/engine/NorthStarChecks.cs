@@ -18,6 +18,33 @@ internal static class NorthStarChecks
         Check(!NorthStarRules.Reached(false, 5, 9, false).HasFlag(NorthStarStep.Finale), "An unfinished room has no finale.");
         Check(NorthStarRules.Reached(false, 5, 0, false) == (NorthStarStep.Created | NorthStarStep.Joined), "Before the first reveal only joining counts.");
         Check(NorthStarRules.Reached(true, 6, 9, true) == NorthStarStep.None, "A test room reaches nothing, however it was played.");
+        var rehearsal = NorthStarRules.Reached(false, 4, 6, true, administrator: true);
+        Check(rehearsal.HasFlag(NorthStarStep.Rehearsal) && !rehearsal.HasFlag(NorthStarStep.Evening) && rehearsal.HasFlag(NorthStarStep.Finale),
+            "A full evening hosted by the administrator is a rehearsal, not an evening.");
+        Check(NorthStarRules.Reached(false, 2, 6, true, administrator: true) == NorthStarStep.Created &&
+              !NorthStarRules.Reached(false, 5, 4, true, administrator: true).HasFlag(NorthStarStep.Rehearsal),
+            "A rehearsal also needs three players, five reveals and the finale.");
+
+        var requests = new[]
+        {
+            Account("a", "requested", Now.AddDays(-2), null, "Waarom"),
+            Account("b", "active", Now.AddDays(-5), Now.AddDays(-5).AddHours(10), "Waarom"),
+            Account("c", "active", Now.AddDays(-9), Now.AddDays(-9).AddHours(2), "Waarom"),
+            Account("d", "active", Now.AddDays(-9), Now.AddDays(-8), "Waarom"),
+            Account("e", "declined", Now.AddDays(-3), Now.AddDays(-3).AddHours(1), "Waarom"),
+            Account("f", "active", Now.AddDays(-4), Now.AddDays(-4).AddHours(1), null),
+            Account("g", "active", Now.AddDays(-60), Now.AddDays(-59), "Waarom"),
+        };
+        var funnel = NorthStarRules.Requests(requests, Now);
+        Check(funnel == new NorthStarRequests(5, 3, 1, 1, 10, 24), "Requests count by creation in the window; invitations and old requests stay out; median 10 h, max 24 h.");
+        Check(NorthStarRules.Requests([], Now) == new NorthStarRequests(0, 0, 0, 0, null, null), "No requests give zeros and no times.");
+
+        PilotFeedbackEntry Entry(string day, int? rating, string? repeat, bool? trouble) =>
+            new(day, Guid.NewGuid().ToString("N"), "player", new("nl", rating, repeat, null, trouble, null, null));
+        var feedback = NorthStarRules.Feedback([Entry("2026-05-13", 4, "yes", false), Entry("2026-05-01", 2, "no", true),
+            Entry("2026-04-10", 5, "yes", null), Entry("2026-04-16", null, "maybe", null)], Now);
+        Check(feedback == new NorthStarFeedback(3, 2, 3, 1, 1), "Feedback of the last 28 days: total, rated, median rating, repeat and trouble.");
+        Check(NorthStarRules.Feedback([], Now) == new NorthStarFeedback(0, 0, null, 0, 0), "No feedback gives zeros.");
 
         Check(NorthStarRules.Bucket(1) == 0 && NorthStarRules.Bucket(3) == 0 && NorthStarRules.Bucket(5) == 2 &&
               NorthStarRules.Bucket(99) == NorthStarRules.PlayerBuckets - 1, "Player counts fall in buckets from three up, the last one open-ended.");
@@ -49,6 +76,9 @@ internal static class NorthStarChecks
         Check(NorthStarRules.FirstMonth(Now) == "2025-12", "The oldest month that is read is five months back.");
         Check(NorthStarRules.Summarize([], Now) is { Funnel.Evenings: 0, Players.Value: null }, "An empty history gives zeros, not an error.");
     }
+
+    private static NorthStarAccount Account(string name, string state, DateTimeOffset created, DateTimeOffset? decided, string? message) =>
+        new(state, created, decided, message is not null);
 
     private static NorthStarDay Day(string day, int evenings, int players)
     {

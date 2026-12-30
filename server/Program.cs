@@ -32,7 +32,7 @@ builder.Services.AddSingleton(hostAccess);
 var northStar = new NorthStarStore(tables.GetTableClient("FriendsQuizNorthStar"));
 builder.Services.AddSingleton(northStar);
 builder.Services.AddHostedService<NorthStarRetention>();
-builder.Services.AddSingleton(new GameStore(gamesTable, northStar));
+builder.Services.AddSingleton(new GameStore(gamesTable, northStar, hostAccess.IsAdministratorOwner));
 builder.Services.AddSingleton(new QuizStore(quizzesTable, quizSharesTable));
 builder.Services.AddSingleton(new FeedbackStore(feedbackTable));
 builder.Services.AddSingleton(new HostAccountStore(hostsTable));
