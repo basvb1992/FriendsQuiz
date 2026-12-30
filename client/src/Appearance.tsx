@@ -81,11 +81,12 @@ function readable(settings: Appearance) {
 }
 
 const AppearanceContext = createContext<{ saved: SavedAppearance | null; loadError: string; update(saved: SavedAppearance): void }>({ saved: null, loadError: '', update: () => {} });
-export function AppearanceProvider({ children }: { children: ReactNode }) {
+export function AppearanceProvider({ children, remote = true }: { children: ReactNode; remote?: boolean }) {
   const [saved, setSaved] = useState<SavedAppearance | null>(null);
   const [loadError, setLoadError] = useState('');
   function update(next: SavedAppearance) { setSaved(next); setLoadError(''); applyAppearance(next.settings); }
   useEffect(() => {
+    if (!remote) return;
     const controller = new AbortController();
     void hostApi.appearance(controller.signal).then(next => {
       if (!controller.signal.aborted) update(next);
@@ -93,7 +94,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       if (!controller.signal.aborted) setLoadError(errorMessage(reason));
     });
     return () => controller.abort();
-  }, []);
+  }, [remote]);
   return <AppearanceContext.Provider value={{ saved, loadError, update }}>{children}</AppearanceContext.Provider>;
 }
 

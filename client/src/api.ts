@@ -239,6 +239,15 @@ export type ContactSummary = { generatedUtc: string; emailEnabled: boolean; hour
   totals: { contacts: number; accountInterest: number; confirmed: number; pending: number; unsubscribed: number; queuedMails: number };
   sources: { participant: number; website: number }; languages: { nl: number; en: number; es: number };
   days: { date: string; contacts: number; confirmed: number }[] };
+export type PilotFeedbackRole = 'host' | 'player';
+export type PilotFeedbackForm = { language: string; rating?: number; repeat?: 'yes' | 'maybe' | 'no'; improve?: string; trouble?: boolean;
+  troubleText?: string; source?: 'friend' | 'search' | 'other' };
+export type PilotFeedbackRoleSummary = { count: number; rated: number; average: number | null; median: number | null; ratings: number[];
+  repeat: { yes: number; maybe: number; no: number }; trouble: { yes: number; no: number } };
+export type PilotFeedbackSummary = { generatedUtc: string; retentionDays: number; total: number; host: PilotFeedbackRoleSummary; player: PilotFeedbackRoleSummary;
+  languages: { nl: number; en: number; es: number }; sources: { friend: number; search: number; other: number; unanswered: number };
+  weeks: { start: string; host: number; player: number }[];
+  comments: { id: string; date: string; role: PilotFeedbackRole; language: string; kind: 'improve' | 'trouble'; text: string }[] };
 
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string, public readonly code?: string) { super(message); }
@@ -336,6 +345,10 @@ export async function approveScreen(code: string, token: string, approval: strin
   await request(`/rooms/${encodeURIComponent(code)}/approve-screen`, 'POST', token, { approval });
 }
 
+export async function submitPilotFeedback(code: string, token: string, data: PilotFeedbackForm) {
+  await request(`/rooms/${encodeURIComponent(code)}/pilot-feedback`, 'POST', token, data);
+}
+
 export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : tr('Er ging iets mis. Probeer het opnieuw.', 'Something went wrong. Try again.', 'Algo ha salido mal. Vuelve a intentarlo.');
 }
@@ -390,6 +403,8 @@ export const hostApi = {
   setAssistantBudget: (change: { paused?: boolean; capCents?: number; resetCap?: boolean }) =>
     hostJson<AssistantBudget>('/admin/assistant/budget', 'PUT', change),
   adminContacts: () => hostJson<ContactSummary>('/admin/contacts'),
+  adminPilotFeedback: () => hostJson<PilotFeedbackSummary>('/admin/pilot-feedback'),
+  deletePilotFeedback: async (id: string) => { await request('/host/admin/pilot-feedback/delete', 'POST', undefined, { id }); },
   exportContacts: async (audience: 'marketing' | 'accounts') => (await request(`/host/admin/contacts/export?audience=${audience}`, 'GET')).blob(),
   deleteContact: async (email: string) => { await request('/host/admin/contacts/delete', 'POST', undefined, { email }); },
   save: (quiz: Quiz, id?: string, version?: string) =>

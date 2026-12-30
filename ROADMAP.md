@@ -120,6 +120,23 @@ illustration rules, copy voice and share kit are in
 
 ### Latest implemented additions
 
+- A voluntary, anonymous **60-second beta feedback form** (Dutch, English, Spanish)
+  is offered after the finale, separately to the quizmaster and to each player.
+  It is dismissible, never blocking, never repeated for the same room and role, and
+  never shown on the TV. Answers are stored without room code, name, email, IP
+  address or user agent for 90 days; the administrator console has a **Feedback**
+  tab with counts, averages and comments (deletable). A Dutch
+  [pilot checklist](docs/pilot/PILOT-CHECKLIST.md) explains how to run a pilot
+  evening and read the results; its targets and owners are marked as owner
+  decisions. No analytics or tracking were added.
+
+- A public **practice round** (`/?demo=1`, "Probeer een ronde") lets a visitor try the
+  majority-score rule without an account. It runs only in the browser with fictional
+  players and eight simulated votes: no API call, no stored data, no randomness, and
+  it never counts as a real evening in any metric. Dutch, English and Spanish, reduced
+  motion and keyboard use are covered by `tests/demo-round.spec.ts`. The home page only
+  gained a small secondary link; issue #3 reworks the homepage itself.
+
 - A new **Zelfde antwoord** ("same answer") question type: players type a short
   answer on their phone, equal answers form groups, and only the people in the
   biggest group score (at least two players; tied groups all score). Typed answers
@@ -265,7 +282,7 @@ Goal: show that a real quiz night works end to end before adding reach.
 | Item | Size | Exit criterion |
 | --- | --- | --- |
 | Rehearse with two real phones, the real TV and the venue Wi-Fi (checklist in the README) | S, **Owner** | One full quiz played; reconnect and TV re-pair succeed. |
-| Three independent pilot quizmasters with groups; define success criteria *before* the pilots (completion rate, setup time, issues found) | L, **Owner** | Written results; top five issues triaged into the backlog. |
+| Three independent pilot quizmasters with groups; define success criteria *before* the pilots (completion rate, setup time, issues found) | L, **Owner** | Written results; top five issues triaged into the backlog. The finale feedback form and the [pilot checklist](docs/pilot/PILOT-CHECKLIST.md) are built; running the pilots and confirming the targets in it is owner work. |
 | Per-device TV instructions: Chrome *Cast tab*, AirPlay *Screen Mirroring*, TV browser, HDMI laptop | S | README and in-app help match what pilots can actually do. In-app start-up guide shipped for phones only, TV browser, Chrome tab and Chromecast; AirPlay and HDMI laptop are still to do, and pilots must confirm it. |
 | Quizmaster onboarding walkthrough for first-time hosts | M | A new host prepares and publishes a quiz unaided in under 15 minutes. The start-up guide covers opening the room (screen, joining, sound, teams, rules, final check); preparing and publishing a quiz is not guided yet. |
 
