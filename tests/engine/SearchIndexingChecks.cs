@@ -19,6 +19,7 @@ internal static class SearchIndexingChecks
             ("/", ""), ("/borrel/", ""), ("/borrel", ""), ("/", "?utm_source=whatsapp&utm_medium=chat&utm_campaign=beta"),
             ("/", "?fbclid=IwAR123"), ("/", "?gclid=abc&msclkid=def"), ("/", "?ref=vriend&source=whatsapp"),
             ("/", "?_ga=1.2.3&unknown=1"), ("/borrel/", "?utm_source=x"), ("/robots.txt", ""), ("/sitemap.xml", ""),
+            ("/privacy/", ""), ("/privacy", ""), ("/voorwaarden/", ""), ("/contact/", "?utm_source=x"), ("/contact", ""),
             ("/assets/app.js", ""), ("/brand/share/og-roundmates.jpg", ""), ("/favicon.svg", ""), ("/manifest.webmanifest", ""),
         })
             Check(!NoIndex(path, query), $"{path}{query} is public and must stay indexable.");
@@ -66,9 +67,12 @@ internal static class SearchIndexingChecks
             <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
               <url><loc>https://roundmates.net/</loc></url>
               <url><loc>https://roundmates.net/borrel/</loc></url>
+              <url><loc>https://roundmates.net/privacy/</loc></url>
+              <url><loc>https://roundmates.net/voorwaarden/</loc></url>
+              <url><loc>https://roundmates.net/contact/</loc></url>
             </urlset>
 
-            """.ReplaceLineEndings("\n"), "The sitemap lists the home page and /borrel/ and nothing that redirects, has a query or belongs to the app.");
+            """.ReplaceLineEndings("\n"), "The sitemap lists the home page, /borrel/ and the legal pages and nothing that redirects, has a query or belongs to the app.");
         Check(new CanonicalHost("https://roundmates.net/some/path?q=1").Origin == Origin && new CanonicalHost("https://roundmates.net/").Origin == Origin,
             "The public origin is the scheme and host only.");
         Check(new CanonicalHost(null).Origin is null && new CanonicalHost("http://roundmates.net").Origin is null &&
@@ -83,7 +87,7 @@ internal static class SearchIndexingChecks
         var webRoot = Directory.CreateTempSubdirectory("roundmates-seo-").FullName;
         try
         {
-            foreach (var directory in new[] { "", "ontdek", "borrel", "cast-receiver" })
+            foreach (var directory in new[] { "", "ontdek", "borrel", "cast-receiver", "privacy", "voorwaarden", "contact" })
             {
                 Directory.CreateDirectory(Path.Combine(webRoot, directory));
                 File.WriteAllText(Path.Combine(webRoot, directory, "index.html"), $"<!doctype html><title>{directory}</title>");
@@ -114,7 +118,7 @@ internal static class SearchIndexingChecks
             string? Robots(HttpResponseMessage response) =>
                 response.Headers.TryGetValues("X-Robots-Tag", out var values) ? string.Join(",", values) : null;
 
-            foreach (var path in new[] { "/", "/?utm_source=whatsapp&fbclid=x", "/borrel/", "/borrel/?utm_source=x", "/assets/app.js" })
+            foreach (var path in new[] { "/", "/?utm_source=whatsapp&fbclid=x", "/borrel/", "/borrel/?utm_source=x", "/assets/app.js", "/privacy/", "/privacy", "/voorwaarden/", "/contact/" })
                 Check(Robots(await Get(path)) is null, $"{path} must not carry X-Robots-Tag.");
             foreach (var path in new[]
             {

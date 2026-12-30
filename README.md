@@ -449,6 +449,10 @@ After the finale, the quizmaster's and each player's phone offers a short, volun
 - **Administrator.** The **Feedback** tab shows the counts, averages, medians and distributions per role, would-play-again (a percentage only from five answers, otherwise `x / n`), trouble reports, host sources, the last eight weeks and the latest 100 comments with date, role and language, without a room code.
 - **Regression.** `dotnet run --project tests/engine` checks the validation, the aggregation and the throttle, and `npx playwright test tests/pilot-feedback.spec.ts` covers the form as player and host, dismissal, the rate limit and the admin tab. No analytics or tracking are involved.
 
+## Legal pages (draft)
+
+`/privacy/`, `/voorwaarden/` and `/contact/` (Dutch, English and Spanish, with the language selector) describe what the code does: player names, avatars and optional photos, host accounts and email, the anonymous 90-day feedback, the email opt-ins, the Azure OpenAI assistant, Azure hosting, Table Storage and ACS Email, the single sign-in cookie and the browser storage keys, retention (90 days finished, 7 days abandoned) and the deletion routes. They are **drafts awaiting legal review by the owner**: the controller's identity, legal bases, minors and liability wording are open, and no general contact address exists in the code yet, so the contact page says so instead of inventing one. They are indexable and in the sitemap, linked from the promo footer and from the join, login and request screens (`LegalLinks`), and covered by `npx playwright test tests/legal-pages.spec.ts`. The texts live in `client/src/legalContent.ts`; update them (and `legalVersion`) whenever the processing changes.
+
 ## Set up the TV
 
 The in-app [start-up guide](#how-it-works) walks a quizmaster or administrator through these choices when a room opens; this section is the same information for reference.

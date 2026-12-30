@@ -7,7 +7,8 @@ using Microsoft.AspNetCore.Routing;
 namespace FriendsQuiz;
 
 // What search engines may index. Only the public pages are indexable: the home page (with or without campaign parameters such as
-// utm_*, fbclid or ref, which all canonicalise to the page itself) and /borrel/. Everything else the server answers is part of the
+// utm_*, fbclid or ref, which all canonicalise to the page itself), /borrel/ and the legal pages /privacy/, /voorwaarden/ and /contact/
+// (drafts, but meant to be found). Everything else the server answers is part of the
 // app: functional query parameters (room, host, screen, ...), /tv, the Cast receiver, the API, the SignalR hub and every other
 // path that is served the app shell. Those get X-Robots-Tag: noindex, nofollow. The header, not robots.txt, keeps app pages out of
 // the index, because a crawler that is not allowed to fetch a page never sees its noindex. robots.txt therefore only closes the
@@ -17,9 +18,9 @@ internal static class SearchIndexing
     public const string NoIndexValue = "noindex, nofollow";
 
     // The pages that exist, answer 200 and are meant to be found. /ontdek/ is not one of them: it redirects to /.
-    private static readonly string[] SitemapPaths = ["/", "/borrel/"];
+    private static readonly string[] SitemapPaths = ["/", "/borrel/", "/privacy/", "/voorwaarden/", "/contact/"];
 
-    private static readonly string[] PublicPaths = ["", "/borrel"];
+    private static readonly string[] PublicPaths = ["", "/borrel", "/privacy", "/voorwaarden", "/contact"];
 
     private static readonly string[] AppPaths = ["/api", "/live", "/health", "/tv", "/cast-receiver"];
 

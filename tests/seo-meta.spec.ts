@@ -27,6 +27,9 @@ const publicEntries = [
   { entry: 'index.html', html: read(), canonical: `${origin}/` },
   { entry: 'ontdek/index.html', html: read('ontdek'), canonical: `${origin}/` },
   { entry: 'borrel/index.html', html: read('borrel'), canonical: `${origin}/borrel/` },
+  { entry: 'privacy/index.html', html: read('privacy'), canonical: `${origin}/privacy/` },
+  { entry: 'voorwaarden/index.html', html: read('voorwaarden'), canonical: `${origin}/voorwaarden/` },
+  { entry: 'contact/index.html', html: read('contact'), canonical: `${origin}/contact/` },
 ];
 
 for (const { entry, html, canonical } of publicEntries) {
@@ -50,7 +53,7 @@ for (const { entry, html, canonical } of publicEntries) {
 }
 
 test('the home page and the /ontdek/ entry share one title and description; /borrel/ has its own', () => {
-  const [home, ontdek, borrel] = publicEntries.map(({ html }) => ({ title: titleOf(html), description: metaTags(html).get('description') }));
+  const [home, ontdek, borrel] = publicEntries.slice(0, 3).map(({ html }) => ({ title: titleOf(html), description: metaTags(html).get('description') }));
   expect(home).toEqual(ontdek);
   expect(borrel.title).not.toBe(home.title);
   expect(borrel.description).not.toBe(home.description);

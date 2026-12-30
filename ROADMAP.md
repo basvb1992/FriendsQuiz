@@ -323,7 +323,7 @@ Goal: be able to invite strangers, not only friends of friends.
 
 | Item | Size | Exit criterion |
 | --- | --- | --- |
-| Privacy statement, terms, contact and deletion procedure, incident process | M, **Owner** (legal review) | Published and linked from the intro page and join flow. |
+| Privacy statement, terms, contact and deletion procedure, incident process | M, **Owner** (legal review) | Published and linked from the intro page and join flow. **Draft built (R06, #6):** `/privacy/`, `/voorwaarden/`, `/contact/` in NL/EN/ES, linked from the footer and join/login/request screens; still needs the owner's legal review, a controller identity, a contact address and an incident process. |
 | Policy for user-submitted content (avatars, photos, media links, open answers) with reporting and removal paths | M | Administrator can remove content; policy documented. |
 | Administrator console: moderation queue, request notes, audit export and usage trends | M | Administrator can answer "who ran quizzes, and when" without reading quizzes. |
 | Accessibility audit (keyboard, screen reader, contrast, reduced motion, large text on TV) | M | Findings fixed or tracked; results in the README. |

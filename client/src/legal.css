@@ -1,0 +1,19 @@
+/* Legal pages (/privacy/, /voorwaarden/, /contact/). Colours come from the --cp-* tokens in promotion.css. */
+body:has(.legal-shell) { background: var(--cp-bg); color: var(--cp-text); font-family: var(--font-body); margin: 0; }
+.legal-shell { min-height: 100vh; display: flex; flex-direction: column; }
+.legal-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem max(1.25rem, calc((100% - 46rem) / 2)); border-bottom: 1px solid var(--cp-border); }
+.legal-logo { display: inline-flex; min-height: 2.75rem; align-items: center; color: inherit; }
+.legal-main { flex: 1; width: min(100% - 2.5rem, 46rem); margin: 0 auto; padding-block: 1.5rem 3rem; line-height: 1.6; }
+.legal-main h1 { font-family: var(--font-display); font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; margin: 1rem 0 .25rem; }
+.legal-main h2 { font-family: var(--font-display); font-size: 1.3rem; margin: 0 0 .5rem; }
+.legal-section { margin-top: 1.75rem; }
+.legal-section p, .legal-intro { margin: 0 0 .75rem; }
+.legal-section ul { margin: 0; padding-left: 1.25rem; display: grid; gap: .4rem; }
+.legal-updated { color: var(--cp-text-muted); margin: 0 0 1rem; }
+.legal-draft { background: var(--cp-highlight); border: 2px solid var(--cp-border-strong); border-radius: .75rem; padding: .75rem 1rem; margin-bottom: 1rem; }
+.legal-links { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.legal-links a, .legal-footer a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; color: var(--cp-link); text-underline-offset: .2em; }
+.legal-links a[aria-current="page"] { color: var(--cp-text); text-decoration: none; border-bottom: 3px solid var(--cp-accent); }
+.legal-footer { border-top: 1px solid var(--cp-border); padding: 1rem max(1.25rem, calc((100% - 46rem) / 2)); }
+.shell .legal-links { justify-content: center; margin-top: 1rem; }
+.shell .legal-links a { color: inherit; }

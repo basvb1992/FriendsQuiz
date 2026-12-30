@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta name="theme-color" content="#FBF3E4" />
+    <script>
+      (() => {
+        let theme = "light";
+        try { if (localStorage.getItem("roundmates:color-mode") === "dark") theme = "dark"; }
+        catch (error) { console.warn("Could not load appearance preference.", error); }
+        document.documentElement.setAttribute("data-theme", theme);
+        document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#2A1230" : "#FBF3E4";
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="same-origin" />
+    <meta name="description" content="Concept: de spelregels en voorwaarden voor spelers en quizmasters van Roundmates, de quiz voor je eigen groep op tv en telefoon." />
+    <link rel="canonical" href="https://roundmates.net/voorwaarden/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://roundmates.net/voorwaarden/" />
+    <meta property="og:site_name" content="Roundmates" />
+    <meta property="og:locale" content="nl_NL" />
+    <meta property="og:title" content="Spelregels en voorwaarden (concept) — Roundmates" />
+    <meta property="og:description" content="Concept: de spelregels en voorwaarden voor spelers en quizmasters van Roundmates, de quiz voor je eigen groep op tv en telefoon." />
+    <meta property="og:image" content="https://roundmates.net/brand/share/og-roundmates.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Spelregels en voorwaarden (concept) — Roundmates" />
+    <meta name="twitter:description" content="Concept: de spelregels en voorwaarden voor spelers en quizmasters van Roundmates, de quiz voor je eigen groep op tv en telefoon." />
+    <meta name="twitter:image" content="https://roundmates.net/brand/share/og-roundmates.jpg" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180.png" />
+    <title>Spelregels en voorwaarden (concept) — Roundmates</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/legal-main.tsx"></script>
+  </body>
+</html>

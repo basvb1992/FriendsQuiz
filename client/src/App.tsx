@@ -39,6 +39,7 @@ import { PairingNotice, StartGuideSlot } from './StartGuide';
 import { Faces, LonePickCallout, MyNight, Podium, Scoreboard, VersusGroup, podiumShown, voterFaces } from './Moments';
 import { HerdForm, HerdVerdict } from './HerdAnswer';
 import { useRoomSound, useRoomTransitions } from './useRoomEffects';
+import { LegalLinks } from './LegalLinks';
 
 const paths = (code: string) => new URL(`/?room=${encodeURIComponent(code)}`, location.origin).href;
 const MiniGameLab = lazy(() => import('./MiniGameLab').then(module => ({ default: module.MiniGameLab })));
@@ -94,6 +95,7 @@ function Shell({ children, screen = false, bare = false, compact = false, partic
     </header>}
     {!bare && <LanguageSelector />}
     {children}
+    {!bare && !screen && <LegalLinks />}
   </main>;
 }
 

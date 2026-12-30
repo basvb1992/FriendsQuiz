@@ -400,6 +400,9 @@ export function Promotion() {
           <a href="/?host=admin&tab=quizmasters">{tr('Quizmaster uitnodigen', 'Invite a quizmaster', "Invitar a un anfitrión")}</a>
           <a href={`${loginPath}&request=1`}>{tr('Quizmaster worden', 'Become a quizmaster', "Ser anfitrión")}</a>
           <a href={joinPath}>{tr('Meedoen', 'Join', "Entrar")}</a>
+          <a href="/privacy/">{tr('Privacyverklaring', 'Privacy statement', 'Declaración de privacidad')}</a>
+          <a href="/voorwaarden/">{tr('Spelregels en voorwaarden', 'House rules and terms', 'Normas y condiciones')}</a>
+          <a href="/contact/">{tr('Contact en verzoeken', 'Contact and requests', 'Contacto y solicitudes')}</a>
         </nav>
       </div>
     </footer>
