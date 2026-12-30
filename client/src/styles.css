@@ -145,6 +145,8 @@ body:has(.shell[data-theme=neon]) { background: #1D0C24; }
 body:has(.shell[data-theme=classic]) { background: #4A0D26; }
 body:has(.shell[data-theme=contrast]) { background: #000; }
 body:has(.shell[data-theme=lounge]) { background: #142C35; }
+/* A dark stage hands the whole canvas to its body: a light root behind a dark page shows a light scrollbar, a cream overscroll and a light theme-colour bar. Not in the preview iframe, whose canvas must stay transparent. */
+:root:not(:has(.preview-frame)):has(.shell:not([data-participant]):is([data-theme=neon], [data-theme=classic], [data-theme=contrast], [data-theme=lounge])) { color-scheme: dark; background-color: transparent; }
 /* Dark tokens: Nacht, Klassiek and the TV stage. The press shadow gives way to a scale because ink on a dark card has no shadow to cast. */
 [data-theme=neon] { color-scheme: dark; --card-border: 1px solid var(--cp-border-strong); --cp-bg: #1D0C24; --cp-surface: #2F1738; --cp-text: #FBF3E4; --cp-text-muted: #C9B8D6; --cp-accent: #FF7A98; --cp-accent-fg: #2A1230; --cp-border: #4F3059; --cp-border-strong: #A58BB0; --cp-you: #9AA5FF; --cp-ok: #5BD39A; --cp-bad: #FF9A6B; --cp-runner: #7E6E8C; --ctl-border: #A58BB0; --press-shadow: none; --press-active: scale(.98); --card-shadow: none; --mark-b: #9AA5FF; --mark-key: #2A1230; }
 [data-theme=classic] { color-scheme: dark; --card-border: 1px solid var(--cp-border-strong); --cp-bg: #4A0D26; --cp-surface: #5E1A36; --cp-text: #FFF1DC; --cp-text-muted: #E8C9C9; --cp-accent: #FFC94D; --cp-accent-fg: #2A1230; --cp-border: #7A2F4A; --cp-border-strong: #C9A3B1; --cp-you: #FFC94D; --cp-ok: #7BDCB5; --cp-bad: #FF9A6B; --cp-runner: transparent; --ctl-border: #C9A3B1; --r-pill: var(--app-radius); --press-shadow: none; --press-active: scale(.98); --card-shadow: none; --mark-b: #9AA5FF; --mark-key: #2A1230; }
@@ -161,9 +163,11 @@ body:has(.shell[data-theme=lounge]) { background: #142C35; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-custom]) .shell:not(.screen):not([data-participant])[data-theme=party] { color-scheme: dark; --cp-bg: #2A1230; --cp-surface: #3A1D44; --cp-text: #FBF3E4; --cp-text-muted: #C9B8D6; --cp-accent: #FF7A98; --cp-accent-fg: #2A1230; --cp-border: #4F3059; --cp-border-strong: #A58BB0; --cp-you: #9AA5FF; --cp-ok: #5BD39A; --cp-bad: #FF9A6B; --cp-runner: #7E6E8C; --ctl-border: #A58BB0; --press-shadow: none; --press-active: scale(.98); --card-shadow: none; }
   :root:not([data-custom]) body:has(.shell:not(.screen):not([data-participant])[data-theme=party]) { background: #2A1230; }
+  :root:not([data-custom], :has(.preview-frame)):has(.shell:not(.screen):not([data-participant])[data-theme=party]) { color-scheme: dark; background-color: transparent; }
 }
 :root:not([data-custom]) .shell.screen[data-theme=party]:not([data-stage=light]) { color-scheme: dark; --cp-bg: #2A1230; --cp-surface: #3A1D44; --cp-text: #FBF3E4; --cp-text-muted: #C9B8D6; --cp-accent: #FF7A98; --cp-accent-fg: #2A1230; --cp-border: #4F3059; --cp-border-strong: #A58BB0; --cp-you: #9AA5FF; --cp-ok: #5BD39A; --cp-bad: #FF9A6B; --cp-runner: #7E6E8C; --ctl-border: #A58BB0; --press-shadow: none; --press-active: scale(.98); --card-shadow: none; --mark-b: #9AA5FF; --mark-key: #2A1230; }
 :root:not([data-custom]) body:has(.shell.screen[data-theme=party]:not([data-stage=light])) { background: #2A1230; }
+:root:not([data-custom], :has(.preview-frame)):has(.shell.screen[data-theme=party]:not([data-stage=light])) { color-scheme: dark; background-color: transparent; }
 /* Participants choose their own readable palette without changing the host's quiz theme or TV. */
 :root[data-theme] .shell[data-participant] {
   color-scheme: light;

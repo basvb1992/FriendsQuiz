@@ -10,6 +10,7 @@ import { AdminConsole } from './AdminConsole';
 import { tr } from './language';
 import { LanguageSelector } from './LanguageSelector';
 import { ThemeSelector } from './ThemeSelector';
+import { syncThemeColor } from './themeColor';
 import { AnswerChoices, AnswerDisplay, AvatarIcon } from './AnswerChoices';
 import { RevealStage, prefersReducedMotion } from './RevealStage';
 import { TvApproval, TvCheck, TvSetup } from './TvSetup';
@@ -84,6 +85,12 @@ export function App() {
 function Shell({ children, screen = false, bare = false, compact = false, participant = false, legal = true, theme = 'party', stage, bar, onMenu }: {
   children: ReactNode; screen?: boolean; bare?: boolean; compact?: boolean; participant?: boolean; legal?: boolean; theme?: Game['theme']; stage?: 'light'; bar?: ReactNode; onMenu?: () => void;
 }) {
+  useEffect(() => {
+    syncThemeColor();
+    const scheme = matchMedia('(prefers-color-scheme: dark)');
+    scheme.addEventListener('change', syncThemeColor);
+    return () => scheme.removeEventListener('change', syncThemeColor);
+  }, [theme, stage, screen, participant]);
   return <main className={screen ? 'shell screen' : 'shell'} data-theme={theme} data-stage={stage} data-participant={participant ? '' : undefined}>
     <MateSprite />
     {!bare && <header className="brand">

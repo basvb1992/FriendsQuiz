@@ -1,6 +1,7 @@
 import { createContext, type CSSProperties, type ReactNode, useContext, useEffect, useState } from 'react';
 import { errorMessage, hostApi } from './api';
 import { tr } from './language';
+import { syncThemeColor } from './themeColor';
 
 export type Appearance = {
   background: string; surface: string; text: string; muted: string; accent: string; accentText: string; border: string;
@@ -61,6 +62,7 @@ function applyAppearance(settings: Appearance) {
   for (const property of ['--font-body', '--font-display']) root.style.removeProperty(property);
   for (const [property, value] of Object.entries(shapeStyle(settings))) root.style.setProperty(property, value);
   root.toggleAttribute('data-custom', !house);
+  syncThemeColor();
 }
 function luminance(color: string) {
   const channels = [1, 3, 5].map(start => {
