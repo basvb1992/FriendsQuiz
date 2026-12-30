@@ -1,0 +1,8 @@
+/* The quiet referral card under the finale on a phone. Its own class names: game screens and tests address .eyebrow as the single round label. */
+.finale-referral { display: grid; gap: .75rem; margin-top: 1.5rem; padding: 1.25rem; border: 2px solid var(--cp-border-strong); border-radius: var(--r-card);
+  background: var(--cp-surface-soft); color: var(--cp-text); text-align: left; overflow-wrap: anywhere; }
+.finale-referral h2, .finale-referral p { margin: 0; }
+.finale-referral h2 { text-wrap: balance; }
+.finale-referral .actions { margin-top: 0; }
+.finale-referral .finale-referral-note { color: var(--muted); font-size: .875rem; line-height: 1.4; }
+.finale-referral .finale-referral-link { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; font: inherit; }
