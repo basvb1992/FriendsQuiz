@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FragmentTarget, Game } from './api';
 import { tr } from './language';
 import { fragmentSeconds, loadYouTubeApi, youtubeVideo, type YouTubePlayer } from './musicFragments';
+import { readStartGuide } from './startGuideState';
 import './music-fragment.css';
 
 async function seekAudio(audio: HTMLAudioElement, start: number) {
@@ -28,6 +29,8 @@ export function MusicFragment({ game, role, enabled, onEnable, busy, onControl }
   onControl: (action: 'playFragment' | 'stopFragment', target: FragmentTarget) => void;
 }) {
   const media = game.media!;
+  // A quizmaster who told the start guide there is no TV plays the fragment on this phone; there is no screen to send it to.
+  const phonesOnly = role === 'host' && readStartGuide(game.code)?.tv === 'phones';
   const start = media.fragmentStartSeconds!;
   const end = start + fragmentSeconds;
   const video = media.kind === 'youtube' ? youtubeVideo(media.url) : undefined;
@@ -42,7 +45,7 @@ export function MusicFragment({ game, role, enabled, onEnable, busy, onControl }
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<'idle' | 'ready' | 'playing' | 'finished'>('idle');
   const [error, setError] = useState('');
-  const [target, setTarget] = useState<FragmentTarget>('screen');
+  const [target, setTarget] = useState<FragmentTarget>(() => phonesOnly ? 'host' : 'screen');
   const allowed = ['Paused', 'QuestionActive', 'CollectingAnswers', 'ResultsRevealed'].includes(game.phase);
   const unavailable = useCallback(() => setError(tr(
     'Het fragment kan niet laden. Controleer de link, starttijd en toestemming om deze media af te spelen.',
@@ -190,7 +193,10 @@ export function MusicFragment({ game, role, enabled, onEnable, busy, onControl }
       <p>{game.phase === 'Paused' ? tr(
         'De antwoordtijd staat stil. Speel het fragment en kies daarna Verder spelen om de stemming te openen.',
         'The answer timer is paused. Play the fragment, then choose Resume to open voting.',
-        'El tiempo de respuesta está en pausa. Reproduce el fragmento y pulsa Reanudar para abrir la votación.') : tr(
+        'El tiempo de respuesta está en pausa. Reproduce el fragmento y pulsa Reanudar para abrir la votación.') : phonesOnly ? tr(
+        'Speel op één apparaat. Dit is jouw telefoon: bereid de muziek hieronder eerst voor; de telefoons van de spelers spelen geen muziek.',
+        'Play on one device. That is your phone: prepare the music below first; the players\' phones do not play music.',
+        'Reproduce en un solo dispositivo. Es tu móvil: prepara primero la música más abajo; los móviles de los participantes no reproducen música.') : tr(
         'Speel op één apparaat. Bereid de tv eerst lokaal voor; de telefoons spelen geen muziek.',
         'Play on one device. Prepare the TV locally first; phones do not play music.',
         'Reproduce en un solo dispositivo. Prepara primero la TV localmente; los móviles no reproducen música.')}</p>

@@ -639,8 +639,7 @@ test('a full evening with only phones: host plus five players, every question ty
     await check('music fragment', [host, anna, wide]);
     await ux.snap(anna.page, 'anna', 'q9-music-player');
     const target = host.page.getByRole('combobox', { name: 'Fragment afspelen op' });
-    ux.note(`the music target on a fresh phones-only room is "${await target.inputValue()}" (host/screen)`);
-    await target.selectOption('host');
+    expect(await target.inputValue(), 'a host who chose "Alleen telefoons" plays the fragment on this phone by default').toBe('host');
     await button(host.page, 'Muziek op dit apparaat voorbereiden').click();
     await expect(host.page.getByText('Klaar voor het afspeelverzoek van de quizmaster.')).toBeVisible(live);
     await button(host.page, 'Speel 15 seconden').click();
@@ -813,6 +812,43 @@ test.describe('a phone that loses its connection', () => {
       await anonymous.dispose();
     }
   });
+});
+
+test('a quizmaster without a TV gets this phone as the default place to play a music fragment', async ({ browser, playwright, baseURL }) => {
+  const editor = await playwright.request.newContext({ baseURL, storageState: editorSession });
+  const anonymous = await playwright.request.newContext({ baseURL });
+  const music: Quiz = { ...pollQuiz(`Muziek ${Date.now()}`), rounds: [{ name: 'Ronde 1', description: '', multiplier: 1, questions: [
+    question('Welk geluid hoor je?', { mode: 'trivia', answers: ['Toon', 'Stilte'], correctAnswer: 'Toon', seconds: 60,
+      media: { kind: 'audio', url: musicUrl, description: 'Een muziekfragment', fragmentStartSeconds: 2 } }),
+  ] }] };
+  const room = await openRoom(editor, anonymous, music, [names.anna, names.bram]);
+  try {
+    await room.control('start');
+    await room.control('open');
+    await room.control('resume');
+    for (const [tv, expected] of [['phones', 'host'], ['chromecast', 'screen']] as const) {
+      const context = await browser.newContext({ ...regular, baseURL, storageState: editorSession });
+      try {
+        await context.addInitScript(([code, token, choice]) => {
+          localStorage.setItem(`friendsquiz:host:${code}`, token);
+          sessionStorage.setItem(`roundmates:startguide:${code}`, JSON.stringify({ open: false, step: 'ready', tv: choice }));
+        }, [room.code, room.hostToken, tv]);
+        const page = await context.newPage();
+        await page.goto(`/?host=${room.code}`);
+        const card = page.locator('.music-fragment');
+        await expect(card).toBeVisible(live);
+        await expect(page.getByRole('combobox', { name: 'Fragment afspelen op' })).toHaveValue(expected);
+        if (tv === 'phones') await expect(card).not.toContainText(/tv eerst lokaal/i);
+        else await expect(card).toContainText(/tv eerst lokaal/i);
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await room.dispose();
+    await editor.dispose();
+    await anonymous.dispose();
+  }
 });
 
 test('a picked answer keeps every name on one readable line on the smallest phones', async ({ browser, playwright, baseURL }) => {
