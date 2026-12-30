@@ -70,7 +70,7 @@ internal static class HostEndpoints
             access.RequireAdministrator(http);
             var now = DateTimeOffset.UtcNow;
             var queue = (await accounts.MailQueue(now, ct)).Concat(await contacts.MailQueue(now, ct));
-            return Results.Ok(MailHealthSummary.Build(queue, await log.Read(ct), email.Enabled, budget.Used(now), budget.PerHour, now));
+            return Results.Ok(MailHealthSummary.Build(queue, await log.Read(ct), email.Enabled, budget.Used(now), budget.PerHour, now, email.TransportName));
         }).RequireRateLimiting("hostmanage");
         host.MapGet("/admin/contacts/export", async (string? audience, HttpContext http, HostAccess access, ContactStore contacts,
             CancellationToken ct) =>
