@@ -30,6 +30,7 @@ import './library.css';
 import './editor.css';
 
 const QuizPreview = lazy(() => import('./QuizPreview'));
+const QuickstartChoice = lazy(() => import('./QuickstartChoice'));
 const formatWhen = (iso: string) => new Date(iso).toLocaleString(locale,
   { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 export const roundsLabel = (count: number) => tr(`${count} ${count === 1 ? 'ronde' : 'rondes'}`, `${count} ${count === 1 ? 'round' : 'rounds'}`, `${count} ${count === 1 ? 'ronda' : 'rondas'}`);
@@ -252,6 +253,7 @@ export function HostDashboard() {
   const inviting = new URLSearchParams(location.search).get('invite') === '1';
   const activating = new URLSearchParams(location.search).get('activate') === '1';
   const requesting = new URLSearchParams(location.search).get('request') === '1';
+  const startChoice = new URLSearchParams(location.search).get('start') === '1';
   const templateLanguages: Language[] = templateLanguage === 'all' ? ['nl', 'en', 'es'] : [templateLanguage];
   const languageLabel = (value: Language) => ({ nl: 'Nederlands', en: 'English', es: 'Español' })[value];
 
@@ -604,6 +606,8 @@ export function HostDashboard() {
         <p className="muted mt-3">{tr('Roundmates is in bèta. We keuren quizmasteraanvragen handmatig goed. Kies een weergavenaam, een gebruikersnaam zonder spaties en een wachtwoord. Bevestig je e-mailadres via de mail die je ontvangt; daarna beoordelen we je aanvraag en krijg je bericht als je bent goedgekeurd.         Dit meldt je niet aan voor marketing. Nieuw hier? Dit is de aanvraag voor toegang; heb je al een account, log dan hierboven in. Vragen? Zet ze in het bericht.',
                   'Roundmates is in beta. We review and approve quizmaster requests by hand. Choose a display name, a username without spaces and a password. Confirm your email address using the email we send; we then review your request and let you know if it is approved. This does not subscribe you to marketing. New here? This is the request for access; if you already have an account, sign in above. Questions? Put them in the message.',
                   'Roundmates está en fase beta. Revisamos y aprobamos manualmente las solicitudes de anfitrión. Elige un nombre para mostrar, un nombre de usuario sin espacios y una contraseña. Confirma tu correo con el mensaje que recibirás; después revisaremos tu solicitud y te avisaremos si se aprueba. Esto no te suscribe a publicidad. ¿Eres nuevo? Esta es la solicitud de acceso; si ya tienes cuenta, inicia sesión arriba. ¿Preguntas? Escríbelas en el mensaje.')}</p>
+        <p className="rq-form-note">{tr('Na goedkeuring kies je hoe je begint: Snel spelen, Persoonlijk maken of Alles zelf maken.', 'After approval you choose how to start: Quick play, Make it personal or Build it all yourself.', 'Tras la aprobación eliges cómo empezar: Jugar ya, Hacerlo personal o Hacerlo todo tú.')}{' '}
+          <a href="/?host=dashboard&start=1">{tr('Bekijk de opties na het inloggen', 'See the options after signing in', 'Ver las opciones tras iniciar sesión')}</a>.</p>
         <RequestSteps stage={requestStage} />
         {requestStage === 'before' && <form className="grid gap-4 mt-4" onSubmit={requestAccess}>
           <p className="rq-form-note">{tr('Na het versturen gebeurt er nog meer: bekijk eerst', 'Sending is only the first step: first read', 'Enviar es solo el primer paso: lee primero')}{' '}
@@ -703,6 +707,14 @@ export function HostDashboard() {
             const first = quizzes.find(item => !item.quiz.draft);
             if (first && mayLeave()) void act(async () => { const room = await hostApi.play(first.id); openEditor(null); enterHostRoom(room); });
           }} />}
+        {loaded && !editing && (quizzes.length === 0 || startChoice) && <Suspense fallback={null}><QuickstartChoice busy={busy} assistant={Boolean(auth?.assistant && auth.assistantSession)}
+          onAdvanced={() => { if (mayLeave()) startEditing({ quiz: blankQuiz() }); }}
+          onQuiz={quiz => {
+            if (!mayLeave()) return;
+            startEditing({ quiz });
+            flash(tr('Je quiz staat klaar als concept. Bekijk hem, pas aan wat je wilt en publiceer hem om te starten.', 'Your quiz is ready as a draft. Review it, change what you like and publish it to start.',
+              'Tu concurso está listo como borrador. Revísalo, cambia lo que quieras y publícalo para empezar.'));
+          }} /></Suspense>}
         {loaded && quizzes.length === 0 && <div className="empty-state empty-art-row">
           <EmptyArt id="empty-library" />
           <div>

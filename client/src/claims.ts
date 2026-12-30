@@ -15,6 +15,8 @@ export const claims = {
   questionTypes: 5,
   miniGames: 12,
   sampleQuizQuestions: 50,
+  quickPlayMinQuestions: 9,
+  quickPlayMaxQuestions: 12,
   templatesPerLanguage,
   regularTemplatesPerTopic,
   socialTemplateCount,
