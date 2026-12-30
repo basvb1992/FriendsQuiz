@@ -3,5 +3,7 @@
 export const templatesPerLanguage = 29;
 export const regularTemplatesPerTopic = 5;
 export const socialTemplateCount = 9;
+// Evening-ready packs (client/src/eveningPacks.ts), listed next to the templates but not counted in templatesPerLanguage.
+export const eveningPackCount = 5;
 // Social example quizzes per mood (Gezellig, Speels, Gewaagd).
 export const socialTemplatesPerMood = { 1: 5, 2: 2, 3: 2 } as const;
