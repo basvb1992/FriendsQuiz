@@ -81,8 +81,8 @@ export function App() {
   return <Promotion />;
 }
 
-function Shell({ children, screen = false, bare = false, compact = false, participant = false, theme = 'party', stage, bar, onMenu }: {
-  children: ReactNode; screen?: boolean; bare?: boolean; compact?: boolean; participant?: boolean; theme?: Game['theme']; stage?: 'light'; bar?: ReactNode; onMenu?: () => void;
+function Shell({ children, screen = false, bare = false, compact = false, participant = false, legal = true, theme = 'party', stage, bar, onMenu }: {
+  children: ReactNode; screen?: boolean; bare?: boolean; compact?: boolean; participant?: boolean; legal?: boolean; theme?: Game['theme']; stage?: 'light'; bar?: ReactNode; onMenu?: () => void;
 }) {
   return <main className={screen ? 'shell screen' : 'shell'} data-theme={theme} data-stage={stage} data-participant={participant ? '' : undefined}>
     <MateSprite />
@@ -96,7 +96,7 @@ function Shell({ children, screen = false, bare = false, compact = false, partic
     </header>}
     {!bare && <LanguageSelector />}
     {children}
-    {!bare && !screen && <LegalLinks />}
+    {legal && !bare && !screen && <LegalLinks />}
   </main>;
 }
 
@@ -496,7 +496,8 @@ function Room({ role, code }: { role: Role; code: string }) {
     </div>
   </Shell>;
 
-  return <Shell theme={game?.theme} participant={!host} bar={roomBar} compact={inRoom && host} onMenu={inRoom && !host ? () => setMenuOpen(true) : undefined}>
+  // The host controls sit in a fixed bottom bar during the evening; the legal links stay on the entry screens.
+  return <Shell theme={game?.theme} participant={!host} legal={!(inRoom && host)} bar={roomBar} compact={inRoom && host} onMenu={inRoom && !host ? () => setMenuOpen(true) : undefined}>
     {statusBlocks}
     {game && <>
       {host && game.phase === 'Lobby' && <StartGuideSlot game={game} code={code} token={token} joinUrl={paths(code)} screenHref={screenHref}
