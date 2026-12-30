@@ -247,6 +247,7 @@ export function HostDashboard() {
   const [startQuiz] = useState(() => new URLSearchParams(location.search).get('quiz'));
   const [templateTopic, setTemplateTopic] = useState(startTopic ?? 'all');
   const [templateLanguage, setTemplateLanguage] = useState<Language | 'all'>(language);
+  const [eveningPacks, setEveningPacks] = useState<typeof import('./eveningPacks') | null>(null);
   const templateChooser = useRef<HTMLDetailsElement>(null);
   const dirty = editing !== null && editing.quiz !== initialQuiz;
   const inviting = new URLSearchParams(location.search).get('invite') === '1';
@@ -280,6 +281,8 @@ export function HostDashboard() {
   }, [reveal]);
 
   useEffect(() => { if (!editing) setAssistantRequest(null); }, [editing]);
+  // The evening packs live in their own chunk so they stay out of the entry bundle.
+  useEffect(() => { void import('./eveningPacks').then(setEveningPacks); }, []);
 
   // Success messages fade after a while; errors stay until the next action.
   function flash(text: string) {
@@ -729,9 +732,29 @@ export function HostDashboard() {
           <label className="template-filter">{tr('Onderwerp', 'Topic', 'Tema')}
             <select value={templateTopic} onChange={event => setTemplateTopic(event.target.value)}>
               <option value="all">{tr('Alle onderwerpen', 'All topics', 'Todos los temas')}</option>
+              <option value="packs">{tr('Avondklare packs', 'Evening-ready packs', 'Packs listos para la noche')}</option>
               {quizTemplateTopics.map(topic => <option key={topic.id} value={topic.id}>{tr(topic.label, topic.labelEn, topic.label)}</option>)}
             </select>
           </label>
+          {eveningPacks && (templateTopic === 'all' || templateTopic === 'packs') && <div className="template-topic pack-section" role="group" aria-label={tr('Avondklare packs', 'Evening-ready packs', 'Packs listos para la noche')}>
+            <h3>{tr('Avondklare packs', 'Evening-ready packs', 'Packs listos para la noche')} <span className="muted">· {eveningPacks.eveningPackIds.length * templateLanguages.length}</span></h3>
+            <p className="muted">{tr('Klaar voor één avond, met sfeer, tempo en duur erbij. Alles blijft vriendelijk.', 'Ready for one evening, with mood, pace and duration. Everything stays friendly.', 'Listos para una noche, con ambiente, ritmo y duración. Todo sigue siendo amable.')}</p>
+            <ul className="library-list">{templateLanguages.flatMap(quizLanguage => eveningPacks.eveningPacksFor(quizLanguage)).map(pack => <li key={`${pack.quizLanguage}-${pack.id}`} data-pack={pack.id}>
+              <div className="min-w-0">
+                <h4>{pack.title}</h4>
+                <p>{pack.description}</p>
+                <ul className="pack-tags" aria-label={tr('Kenmerken', 'Characteristics', 'Características')}>
+                  {pack.tags.map(tag => <li key={tag} className="pack-tag">{eveningPacks.packTagLabel(tag)}</li>)}
+                  <li className="pack-tag" data-sensitivity={pack.sensitivity}>{eveningPacks.packSensitivityLabel(pack.sensitivity)}</li>
+                  <li className="pack-tag" data-pace={pack.pace}>{eveningPacks.packPaceLabel(pack.pace)}</li>
+                </ul>
+                <p className="muted">{languageLabel(pack.quizLanguage)} · {tr(`± ${pack.minutes} min`, `~${pack.minutes} min`, `~${pack.minutes} min`)} · {questionsLabel(pack.questionCount)}</p>
+              </div>
+              <button className="button" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz: pack.create() }); }}>
+                {tr(`Open pack ${pack.title}`, `Open pack ${pack.title}`, `Abrir pack ${pack.title}`)}{templateLanguage === 'all' && ` (${languageLabel(pack.quizLanguage)})`}
+              </button>
+            </li>)}</ul>
+          </div>}
           {(templateTopic === 'all' || templateTopic === 'friends') && <div className="template-topic">
             <h3>{tr('Voorbeeld met 50 vragen', 'Example with 50 questions', 'Ejemplo con 50 preguntas')}</h3>
             <ul className="library-list">{templateLanguages.map(quizLanguage => {

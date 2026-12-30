@@ -6,6 +6,7 @@ import { claims } from '../client/src/claims';
 import { miniGameCatalog } from '../client/src/miniGameCatalog';
 import { questionTypes, games } from '../client/src/promoContent';
 import { quizTemplatesFor, quizTemplateTopics } from '../client/src/quizTemplates';
+import { eveningPackIds, eveningPacksFor, packPaces, packSensitivities, packTags } from '../client/src/eveningPacks';
 import { sampleQuiz } from '../client/src/sample';
 
 // No browser needed: this compares the public claims with the real data and with the numbers written in the copy and docs,
@@ -126,5 +127,67 @@ test.describe('pack content lint', () => {
     const sample = (language: Language) => sampleQuiz(language).rounds.map(round => round.questions.length);
     expect(sample('en')).toEqual(sample('nl'));
     expect(sample('es')).toEqual(sample('nl'));
+  });
+});
+
+test.describe('evening packs', () => {
+  const languages = claims.languages as readonly Language[];
+  const sets = Object.fromEntries(languages.map(language => [language, eveningPacksFor(language)])) as Record<Language, ReturnType<typeof eveningPacksFor>>;
+
+  test('the pack count is claimed once and written in the README', () => {
+    expect(eveningPackIds).toHaveLength(claims.eveningPackCount);
+    expect(new Set(eveningPackIds).size).toBe(eveningPackIds.length);
+    expect(read('README.md')).toMatch(/adds five evening-ready packs/);
+  });
+
+  for (const language of languages) {
+    test(`every ${language} pack has valid metadata, sane size and no price talk`, () => {
+      for (const pack of sets[language]) {
+        const quiz = pack.create();
+        const label = `${language}/${pack.id}`;
+        expect(packSensitivities, label).toContain(pack.sensitivity);
+        expect(packPaces, label).toContain(pack.pace);
+        expect(pack.tags.length, label).toBeGreaterThanOrEqual(2);
+        for (const tag of pack.tags) expect(packTags, label).toContain(tag);
+        expect(quiz.language, label).toBe(language);
+        expect(quiz.title, label).toBe(pack.title);
+        expect(pack.description.trim(), label).not.toBe('');
+        const questions = quiz.rounds.flatMap(round => round.questions);
+        expect(questions.length, label).toBe(pack.questionCount);
+        expect(pack.questionCount, label).toBeGreaterThanOrEqual(10);
+        expect(pack.questionCount, label).toBeLessThanOrEqual(20);
+        expect(pack.minutes, label).toBeGreaterThanOrEqual(5);
+        expect(pack.minutes, label).toBeLessThanOrEqual(30);
+        expect(quiz.rounds.length, label).toBeGreaterThanOrEqual(3);
+        expect(new Set(questions.map(question => question.text.toLowerCase())).size, label).toBe(questions.length);
+        expect(new Set(questions.map(question => question.mode)).size, `${label} needs varied question types`).toBeGreaterThanOrEqual(4);
+        for (const question of questions) {
+          if (question.mode === 'trivia') expect(question.answers, `${label}: ${question.text}`).toContain(question.correctAnswer);
+          if (question.mode === 'ranking') expect(question.answers.length, label).toBeGreaterThanOrEqual(3);
+          if (question.mode === 'poll') expect(question.answers.length, label).toBeGreaterThanOrEqual(2);
+          expect(new Set(question.answers.map(answer => answer.toLowerCase())).size, `${label}: ${question.text}`).toBe(question.answers.length);
+        }
+        const text = [pack.title, pack.description, ...quiz.rounds.flatMap(round => [round.name, round.description]), ...questions.flatMap(question => [question.text, ...question.answers])].join(' ');
+        expect(text, label).not.toMatch(/\b(gratis|free|gratuito|€|\$|euro|prijs|price|precio)\b|€|\$/i);
+      }
+    });
+  }
+
+  test('NL, EN and ES packs share their structure but not their words', () => {
+    sets.nl.forEach((source, index) => {
+      const sourceQuestions = source.create().rounds.flatMap(round => round.questions);
+      for (const language of languages.filter(item => item !== 'nl')) {
+        const target = sets[language][index];
+        const label = `${language}/${source.id}`;
+        expect(target.id, label).toBe(source.id);
+        expect([target.tags, target.sensitivity, target.pace], label).toEqual([source.tags, source.sensitivity, source.pace]);
+        expect(target.title, label).not.toBe(source.title);
+        expect(target.create().rounds.map(round => round.questions.length), label).toEqual(source.create().rounds.map(round => round.questions.length));
+        target.create().rounds.flatMap(round => round.questions).forEach((question, position) => {
+          expect([question.mode, question.answers.length], `${label} #${position + 1}`).toEqual([sourceQuestions[position].mode, sourceQuestions[position].answers.length]);
+          expect(question.text, `${label} #${position + 1}`).not.toBe(sourceQuestions[position].text);
+        });
+      }
+    });
   });
 });

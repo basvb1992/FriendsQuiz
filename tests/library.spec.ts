@@ -6,6 +6,7 @@ import { defaultAppearance } from '../client/src/Appearance';
 import { quizTemplatesFor, quizTemplateTopics } from '../client/src/quizTemplates';
 import { regularTemplatesPerTopic, socialTemplateCount, templatesPerLanguage } from '../client/src/templateCounts';
 import { sampleQuiz } from '../client/src/sample';
+import { eveningPackIds } from '../client/src/eveningPacks';
 import { confirmSignup } from './support/account-signup';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
@@ -525,4 +526,23 @@ test('quiz cards adapt to desktop and phone, respect themes and keep management 
     for (const saved of (await (await page.request.get('/api/host/quizzes')).json() as SavedQuiz[]).filter(item => item.quiz.title.startsWith(title)))
       expect((await page.request.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf })).status()).toBe(204);
   }
+});
+
+test('the template chooser shows the evening packs with tags, sensitivity, pace and duration and opens an editable copy', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('friendsquiz:language', 'en'));
+  await page.context().addCookies(adminSession.cookies);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/?host=dashboard');
+  const chooser = page.locator('#quiz-templates');
+  await chooser.locator('summary').click();
+  const packs = chooser.getByRole('group', { name: 'Evening-ready packs' });
+  await expect(packs.getByRole('listitem').filter({ has: page.locator('[data-pace]') })).toHaveCount(eveningPackIds.length);
+  const weekend = packs.locator('[data-pack="friends-weekend"]');
+  await expect(weekend.locator('[data-sensitivity="medium"]')).toHaveText('Playful teasing');
+  await expect(weekend.locator('[data-pace="normal"]')).toHaveText('Normal pace');
+  await expect(weekend).toContainText(/~\d+ min · \d+ questions/);
+  await expect(chooser.getByRole('button', { name: /^Use /})).toHaveCount(templatesPerLanguage);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await weekend.getByRole('button', { name: /^Open pack / }).click();
+  await expect(page.getByLabel('Quiz title', { exact: true })).toHaveValue('Friends weekend away');
 });
