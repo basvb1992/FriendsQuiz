@@ -40,14 +40,14 @@ internal sealed record MailHealthCounts(int Pending, int Retrying, int Sending, 
 // ("not-configured", "failed", "stuck", "delayed", "budget", "retrying", "recent-failure") that the client words in its own language.
 internal sealed record MailHealthSummary(DateTimeOffset GeneratedUtc, string State, string[] Reasons, bool Configured,
     MailHealthCounts Counts, int? OldestPendingSeconds, DateTimeOffset? LastSentUtc, DateTimeOffset? LastFailedUtc,
-    string? LastFailureReason, int UsedThisHour, int HourlyCap)
+    string? LastFailureReason, int UsedThisHour, int HourlyCap, string Transport = MailTransports.Acs)
 {
     public static readonly TimeSpan Delayed = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan Stuck = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan RecentFailure = TimeSpan.FromHours(24);
 
     public static MailHealthSummary Build(IEnumerable<MailQueueItem> queue, MailMarks marks, bool configured, int usedThisHour,
-        int hourlyCap, DateTimeOffset now)
+        int hourlyCap, DateTimeOffset now, string transport = MailTransports.Acs)
     {
         var items = queue.ToList();
         var waiting = items.Where(item => item.State is MailQueueState.Queued or MailQueueState.Retry).ToList();
@@ -73,7 +73,7 @@ internal sealed record MailHealthSummary(DateTimeOffset GeneratedUtc, string Sta
 
         return new(now, problems.Count > 0 ? "problem" : attention.Count > 0 ? "attention" : "ok", [.. problems, .. attention],
             configured, counts, oldest is { } age ? (int)age.TotalSeconds : null, marks.LastSentUtc, marks.LastFailedUtc,
-            MailFailure.Known(marks.LastFailureReason), usedThisHour, hourlyCap);
+            MailFailure.Known(marks.LastFailureReason), usedThisHour, hourlyCap, transport);
     }
 }
 

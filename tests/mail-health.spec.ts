@@ -105,7 +105,8 @@ test('the real summary is administrator-only, carries no addresses and counts a 
     expect(before.status()).toBe(200);
     const start = await before.json() as MailHealth;
     expect(Object.keys(start).sort()).toEqual(['configured', 'counts', 'generatedUtc', 'hourlyCap', 'lastFailedUtc', 'lastFailureReason',
-      'lastSentUtc', 'oldestPendingSeconds', 'reasons', 'state', 'usedThisHour']);
+      'lastSentUtc', 'oldestPendingSeconds', 'reasons', 'state', 'transport', 'usedThisHour']);
+    expect(start.transport).toBe('acs');
     expect(start.hourlyCap).toBeGreaterThan(0);
     // The end-to-end server runs without an email sender.
     expect(start).toMatchObject({ configured: false, state: 'problem' });
