@@ -81,7 +81,8 @@ internal static class HostEndpoints
             return Results.Ok(summary with
             {
                 Requests = NorthStarRules.Requests((await accounts.Directory(ct))
-                    .Select(account => new NorthStarAccount(account.State, account.CreatedUtc, account.DecidedUtc, account.Message is not null)), now),
+                    .Select(account => new NorthStarAccount(account.State, account.CreatedUtc, account.DecidedUtc,
+                        account.Message is not null || account.RequestId is not null)), now),
                 Feedback = NorthStarRules.Feedback(await feedback.List(now, ct), now),
             });
         }).RequireRateLimiting("hostmanage");
@@ -139,32 +140,47 @@ internal static class HostEndpoints
             await http.SignInAsync(HostAccess.Cookie, principal);
             return Results.NoContent();
         }).RequireRateLimiting("hostauth");
-        host.MapPost("/account/redeem", async (AccountRedeem request, HostAccountStore accounts, CancellationToken ct) =>
+        host.MapPost("/account/redeem", async (AccountRedeem request, HttpContext http, HostAccountStore accounts, AccessLimiter limiter,
+            CancellationToken ct) =>
         {
+            if (!limiter.TryTokenFromNetwork(Network(http))) throw TooManyLinkAttempts();
             await accounts.Redeem(request.Code, request.Password, request.DisplayName, ct);
             return Results.NoContent();
         }).RequireRateLimiting("hostredeem");
-        host.MapPost("/account/request", async (AccountRequest request, HostAccountStore accounts, AccessSettings settings,
-            InvitationEmail email, ContactMailer mailer, HostAccess access,
-            CancellationToken ct) =>
+        // Every answer has the same shape whether or not the address is new, was asked for before, or has been approved,
+        // so the form cannot be used to find out who has applied.
+        host.MapPost("/account/request", async (AccountRequest request, HttpContext http, HostAccountStore accounts, AccessSettings settings,
+            InvitationEmail email, ContactMailer mailer, HostAccess access, AccessLimiter limiter, CancellationToken ct) =>
         {
             if (!await settings.RequestsOpen(ct)) throw new GameError(403, "Aanvragen zijn momenteel gesloten.");
             // A filled-in honeypot field means a bot: pretend it worked without storing anything.
             if (!string.IsNullOrWhiteSpace(request.LeaveEmpty)) return Results.NoContent();
             if (!email.Enabled && !access.Development) throw new GameError(503, "Aanmelden is tijdelijk niet beschikbaar: e-mail is niet ingesteld.");
-            var token = await accounts.Request(request.Name, request.DisplayName, request.Password, request.Message, request.Email,
-                request.Language, ct);
+            if (!limiter.TryRequestFromNetwork(Network(http)))
+                throw new GameError(429, "Er zijn te veel aanvragen vanaf dit netwerk. Probeer het later opnieuw.");
+            var address = ContactRules.Email(request.Email);
+            if (address is not null && !limiter.EmailMayRequest(address))
+                return Results.Ok(new { confirmation = email.Enabled ? "queued" : "unavailable", devToken = (string?)null });
+            var token = await accounts.Request(request.Name, request.DisplayName, request.Message, request.Email, request.Language, ct);
+            limiter.RequestFiled(address);
             mailer.Wake();
             return Results.Ok(new { confirmation = email.Enabled ? "queued" : "unavailable", devToken = access.Development ? token : null });
         }).RequireRateLimiting("hostrequest");
-        host.MapPost("/account/confirm", async (AccountToken request, HostAccountStore accounts, CancellationToken ct) =>
-            Results.Ok(new { outcome = await accounts.ConfirmEmail(request.Token, ct) })).RequireRateLimiting("hostredeem");
-        host.MapPost("/account/resend", async (AccountLogin request, HostAccountStore accounts, InvitationEmail email,
-            ContactMailer mailer, HostAccess access, CancellationToken ct) =>
+        host.MapPost("/account/confirm", async (AccountToken request, HttpContext http, HostAccountStore accounts, AccessLimiter limiter,
+            CancellationToken ct) =>
+        {
+            if (!limiter.TryTokenFromNetwork(Network(http))) throw TooManyLinkAttempts();
+            return Results.Ok(new { outcome = await accounts.ConfirmEmail(request.Token, ct) });
+        }).RequireRateLimiting("hostredeem");
+        host.MapPost("/account/resend", async (AccountResend request, HttpContext http, HostAccountStore accounts, InvitationEmail email,
+            ContactMailer mailer, HostAccess access, AccessLimiter limiter, CancellationToken ct) =>
         {
             if (!email.Enabled && !access.Development) throw new GameError(503, "Aanmelden is tijdelijk niet beschikbaar: e-mail is niet ingesteld.");
-            var token = await accounts.ResendConfirmation(request.Name, request.Password, ct);
-            mailer.Wake();
+            if (!limiter.TryRequestFromNetwork(Network(http)))
+                throw new GameError(429, "Er zijn te veel aanvragen vanaf dit netwerk. Probeer het later opnieuw.");
+            // Whether the name and address match a request that can still be confirmed is never part of the answer.
+            var token = limiter.TryResend(request.Email) ? await accounts.ResendConfirmation(request.Name, request.Email, ct) : null;
+            if (token is not null) mailer.Wake();
             return Results.Ok(new { confirmation = email.Enabled ? "queued" : "unavailable", devToken = access.Development ? token : null });
         }).RequireRateLimiting("hostrequest");
         host.MapPut("/account/profile", async (AccountProfile request, HttpContext http, HostAccess access,
@@ -185,19 +201,18 @@ internal static class HostEndpoints
             return Results.Ok(await AdminOverview.Build(access, accounts, games, quizzes, feedback, settings, ct));
         }).RequireRateLimiting("hostmanage");
         host.MapPost("/accounts/{name}/approve", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts,
-            ContactMailer mailer,
-            CancellationToken ct) =>
+            InvitationEmail email, ContactMailer mailer, CancellationToken ct) =>
         {
-            await accounts.Approve(name, access.RequireAdministrator(http), ct);
+            var decision = await accounts.Approve(name, access.RequireAdministrator(http), ct);
             mailer.Wake();
-            return Results.NoContent();
+            return Results.Ok(new { mode = decision.Mode, mail = email.Enabled ? "queued" : "unavailable", devToken = access.Development ? decision.Code : null });
         }).RequireRateLimiting("hostmanage");
         host.MapPost("/accounts/{name}/retry-email", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts,
             InvitationEmail email, ContactMailer mailer, CancellationToken ct) =>
         {
-            access.RequireAdministrator(http);
+            var actor = access.RequireAdministrator(http);
             if (!email.Enabled) throw new GameError(503, "Verzenden via Azure is nog niet ingesteld.");
-            await accounts.RetryApprovalMail(name, ct);
+            await accounts.RetryApprovalMail(name, actor, ct);
             mailer.Wake();
             return Results.NoContent();
         }).RequireRateLimiting("hostmanage");
@@ -216,6 +231,12 @@ internal static class HostEndpoints
         {
             access.RequireAdministrator(http);
             return Results.Ok(await accounts.RecentAudit(ct));
+        });
+        host.MapGet("/accounts/{name}/audit", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts,
+            CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            return Results.Ok(await accounts.AccountAudit(name, ct));
         });
         host.MapPost("/accounts", async (AccountCreate request, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
         {
@@ -245,9 +266,12 @@ internal static class HostEndpoints
                 code => hub.Clients.Group(code).SendAsync("GameChanged", ct), ct);
             return Results.NoContent();
         }).RequireRateLimiting("hostmanage");
-        host.MapPost("/accounts/{name}/invite", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
+        host.MapPost("/accounts/{name}/invite", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts,
+            ContactMailer mailer, CancellationToken ct) =>
         {
-            return Results.Ok(await accounts.Reissue(name, access.RequireAdministrator(http), ct));
+            var invite = await accounts.Reissue(name, access.RequireAdministrator(http), ct);
+            mailer.Wake();
+            return Results.Ok(invite);
         }).RequireRateLimiting("hostmanage");
         host.MapPost("/accounts/{name}/reset", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts, CancellationToken ct) =>
         {
@@ -437,13 +461,18 @@ internal static class HostEndpoints
 
     private static string Utc(DateTimeOffset? value) => value is { } moment ? moment.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture) : "";
 
+    private static string Network(HttpContext http) => http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+    private static GameError TooManyLinkAttempts() => new(429, "Er zijn te veel pogingen vanaf dit netwerk. Probeer het later opnieuw.");
+
     private sealed record ContactDelete(string? Email);
 
     private sealed record LoginRequest(string? Key);
     private sealed record AccountLogin(string? Name, string? Password);
     private sealed record AccountRedeem(string? Code, string? Password, string? DisplayName);
-    private sealed record AccountRequest(string? Name, string? Password, string? Message, string? Email, string? LeaveEmpty, string? DisplayName,
+    private sealed record AccountRequest(string? Name, string? Message, string? Email, string? LeaveEmpty, string? DisplayName,
         string? Language);
+    private sealed record AccountResend(string? Name, string? Email);
     private sealed record AccountToken(string? Token);
     private sealed record AccountProfile(string? DisplayName);
     private sealed record AccessUpdate(bool RequestsOpen);

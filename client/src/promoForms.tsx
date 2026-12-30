@@ -93,16 +93,11 @@ export function RequestForm() {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const password = String(data.get('password'));
     setError('');
-    if (password !== String(data.get('confirm'))) {
-      setError(tr('De wachtwoorden komen niet overeen.', 'The passwords do not match.', "Las contraseñas no coinciden."));
-      return;
-    }
     setBusy(true);
     try {
       const answer = await hostApi.requestAccess({
-        name: String(data.get('name')).trim(), password, message: String(data.get('message')),
+        name: String(data.get('name')).trim(), message: String(data.get('message')),
         email: String(data.get('email')), language, leaveEmpty: String(data.get('leave_empty')),
       });
       form.reset();
@@ -131,9 +126,9 @@ export function RequestForm() {
       <div className="promo-request" role="status">
         <h3>{tr('Aanvraag verstuurd.', 'Request sent.', "Solicitud enviada.")}</h3>
         <p>{confirmation === 'queued'
-          ? tr('Bevestig eerst je e-mailadres via de mail die je ontvangt. Daarna beslist de beheerder; bij goedkeuring krijg je bericht. Controleer ook je spammap.',
-            'First confirm your email address using the email we send. The administrator then decides; you are notified when approved. Check your spam folder too.',
-            'Primero confirma tu correo con el mensaje que recibirás. Después decide el administrador; te avisamos si se aprueba. Revisa también el correo no deseado.')
+          ? tr('Bevestig eerst je e-mailadres via de mail die je ontvangt. Daarna beslist de beheerder; bij goedkeuring krijg je een mail met een link om je wachtwoord te kiezen. Controleer ook je spammap.',
+            'First confirm your email address using the email we send. The administrator then decides; when approved you get an email with a link to choose your password. Check your spam folder too.',
+            'Primero confirma tu correo con el mensaje que recibirás. Después decide el administrador; si se aprueba, recibirás un correo con un enlace para elegir tu contraseña. Revisa también el correo no deseado.')
           : tr('Je aanvraag is opgeslagen. In deze ontwikkelomgeving wordt geen e-mail verstuurd.',
             'Your request was saved. This development environment does not send email.',
             'Tu solicitud se ha guardado. Este entorno de desarrollo no envía correos.')}</p>
@@ -151,28 +146,20 @@ export function RequestForm() {
           <h3>{tr('Organiseer een avond', 'Host a night', "Organiza una velada")}</h3>
         </div>
       </div>
-      <p className="promo-request-intro">{tr('Roundmates is in bèta. We keuren quizmasteraanvragen handmatig goed. Kies een naam en wachtwoord en vertel kort waarom je quizzen wilt organiseren.',
-        'Roundmates is in beta. We review and approve quizmaster requests by hand. Choose a name and password and briefly say why you want to host quizzes.',
-        'Roundmates está en fase beta. Revisamos y aprobamos manualmente las solicitudes de anfitrión. Elige un nombre y una contraseña y explica brevemente por qué quieres organizar concursos.')}</p>
-      <p className="promo-small">{tr('Verloop: je bevestigt je e-mailadres, een beheerder beoordeelt je aanvraag handmatig, daarna kun je inloggen. Vragen? Zet ze in je bericht.',
-        'Steps: you confirm your email address, an administrator reviews your request by hand, then you can sign in. Questions? Put them in your message.',
-        'Pasos: confirmas tu correo, un administrador revisa tu solicitud manualmente y después puedes iniciar sesión. ¿Preguntas? Escríbelas en tu mensaje.')}</p>
+      <p className="promo-request-intro">{tr('Roundmates is in bèta. We keuren quizmasteraanvragen handmatig goed. Kies een naam; een wachtwoord kies je pas na goedkeuring. Vertel eventueel kort waarom je quizzen wilt organiseren.',
+        'Roundmates is in beta. We review and approve quizmaster requests by hand. Choose a name; you choose a password only after approval. If you like, briefly say why you want to host quizzes.',
+        'Roundmates está en fase beta. Revisamos y aprobamos manualmente las solicitudes de anfitrión. Elige un nombre; la contraseña la eliges solo tras la aprobación. Si quieres, explica brevemente por qué quieres organizar concursos.')}</p>
+      <p className="promo-small">{tr('Verloop: je bevestigt je e-mailadres, een beheerder beoordeelt je aanvraag handmatig, je kiest zelf een wachtwoord via een link in de goedkeuringsmail en daarna kun je inloggen. Vragen? Zet ze in je bericht.',
+        'Steps: you confirm your email address, an administrator reviews your request by hand, you choose your own password through a link in the approval email, then you can sign in. Questions? Put them in your message.',
+        'Pasos: confirmas tu correo, un administrador revisa tu solicitud manualmente, eliges tu propia contraseña con un enlace del correo de aprobación y después puedes iniciar sesión. ¿Preguntas? Escríbelas en tu mensaje.')}</p>
       <div className="promo-field">
         <label htmlFor="promo-name">{tr('Gewenste quizmasternaam', 'Preferred quizmaster name', "Nombre de anfitrión que prefieres")}</label>
         <input id="promo-name" name="name" required maxLength={32} pattern={hostNamePattern} autoComplete="username" aria-describedby="promo-name-hint" />
         <small id="promo-name-hint">{hostNameHint}</small>
       </div>
       <div className="promo-field">
-        <label htmlFor="promo-password">{tr('Kies een wachtwoord', 'Choose a password', "Elige una contraseña")}</label>
-        <input id="promo-password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256} />
-      </div>
-      <div className="promo-field">
-        <label htmlFor="promo-confirm">{tr('Herhaal je wachtwoord', 'Repeat your password', "Repite la contraseña")}</label>
-        <input id="promo-confirm" name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={256} />
-      </div>
-      <div className="promo-field">
-        <label htmlFor="promo-message">{tr('Waarom wil je quizzen organiseren?', 'Why do you want to host quizzes?', "¿Por qué quieres organizar concursos?")}</label>
-        <textarea id="promo-message" name="message" required minLength={10} maxLength={300} rows={3} />
+        <label htmlFor="promo-message">{tr('Waarom wil je quizzen organiseren? (optioneel)', 'Why do you want to host quizzes? (optional)', "¿Por qué quieres organizar concursos? (opcional)")}</label>
+        <textarea id="promo-message" name="message" maxLength={300} rows={3} />
       </div>
       <div className="promo-field">
         <label htmlFor="promo-contact">{tr('E-mailadres', 'Email address', 'Correo electrónico')}</label>

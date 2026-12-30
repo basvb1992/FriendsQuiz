@@ -28,7 +28,7 @@ internal static class SearchIndexingChecks
         {
             ("/", "?room=ABC123"), ("/", "?room=ABC123&utm_source=whatsapp"), ("/", "?utm_source=x&room=ABC123"), ("/", "?join=1"),
             ("/", "?host=dashboard"), ("/", "?host=admin&tab=requests"), ("/", "?host=ABC123"), ("/", "?screen=ABC123"),
-            ("/", "?scoreboard=ABC123"), ("/", "?tv=1"), ("/", "?tv=check"), ("/", "?account=confirm"), ("/", "?contact=confirm&token=x"),
+            ("/", "?scoreboard=ABC123"), ("/", "?tv=1"), ("/", "?tv=check"), ("/", "?account=confirm"), ("/", "?account=setup"), ("/", "?contact=confirm&token=x"),
             ("/", "?minigame=odd&level=hard"), ("/", "?preview=frame&view=tv"), ("/", "?demo=1"), ("/", "?ROOM=ABC123"),
             ("/", "?ro%6Fm=ABC123"), ("/", "?room="), ("/borrel/", "?host=dashboard&topic=social"),
             ("/tv", ""), ("/tv/", ""), ("/TV", ""), ("/cast-receiver/", ""), ("/cast-receiver/?screen=ABC123", ""),

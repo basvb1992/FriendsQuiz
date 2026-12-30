@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import type { AdminOverview, HostAccount, HostAuth, HostInvite, Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
-import { confirmSignup } from './support/account-signup';
+import { approveAndSetPassword, approveRequest, confirmSignup, setPassword } from './support/account-signup';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
@@ -20,7 +20,7 @@ test.beforeAll(async ({ playwright, baseURL }) => {
 
 async function askAccess(client: APIRequestContext, name: string, extra: object = {}) {
   const response = await client.post('/api/host/account/request', { headers: csrf, data: {
-    name, password, message, email: `${name}@example.test`, ...extra } });
+    name, message, email: `${name}@example.test`, ...extra } });
   if (response.status() === 200) await confirmSignup(client, response);
   return response;
 }
@@ -37,71 +37,82 @@ async function remove(admin: APIRequestContext, name: string) {
   await admin.delete(`/api/host/accounts/${name}/data`, { headers: csrf });
 }
 
-test('applicants wait for approval, approved ones sign in and declined ones never do', async ({ playwright, baseURL }) => {
+test('applicants wait for approval, approved ones choose a password and declined ones never sign in', async ({ playwright, baseURL }) => {
   const admin = await playwright.request.newContext({ baseURL, storageState: adminSession });
   const applicant = await playwright.request.newContext({ baseURL });
-  const approved = unique('approved'), declined = unique('declined'), robot = unique('robot');
+  const approved = unique('approved'), declined = unique('declined'), robot = unique('robot'), plain = unique('plain');
+  const email = (name: string) => `${name}@example.test`;
   try {
-    expect((await applicant.post('/api/host/account/request', { data: { name: approved, password, message } })).status()).toBe(403);
+    expect((await applicant.post('/api/host/account/request', { data: { name: approved, message, email: email(approved) } })).status()).toBe(403);
     for (const data of [
-      { name: 'not valid@', password, message },
-      { name: unique('short'), password: 'too short', message },
-      { name: unique('mute'), password, message: 'kort' },
-      { name: unique('long'), password, message: 'x'.repeat(301) },
-      { name: unique('call'), password, message, contact: 'x' },
+      { name: 'not valid@', message, email: email(unique('a')) },
+      { name: unique('long'), message: 'x'.repeat(301), email: email(unique('b')) },
+      { name: unique('control'), message: 'bad\u0007text', email: email(unique('c')) },
+      { name: unique('mail'), message },
+      { name: unique('mail'), message, email: 'not-an-address' },
     ]) expect((await applicant.post('/api/host/account/request', { headers: csrf, data })).status(), JSON.stringify(data.name)).toBe(400);
+
+    // The motivation is optional and the form never asks for a password: a stray password field is ignored, not stored.
+    expect((await askAccess(applicant, plain, { message: undefined, password: 'ignored but long enough' })).status()).toBe(200);
+    expect((await accountsOf(admin)).find(account => account.name === plain)).toMatchObject({ state: 'requested' });
+    expect((await accountsOf(admin)).find(account => account.name === plain)?.message ?? '').toBe('');
+    expect((await applicant.post('/api/host/account/login', { headers: csrf, data: { name: plain, password: 'ignored but long enough' } })).status()).toBe(401);
 
     expect((await askAccess(applicant, robot, { leaveEmpty: 'https://spam.example' })).status()).toBe(204);
     expect((await accountsOf(admin)).some(account => account.name === robot)).toBe(false);
 
-    expect((await askAccess(applicant, approved, { email: 'quiz@example.test' })).status()).toBe(200);
+    expect((await askAccess(applicant, approved)).status()).toBe(200);
     expect((await askAccess(applicant, approved)).status()).toBe(409);
     expect((await askAccess(applicant, declined)).status()).toBe(200);
     expect((await admin.post('/api/host/accounts', { headers: csrf, data: { name: approved } })).status()).toBe(409);
 
     const login = (name: string, secret = password) =>
       applicant.post('/api/host/account/login', { headers: csrf, data: { name, password: secret } });
+    // Nobody has a password before approval, so a request looks exactly like a wrong password or an unknown name.
     const pending = await login(approved);
-    expect(pending.status()).toBe(403);
-    expect(await pending.json()).toMatchObject({ title: 'Je aanvraag wacht nog op goedkeuring van de beheerder.' });
     const wrong = await login(approved, 'not the right password');
     const unknown = await login(unique('nobody'));
-    expect(wrong.status()).toBe(401);
-    expect(unknown.status()).toBe(401);
-    expect(await wrong.json()).toMatchObject({ status: 401, title: (await unknown.json()).title });
+    expect([pending.status(), wrong.status(), unknown.status()]).toEqual([401, 401, 401]);
+    expect(await pending.json()).toMatchObject({ status: 401, title: (await unknown.json()).title });
+    expect(await wrong.json()).toMatchObject({ status: 401 });
     expect(await (await applicant.get('/api/host/auth')).json()).toMatchObject({ authenticated: false });
 
     const listing = await (await admin.get('/api/host/accounts')).text();
     expect(listing).not.toContain(password);
     expect(listing.toLowerCase()).not.toContain('passwordhash');
     expect(JSON.parse(listing)).toContainEqual(expect.objectContaining({
-      name: approved, state: 'requested', message, email: 'quiz@example.test', emailConfirmedUtc: expect.any(String) }));
+      name: approved, state: 'requested', message, email: email(approved), emailConfirmedUtc: expect.any(String), requestId: expect.stringMatching(/^[0-9a-f]{12}$/) }));
     expect(await (await admin.get('/api/host/auth')).json()).toMatchObject({ administrator: true, pendingRequests: expect.any(Number) });
 
     for (const route of ['approve', 'decline'])
       expect((await applicant.post(`/api/host/accounts/${approved}/${route}`, { headers: csrf })).status()).toBe(403);
     expect((await admin.post(`/api/host/accounts/${approved}/approve`)).status()).toBe(403);
-    expect((await admin.post(`/api/host/accounts/${approved}/approve`, { headers: csrf })).status()).toBe(204);
+    const approval = await approveRequest(admin, approved);
+    expect(approval).toMatchObject({ mode: 'password-link', mail: 'unavailable' });
     expect((await admin.post(`/api/host/accounts/${approved}/approve`, { headers: csrf })).status()).toBe(409);
     expect((await admin.post(`/api/host/accounts/${approved}/decline`, { headers: csrf })).status()).toBe(409);
     expect((await admin.post(`/api/host/accounts/${unique('ghost')}/approve`, { headers: csrf })).status()).toBe(404);
+    // Approved is not active: until the link is used there is still nothing to sign in with.
+    expect((await login(approved)).status()).toBe(401);
+    expect((await accountsOf(admin)).find(account => account.name === approved)).toMatchObject({ state: 'pending', email: email(approved), mailStatus: 'queued' });
+    expect((await applicant.post('/api/host/account/redeem', { headers: csrf, data: { code: approval.devToken, password: 'too short' } })).status()).toBe(400);
+    await setPassword(applicant, approval.devToken, password);
+    expect((await applicant.post('/api/host/account/redeem', { headers: csrf, data: { code: approval.devToken, password: `${password} again` } })).status()).toBe(400);
+    expect((await login(approved, `${password} again`)).status()).toBe(401);
     expect((await login(approved)).status()).toBe(204);
     expect(await (await applicant.get('/api/host/auth')).json())
       .toMatchObject({ authenticated: true, administrator: false, pendingRequests: null });
     expect((await accountsOf(admin)).find(account => account.name === approved)).toMatchObject({ state: 'active' });
-    expect((await accountsOf(admin)).find(account => account.name === approved)).toMatchObject({ email: 'quiz@example.test', mailStatus: 'queued' });
 
     // An approved quizmaster is a normal guest host and gets no administrator access.
-    for (const path of ['/api/host/admin/overview', '/api/host/accounts', '/api/host/accounts/audit'])
+    for (const path of ['/api/host/admin/overview', '/api/host/accounts', '/api/host/accounts/audit', `/api/host/accounts/${approved}/audit`])
       expect((await applicant.get(path)).status()).toBe(403);
     expect((await applicant.put('/api/host/access', { headers: csrf, data: { requestsOpen: false } })).status()).toBe(403);
     expect((await applicant.post(`/api/host/accounts/${declined}/approve`, { headers: csrf })).status()).toBe(403);
     expect((await applicant.get('/api/host/quizzes')).status()).toBe(200);
 
     expect((await admin.post(`/api/host/accounts/${declined}/decline`, { headers: csrf })).status()).toBe(204);
-    const refused = await login(declined);
-    expect(refused.status()).toBe(403);
-    expect(await refused.json()).toMatchObject({ title: 'Je aanvraag is niet goedgekeurd.' });
+    expect((await login(declined)).status()).toBe(401);
     expect((await admin.delete(`/api/host/accounts/${declined}`, { headers: csrf })).status()).toBe(409);
     expect((await askAccess(applicant, declined)).status()).toBe(409);
 
@@ -114,10 +125,11 @@ test('applicants wait for approval, approved ones sign in and declined ones neve
 
     const audit = await (await admin.get('/api/host/accounts/audit')).json() as { name: string; action: string }[];
     expect(audit.filter(entry => entry.name === approved).map(entry => entry.action))
-      .toEqual(['deleted', 'revoked', 'approved', 'requested']);
-    expect(audit.filter(entry => entry.name === declined).map(entry => entry.action)).toEqual(['deleted', 'declined', 'requested']);
+      .toEqual(['deleted', 'revoked', 'password-set', 'approved', 'email-confirmed', 'requested']);
+    expect(audit.filter(entry => entry.name === declined).map(entry => entry.action))
+      .toEqual(['deleted', 'declined', 'email-confirmed', 'requested']);
   } finally {
-    for (const name of [approved, declined, robot]) await remove(admin, name).catch(() => undefined);
+    for (const name of [approved, declined, robot, plain]) await remove(admin, name).catch(() => undefined);
     await applicant.dispose();
     await admin.dispose();
   }
@@ -174,7 +186,7 @@ test('the overview aggregates usage per quizmaster without exposing quiz content
     expect(before.days).toHaveLength(14);
 
     expect((await askAccess(host, name)).status()).toBe(200);
-    expect((await admin.post(`/api/host/accounts/${name}/approve`, { headers: csrf })).status()).toBe(204);
+    await approveAndSetPassword(admin, host, name, password);
     expect((await host.post('/api/host/account/login', { headers: csrf, data: { name, password } })).status()).toBe(204);
     expect((await host.get('/api/host/admin/overview')).status()).toBe(403);
 
@@ -218,7 +230,7 @@ test('the admin console shows usage and lets the administrator approve and decli
   const applicant = await playwright.request.newContext({ baseURL });
   const yes = unique('yes'), no = unique('no');
   try {
-    expect((await askAccess(applicant, yes, { email: 'yes@example.test', displayName: 'Quizmaster van Breda' })).status()).toBe(200);
+    expect((await askAccess(applicant, yes, { displayName: 'Quizmaster van Breda' })).status()).toBe(200);
     expect((await askAccess(applicant, no, { message: 'Ik wil graag een eigen quiz maken voor het team.' })).status()).toBe(200);
 
     await page.goto('/?host=admin');
@@ -239,7 +251,7 @@ test('the admin console shows usage and lets the administrator approve and decli
     const yesRow = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Quizmaster van Breda' }) });
     await expect(yesRow).toContainText(`@${yes}`);
     await expect(yesRow).toContainText(message);
-    await expect(yesRow).toContainText('yes@example.test');
+    await expect(yesRow).toContainText(`${yes}@example.test`);
     await expect(page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: no }) })).toContainText('Ik wil graag een eigen quiz');
 
     page.once('dialog', dialog => void dialog.dismiss());
@@ -249,21 +261,21 @@ test('the admin console shows usage and lets the administrator approve and decli
 
     page.once('dialog', dialog => void dialog.accept());
     await yesRow.getByRole('button', { name: `Keur ${yes} goed` }).click();
-    await expect(page.getByRole('status').filter({ hasText: `${yes} is nu quizmaster.` })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: `${yes} is goedgekeurd` })).toBeVisible();
     await expect(yesRow).toHaveCount(0);
     page.once('dialog', dialog => void dialog.accept());
     await page.getByRole('button', { name: `Wijs ${no} af` }).click();
     await expect(page.getByRole('status').filter({ hasText: `De aanvraag van ${no} is afgewezen.` })).toBeVisible();
     await expect(page.getByText('Geen openstaande aanvragen.')).toBeVisible();
     const state = (name: string) => accountsOf(admin).then(list => list.find(account => account.name === name)?.state);
-    expect(await state(yes)).toBe('active');
+    expect(await state(yes)).toBe('pending');
     expect(await state(no)).toBe('declined');
 
     await page.getByRole('tab', { name: 'Quizmasters' }).click();
     const noRow = page.getByRole('listitem').filter({ hasText: no });
     await expect(noRow).toContainText('Afgewezen');
     const activeRow = page.getByRole('listitem').filter({ hasText: yes });
-    await expect(activeRow).toContainText('Actief');
+    await expect(activeRow).toContainText('Goedgekeurd, kiest wachtwoord');
     await expect(activeRow).toContainText('Quizmaster van Breda');
     page.once('dialog', dialog => void dialog.accept());
     await noRow.getByRole('button', { name: 'Account en gegevens verwijderen' }).click();
@@ -291,16 +303,19 @@ test('the admin console shows usage and lets the administrator approve and decli
 
 for (const [language, labels] of [
   ['nl', { request: 'Ik wil een avond organiseren', display: 'Weergavenaam', username: 'Gewenste gebruikersnaam',
-    choose: 'Kies een wachtwoord', repeat: 'Herhaal je wachtwoord', reason: 'Waarom wil je quizzen organiseren?', send: 'Aanvraag versturen',
-    loginName: 'Gebruikersnaam', password: 'Wachtwoord', login: 'Aanmelden', pending: 'Je aanvraag wacht nog',
+    choose: 'Kies een wachtwoord', reason: 'Waarom wil je quizzen organiseren? (optioneel)', send: 'Aanvraag versturen',
+    loginName: 'Gebruikersnaam', password: 'Wachtwoord', login: 'Aanmelden', newPassword: 'Nieuw wachtwoord', repeatPassword: 'Herhaal wachtwoord',
+    setPassword: 'Wachtwoord instellen', passwordSet: 'Je wachtwoord is ingesteld', toSignIn: 'Naar aanmelden',
     noSpaces: 'Spaties zijn niet toegestaan', profile: 'Mijn profiel', save: 'Weergavenaam opslaan', saved: 'Weergavenaam opgeslagen.' }],
   ['en', { request: 'I want to host a quiz night', display: 'Display name', username: 'Preferred username',
-    choose: 'Choose a password', repeat: 'Repeat your password', reason: 'Why do you want to host quizzes?', send: 'Send request',
-    loginName: 'Username', password: 'Password', login: 'Sign in', pending: 'Your request is still waiting',
+    choose: 'Choose a password', reason: 'Why do you want to host quizzes? (optional)', send: 'Send request',
+    loginName: 'Username', password: 'Password', login: 'Sign in', newPassword: 'New password', repeatPassword: 'Confirm password',
+    setPassword: 'Set password', passwordSet: 'Your password is set', toSignIn: 'Go to sign in',
     noSpaces: 'Spaces are not allowed', profile: 'My profile', save: 'Save display name', saved: 'Display name saved.' }],
   ['es', { request: 'Quiero organizar una noche de concursos', display: 'Nombre para mostrar', username: 'Nombre de usuario deseado',
-    choose: 'Elige una contraseña', repeat: 'Repite tu contraseña', reason: '¿Por qué quieres organizar concursos?', send: 'Enviar solicitud',
-    loginName: 'Nombre de usuario', password: 'Contraseña', login: 'Iniciar sesión', pending: 'Tu solicitud está pendiente',
+    choose: 'Elige una contraseña', reason: '¿Por qué quieres organizar concursos? (opcional)', send: 'Enviar solicitud',
+    loginName: 'Nombre de usuario', password: 'Contraseña', login: 'Iniciar sesión', newPassword: 'Nueva contraseña', repeatPassword: 'Confirmar contraseña',
+    setPassword: 'Establecer contraseña', passwordSet: 'Tu contraseña está establecida', toSignIn: 'Ir a iniciar sesión',
     noSpaces: 'No se permiten espacios', profile: 'Mi perfil', save: 'Guardar nombre para mostrar', saved: 'Nombre para mostrar guardado.' }],
 ] as const) {
 test(`visitors request and edit a spaced display name with a separate username (${language})`, async ({ page, playwright, baseURL }) => {
@@ -320,36 +335,33 @@ test(`visitors request and edit a spaced display name with a separate username (
     const username = page.getByLabel(labels.username, { exact: true });
     await expect(username).toHaveAccessibleDescription(new RegExp(labels.noSpaces));
     await username.fill('José van Breda');
-    await page.getByLabel(labels.choose, { exact: true }).fill(password);
-    await page.getByLabel(labels.repeat, { exact: true }).fill(password);
     await page.getByLabel(labels.reason, { exact: true }).fill(message);
     await page.getByLabel(language === 'nl' ? 'E-mailadres' : language === 'en' ? 'Email address' : 'Correo electrónico', { exact: true })
       .fill(`${name}@example.test`);
+    await expect(page.getByLabel(labels.choose, { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: labels.send }).click();
     expect(await username.evaluate(input => (input as HTMLInputElement).validity.patternMismatch)).toBe(true);
     expect((await accountsOf(admin)).some(account => account.displayName === displayName)).toBe(false);
 
     await username.fill(name);
-    await page.getByLabel(labels.repeat, { exact: true }).fill(`${password} different`);
-    await page.getByRole('button', { name: labels.send }).click();
-    await expect(page.getByRole('alert')).toBeVisible();
-    expect((await accountsOf(admin)).some(account => account.name === name)).toBe(false);
-
-    await page.getByLabel(labels.repeat, { exact: true }).fill(password);
     const signupResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/host/account/request');
     await page.getByRole('button', { name: labels.send }).click();
     await confirmSignup(page.request, await signupResponse);
     await expect(page.getByRole('status')).toBeVisible();
     expect((await accountsOf(admin)).find(account => account.name === name)).toMatchObject({ state: 'requested', message, displayName });
 
+    // Approval does not activate the account: the applicant chooses a password through the mailed link.
+    const approval = await approveRequest(admin, name);
+    await page.goto(`/?account=setup#${approval.devToken}`);
+    await page.getByLabel(labels.newPassword, { exact: true }).fill(password);
+    await page.getByLabel(labels.repeatPassword, { exact: true }).fill(password);
+    await page.getByRole('button', { name: labels.setPassword }).click();
+    await expect(page.getByRole('status')).toContainText(labels.passwordSet);
+    expect(new URL(page.url()).hash).toBe('');
+    await page.getByRole('link', { name: labels.toSignIn }).click();
+
     const loginName = page.getByLabel(labels.loginName, { exact: true });
     await expect(loginName).toHaveAccessibleDescription(new RegExp(labels.noSpaces));
-    await loginName.fill(name);
-    await page.getByLabel(labels.password, { exact: true }).fill(password);
-    await page.getByRole('button', { name: labels.login, exact: true }).click();
-    await expect(page.getByRole('status')).toContainText(labels.pending);
-    await expect(page.getByRole('alert')).toHaveCount(0);
-    expect((await admin.post(`/api/host/accounts/${name}/approve`, { headers: csrf })).status()).toBe(204);
     await loginName.fill(name);
     await page.getByLabel(labels.password, { exact: true }).fill(password);
     await page.getByRole('button', { name: labels.login, exact: true }).click();

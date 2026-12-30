@@ -1,6 +1,6 @@
 import { expect, type APIRequestContext, type Page, type PlaywrightWorkerArgs } from '@playwright/test';
 import type { HostAccount, Quiz, QuizQuestion, SavedQuiz } from '../client/src/api';
-import { confirmSignup } from './support/account-signup';
+import { approveAndSetPassword, confirmSignup } from './support/account-signup';
 
 export const csrf = { 'X-FriendsQuiz-Request': '1' };
 export const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
@@ -28,7 +28,7 @@ export async function administrator(playwright: Factory, baseURL: string | undef
 
 export async function askAccess(client: APIRequestContext, name: string, extra: object = {}) {
   const response = await client.post('/api/host/account/request', { headers: csrf, data: {
-    name, password, message, email: `${name}@example.test`, ...extra } });
+    name, message, email: `${name}@example.test`, ...extra } });
   if (response.status() === 200) await confirmSignup(client, response);
   return response;
 }
@@ -49,7 +49,7 @@ export async function approvedQuizmaster(playwright: Factory, baseURL: string | 
   const applicant = await playwright.request.newContext({ baseURL });
   try {
     expect((await askAccess(applicant, name)).status()).toBe(200);
-    expect((await admin.post(`/api/host/accounts/${name}/approve`, { headers: csrf })).status()).toBe(204);
+    await approveAndSetPassword(admin, applicant, name, password);
     const login = await applicant.post('/api/host/account/login', { headers: csrf, data: { name, password } });
     expect(login.status(), await login.text()).toBe(204);
     return await applicant.storageState();

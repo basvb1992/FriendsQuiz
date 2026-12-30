@@ -14,10 +14,10 @@ internal readonly record struct MailQueueItem(MailQueueState State, DateTimeOffs
         "sending" when leaseUtc is { } lease && lease > now => new(MailQueueState.Sending, dueUtc),
         "sending" => new(MailQueueState.Queued, leaseUtc ?? dueUtc),
         "accepted" => new(MailQueueState.Sent, null),
-        // A failed mail only matters while someone can still act on it: the approval mail of an active account,
-        // or the confirmation of a request that is still open.
-        "failed" when kind == "approved" && accountState == "active" || kind == "confirm" && accountState == "requested" =>
-            new(MailQueueState.Failed, null),
+        // A failed mail only matters while someone can still act on it: the approval mail of an active account, the mail with the
+        // password link of an approved request, or the confirmation of a request that is still open.
+        "failed" when kind == "approved" && accountState == "active" || kind == "setup" && accountState == "pending" ||
+            kind == "confirm" && accountState == "requested" => new(MailQueueState.Failed, null),
         _ => null,
     };
 
