@@ -31,3 +31,31 @@ export const fakeSenderSdk = `(() => {
     SessionState: { SESSION_STARTED: 'SESSION_STARTED', SESSION_RESUMED: 'SESSION_RESUMED', SESSION_ENDED: 'SESSION_ENDED' } } };
   setTimeout(() => window.__onGCastApiAvailable && window.__onGCastApiAvailable(true), 0);
 })();`;
+
+// The receiver page loads the CAF receiver framework from Google; the specs answer that request with a stand-in.
+export const receiverScript = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js**';
+
+export const fakeReceiverSdk = `(() => {
+  const handlers = { message: {} };
+  const fake = { sent: [], options: null, stopped: false, senders: [],
+    connect(id) { fake.senders.push(id); (handlers.senderconnected || []).forEach(fn => fn({ senderId: id })); },
+    disconnect(id) { fake.senders = fake.senders.filter(sender => sender !== id); (handlers.senderdisconnected || []).forEach(fn => fn({ senderId: id })); },
+    message(ns, senderId, data) { handlers.message[ns]({ data, senderId }); },
+    namespaces() { return Object.keys(handlers.message); } };
+  const context = {
+    setLoggerLevel() {},
+    addCustomMessageListener(ns, listener) { handlers.message[ns] = listener; },
+    addEventListener(type, listener) { (handlers[type] = handlers[type] || []).push(listener); },
+    sendCustomMessage(ns, senderId, data) { fake.sent.push({ ns, senderId, data }); },
+    getSenders() { return fake.senders.map(id => ({ id })); },
+    start(options) { fake.options = options; },
+    stop() { fake.stopped = true; },
+  };
+  window.cast = { framework: {
+    CastReceiverContext: { getInstance: () => context },
+    CastReceiverOptions: function () {},
+    LoggerLevel: { ERROR: 4 },
+    system: { EventType: { READY: 'ready', SENDER_CONNECTED: 'senderconnected', SENDER_DISCONNECTED: 'senderdisconnected' }, MessageType: { JSON: 'JSON' } },
+  } };
+  window.__fakeCast = fake;
+})();`;

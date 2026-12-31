@@ -2,13 +2,12 @@ import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type { Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
-import { fakeSenderSdk, namespace, senderScript } from './cast-fixtures';
+import { fakeReceiverSdk, fakeSenderSdk, namespace, receiverScript, senderScript } from './cast-fixtures';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
 const hostHeader = (token: string) => ({ ...csrf, 'X-FriendsQuiz-Room': token });
 const offset = Number(process.env.FRIENDSQUIZ_E2E_PORT_OFFSET ?? 0);
-const receiverScript = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js**';
 
 const quiz = {
   title: 'Chromecast', theme: 'party', draft: false, anonymous: true, hostVotes: false, doubleFinale: false,
@@ -68,31 +67,6 @@ const mountCastButton = (page: Page, room: RoomAccess) => page.evaluate(async ({
   document.body.append(host);
   (dom.default ?? dom).createRoot(host).render((react.default ?? react).createElement(button.CastButton, { code, token }));
 }, { code: room.code, token: room.hostToken, buttonUrl: '/src/cast/CastButton.tsx' });
-
-const fakeReceiverSdk = `(() => {
-  const handlers = { message: {} };
-  const fake = { sent: [], options: null, stopped: false, senders: [],
-    connect(id) { fake.senders.push(id); (handlers.senderconnected || []).forEach(fn => fn({ senderId: id })); },
-    disconnect(id) { fake.senders = fake.senders.filter(sender => sender !== id); (handlers.senderdisconnected || []).forEach(fn => fn({ senderId: id })); },
-    message(ns, senderId, data) { handlers.message[ns]({ data, senderId }); },
-    namespaces() { return Object.keys(handlers.message); } };
-  const context = {
-    setLoggerLevel() {},
-    addCustomMessageListener(ns, listener) { handlers.message[ns] = listener; },
-    addEventListener(type, listener) { (handlers[type] = handlers[type] || []).push(listener); },
-    sendCustomMessage(ns, senderId, data) { fake.sent.push({ ns, senderId, data }); },
-    getSenders() { return fake.senders.map(id => ({ id })); },
-    start(options) { fake.options = options; },
-    stop() { fake.stopped = true; },
-  };
-  window.cast = { framework: {
-    CastReceiverContext: { getInstance: () => context },
-    CastReceiverOptions: function () {},
-    LoggerLevel: { ERROR: 4 },
-    system: { EventType: { READY: 'ready', SENDER_CONNECTED: 'senderconnected', SENDER_DISCONNECTED: 'senderdisconnected' }, MessageType: { JSON: 'JSON' } },
-  } };
-  window.__fakeCast = fake;
-})();`;
 
 test('the cast configuration is public, uncacheable and carries no secrets', async ({ playwright, baseURL }) => {
   const anonymous = await playwright.request.newContext({ baseURL });

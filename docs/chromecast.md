@@ -207,9 +207,12 @@ explanation. These paths are tested against the fake framework only; the real fr
   `127.0.0.1`, never on the public host.
 
 Residual risks: anyone on the same network who can start a Cast session on that Chromecast can send their own
-pair message for a room whose code they know, and Google's SDK runs inside the receiver page. The server currently
-sets no Content Security Policy (the header review in roadmap B5 is still open). If one is added, allow scripts from
-`https://www.gstatic.com` for both the host page and the receiver, and `connect-src 'self'`.
+pair message for a room whose code they know, and Google's SDK runs inside the receiver page. The server sends a
+Content-Security-Policy for both pages (`docs/security-headers.md`): the host page may load the Cast sender from
+`https://www.gstatic.com`, and the receiver page, the one route with its own policy, may load Google's receiver
+framework from `https://www.gstatic.com/cast/sdk/libs/` and open the device's `ws://localhost:8008` message bus.
+Everything else on the receiver stays on `'self'`. If a new receiver framework version needs another source, a
+Chromecast shows a blank page: switch the policy to report-only first (see that document).
 
 ## Limitations
 
