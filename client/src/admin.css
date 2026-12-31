@@ -52,8 +52,7 @@
 .admin .admin-bars[data-empty] .admin-bar-value { visibility: hidden; }
 .admin .admin-bar-label { max-width: 100%; overflow: hidden; color: var(--cp-text-muted); font-size: .75rem; white-space: nowrap; }
 @media (max-width: 40rem) {
-  .admin .admin-bar-label { visibility: hidden; }
-  .admin .admin-bars > li:first-child .admin-bar-label, .admin .admin-bars > li:last-child .admin-bar-label { visibility: visible; overflow: visible; }
+  .admin .admin-bar-label { display: none; }
   .admin .admin-bars > li:first-child { justify-items: start; }
   .admin .admin-bars > li:last-child { justify-items: end; }
 }
@@ -64,7 +63,7 @@
 .admin .admin-table { width: 100%; min-width: 38rem; border-collapse: collapse; font-size: .9375rem; }
 .admin .admin-table th, .admin .admin-table td { padding: .7rem .85rem; border-bottom: 1px solid var(--cp-border); text-align: left; vertical-align: middle; }
 .admin .admin-table tbody tr:last-child > * { border-bottom: 0; }
-.admin .admin-table thead th { background: var(--cp-surface-soft); color: var(--cp-text-muted); font-size: .8125rem; font-weight: 700; }
+.admin .admin-table thead th { background: var(--cp-surface-soft); color: var(--cp-text-muted); font-size: .8125rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .admin .admin-table tbody th { position: sticky; left: 0; background: var(--cp-surface); font-weight: 700; overflow-wrap: anywhere; }
 .admin .admin-table :is(td, th):nth-child(n + 3):nth-child(-n + 5) { text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -108,7 +107,6 @@
 .admin .admin-budget-form > label { min-width: 12rem; }
 .admin .admin-trend { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: .3rem; height: 8rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .admin .admin-trend > li { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; justify-items: center; align-items: end; height: 100%; min-width: 0; padding: 0; border: 0; }
-.admin .admin-trend .admin-bar-label { visibility: visible; }
 .admin .admin-queue, .admin .admin-list { display: grid; gap: 1rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .admin .admin-list { gap: .6rem; }
 .admin .admin-request { display: grid; gap: .4rem; padding: 1.1rem 1.25rem; border: 1px solid var(--cp-border-strong); border-radius: var(--r-card); background: var(--cp-surface-soft); }
