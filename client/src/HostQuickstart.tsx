@@ -100,6 +100,9 @@ export function HostQuickstart({ hasQuiz, canPlay, busy, playTitle, onChooseTemp
     <header className="guide-head">
       <p className="eyebrow">{tr('Aan de slag', 'Getting started', 'Primeros pasos')}</p>
       <h2 id={`${id}-title`} ref={heading} tabIndex={-1}>{tr('Je eerste avond in vier stappen', 'Your first evening in four steps', 'Tu primera velada en cuatro pasos')}</h2>
+      <p className="muted">{tr('Met een pack ben je in ±5 minuten klaar: kies een pack, publiceer en test met een proefrun.',
+        'With a pack you are ready in about 5 minutes: pick a pack, publish it and test it with a dry run.',
+        'Con un pack lo tienes listo en unos 5 minutos: elige un pack, publícalo y pruébalo con un ensayo.')}</p>
     </header>
     <ol className="quickstart-steps">
       {steps.map(step => <li key={step.title} data-done={step.done}>

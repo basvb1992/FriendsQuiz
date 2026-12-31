@@ -1054,7 +1054,7 @@ test('hosts insert and reorder all twelve games, and stored templates preserve p
       });
       expect(response.status()).toBe(400);
     }
-    await page.getByRole('button',{ name: 'Voorbeeld',exact: true }).click();
+    await page.getByRole('button',{ name: 'Samenvatting',exact: true }).click();
     await expect(page.getByRole('region',{ name: 'Quizvoorbeeld' })).toContainText('Broodje bizar');
   } finally {
     for(const id of [...copies,...(saved? [saved.id]:[])])

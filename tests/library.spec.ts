@@ -108,8 +108,12 @@ for (const language of ['nl', 'en'] as const) {
     await page.getByText(en ? 'Choose a quiz template' : 'Kies een quizsjabloon', { exact: true }).click();
     const chooser = page.locator('#quiz-templates');
     const useButtons = chooser.getByRole('button', { name: en ? /^Use / : /^Gebruik / });
-    await expect(useButtons).toHaveCount(templatesPerLanguage);
     const filter = chooser.getByLabel(en ? 'Topic' : 'Onderwerp');
+    // The chooser starts on the evening packs; the full list is one tap away.
+    await expect(filter).toHaveValue('packs');
+    await expect(useButtons).toHaveCount(0);
+    await chooser.getByRole('button', { name: en ? 'Show all templates' : 'Alle sjablonen tonen', exact: true }).click();
+    await expect(useButtons).toHaveCount(templatesPerLanguage);
     for (const topic of quizTemplateTopics) {
       await filter.selectOption(topic.id);
       await expect(chooser.getByRole('region')).toHaveCount(1);
@@ -151,6 +155,7 @@ for (const [interfaceLanguage, label, topicLabel, use, titleLabel, quizLanguageL
     const languageFilter = chooser.getByRole('combobox', { name: label, exact: true });
     const topicFilter = chooser.getByRole('combobox', { name: topicLabel, exact: true });
     await expect(languageFilter).toHaveValue(interfaceLanguage);
+    await topicFilter.selectOption('all');
     const buttons = chooser.getByRole('button', { name: new RegExp(`^${use} `) });
     await expect(buttons).toHaveCount(templatesPerLanguage);
     await languageFilter.selectOption('all');
@@ -212,6 +217,7 @@ test.describe('a brand-new quizmaster', () => {
     const useFriends = page.getByRole('button', { name: 'Gebruik Vriendenavond', exact: true });
     await expect(useFriends).toBeHidden();
     await page.getByRole('button', { name: 'Kies een sjabloon', exact: true }).click();
+    await page.getByRole('button', { name: 'Alle sjablonen tonen', exact: true }).click();
     await expect(useFriends).toBeVisible();
 
     // Feedback is tucked away below the history until opened.
@@ -541,6 +547,7 @@ test('the template chooser shows the evening packs with tags, sensitivity, pace 
   await expect(weekend.locator('[data-sensitivity="medium"]')).toHaveText('Playful teasing');
   await expect(weekend.locator('[data-pace="normal"]')).toHaveText('Normal pace');
   await expect(weekend).toContainText(/~\d+ min · \d+ questions/);
+  await chooser.getByRole('button', { name: 'Show all templates', exact: true }).click();
   await expect(chooser.getByRole('button', { name: /^Use /})).toHaveCount(templatesPerLanguage);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await weekend.getByRole('button', { name: /^Open pack / }).click();

@@ -9,6 +9,7 @@ import { AppearanceEditor } from './Appearance';
 import { Assistant } from './Assistant';
 import { EmptyArt } from './BrandArt';
 import type { BrandArtId } from './brandArt.generated';
+import { clearBackups } from './editorBackup';
 import { hostDisplayNameHint, hostNameHint, hostNamePattern } from './hostNames';
 import { InvitationDetails } from './InvitationDetails';
 import { locale, tr } from './language';
@@ -241,10 +242,10 @@ export function AdminConsole() {
             <a className="button" href="/?host=dashboard">{tr('Quizbibliotheek', 'Quiz library', 'Biblioteca de concursos')}</a>
             <button className="button" disabled={busy} onClick={() => void act(load)}>{tr('Ververs', 'Refresh', 'Actualizar')}</button>
             {auth.development
-              ? <button className="button" disabled={busy} onClick={() => void act(async () => { await hostApi.logout(); await load(); })}>
+              ? <button className="button" disabled={busy} onClick={() => void act(async () => { await hostApi.logout(); clearBackups(); await load(); })}>
                 {tr('Afmelden', 'Sign out', 'Cerrar sesión')}
               </button>
-              : <a className="button" href="/.auth/logout?post_logout_redirect_uri=%2F" onClick={clearAssistantHistory}>{tr('Afmelden', 'Sign out', 'Cerrar sesión')}</a>}
+              : <a className="button" href="/.auth/logout?post_logout_redirect_uri=%2F" onClick={() => { clearAssistantHistory(); clearBackups(); }}>{tr('Afmelden', 'Sign out', 'Cerrar sesión')}</a>}
           </div>
         </div>
         <div className="admin-tabs" role="tablist" aria-label={tr('Beheeronderdelen', 'Admin sections', 'Secciones de administración')}>
