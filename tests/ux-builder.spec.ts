@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import {
   administrator, approvedQuizmaster, clearLibrary, csrf, dialogOnce, password, question, quizOf, quizzesOf, removeAccount, saveQuiz, unique, type Session,
 } from './builder-helpers';
+import { answerConfirm } from './support/confirm';
 
 const name = unique('uxb');
 let admin: APIRequestContext;
@@ -137,8 +138,8 @@ test('signing out removes the local backup of unsaved work', async ({ page, play
   await page.getByRole('button', { name: 'Nieuwe quiz' }).click();
   await page.locator('#quiz-editor').getByLabel('Quiztitel').fill(`Niet bewaren ${name}`);
   await expect.poll(() => backupCount(page)).toBe(1);
-  page.on('dialog', dialog => void dialog.accept());
   await page.getByRole('button', { name: 'Afmelden', exact: true }).click();
+  await answerConfirm(page, true);
   await expect.poll(() => backupCount(page)).toBe(0);
 });
 
