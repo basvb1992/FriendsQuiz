@@ -159,6 +159,7 @@ test('tapping an answer shows "sending" at once, ignores a second tap and restor
     await room.control('open');
     const pizza = page.getByRole('button', { name: /Pizza/ });
     await expect(pizza).toBeEnabled(live);
+    await expect(page.getByText('Je eerste keuze staat vast.')).toBeVisible();
 
     await page.route('**/api/rooms/*/vote', route => route.abort('connectionfailed'));
     await pizza.click();

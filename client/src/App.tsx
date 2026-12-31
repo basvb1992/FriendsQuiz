@@ -541,7 +541,10 @@ function Room({ role, code }: { role: Role; code: string }) {
       {host && !error && lobbyMusic.mode !== 'off' &&
         <LobbyMusicPlayer key={musicKey} music={lobbyMusic} suspended={Boolean(game.musicFragment)} />}
       {game.phase === 'Lobby' && game.myPlayerId && <PlayerWarmup game={game} busy={busy || Boolean(error)}
-        onReady={ready => void act(() => setPlayerReady(code, token, ready))} />}
+        onReady={ready => {
+          if (ready && !wakeLock.enabled) wakeLock.toggle();
+          void act(() => setPlayerReady(code, token, ready));
+        }} />}
       <ReactionDisplay event={reaction} enabled={Boolean(game.reactions && isReactionPhase(game.phase))} />
       {game.reactions && game.myPlayerId && <ReactionBar code={code} token={token} phase={game.phase} live={live} />}
       {game.mascot && game.myPlayerId && <DuckEasterEgg roomCode={code} phase={game.phase} />}
@@ -1110,6 +1113,8 @@ function Round({ game, role, remaining, busy, onVote, onType }: {
     {typing && <HerdForm busy={busy || !answersOpen} onSubmit={text => onType(text, joker && game.canUseJoker)} />}
     {player && verdict}
     {player && results}
+    {player && interactive && !game.myVote && game.questionMode !== 'ranking' && game.questionMode !== 'open' &&
+      <p className="muted vote-final">{tr('Je eerste keuze staat vast.', 'Your first choice is final.', 'Tu primera elección es definitiva.')}</p>}
     {interactive &&
       <AnswerChoices style={game.answerStyle} answers={game.answers} busy={busy} chosenId={game.myVote ?? undefined} onPick={submitVote}
         correctIds={game.questionMode === 'trivia' && game.result ? game.result.distribution.filter(entry => entry.winner).map(entry => entry.playerId) : undefined} />}
