@@ -3,6 +3,7 @@ import type { AnswerStyle, ConcreteAnswerStyle, ConcreteRevealStyle, Quiz, QuizQ
 import { AnswerDisplay } from './AnswerChoices';
 import { tr } from './language';
 import { answerStyleOptions, revealStyleOptions, sampleAnswers } from './presentation';
+import { useSite } from './siteSettings';
 
 const StylePreview = lazy(() => import('./StylePreview'));
 
@@ -55,11 +56,16 @@ function PresetPreview({ preset }: { preset: StylePreset }) {
 }
 
 export function QuizPresentation({ quiz, setQuiz }: { quiz: Quiz; setQuiz: (quiz: Quiz) => void }) {
+  const site = useSite();
   const matchingPreset = stylePresets.find(preset =>
     preset.theme === quiz.theme && preset.answerStyle === quiz.answerStyle && preset.revealStyle === quiz.revealStyle);
   const [selectedPreset, setSelectedPreset] = useState(() => matchingPreset ?? stylePresets[1]);
   const answerStyle = quiz.answerStyle ?? 'classic';
   const revealStyle = quiz.revealStyle ?? 'bars';
+  // A style the administrator switched off is no longer offered, unless this quiz already uses it.
+  const answerOptions = answerStyleOptions.filter(option => !site?.answerStylesOff.includes(option.id) || option.id === answerStyle);
+  const revealOptions = revealStyleOptions.filter(option => !site?.revealStylesOff.includes(option.id) || option.id === revealStyle);
+  const presets = stylePresets.filter(preset => !site?.answerStylesOff.includes(preset.answerStyle) && !site?.revealStylesOff.includes(preset.revealStyle));
   const answerHint = answerStyleOptions.find(option => option.id === answerStyle)?.hint;
   const revealHint = revealStyleOptions.find(option => option.id === revealStyle)?.hint;
   return <fieldset className="editor-block">
@@ -67,32 +73,33 @@ export function QuizPresentation({ quiz, setQuiz }: { quiz: Quiz; setQuiz: (quiz
     <div className="editor-grid">
       <label>{tr('Antwoordweergave', 'Answer display', "Presentación de respuestas")}
         <select value={answerStyle} onChange={event => setQuiz({ ...quiz, answerStyle: event.target.value as AnswerStyle })}>
-          {answerStyleOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+          {answerOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
         </select>
         <small className="muted">{answerHint}</small>
       </label>
       <label>{tr('Onthulanimatie', 'Reveal animation', "Animación de revelación")}
         <select value={revealStyle} onChange={event => setQuiz({ ...quiz, revealStyle: event.target.value as RevealStyle })}>
-          {revealStyleOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+          {revealOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
         </select>
         <small className="muted">{revealHint}</small>
       </label>
     </div>
-    <div className="style-presets">
+    {presets.length > 0 && <div className="style-presets">
       <h3>{tr('Kies een stijlvoorinstelling', 'Choose a style preset', "Elige un estilo predefinido")}</h3>
       <div className="style-preset-options" role="group" aria-label={tr('Stijlvoorinstellingen', 'Style presets', "Estilos predefinidos")}>
-        {stylePresets.map(preset => <button key={preset.id} type="button" className="style-preset-option"
+        {presets.map(preset => <button key={preset.id} type="button" className="style-preset-option"
           aria-pressed={selectedPreset.id === preset.id} onClick={() => setSelectedPreset(preset)}>
           <strong>{preset.label}</strong><span>{preset.description}</span>
         </button>)}
       </div>
-      <PresetPreview preset={selectedPreset} />
-      <button type="button" className="button primary" onClick={() => setQuiz({
-        ...quiz, theme: selectedPreset.theme, answerStyle: selectedPreset.answerStyle, revealStyle: selectedPreset.revealStyle,
-      })}>{tr('Pas stijl toe op deze quiz', 'Apply preset to this quiz', "Aplicar estilo a este concurso")}</button>
+      <PresetPreview preset={presets.find(preset => preset.id === selectedPreset.id) ?? presets[0]} />
+      <button type="button" className="button primary" onClick={() => {
+        const chosen = presets.find(preset => preset.id === selectedPreset.id) ?? presets[0];
+        setQuiz({ ...quiz, theme: chosen.theme, answerStyle: chosen.answerStyle, revealStyle: chosen.revealStyle });
+      }}>{tr('Pas stijl toe op deze quiz', 'Apply preset to this quiz', "Aplicar estilo a este concurso")}</button>
       <p className="muted preset-note">{tr('Alleen de quizstandaard verandert; afwijkende instellingen per vraag blijven staan. Hoog contrast en je beheerdershuisstijl blijven beschikbaar.',
         'Only the quiz defaults change; per-question overrides stay in place. High contrast and your administrator appearance remain available.', "Solo cambian los ajustes predeterminados del concurso; los de cada pregunta se mantienen. El alto contraste y la apariencia del administrador siguen disponibles.")}</p>
-    </div>
+    </div>}
     <LiveStyle quiz={quiz} />
     <p className="muted block-hint">{tr('Je kunt dit per vraag aanpassen. Minigames hebben hun eigen weergave.',
       'You can change this per question. Mini-games have their own look.', "Puedes cambiarlo por pregunta. Los minijuegos tienen su propio aspecto.")}</p>
@@ -102,6 +109,9 @@ export function QuizPresentation({ quiz, setQuiz }: { quiz: Quiz; setQuiz: (quiz
 export function QuestionPresentation({ question, change, answerDisplay = true, quiz }: {
   question: QuizQuestion; change: (question: QuizQuestion) => void; answerDisplay?: boolean; quiz?: Quiz;
 }) {
+  const site = useSite();
+  const answerOptions = answerStyleOptions.filter(option => !site?.answerStylesOff.includes(option.id) || option.id === question.answerStyle);
+  const revealOptions = revealStyleOptions.filter(option => !site?.revealStylesOff.includes(option.id) || option.id === question.revealStyle);
   return <details className="editor-more" open={Boolean(question.answerStyle || question.revealStyle) || undefined}>
     <summary>{answerDisplay ? tr('Weergave en onthulling van deze vraag', 'Display and reveal for this question', "Presentación y revelación de esta pregunta")
       : tr('Onthulling van deze vraag', 'Reveal for this question', "Revelación de esta pregunta")}</summary>
@@ -109,13 +119,13 @@ export function QuestionPresentation({ question, change, answerDisplay = true, q
       {answerDisplay && <label>{tr('Antwoordweergave', 'Answer display', "Presentación de respuestas")}
         <select value={question.answerStyle ?? ''} onChange={event => change({ ...question, answerStyle: (event.target.value || null) as AnswerStyle | null })}>
           <option value="">{tr('Quizstandaard', 'Quiz default', "Predeterminado del concurso")}</option>
-          {answerStyleOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+          {answerOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
         </select>
       </label>}
       <label>{tr('Onthulanimatie', 'Reveal animation', "Animación de revelación")}
         <select value={question.revealStyle ?? ''} onChange={event => change({ ...question, revealStyle: (event.target.value || null) as RevealStyle | null })}>
           <option value="">{tr('Quizstandaard', 'Quiz default', "Predeterminado del concurso")}</option>
-          {revealStyleOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+          {revealOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
         </select>
       </label>
     </div>

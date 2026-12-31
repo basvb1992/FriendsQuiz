@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { ApiError, errorMessage, submitPilotFeedback, type PilotFeedbackForm, type PilotFeedbackRole } from './api';
 import { language, tr } from './language';
+import { useSite } from './siteSettings';
 import './pilot-feedback.css';
 
 const maxText = 300;
@@ -47,6 +48,7 @@ export function PilotFeedback({ code, token, role }: { code: string; token: stri
   const [error, setError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const host = role === 'host';
+  const site = useSite();
 
   useEffect(() => { if (step === 'form') heading.current?.focus(); }, [step]);
 
@@ -83,7 +85,7 @@ export function PilotFeedback({ code, token, role }: { code: string; token: stri
     } finally { setBusy(false); }
   }
 
-  if (step === 'hidden') return null;
+  if (step === 'hidden' || (site && !site.pilotFeedback && step !== 'done')) return null;
 
   const rateHint: [string, string] = host
     ? [tr('Erg lastig', 'Very hard', 'Muy difícil'), tr('Heel makkelijk', 'Very easy', 'Muy fácil')]

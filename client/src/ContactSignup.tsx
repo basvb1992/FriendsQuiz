@@ -1,12 +1,14 @@
 import { type FormEvent, useId } from 'react';
 import { useContactSignup } from './useContactSignup';
 import { tr } from './language';
+import { useSite } from './siteSettings';
 import './contact.css';
 
 /** Offered to players on their own phone once the quiz is over, never on the TV. What is typed here is not linked to the player, the room or the host. */
 export function ContactSignup() {
   const id = useId();
   const { busy, error, done, note, submit, fail } = useContactSignup('participant');
+  const site = useSite();
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,6 +25,8 @@ export function ContactSignup() {
     }
     await submit(entry);
   }
+
+  if (site && !site.contactForm && !done) return null;
 
   return <section className="contact-card" aria-labelledby={`${id}-title`}>
     <p className="eyebrow">{tr('Blijf in contact', 'Stay in touch', 'Mantente en contacto')}</p>

@@ -3,6 +3,7 @@ import { ApiError, clearAssistantHistory, enterHostRoom, errorMessage, hostApi, 
   type Session, type SessionDetail, type Theme, type QuestionMode,
   type FeedbackItem, type QuizCollaborator, type MiniGameDefinition, type SocialLevel } from './api';
 import { language, locale, tr, type Language } from './language';
+import { useSite } from './siteSettings';
 import { quizTemplatesFor, quizTemplateTopics } from './quizTemplates';
 import { regularTemplatesPerTopic, socialTemplateCount, templatesPerLanguage } from './templateCounts';
 import { BorrelRules } from './BorrelRules';
@@ -1483,19 +1484,22 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
   </section>;
 }
 
-function MiniGamePicker({ library, questions, disabled, insert }: {
+function MiniGamePicker({ library: full, questions, disabled, insert }: {
   library: MiniGameDefinition[]; questions: QuizQuestion[]; disabled: boolean;
   insert: (definition: MiniGameDefinition, position: number) => void;
 }) {
+  const site = useSite();
+  const library = full.filter(game => !site?.miniGamesOff.includes(game.id));
   const [selected, setSelected] = useState('banana');
   const [position, setPosition] = useState('end');
-  const definition = library.find(game => game.id === selected);
+  const definition = library.find(game => game.id === selected) ?? library[0];
+  if (library.length === 0) return null;
   return <details className="editor-more picker">
     <summary>{tr('Minigame toevoegen', 'Add mini-game', 'Añadir minijuego')} · {library.length}</summary>
     <div className="more-body">
     <div className="editor-grid">
       <label>{tr('Spel uit de bibliotheek', 'Game from the library', 'Juego de la biblioteca')}
-        <select value={selected} onChange={event => setSelected(event.target.value)}>
+        <select value={definition?.id ?? ''} onChange={event => setSelected(event.target.value)}>
           {library.map(game => <option key={game.id} value={game.id}>
             {miniGameName(game)} · {game.seconds}s
           </option>)}

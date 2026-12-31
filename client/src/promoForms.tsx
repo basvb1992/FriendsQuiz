@@ -5,18 +5,23 @@ import { useContactSignup } from './useContactSignup';
 import { hostNameHint, hostNamePattern } from './hostNames';
 import { ArtFrame, Sticker } from './BrandArt';
 import { language, tr } from './language';
+import { gateMessage } from './siteGate';
+import { useSite } from './siteSettings';
 
 const login = '/?host=dashboard';
 
 /** The sign-up at the bottom of the site. Submitting it is the request for news; a confirmation mail follows before anything else is sent. */
 export function NewsForm() {
   const { busy, error, done, note, submit } = useContactSignup('website');
+  const site = useSite();
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     await submit({ email: String(data.get('email')), accountInterest: false, marketing: true, leaveEmpty: String(data.get('leave_empty') ?? '') });
   }
+
+  if (site && !site.contactForm && !done) return <div className="promo-news-box"><p className="promo-small" role="status">{gateMessage('paused-contact')}</p></div>;
 
   return (
     <div className="promo-news-box">

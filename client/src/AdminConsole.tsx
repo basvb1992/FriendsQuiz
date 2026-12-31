@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { type AccountApproval, type AdminHost, type AdminOverview, type AdminProposal, type AssistantAccount, type AssistantBudget, type AssistantMonitor, clearAssistantHistory, type ContactSummary, errorMessage, type HostAccount,
   type HostAudit, type HostAuth, hostApi, type HostInvite, type Quiz, type SupportItem } from './api';
 import { AdminPilotFeedback } from './AdminPilotFeedback';
+import { AdminSettings, SiteAuditList } from './AdminSettingsLazy';
 import { AppearanceEditor } from './Appearance';
 import { Assistant } from './Assistant';
 import { EmptyArt } from './BrandArt';
@@ -14,7 +15,7 @@ import { NorthStarCard } from './NorthStar';
 import { SupportDesk, useSupportSession } from './SupportDesk';
 import './admin.css';
 
-const tabs = ['overview', 'requests', 'support', 'quizmasters', 'assistant', 'contacts', 'feedback', 'appearance', 'activity'] as const;
+const tabs = ['overview', 'requests', 'support', 'quizmasters', 'assistant', 'contacts', 'feedback', 'appearance', 'activity', 'settings'] as const;
 type Tab = typeof tabs[number];
 const tabLabels: Record<Tab, string> = {
   overview: tr('Overzicht', 'Overview', 'Resumen'),
@@ -26,6 +27,7 @@ const tabLabels: Record<Tab, string> = {
   feedback: tr('Feedback', 'Feedback', 'Opiniones'),
   appearance: tr('Weergave', 'Appearance', 'Apariencia'),
   activity: tr('Activiteit', 'Activity', 'Actividad'),
+  settings: tr('Instellingen', 'Settings', 'Ajustes'),
 };
 const auditActions: Record<HostAudit['action'], string> = {
   created: tr('Uitgenodigd', 'Invited', 'Invitado'),
@@ -336,10 +338,11 @@ export function AdminConsole() {
           </li>)}</ul>
         </section>}
         {tab === 'appearance' && <AppearanceEditor />}
+        {tab === 'settings' && <AdminSettings />}
         {tab === 'assistant' && <AssistantUsage />}
         {tab === 'contacts' && <Contacts />}
         {tab === 'feedback' && <AdminPilotFeedback />}
-        {tab === 'activity' && <section className="panel">
+        {tab === 'activity' && <><section className="panel">
           <h2>{tr('Recente beheeracties', 'Recent admin activity', 'Actividad administrativa reciente')}</h2>
           <p className="muted mt-2">{tr('Wie wat deed, nieuwste bovenaan.', 'Who did what, newest first.', 'Quién hizo qué, empezando por lo más reciente.')}</p>
           {audit.length === 0 && <Empty title={tr('Nog geen beheeracties.', 'No admin activity yet.', 'Todavía no hay actividad administrativa.')}>
@@ -350,7 +353,7 @@ export function AdminConsole() {
             <span className="admin-action">{auditActions[entry.action]}</span>
             <time dateTime={entry.occurredUtc}>{when(entry.occurredUtc)}</time>
           </li>)}</ul>
-        </section>}
+        </section><SiteAuditList /></>}
       </div>
     </>}
     {auth?.authenticated && auth.administrator && auth.assistant && auth.assistantSession &&
