@@ -38,5 +38,5 @@ Status 2026-12-31. Beschrijft hoe Roundmates in Azure draait, wat bewust zo is e
 
 `FRIENDSQUIZ_ENTRA_CLIENT_SECRET` is een gewone app-setting op de App Service (de Bicep-parameter `hostEntraClientSecret`). Het geheim in de app-registratie `Roundmates - Production host` **verloopt op 2027-06-22**; daarna werkt de admin-login niet meer (spelers en quizmasters merken niets, alleen `/admin`).
 
-Gepland alternatief zonder geheim: een door de gebruiker toegewezen managed identity als federated identity credential (workforce-configuratie). Stappen en terugdraaien staan in de issue #45. Tot die omschakeling: **vernieuw het geheim vóór 2027-06-01** met
+Alternatief zonder geheim: een door de gebruiker toegewezen managed identity als federated identity credential (workforce-configuratie). Stappen en terugdraaien staan in [entra-secretless.md](entra-secretless.md) (issue #45). Tot die omschakeling: **vernieuw het geheim vóór 2027-06-01** met
 `az ad app credential reset --id 3c4231c0-5bcd-4d2b-a6c8-c5de4f1b4a6e --append --display-name "Roundmates App Service authentication" --years 1` en zet de nieuwe waarde in de app-setting (en in de lokale parameterbestanden voor `main.bicep`, zodat de volgende infra-deploy het niet terugzet).

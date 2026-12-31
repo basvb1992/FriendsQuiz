@@ -2,7 +2,7 @@
 
 Alle toestand van Roundmates staat in Azure Table Storage (opslagaccount `fqwq4mfwbe5mj2e`, Standard LRS). Dit document beschrijft de nachtelijke export naar een privé blob-container, hoe je die inschakelt en wat hij wel en niet dekt. Terugzetten staat in [restore.md](restore.md).
 
-**Status:** de code is aanwezig en staat **uit** tot `FRIENDSQUIZ_BACKUP_ENABLED=true` is gezet. Zonder die schakelaar verandert er niets aan de app, de opslag of de kosten.
+**Status (2026-12-31):** de back-up staat **aan** in productie. De Bicep (`infra/backup.bicep`) is toegepast (container, zacht verwijderen, versiebeheer, lifecycle-regel, `CanNotDelete`-slot, rol voor de web-app-identiteit), `FRIENDSQUIZ_BACKUP_ENABLED=true` is gezet, de eerste export is gedraaid en een herstel-oefening naar een tijdelijk opslagaccount is geslaagd (13 tabellen, 50 rijen, SHA-256, grootte en aantallen kloppen). Zonder die schakelaar verandert er niets aan de app, de opslag of de kosten.
 
 ## 1. Wat wordt er geback-upt
 
