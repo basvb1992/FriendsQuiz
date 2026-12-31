@@ -88,6 +88,31 @@ for (const viewport of viewports) {
     });
 }
 
+test('OK on the TV remote skips the reveal animation', async ({ page, request, playwright, baseURL }) => {
+  test.setTimeout(90_000);
+  const anonymous = await playwright.request.newContext({ baseURL });
+  let saved: SavedQuiz | undefined;
+  try {
+    await login(request);
+    const room = await openRoom(request, anonymous,
+      quizOf('Overslaan', {}, question('Pizza of sushi?', { mode: 'trivia', correctAnswer: 'Pizza', revealStyle: 'drumroll' })), ['Noor', 'Sam']);
+    saved = room.saved;
+    await page.goto(room.tv);
+    await room.command('start');
+    await room.command('open');
+    await room.vote(room.tokens[0], (await room.state()).answers[0].id);
+    await room.command('close');
+    await room.command('reveal');
+    await expect(page.locator('.results[data-playing]')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.winner-line')).toBeVisible();
+    await expect(page.locator('.reveal-stage')).toHaveCount(0);
+  } finally {
+    await anonymous.dispose();
+    await remove(request, saved);
+  }
+});
+
 test('pausing or closing the vote floats the banner above the stage without moving the answers', async ({ page, request, playwright, baseURL }) => {
   test.setTimeout(90_000);
   const anonymous = await playwright.request.newContext({ baseURL });

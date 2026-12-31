@@ -1279,6 +1279,18 @@ function Results({ game, result, tv }: { game: Game; result: NonNullable<Game['r
   const [phase, setPhase] = useState<'playing' | 'finished' | 'skipped'>(staged ? 'playing' : 'skipped');
   const playing = phase === 'playing';
   const finish = useCallback(() => setPhase(current => current === 'playing' ? 'finished' : current), []);
+  // The TV has no skip button: OK on the remote shows the result at once.
+  useEffect(() => {
+    if (!tv || !playing) return;
+    const skip = (event: KeyboardEvent) => {
+      if ((event.key !== 'Enter' && event.key !== ' ') || (event.target as Element | null)?.closest?.('a, button, input, select, textarea, summary')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPhase('skipped');
+    };
+    window.addEventListener('keydown', skip, true);
+    return () => window.removeEventListener('keydown', skip, true);
+  }, [tv, playing]);
   const shownAnswers = herd ? Math.max(tv ? 5 : 8, winners.length) : tv ? 5 : result.distribution.length;
   const distribution = result.distribution.slice(0, shownAnswers);
   const hiddenAnswers = result.distribution.length - distribution.length;
