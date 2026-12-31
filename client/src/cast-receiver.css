@@ -21,6 +21,11 @@ html, body { overflow: hidden; cursor: none; }
 /* The live view moves a few pixels every few minutes; left/top (not transform) keeps fixed-position children intact. */
 .cast-live { position: relative; min-height: 100vh; animation: cast-shift 600s steps(1, end) infinite; }
 
+/* A Chromecast has no keyboard or pointer: hide hints, effect buttons and the music widget, and give the QR its full size back. */
+.cast-live :is(.tv-hint, .tv-effects, .tv-music) { display: none; }
+.cast-live .tv-stage[data-phase="Lobby"]:has(.lobby-music), .cast-live .tv-stage[data-phase="Lobby"] { --qr: 42vh; }
+.cast-live .tv-stage[data-phase="Lobby"]:has(.lobby-music) .tv-corner .room-code { font-size: 12vh; }
+
 @keyframes cast-shift {
   0%, 100% { left: 0; top: 0; }
   20% { left: 6px; top: 0; }
