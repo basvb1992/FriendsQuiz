@@ -3,6 +3,7 @@ import type { FragmentTarget, Game } from './api';
 import { tr } from './language';
 import { fragmentSeconds, loadYouTubeApi, youtubeVideo, type YouTubePlayer } from './musicFragments';
 import { readStartGuide } from './startGuideState';
+import { onCastReceiver } from './cast/tvMedia';
 import './music-fragment.css';
 
 async function seekAudio(audio: HTMLAudioElement, start: number) {
@@ -29,6 +30,10 @@ export function MusicFragment({ game, role, enabled, onEnable, busy, onControl }
   onControl: (action: 'playFragment' | 'stopFragment', target: FragmentTarget) => void;
 }) {
   const media = game.media!;
+  const tv = role === 'screen';
+  // The Chromecast prepares and plays on the quizmaster's request: there is nothing to click on it.
+  const receiver = tv && onCastReceiver();
+  const pending = useRef(false);
   // A quizmaster who told the start guide there is no TV plays the fragment on this phone; there is no screen to send it to.
   const phonesOnly = role === 'host' && readStartGuide(game.code)?.tv === 'phones';
   const start = media.fragmentStartSeconds!;
@@ -51,11 +56,15 @@ export function MusicFragment({ game, role, enabled, onEnable, busy, onControl }
     'Het fragment kan niet laden. Controleer de link, starttijd en toestemming om deze media af te spelen.',
     'The fragment could not load. Check the link, start time and permission to play this media.',
     'No se pudo cargar el fragmento. Comprueba el enlace, el inicio y el permiso para reproducir este contenido.')), []);
-  const blocked = useCallback(() => setError(tr(
+  const blocked = useCallback(() => setError(receiver ? tr(
+    'Deze tv blokkeert automatisch afspelen. Kies bij de quizmaster Dit apparaat en speel het fragment daar.',
+    'This TV blocks automatic playback. Choose This device on the host and play the fragment there.',
+    'Esta TV bloquea la reproducción automática. Elige Este dispositivo en el anfitrión y reproduce allí el fragmento.') : tr(
     'Afspelen is geblokkeerd. Klik op dit apparaat op Speel fragment hier, of gebruik de zichtbare YouTube-speler.',
     'Playback was blocked. Click Play fragment here on this device, or use the visible YouTube player.',
-    'La reproducción está bloqueada. Pulsa Reproducir fragmento aquí en este dispositivo o usa el reproductor visible de YouTube.')), []);
+    'La reproducción está bloqueada. Pulsa Reproducir fragmento aquí en este dispositivo o usa el reproductor visible de YouTube.')), [receiver]);
   const stop = useCallback(() => {
+    pending.current = false;
     generation.current++;
     audio.current?.pause();
     if (readyRef.current) player.current?.pauseVideo();
@@ -157,8 +166,24 @@ export function MusicFragment({ game, role, enabled, onEnable, busy, onControl }
         'Esta solicitud de reproducción ha caducado. Pide al anfitrión que vuelva a iniciar el fragmento.'));
       return;
     }
+    if (receiver && !readyRef.current) {
+      pending.current = true;
+      if (!enabled) onEnable();
+      return;
+    }
     void play();
-  }, [game.fragmentPlayback, game.serverNow, role, play, stop]);
+  }, [game.fragmentPlayback, game.serverNow, role, play, stop, receiver, enabled, onEnable]);
+
+  useEffect(() => {
+    if (!ready || !pending.current) return;
+    pending.current = false;
+    void play();
+  }, [ready, play]);
+
+  // Audio needs no third party, so the Chromecast can have it ready before the quizmaster presses play.
+  useEffect(() => {
+    if (receiver && !enabled && media.kind !== 'youtube') onEnable();
+  }, [receiver, enabled, media.kind, onEnable]);
 
   useEffect(() => {
     if (!allowed) stop();
@@ -186,9 +211,10 @@ export function MusicFragment({ game, role, enabled, onEnable, busy, onControl }
 
   const source = new URL(media.url);
   source.hash = `t=${start},${end}`;
-  return <section className="panel music-fragment question-media" aria-label={tr('Muziekfragment', 'Music fragment', 'Fragmento musical')}>
-    <h2>{tr('Muziekfragment', 'Music fragment', 'Fragmento musical')} · 15 s</h2>
-    <p className="muted">{media.description} · {start}–{end} s</p>
+  return <section className="panel music-fragment question-media" data-playing={status === 'playing' || undefined}
+    aria-label={tr('Muziekfragment', 'Music fragment', 'Fragmento musical')}>
+    <h2>{tr('Muziekfragment', 'Music fragment', 'Fragmento musical')}{!tv && ' · 15 s'}</h2>
+    <p className="muted">{tv ? media.description : `${media.description} · ${start}–${end} s`}</p>
     {role === 'host' && <>
       <p>{game.phase === 'Paused' ? tr(
         'De antwoordtijd staat stil. Speel het fragment en kies daarna Verder spelen om de stemming te openen.',
@@ -197,9 +223,9 @@ export function MusicFragment({ game, role, enabled, onEnable, busy, onControl }
         'Speel op één apparaat. Dit is jouw telefoon: bereid de muziek hieronder eerst voor; de telefoons van de spelers spelen geen muziek.',
         'Play on one device. That is your phone: prepare the music below first; the players\' phones do not play music.',
         'Reproduce en un solo dispositivo. Es tu móvil: prepara primero la música más abajo; los móviles de los participantes no reproducen música.') : tr(
-        'Speel op één apparaat. Bereid de tv eerst lokaal voor; de telefoons spelen geen muziek.',
-        'Play on one device. Prepare the TV locally first; phones do not play music.',
-        'Reproduce en un solo dispositivo. Prepara primero la TV localmente; los móviles no reproducen música.')}</p>
+        'Speel op één apparaat. Bereid de tv eerst lokaal voor (bij casten naar Chromecast gaat dat vanzelf); de telefoons spelen geen muziek.',
+        'Play on one device. Prepare the TV locally first (Chromecast does this by itself); phones do not play music.',
+        'Reproduce en un solo dispositivo. Prepara primero la TV localmente (Chromecast lo hace solo); los móviles no reproducen música.')}</p>
       <div className="actions">
         <label>{tr('Fragment afspelen op', 'Play fragment on', 'Reproducir fragmento en')}
           <select value={target} onChange={event => setTarget(event.target.value === 'host' ? 'host' : 'screen')}>
@@ -215,7 +241,7 @@ export function MusicFragment({ game, role, enabled, onEnable, busy, onControl }
         </button>
       </div>
     </>}
-    {!ready && <button type="button" className="button" onClick={() => { onEnable(); setAttempt(value => value + 1); }}>
+    {!ready && !receiver && <button type="button" className="button" onClick={() => { onEnable(); setAttempt(value => value + 1); }}>
       {enabled ? tr('Opnieuw voorbereiden', 'Retry preparation', 'Reintentar preparación') : role === 'screen'
         ? tr('Muziek op deze tv voorbereiden', 'Prepare music on this TV', 'Preparar música en esta TV')
         : tr('Muziek op dit apparaat voorbereiden', 'Prepare music on this device', 'Preparar música en este dispositivo')}
@@ -231,17 +257,19 @@ export function MusicFragment({ game, role, enabled, onEnable, busy, onControl }
         }}
         onPlaying={() => setStatus('playing')} onPause={() => setStatus((audio.current?.currentTime ?? 0) >= end - .05 ? 'finished' : 'ready')} onEnded={() => setStatus('finished')}
         onError={unavailable} />)}
-    {ready && <div className="actions">
+    {ready && !receiver && <div className="actions">
       <button type="button" className="button" disabled={!allowed} onClick={() => void play()}>
         {tr('Speel fragment hier', 'Play fragment here', 'Reproducir fragmento aquí')}
       </button>
-      <button type="button" className="button" onClick={stop}>{tr('Stop op dit apparaat', 'Stop on this device', 'Detener en este dispositivo')}</button>
+      <button type="button" className="button" data-stop onClick={stop}>{tr('Stop op dit apparaat', 'Stop on this device', 'Detener en este dispositivo')}</button>
     </div>}
     <p className="muted" role="status">{status === 'playing' ? tr('Fragment speelt.', 'Fragment playing.', 'Reproduciendo fragmento.')
       : status === 'finished' ? tr('Fragment afgelopen.', 'Fragment finished.', 'Fragmento terminado.')
       : ready ? tr('Klaar voor het afspeelverzoek van de quizmaster.', 'Ready for the host to request playback.', 'Listo para la solicitud del anfitrión.')
+      : receiver ? tr('De muziek start zodra de quizmaster op Speel drukt.', 'The music starts when the host presses Play.', 'La música empieza cuando el anfitrión pulse Reproducir.')
+      : tv ? tr('Bereid deze tv eerst voor: klik, of druk op OK op de afstandsbediening. Er start niets vanzelf.', 'Prepare this TV first: click, or press OK on the remote. Nothing starts automatically.', 'Prepara primero esta TV: haz clic o pulsa OK en el mando. Nada empieza automáticamente.')
       : tr('Bereid dit apparaat eerst voor. Er start niets vanzelf.', 'Prepare this device first. Nothing starts automatically.', 'Prepara primero este dispositivo. Nada empieza automáticamente.')}</p>
-    {media.kind === 'youtube' && <p className="muted">
+    {media.kind === 'youtube' && (!tv || (!enabled && !receiver)) && <p className="muted">
       {tr('YouTube blijft zichtbaar; titels of advertenties kunnen het antwoord verklappen. Laden deelt apparaatgegevens met YouTube. Door te laden ga je akkoord met de ',
         'YouTube stays visible; titles or ads can reveal the answer. Loading shares device data with YouTube. By loading you agree to the ',
         'YouTube permanece visible; los títulos o anuncios pueden revelar la respuesta. Al cargar se comparten datos del dispositivo con YouTube y aceptas las ')}

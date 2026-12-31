@@ -394,6 +394,34 @@ test('blocked native playback asks for a local click and a refreshed TV never re
   } finally { await context.close(); await state.cleanup(); }
 });
 
+test('a TV remote prepares the music with OK, and the Chromecast receiver plays it without any click', async ({ browser, request, baseURL }) => {
+  const state = await setup(request);
+  const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
+  try {
+    await serveTone(context);
+    const tv = await context.newPage();
+    await tv.goto(`/?screen=${state.room.code}#${state.room.screenToken}`);
+    await state.command('start'); await state.command('open');
+    await expect(tv.getByRole('button', { name: 'Muziek op deze tv voorbereiden' })).toBeVisible();
+    await expect(tv.getByText('Luister goed… de tijd staat stil.')).toBeVisible();
+    await tv.keyboard.press('Enter');
+    await expect(tv.getByText('Klaar voor het afspeelverzoek van de quizmaster.')).toBeVisible();
+    await tv.close();
+
+    const pairing = await request.post(`${state.url}/screen-code`, { headers: headers(state.room.hostToken) });
+    expect(pairing.status()).toBe(200);
+    const receiver = await context.newPage();
+    await receiver.goto('/cast-receiver/?test=1');
+    expect(await receiver.evaluate(message => window.__roundmatesCastPair!(message), {
+      room: state.room.code, code: (await pairing.json()).pairingCode as string,
+    })).toBe(true);
+    await expect(receiver.getByText('Klaar voor het afspeelverzoek van de quizmaster.')).toBeVisible();
+    await expect(receiver.locator('.music-fragment button')).toHaveCount(0);
+    await state.command('playFragment', 'screen');
+    await expect.poll(() => receiver.locator('.music-fragment audio').evaluate((node: HTMLAudioElement) => node.paused)).toBe(false);
+  } finally { await context.close(); await state.cleanup(); }
+});
+
 test('audio that cannot seek reports the start-position error instead of playing the wrong excerpt', async ({ browser, request, baseURL }) => {
   const state = await setup(request);
   const context = await browser.newContext({ baseURL });

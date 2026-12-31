@@ -249,6 +249,46 @@ test('the TV panel QR is at least 260px, the contrast frame keeps its content in
     }
   });
 
+test('a crowded TV shows every answer and every player without cutting anything off', async ({ page, request, playwright, baseURL }) => {
+  test.setTimeout(150_000);
+  const anonymous = await playwright.request.newContext({ baseURL });
+  let saved: SavedQuiz | undefined;
+  const offScreen = (selector: string) => page.locator(selector).evaluateAll(nodes => nodes.filter(node => {
+    const box = node.getBoundingClientRect();
+    return box.top < 0 || box.left < 0 || box.bottom > innerHeight + 1 || box.right > innerWidth + 1;
+  }).length);
+  const overflow = () => page.locator('.tv-main').evaluate(node => node.scrollHeight - node.clientHeight);
+  try {
+    await login(request);
+    const answers = Array.from({ length: 12 }, (_, index) => `Antwoord ${index + 1}: het allerlangste museum van het land`.slice(0, 50));
+    const names = Array.from({ length: 14 }, (_, index) => `Speler ${index + 1} van der Lange`.slice(0, 24));
+    const room = await openRoom(request, anonymous, quizOf('Vol huis', { anonymous: false },
+      question('Welk van deze twaalf musea heeft de allerlangste naam en staat bovendien in een stad met een haven?',
+        { mode: 'trivia', answers, correctAnswer: answers[0] })), names);
+    saved = room.saved;
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(room.tv);
+    await room.command('start');
+    await room.command('open');
+    await expect(page.locator('ul.answer-static li.answer')).toHaveCount(12);
+    await expect.poll(overflow).toBeLessThanOrEqual(1);
+    await expect.poll(() => offScreen('ul.answer-static li.answer')).toBe(0);
+
+    const options = (await room.state()).answers;
+    for (const token of room.tokens) await room.vote(token, options[0].id);
+    await room.command('close');
+    await room.command('reveal');
+    await room.command('leaderboard');
+    const rows = page.locator('.tv-stage .leaderboard li');
+    await expect(rows).toHaveCount(14);
+    await expect.poll(overflow).toBeLessThanOrEqual(1);
+    await expect.poll(() => offScreen('.tv-stage .leaderboard li')).toBe(0);
+  } finally {
+    await anonymous.dispose();
+    await remove(request, saved);
+  }
+});
+
 test('tied winners are labelled clearly and centred, and open results expose their faces with a proper name and no axe violations',
   async ({ page, request, playwright, baseURL }) => {
     test.setTimeout(120_000);
@@ -277,8 +317,11 @@ test('tied winners are labelled clearly and centred, and open results expose the
 
       await room.command('finish');
       await expect(page.locator('.podium-stage')).toBeVisible({ timeout: 15_000 });
-      await expect(page.locator('.podium-more')).toHaveText('+3 met dezelfde score');
-      await expect(page.getByText('en nog 3 anderen')).toHaveCount(0);
+      // A shared place is one step with everyone who shares it standing inside it.
+      await expect(page.locator('.podium-stage > li')).toHaveCount(1);
+      await expect(page.locator('.podium-step .podium-person')).toHaveCount(6);
+      await expect(page.locator('.podium-more')).toHaveCount(0);
+      await expect(page.getByText(/en nog \d+ andere/)).toHaveCount(0);
       const stage = await page.locator('.podium-stage').boundingBox();
       const step = await page.locator('.podium-step').first().boundingBox();
       expect(Math.abs((step!.x + step!.width / 2) - (stage!.x + stage!.width / 2))).toBeLessThan(4);
