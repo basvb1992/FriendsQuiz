@@ -28,12 +28,13 @@ internal sealed record InsightInput(InsightRoom[] Rooms, InsightAccount[] Accoun
 
 internal sealed record InsightKpi(string Key, string Unit, double? Value, double? Previous, double? Delta, double? Percent,
     string Direction, string Trend);
-internal sealed record InsightPeriod(int Days, string From, string To, string PreviousFrom, string PreviousTo, string TimeZone, int TodayEvenings);
-internal sealed record InsightLimits(int MinGroup, int RoomsScanned, bool Truncated, bool PreviousComplete, bool AssistantComplete,
-    bool AssistantPreviousComplete, int OpenRoomDays, int FinishedRoomDays, int AssistantDays);
+internal sealed record InsightPeriod(int Days, string From, string To, string PreviousFrom, string PreviousTo, string TimeZone,
+    DateTimeOffset StartUtc, DateTimeOffset EndUtc, DateTimeOffset PreviousStartUtc);
+internal sealed record InsightLimits(int MinGroup, int RoomsScanned, bool Truncated, bool PreviousComplete, bool UnfinishedComplete,
+    bool AssistantComplete, bool AssistantPreviousComplete, int OpenRoomDays, int FinishedRoomDays, int AssistantDays);
 internal sealed record InsightFunnelStep(string Key, int Count, int? Previous, double? FromPrevious, double? Overall);
 internal sealed record InsightFunnel(InsightFunnelStep[] Steps, int Maturing);
-internal sealed record InsightDay(string Date, int Evenings, int Finished, int PlayerEvenings);
+internal sealed record InsightDay(string Date, int Evenings, int Finished, int Players);
 internal sealed record InsightBucket(int From, int? To, int Count);
 internal sealed record InsightPeak(int Players, DateTimeOffset? AtUtc);
 internal sealed record InsightQuality(InsightKpi[] Kpis, InsightBucket[] Players, int PlayersHidden, InsightDay[] Daily, InsightPeak Peak,
@@ -72,14 +73,6 @@ internal static class AmsterdamTime
     // Monday is 0, because weeks start on Monday here.
     public static int Weekday(DateTimeOffset utc) => ((int)Local(utc).DayOfWeek + 6) % 7;
 
-    // The instant a local day starts: 23:00 or 22:00 UTC the evening before.
-    public static DateTimeOffset StartOfDay(DateOnly day)
-    {
-        var midnight = new DateTimeOffset(DateTime.SpecifyKind(day.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc));
-        var winter = midnight.AddHours(-1);
-        return Offset(winter) == TimeSpan.FromHours(1) ? winter : midnight.AddHours(-2);
-    }
-
     private static DateTime Transition(int year, int month)
     {
         var last = new DateTime(year, month, 31, 1, 0, 0, DateTimeKind.Utc);
@@ -110,18 +103,16 @@ internal static partial class InsightsRules
 
     public static bool IsPeriod(int days) => Array.IndexOf(Periods, days) >= 0;
 
-    // Whole local days that end at midnight today, so a period never holds a half day and compares fairly with the one before it.
+    // The most recent N x 24 hours, compared with the N x 24 hours before them, so both periods are equally long and today counts.
+    // Evenings are placed on Europe/Amsterdam days and hours only afterwards, which is where daylight saving matters.
     public sealed record Window(DateOnly First, DateOnly Last, DateTimeOffset Start, DateTimeOffset End, DateTimeOffset PreviousStart, int Days)
     {
-        public bool In(DateTimeOffset moment) => moment >= Start && moment < End;
+        public int DayCount => Last.DayNumber - First.DayNumber + 1;
+        public bool In(DateTimeOffset moment) => moment >= Start && moment <= End;
         public bool InPrevious(DateTimeOffset moment) => moment >= PreviousStart && moment < Start;
 
-        public static Window Of(DateTimeOffset now, int days)
-        {
-            var today = AmsterdamTime.Day(now);
-            return new(today.AddDays(-days), today.AddDays(-1), AmsterdamTime.StartOfDay(today.AddDays(-days)),
-                AmsterdamTime.StartOfDay(today), AmsterdamTime.StartOfDay(today.AddDays(-2 * days)), days);
-        }
+        public static Window Of(DateTimeOffset now, int days) =>
+            new(AmsterdamTime.Day(now.AddDays(-days)), AmsterdamTime.Day(now), now.AddDays(-days), now, now.AddDays(-2 * days), days);
     }
 
     public static InsightsSnapshot Build(InsightInput input, DateTimeOffset now, int days)
@@ -140,26 +131,31 @@ internal static partial class InsightsRules
         var before = Measure(previous, now);
 
         var known = input.Accounts.GroupBy(account => account.Owner).ToDictionary(group => group.Key, group => group.First());
+        // Assistmate usage is stored per UTC day, so its periods are whole UTC days that end today.
+        var utcToday = DateOnly.FromDateTime(now.UtcDateTime);
+        var usageFirst = utcToday.AddDays(1 - days);
+        var usagePreviousFirst = utcToday.AddDays(1 - 2 * days);
         var assistant = input.Assistant.Where(row => !row.Owner.StartsWith('_'))
             .Select(row => (Row: row, Day: DateOnly.ParseExact(row.Day, "yyyyMMdd", CultureInfo.InvariantCulture))).ToArray();
-        var usersNow = assistant.Where(item => item.Row.Requests > 0 && item.Day >= window.First && item.Day <= window.Last)
-            .Select(item => item.Row.Owner).ToHashSet();
-        var previousFirst = window.First.AddDays(-days);
-        var usersBefore = assistant.Where(item => item.Row.Requests > 0 && item.Day >= previousFirst && item.Day < window.First)
-            .Select(item => item.Row.Owner).ToHashSet();
+        var assistantNow = assistant.Where(item => item.Day >= usageFirst && item.Day <= utcToday).ToArray();
+        var assistantBefore = assistant.Where(item => item.Day >= usagePreviousFirst && item.Day < usageFirst).ToArray();
+        var usersNow = assistantNow.Where(item => item.Row.Requests > 0).Select(item => item.Row.Owner).ToHashSet();
+        var usersBefore = assistantBefore.Where(item => item.Row.Requests > 0).Select(item => item.Row.Owner).ToHashSet();
 
         var newNow = NewHosts(present.Hosts, known, window.Start, window.End);
         var newBefore = NewHosts(before.Hosts, known, window.PreviousStart, window.Start);
         var daily = Daily(current, window);
         var (players, playersHidden) = MergeSmall(PlayerBuckets(current.Where(room => room.Begun && room.Peak > 0).Select(room => room.Peak)));
 
+        // Rooms that were never finished are removed a week after their last use, so what the previous period held of them is gone:
+        // only figures over finished evenings are compared with it.
         var quality = new InsightQuality(
         [
-            Kpi("opened", "count", present.Opened, before.Opened, previousComplete),
-            Kpi("evenings", "count", present.Evenings, before.Evenings, previousComplete),
+            Kpi("opened", "count", present.Opened, null, false),
+            Kpi("evenings", "count", present.Evenings, null, false),
             Kpi("finished", "count", present.Finished, before.Finished, previousComplete),
-            Kpi("completion", "percent", Rate(present.Finished, present.Evenings), Rate(before.Finished, before.Evenings), previousComplete),
-            Kpi("abandoned", "count", present.Abandoned, before.Abandoned, previousComplete),
+            Kpi("completion", "percent", Rate(present.Finished, present.Evenings), null, false),
+            Kpi("abandoned", "count", present.Abandoned, null, false),
             Kpi("realEvenings", "count", present.Real, before.Real, previousComplete),
             Kpi("avgPlayers", "players", Average(present.Players), Average(before.Players), previousComplete),
             Kpi("medianPlayers", "players", Median(present.Players), Median(before.Players), previousComplete),
@@ -169,8 +165,6 @@ internal static partial class InsightsRules
         ], players, playersHidden, daily, new(present.PeakPlayers, present.PeakAt), input.Rooms.Count(room => room.Administrator && window.In(room.EventTime)),
         current.Count(room => room.Begun && room.Finished is not null && Duration(room) is null));
 
-        var assistantNow = assistant.Where(item => item.Day >= window.First && item.Day <= window.Last).ToArray();
-        var assistantBefore = assistant.Where(item => item.Day >= previousFirst && item.Day < window.First).ToArray();
         var reachNow = present.Hosts.Union(usersNow).Count();
         var reachBefore = before.Hosts.Union(usersBefore).Count();
         var centsNow = assistantNow.Sum(item => item.Row.Milli) / 1000d;
@@ -190,29 +184,31 @@ internal static partial class InsightsRules
             Kpi("active", "count", present.Hosts.Count, before.Hosts.Count, previousComplete),
             Kpi("new", "count", newNow, newBefore, previousComplete),
             Kpi("returning", "count", present.Hosts.Count - newNow, before.Hosts.Count - newBefore, previousComplete),
-            Kpi("perHost", "players", present.Hosts.Count == 0 ? null : Round((double)present.Evenings / present.Hosts.Count, 1),
-                before.Hosts.Count == 0 ? null : Round((double)before.Evenings / before.Hosts.Count, 1), previousComplete),
+            Kpi("perHost", "players", present.Hosts.Count == 0 ? null : Round((double)present.Finished / present.Hosts.Count, 1),
+                before.Hosts.Count == 0 ? null : Round((double)before.Finished / before.Hosts.Count, 1), previousComplete),
         ], Inactive(input, now), HostRows(real, current, input, known, assistantNow, window, out var hostsTotal), hostsTotal);
 
-        return new(now, new(days, Date(window.First), Date(window.Last), Date(previousFirst), Date(window.First.AddDays(-1)), "Europe/Amsterdam",
-                real.Count(room => room.Begun && room.EventTime >= window.End && room.EventTime <= now)),
-            new(MinGroup, input.Rooms.Length, input.Truncated, previousComplete, assistantComplete, assistantPreviousComplete,
+        return new(now, new(days, Date(window.First), Date(window.Last), Date(AmsterdamTime.Day(window.PreviousStart)), Date(window.First), "Europe/Amsterdam",
+                window.Start, window.End, window.PreviousStart),
+            new(MinGroup, input.Rooms.Length, input.Truncated, previousComplete, days <= OpenRoomDays, assistantComplete, assistantPreviousComplete,
                 OpenRoomDays, FinishedRoomDays, AssistantDays),
             Funnel(input, window, now, previousComplete), quality, HeatMap(current), Content(current), quizmasters, assistmate);
     }
 
+    // Players, durations, peak and quizmasters are measured over finished evenings, because those are kept long enough to compare.
     private sealed record Figures(int Opened, int Evenings, int Finished, int Abandoned, int Real, double[] Players, double[] Durations,
         int PeakPlayers, DateTimeOffset? PeakAt, HashSet<string> Hosts);
 
     private static Figures Measure(InsightRoom[] rooms, DateTimeOffset now)
     {
         var begun = rooms.Where(room => room.Begun).ToArray();
-        var (peak, at) = Concurrent(begun);
-        return new(rooms.Length, begun.Length, begun.Count(room => room.Finished is not null),
+        var done = begun.Where(room => room.Finished is not null).ToArray();
+        var (peak, at) = Concurrent(done);
+        return new(rooms.Length, begun.Length, done.Length,
             begun.Count(room => room.Finished is null && now - room.LastActive > AbandonedAfter), rooms.Count(room => room.Evening),
-            [.. begun.Where(room => room.Peak > 0).Select(room => (double)room.Peak)],
-            [.. begun.Select(Duration).Where(minutes => minutes is not null).Select(minutes => minutes!.Value)],
-            peak, at, rooms.Select(room => room.Owner).Where(owner => owner.Length > 0).ToHashSet());
+            [.. done.Where(room => room.Peak > 0).Select(room => (double)room.Peak)],
+            [.. done.Select(Duration).Where(minutes => minutes is not null).Select(minutes => minutes!.Value)],
+            peak, at, done.Select(room => room.Owner).Where(owner => owner.Length > 0).ToHashSet());
     }
 
     private static double? Duration(InsightRoom room)
@@ -250,7 +246,7 @@ internal static partial class InsightsRules
     private static InsightDay[] Daily(InsightRoom[] current, Window window)
     {
         var byDay = current.Where(room => room.Begun).ToLookup(room => AmsterdamTime.Day(room.EventTime));
-        return [.. Enumerable.Range(0, window.Days).Select(offset =>
+        return [.. Enumerable.Range(0, window.DayCount).Select(offset =>
         {
             var day = window.First.AddDays(offset);
             var rooms = byDay[day].ToArray();
@@ -441,7 +437,7 @@ internal static partial class InsightsRules
     {
         var quizzes = input.Quizzes.GroupBy(count => count.Owner).ToDictionary(group => group.Key, group => (Count: group.Sum(count => count.Count), Last: group.Max(count => count.LastUpdatedUtc)));
         var lastRoom = real.GroupBy(room => room.Owner).ToDictionary(group => group.Key, group => group.Max(room => room.LastActive));
-        var groups = current.Where(room => known.ContainsKey(room.Owner)).GroupBy(room => room.Owner).ToArray();
+        var groups = current.Where(room => known.ContainsKey(room.Owner)).GroupBy(room => room.Owner).Where(group => group.Any(room => room.Begun)).ToArray();
         total = groups.Length;
         return [.. groups.Select(group =>
         {
@@ -451,13 +447,13 @@ internal static partial class InsightsRules
             var moments = new List<DateTimeOffset>();
             if (lastRoom.TryGetValue(group.Key, out var room)) moments.Add(room);
             if (quizzes.TryGetValue(group.Key, out var saved)) moments.Add(saved.Last);
-            var days = new int[window.Days];
+            var days = new int[window.DayCount];
             foreach (var evening in begun) days[AmsterdamTime.Day(evening.EventTime).DayNumber - window.First.DayNumber]++;
             var joined = account.Decided ?? account.Created;
             return new InsightHost(account.Name, account.DisplayName, account.State, begun.Length, begun.Count(room => room.Finished is not null),
                 group.Count(), Average(peaks), quizzes.TryGetValue(group.Key, out var count) ? count.Count : 0,
-                moments.Count == 0 ? null : moments.Max(), joined >= window.Start && joined < window.End,
-                assistant.Where(item => item.Row.Owner == group.Key && item.Day >= window.First && item.Day <= window.Last).Sum(item => item.Row.Requests), days);
+                moments.Count == 0 ? null : moments.Max(), window.In(joined),
+                assistant.Where(item => item.Row.Owner == group.Key).Sum(item => item.Row.Requests), days);
         }).OrderByDescending(host => host.Evenings).ThenByDescending(host => host.Finished).ThenBy(host => host.Name, StringComparer.Ordinal).Take(MaxHosts)];
     }
 
