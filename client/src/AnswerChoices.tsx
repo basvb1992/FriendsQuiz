@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { ConcreteAnswerStyle, Player } from './api';
 import { tr } from './language';
 import { Mate, playerFills } from './Mates';
@@ -19,26 +19,50 @@ export function AvatarIcon({ avatar, seed, size = 28 }: { avatar: string; seed?:
 
 type Choice = Pick<Player, 'id' | 'name' | 'avatar'>;
 
-function Content({ style, choice, index, picked }: { style: ConcreteAnswerStyle; choice: Choice; index: number; picked?: boolean }) {
+type Badge = { kind: 'pending' | 'correct' | 'wrong' | 'picked'; picked: boolean };
+
+function badgeText({ kind, picked }: Badge) {
+  if (kind === 'pending') return tr('Versturen…', 'Sending…', 'Enviando…');
+  if (kind === 'correct') return picked ? tr('Juist · Jouw keuze', 'Correct · Your pick', 'Correcta · Tu elección') : tr('Juist', 'Correct', 'Correcta');
+  if (kind === 'wrong') return tr('Fout · Jouw keuze', 'Wrong · Your pick', 'Incorrecta · Tu elección');
+  return tr('Jouw keuze', 'Your pick', 'Tu elección');
+}
+
+function Content({ style, choice, index, badge }: { style: ConcreteAnswerStyle; choice: Choice; index: number; badge?: Badge }) {
   const glyph = answerGlyph(style, index);
   return <>
     {style === 'wanted' && <span className="answer-tag" aria-hidden="true">{tr('Gezocht', 'Wanted', 'Se busca')}</span>}
     {glyph && <span className="answer-glyph" aria-hidden="true">{glyph}</span>}
     <AvatarIcon avatar={choice.avatar} seed={choice.id} />
     <span className="answer-name">{choice.name}</span>
-    {picked && <span className="answer-picked"><span aria-hidden="true">✓ </span>{tr('Jouw keuze', 'Your pick', 'Tu elección')}</span>}
+    {badge && <span className="answer-picked"><span aria-hidden="true">{badge.kind === 'wrong' ? '✗ ' : badge.kind === 'pending' ? '… ' : '✓ '}</span>{badgeText(badge)}</span>}
   </>;
 }
 
 // After voting the list stays on screen: the pick is marked and the other options are disabled.
-export function AnswerChoices({ style, answers, busy, chosenId, onPick }: {
-  style: ConcreteAnswerStyle; answers: Choice[]; busy: boolean; chosenId?: string | null; onPick: (id: string) => void;
+// A tapped tile shows "sending" at once; at a trivia reveal the correct tile and a wrong pick are marked in words and icon, not only colour.
+export function AnswerChoices({ style, answers, busy, chosenId, correctIds, onPick }: {
+  style: ConcreteAnswerStyle; answers: Choice[]; busy: boolean; chosenId?: string | null; correctIds?: string[];
+  onPick: (id: string) => Promise<unknown> | void;
 }) {
+  const [pendingId, setPendingId] = useState<string | null>(null);
   const voted = Boolean(chosenId);
-  return <div className={`answer-grid answer-${style}`}>
-    {answers.map((answer, index) => <button key={answer.id} className="answer" style={{ '--i': index } as CSSProperties}
-      aria-pressed={voted ? answer.id === chosenId : undefined} disabled={busy || voted}
-      onClick={() => onPick(answer.id)}><Content style={style} choice={answer} index={index} picked={voted && answer.id === chosenId} /></button>)}
+  const shown = chosenId ?? pendingId;
+  const pick = (id: string) => {
+    if (pendingId) return;
+    setPendingId(id);
+    void Promise.resolve(onPick(id)).finally(() => setPendingId(null));
+  };
+  return <div className={`answer-grid answer-${style}`} aria-busy={pendingId ? true : undefined}>
+    {answers.map((answer, index) => {
+      const picked = answer.id === shown;
+      const correct = correctIds?.includes(answer.id) ?? false;
+      const kind: Badge['kind'] | undefined = correctIds && voted ? (correct ? 'correct' : picked ? 'wrong' : undefined)
+        : picked ? (voted ? 'picked' : 'pending') : undefined;
+      return <button key={answer.id} className={`answer${kind === 'correct' || kind === 'wrong' ? ` is-${kind}` : ''}`} style={{ '--i': index } as CSSProperties}
+        aria-pressed={shown ? picked : undefined} disabled={busy || voted || Boolean(pendingId)}
+        onClick={() => pick(answer.id)}><Content style={style} choice={answer} index={index} badge={kind && { kind, picked }} /></button>;
+    })}
   </div>;
 }
 

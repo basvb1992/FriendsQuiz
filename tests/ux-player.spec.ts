@@ -111,3 +111,81 @@ for (const [label, size] of sizes) {
     }
   });
 }
+
+test('a trivia reveal is on screen at 375x667 and says in words and icon who was right', async ({ browser, playwright, baseURL }) => {
+  test.setTimeout(90_000);
+  const editor = await playwright.request.newContext({ baseURL, storageState: editorSession });
+  const anonymous = await playwright.request.newContext({ baseURL });
+  const room = await openRoom(editor, anonymous, quiz(`Reveal ${Date.now()}`, [
+    question('Wat is de hoofdstad van Frankrijk?', { mode: 'trivia', answers: ['Parijs', 'Rome', 'Madrid'], correctAnswer: 'Parijs' }),
+  ]), ['Anna', 'Bram']);
+  const { context, page } = await playerPhone(browser, baseURL, room.code, room.tokens[0], phone(375, 667));
+  try {
+    await room.control('start');
+    await room.control('open');
+    await page.getByRole('button', { name: /Rome/ }).click();
+    await expect(page.getByText('Je koos Rome ✓')).toBeVisible(live);
+    await room.control('close');
+    await room.control('reveal');
+    await expect(page.getByText('Helaas, het was Parijs')).toBeVisible(live);
+    const heading = page.getByRole('heading', { name: 'De uitslag' });
+    await expect(heading).toBeVisible(live);
+    expect(await fullyVisible(page, heading), 'the reveal heading is on screen').toBe(true);
+    const tiles = page.locator('button.answer');
+    await expect(tiles.filter({ hasText: 'Parijs' })).toHaveClass(/is-correct/);
+    await expect(tiles.filter({ hasText: 'Parijs' })).toContainText('Juist');
+    await expect(tiles.filter({ hasText: 'Rome' })).toHaveClass(/is-wrong/);
+    await expect(tiles.filter({ hasText: 'Rome' })).toContainText('Fout · Jouw keuze');
+    const resultsY = (await heading.boundingBox())!.y;
+    expect(resultsY, 'the reveal sits above the answer tiles').toBeLessThan((await tiles.first().boundingBox())!.y);
+  } finally {
+    await context.close();
+    await room.dispose();
+    await editor.dispose();
+    await anonymous.dispose();
+  }
+});
+
+test('tapping an answer shows "sending" at once, ignores a second tap and restores the tile when the vote fails', async ({ browser, playwright, baseURL }) => {
+  test.setTimeout(90_000);
+  const editor = await playwright.request.newContext({ baseURL, storageState: editorSession });
+  const anonymous = await playwright.request.newContext({ baseURL });
+  const room = await openRoom(editor, anonymous, quiz(`Pending ${Date.now()}`, [
+    question('Wat eten we straks?', { mode: 'poll', answers: ['Pizza', 'Pasta', 'Patat'] }),
+  ]), ['Anna', 'Bram']);
+  const { context, page } = await playerPhone(browser, baseURL, room.code, room.tokens[0], phone(375, 667));
+  try {
+    await room.control('start');
+    await room.control('open');
+    const pizza = page.getByRole('button', { name: /Pizza/ });
+    await expect(pizza).toBeEnabled(live);
+
+    await page.route('**/api/rooms/*/vote', route => route.abort('connectionfailed'));
+    await pizza.click();
+    await expect(page.getByRole('alert').first()).toContainText(/Geen verbinding/);
+    await expect(pizza).toBeEnabled();
+    await expect(pizza).not.toHaveAttribute('aria-pressed', /.*/);
+    await expect(pizza).not.toContainText('Versturen');
+    await page.unroute('**/api/rooms/*/vote');
+
+    let votes = 0;
+    await page.route('**/api/rooms/*/vote', async route => {
+      votes++;
+      await new Promise(resolve => setTimeout(resolve, 2500));
+      await route.continue();
+    });
+    await pizza.click();
+    await expect(pizza).toContainText('Versturen…');
+    await expect(pizza).toHaveAttribute('aria-pressed', 'true');
+    await pizza.click({ force: true });
+    await page.getByRole('button', { name: /Pasta/ }).click({ force: true });
+    await expect(page.getByText('Je koos Pizza ✓')).toBeVisible({ timeout: 20_000 });
+    expect(votes, 'extra taps while sending are ignored').toBe(1);
+    await expect(pizza).toContainText('Jouw keuze');
+  } finally {
+    await context.close();
+    await room.dispose();
+    await editor.dispose();
+    await anonymous.dispose();
+  }
+});

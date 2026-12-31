@@ -462,7 +462,7 @@ function Room({ role, code }: { role: Role; code: string }) {
               observedAt={snapshot?.observedAt ?? 0} remaining={remaining} busy={busy || Boolean(error)}
               onRefresh={reload} onPlay={action => act(() => playMiniGame(code, token, action))} />
             : <Round key={game.questionNumber} game={game} role={role} remaining={remaining} busy={busy || Boolean(error)}
-              onVote={(id, joker) => void act(() => voteInRoom(code, token, id, joker))}
+              onVote={(id, joker) => act(() => voteInRoom(code, token, id, joker))}
               onType={(text, joker) => void act(() => typeAnswerInRoom(code, token, text, joker))} />;
 
   const roomGone = role === 'player' && !game && errorStatus === 404;
@@ -997,7 +997,7 @@ function Lobby({ game, role, showCode, busy, onTeam }: { game: Game; role: Role;
 }
 
 function Round({ game, role, remaining, busy, onVote, onType }: {
-  game: Game; role: Role; remaining: number | null; busy: boolean; onVote: (choice: string | string[], joker: boolean) => void;
+  game: Game; role: Role; remaining: number | null; busy: boolean; onVote: (choice: string | string[], joker: boolean) => Promise<unknown> | void;
   onType: (text: string, joker: boolean) => void;
 }) {
   const [joker, setJoker] = useState(false);
@@ -1023,6 +1023,15 @@ function Round({ game, role, remaining, busy, onVote, onType }: {
         : tr(`${game.voteCount} van ${game.eligibleCount} stemmen binnen`, `${game.voteCount} of ${game.eligibleCount} votes received`, `${game.voteCount} de ${game.eligibleCount} votos recibidos`)}
     </p>
   </div>;
+
+  const results = game.result && <Results key={`${game.roundNumber}-${game.questionNumber}`} game={game} result={game.result} tv={tv} />;
+  const verdict = player && game.questionMode === 'trivia' && game.result && chosen && (() => {
+    const winners = game.result.distribution.filter(entry => entry.winner);
+    const right = winners.some(entry => entry.playerId === chosen.id);
+    return <p className={`notice verdict ${right ? 'is-correct' : 'is-wrong'}`} role="status">
+      <span aria-hidden="true">{right ? '✓ ' : '✗ '}</span>{right ? tr('Goed!', 'Correct!', '¡Correcto!')
+        : tr(`Helaas, het was ${winners.map(entry => entry.name).join(' & ')}`, `Sorry, it was ${winners.map(entry => entry.name).join(' & ')}`, `Lástima, era ${winners.map(entry => entry.name).join(' y ')}`)}</p>;
+  })();
 
   return <section className="panel">
     <div className="round-meta">
@@ -1099,12 +1108,15 @@ function Round({ game, role, remaining, busy, onVote, onType }: {
       ? <Ranking answers={game.answers} busy={busy || !answersOpen} onSubmit={submitVote} />
       : !player && <ul className="chips">{game.answers.map(answer => <li key={answer.id}>{answer.name}</li>)}</ul>)}
     {typing && <HerdForm busy={busy || !answersOpen} onSubmit={text => onType(text, joker && game.canUseJoker)} />}
+    {player && verdict}
+    {player && results}
     {interactive &&
-      <AnswerChoices style={game.answerStyle} answers={game.answers} busy={busy} chosenId={game.myVote ?? undefined} onPick={submitVote} />}
+      <AnswerChoices style={game.answerStyle} answers={game.answers} busy={busy} chosenId={game.myVote ?? undefined} onPick={submitVote}
+        correctIds={game.questionMode === 'trivia' && game.result ? game.result.distribution.filter(entry => entry.winner).map(entry => entry.playerId) : undefined} />}
     {player && progress}
     {game.questionMode !== 'ranking' && !player && !game.result && game.answers.length > 0 &&
       <AnswerDisplay style={game.answerStyle} answers={game.answers} />}
-    {game.result && <Results key={`${game.roundNumber}-${game.questionNumber}`} game={game} result={game.result} tv={tv} />}
+    {!player && results}
   </section>;
 }
 
