@@ -1247,7 +1247,7 @@ function Results({ game, result, tv }: { game: Game; result: NonNullable<Game['r
   const shownAnswers = herd ? Math.max(tv ? 5 : 8, winners.length) : tv ? 5 : result.distribution.length;
   const distribution = result.distribution.slice(0, shownAnswers);
   const hiddenAnswers = result.distribution.length - distribution.length;
-  const standings = tv ? result.leaderboard.slice(0, 6) : result.leaderboard;
+  const standings = tv ? result.leaderboard.slice(0, 5) : result.leaderboard;
   const unseen = result.leaderboard.length - standings.length;
   const faces = voterFaces(result, game.players);
   const winnerNames = winners.map(entry => entry.name).join(' & ');
@@ -1321,7 +1321,7 @@ function FinalStandings({ game, tv, player }: { game: Game; tv: boolean; player:
   const rows = game.leaderboard ?? [];
   const limit = tv ? 3 : 4;
   const beyond = final ? rows.filter(entry => entry.rank > 3) : rows;
-  const tvRows = tv ? beyond.slice(0, final ? 4 : 7) : beyond;
+  const tvRows = tv ? beyond.slice(0, final ? 2 : 6) : beyond;
   const unseen = tv ? rows.length - tvRows.length - (final ? podiumShown(rows, limit) : 0) : 0;
   const comeback = final && game.comebackSpotlight ? game.highlights?.find(item => item.key === 'comeback') : null;
   return <section className={`panel ${final ? 'stage final-stage' : ''}`}>

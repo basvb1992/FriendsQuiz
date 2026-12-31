@@ -1,8 +1,8 @@
 .language-selector { display: flex; align-items: center; gap: .6rem; color: var(--cp-text); }
 .language-label { font-size: .875rem; font-weight: 700; }
 .language-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem; }
-.language-option { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 2.75rem;
-  padding: .3rem .6rem; border: 1px solid var(--cp-border-strong); border-radius: .6rem; background: var(--cp-surface);
+.language-option { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-width: 3.8rem; min-height: 2.75rem;
+  padding: .3rem .4rem; border: 1px solid var(--cp-border-strong); border-radius: .6rem; background: var(--cp-surface);
   color: var(--cp-text); font: 700 .8rem/1 var(--font-body); cursor: pointer; }
 .language-option[aria-pressed=true] { border: 2px solid var(--cp-text); background: var(--cp-accent-soft); }
 .language-option:hover { background: var(--cp-accent-soft); }

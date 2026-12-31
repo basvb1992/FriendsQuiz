@@ -60,9 +60,12 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
 .cockpit-hint.is-ready::before { content: "✓ "; color: var(--cp-ok); }
 .cockpit-hint.cockpit-offline { padding: .4rem .75rem; border: 2px solid var(--cp-bad); border-radius: var(--r-pill); font-weight: 700; color: var(--cp-text); }
 .cockpit-row > .button.is-ready { animation: ready-pulse 1.2s ease-in-out 2; }
-@keyframes ready-pulse { 50% { transform: scale(1.04); box-shadow: 0 0 0 6px var(--cp-accent-soft); } }
+@keyframes ready-pulse { 50% { box-shadow: 0 0 0 6px var(--cp-accent-soft); } }
 @media (prefers-reduced-motion: reduce) { .cockpit-row > .button.is-ready { animation: none; } }
+.brand-end { flex-wrap: wrap; justify-content: flex-end; min-width: 0; max-width: 100%; }
 .brand-end .connection span { font-size: .8125rem; font-weight: 700; }
+/* On a player phone the dot, with its accessible name, carries "Live", so the header keeps to one row. */
+@media (max-width: 26rem) { [data-participant] .brand-end .connection.live > span { display: none; } }
 /* On the narrowest phones the bold status text must not push the menu button onto a second header row. */
 @media (max-width: 22rem) {
   .brand { gap: .1rem; }
@@ -72,6 +75,8 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
   .brand-end .room-code { padding-inline: .3rem; font-size: .75rem; }
   .brand-end .icon-button { width: 2.75rem; height: 2.75rem; }
 }
+/* On a short phone screen the answers need the room the language bar takes while a question is open; it is back on every other screen. */
+@media (max-height: 40rem) { .shell[data-participant]:has(button.answer) > .language-selector { display: none; } }
 .shell[data-compact] > .language-selector .language-label { display: none; }
 .shell[data-compact] > .language-selector { margin-bottom: .5rem; }
 @media (max-height: 30rem) { .shell[data-compact] > .language-selector { display: none; } }

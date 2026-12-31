@@ -817,7 +817,7 @@ test.describe('changing a saved quiz that was not started', () => {
     await page.keyboard.press('Escape');
     await expect(panel(page)).toHaveCount(0);
 
-    await saveBar(page).getByRole('button', { name: 'Publiceren', exact: true }).click();
+    await saveBar(page).getByRole('button', { name: /^(Publiceren|Wijzigingen opslaan)$/ }).click();
     await expect(feedback(page)).toContainText('Quiz gepubliceerd.');
     await expect(barState(page)).toHaveText('Gepubliceerd');
     const published = await stored(saved.id);

@@ -293,7 +293,8 @@ test('the cast receiver follows the same side panel setting', async ({ page, req
       room: game.room.code, code: (await pairing.json()).pairingCode as string,
     })).toBe(true);
     await expect(page.locator('.tv-corner .room-code')).toHaveText(game.room.code);
-    await expect(page.getByRole('button', { name: 'Geluidseffecten' })).toBeVisible();
+    // A Chromecast has no input, so the sound controls are left off the receiver.
+    await expect(page.getByRole('button', { name: 'Geluidseffecten' })).toBeHidden();
 
     await game.step('start');
     await game.step('open');

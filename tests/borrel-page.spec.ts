@@ -273,7 +273,7 @@ test('a chosen mood is saved, shown in the library and restored in the editor', 
     await row.getByRole('button', { name: 'Bewerken', exact: true }).click();
     await expect(page.getByLabel('Sfeer van de avond')).toHaveValue('2');
     await page.getByLabel('Sfeer van de avond').selectOption('3');
-    await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
+    await page.getByRole('button', { name: /^(Publiceren|Wijzigingen opslaan)$/ }).click();
     await expect.poll(async () => {
       const library = await (await page.request.get('/api/host/quizzes')).json() as SavedQuiz[];
       return library.find(entry => entry.id === saved.id)?.quiz.socialLevel;
