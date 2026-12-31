@@ -204,7 +204,7 @@ export type SessionDetail = { title: string; finishedUtc: string | null; leaderb
 export type HostAccount = { name: string; state: 'pending' | 'active' | 'revoked' | 'requested' | 'declined'; createdUtc: string;
   message?: string | null; contact?: string | null; decidedUtc?: string | null; displayName?: string | null;
   email?: string | null; emailConfirmedUtc?: string | null; mailStatus?: 'queued' | 'sending' | 'accepted' | 'retry' | 'failed' | null;
-  requestId?: string | null };
+  requestId?: string | null; failedLogins?: number | null; lockedUntilUtc?: string | null };
 export type HostProfile = { username: string; displayName: string };
 export type HostInvite = { name: string; code: string; expiresUtc: string; displayName?: string | null };
 export type HostAudit = { occurredUtc: string; name: string; action: 'created' | 'reissued' | 'reset' | 'revoked' | 'deleted'

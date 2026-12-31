@@ -180,6 +180,7 @@ const errors: Record<string, string> = {
   'Aanvragen zijn momenteel gesloten.': 'Access requests are currently closed.',
   'Deze quizmasternaam is al in gebruik.': 'That quizmaster name is already in use.',
   'Kies een wachtwoord van 12 tot 256 tekens.': 'Choose a password of 12 to 256 characters.',
+  'Dit wachtwoord is te makkelijk te raden. Kies een wachtwoord dat niet veel gebruikt wordt en geen gebruikersnaam of Roundmates bevat.': 'This password is too easy to guess. Choose one that is not widely used and does not contain your username or Roundmates.',
   'Vertel in 10 tot 300 tekens waarom je quizmaster wilt worden.': 'Tell us in 10 to 300 characters why you want to become a quizmaster.',
   'Gebruik 3 tot 120 tekens voor je contactgegevens, of laat het veld leeg.': 'Use 3 to 120 characters for your contact details, or leave the field empty.',
   'Er staan al veel aanvragen open. Probeer het later opnieuw.': 'There are already many open requests. Try again later.',

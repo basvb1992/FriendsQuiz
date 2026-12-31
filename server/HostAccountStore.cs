@@ -2,15 +2,13 @@ using System.Security.Claims;
 using System.Globalization;
 using Azure;
 using Azure.Data.Tables;
-using Microsoft.AspNetCore.Identity;
 
 namespace FriendsQuiz;
 
-internal sealed partial class HostAccountStore(TableClient table)
+internal sealed partial class HostAccountStore(TableClient table, ILogger? log = null)
 {
     private const string Partition = "hosts";
-    private readonly PasswordHasher<string> _passwords = new();
-    private readonly string _dummyHash = new PasswordHasher<string>().HashPassword("unknown", "not-a-real-account-password");
+    private readonly HostLogin _login = new();
 
     public async Task<HostInvite> Create(string? username, string? displayName, string actor, CancellationToken ct)
     {
@@ -170,16 +168,19 @@ internal sealed partial class HostAccountStore(TableClient table)
         if (code is null || code.Length != 43 || password is null || password.Length is < 12 or > 256)
             throw new GameError(400, "Gebruik een geldige uitnodiging en een wachtwoord van 12 tot 256 tekens.");
         var (entity, account, _, _) = await PendingInvite(code, ct);
+        if (!PasswordRules.Acceptable(password, account.GetString("Name")!))
+            throw new GameError(400, PasswordRules.TooCommon);
         if (displayName is not null) account["DisplayName"] = DisplayName(displayName, account.GetString("Name")!);
         var accountKey = account.RowKey;
         var now = DateTimeOffset.UtcNow;
         var applicant = account.GetString("RequestId") is not null;
-        account["PasswordHash"] = _passwords.HashPassword(accountKey, password);
+        account["PasswordHash"] = _login.Hash(accountKey, password);
         account["State"] = "active";
         account["SecurityStamp"] = Guid.NewGuid().ToString("N");
         account.Remove("InviteVersion");
         account.Remove("SetupExpiresUtc");
         account.Remove("SetupRequestedUtc");
+        ClearLoginFailures(account);
         ClearMail(account);
         entity["UsedUtc"] = now;
         try
@@ -222,24 +223,13 @@ internal sealed partial class HostAccountStore(TableClient table)
     public async Task<ClaimsPrincipal> Authenticate(string? username, string? password, CancellationToken ct)
     {
         var name = TryNormalize(username);
-        var account = name is null ? null : await Find(name, ct);
-        var hash = account?.GetString("PasswordHash") ?? _dummyHash;
-        var valid = _passwords.VerifyHashedPassword("u_" + (name ?? ""), hash,
-            password is { Length: <= 256 } ? password : "");
-        if (password is null || password.Length > 256 || valid == PasswordVerificationResult.Failed)
-            throw new GameError(401, "Onjuiste quizmasternaam of wachtwoord.");
-        // A correct password reveals the application status only to the applicant themselves.
-        switch (account?.GetString("State"))
-        {
-            case "requested":
-                if (account.GetString("Email") is not null && account.GetDateTimeOffset("EmailConfirmedUtc") is null)
-                    throw new GameError(403, "Bevestig eerst je e-mailadres via de link in je e-mail.");
-                throw new GameError(403, "Je aanvraag wacht nog op goedkeuring van de beheerder.");
-            case "declined":
-                throw new GameError(403, "Je aanvraag is niet goedgekeurd.");
-            case not "active":
-                throw new GameError(401, "Onjuiste quizmasternaam of wachtwoord.");
-        }
+        // An invalid name reads a row that cannot exist, so it takes as long as an unknown one.
+        var account = await Find(name ?? "", ct);
+        var decision = _login.Decide("u_" + (name ?? ""), account is null ? null : LoginView(account), password, DateTimeOffset.UtcNow);
+        if (decision.Change != LoginChange.None) await RecordLogin(account!, decision.Change, ct);
+        // A refusal that stores nothing reads once more, so it takes about as long as one that stores a failure.
+        else if (decision.Error is { Status: 401 }) await Find("", ct);
+        if (decision.Error is { } error) throw error;
         var owner = account!.GetString("Owner") ?? throw new InvalidOperationException("Account owner is missing.");
         var stamp = account.GetString("SecurityStamp") ?? throw new InvalidOperationException("Account security stamp is missing.");
         return new ClaimsPrincipal(new ClaimsIdentity([
@@ -247,6 +237,59 @@ internal sealed partial class HostAccountStore(TableClient table)
             new(ClaimTypes.Name, name!),
             new("host-stamp", stamp)
         ], HostAccess.Cookie));
+    }
+
+    private static LoginAccount LoginView(TableEntity account) => new(account.GetString("State"), account.GetString("PasswordHash"),
+        account.GetString("Email") is not null && account.GetDateTimeOffset("EmailConfirmedUtc") is null,
+        account.GetInt32("FailedLogins") ?? 0, account.GetDateTimeOffset("LastFailedLoginUtc"), account.GetDateTimeOffset("LockedUntilUtc"));
+
+    private static void ClearLoginFailures(TableEntity account)
+    {
+        account.Remove("FailedLogins");
+        account.Remove("LastFailedLoginUtc");
+        account.Remove("LockedUntilUtc");
+    }
+
+    // Counts a failed sign-in, or clears the count after a correct one. The row is replaced under its ETag; when another sign-in
+    // or an administrator got there first the row is read again and the change is made on top of theirs, so no failure is lost.
+    // A password that was changed in the meantime is not the one that was checked, so then nothing is recorded.
+    private async Task RecordLogin(TableEntity account, LoginChange change, CancellationToken ct)
+    {
+        var verified = account.GetString("PasswordHash");
+        for (var round = 0; round < 25; round++)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var failures = 0;
+            DateTimeOffset? lockedUntil = null;
+            if (change == LoginChange.Failed)
+            {
+                (failures, lockedUntil) = LoginCoolOff.AfterFailure(account.GetInt32("FailedLogins") ?? 0,
+                    account.GetDateTimeOffset("LastFailedLoginUtc"), now);
+                account["FailedLogins"] = failures;
+                account["LastFailedLoginUtc"] = now;
+                if (lockedUntil is { } until) account["LockedUntilUtc"] = until;
+                else account.Remove("LockedUntilUtc");
+            }
+            else ClearLoginFailures(account);
+            try
+            {
+                await table.UpdateEntityAsync(account, account.ETag, TableUpdateMode.Replace, ct);
+                if (lockedUntil is { } set)
+                    log?.LogWarning("A quizmaster account is cooling off for {Seconds} seconds after {Failures} failed sign-ins.",
+                        (int)(set - now).TotalSeconds, failures);
+                return;
+            }
+            catch (RequestFailedException error) when (error.Status == 404) { return; }
+            catch (RequestFailedException error) when (error.Status == 412) { }
+            // Clearing a count is a courtesy; a sign-in that was right does not fail because of it.
+            catch (RequestFailedException) when (change == LoginChange.Succeeded) { return; }
+            await Task.Delay(Random.Shared.Next(5, 40), ct);
+            var fresh = await table.GetEntityIfExistsAsync<TableEntity>(Partition, account.RowKey, cancellationToken: ct);
+            if (!fresh.HasValue || fresh.Value is not { } current || current.GetString("PasswordHash") != verified) return;
+            if (change == LoginChange.Succeeded && LoginView(current) is { Failures: 0, LockedUntilUtc: null }) return;
+            account = current;
+        }
+        log?.LogWarning("A failed quizmaster sign-in could not be counted after repeated conflicts.");
     }
 
     public async Task<(string Name, string Owner)> ActiveOwner(string? username, CancellationToken ct)
@@ -278,19 +321,27 @@ internal sealed partial class HostAccountStore(TableClient table)
 
     public async Task<HostAccount[]> List(CancellationToken ct) =>
         [.. (await Directory(ct)).Select(row => new HostAccount(row.Name, row.State, row.CreatedUtc,
-            row.Message, row.Contact, row.DecidedUtc, row.DisplayName, row.Email, row.EmailConfirmedUtc, row.MailStatus, row.RequestId))];
+            row.Message, row.Contact, row.DecidedUtc, row.DisplayName, row.Email, row.EmailConfirmedUtc, row.MailStatus, row.RequestId,
+            row.FailedLogins, row.LockedUntilUtc))];
 
     public async Task<HostAccountRow[]> Directory(CancellationToken ct)
     {
         var accounts = new List<HostAccountRow>();
+        var now = DateTimeOffset.UtcNow;
         await foreach (var account in table.QueryAsync<TableEntity>(
             TableClient.CreateQueryFilter($"PartitionKey eq {Partition} and RowKey ge {"u_"} and RowKey lt {"u`"}"),
             cancellationToken: ct))
+        {
+            var login = LoginView(account);
+            // Only what still counts: failures that are old enough are forgotten, and a cool-off that ended is over.
+            var failures = login.LastFailedUtc is { } last && now - last < LoginCoolOff.Forget ? login.Failures : 0;
             accounts.Add(new(account.GetString("Name")!, account.GetString("Owner")!, account.GetString("State")!,
                 account.GetDateTimeOffset("CreatedUtc")!.Value, account.GetString("Message"), account.GetString("Contact"),
                 account.GetDateTimeOffset("DecidedUtc"), account.GetString("DisplayName") ?? account.GetString("Name")!,
                 account.GetString("Email"), account.GetDateTimeOffset("EmailConfirmedUtc"), account.GetString("MailStatus"),
-                account.GetString("RequestId")));
+                account.GetString("RequestId"), failures > 0 ? failures : null,
+                LoginCoolOff.Active(login.LockedUntilUtc, now) ? login.LockedUntilUtc : null));
+        }
         return [.. accounts.OrderBy(account => account.Name)];
     }
 
@@ -386,6 +437,7 @@ internal sealed partial class HostAccountStore(TableClient table)
                 account["State"] = "pending";
                 account.Remove("PasswordHash");
                 account.Remove("SecurityStamp");
+                ClearLoginFailures(account);
                 ClearMail(account);
             }
             invitation = new TableEntity(Partition, "i_" + Tokens.Hash(code))
@@ -434,6 +486,7 @@ internal sealed partial class HostAccountStore(TableClient table)
         account.Remove("InviteVersion");
         account.Remove("SetupExpiresUtc");
         account.Remove("SetupRequestedUtc");
+        ClearLoginFailures(account);
         ClearMail(account);
         try
         {
@@ -532,10 +585,12 @@ internal sealed record HostInvite(string Name, string Code, DateTimeOffset Expir
 internal sealed record HostProfile(string Username, string DisplayName);
 internal sealed record HostAccount(string Name, string State, DateTimeOffset CreatedUtc,
     string? Message = null, string? Contact = null, DateTimeOffset? DecidedUtc = null, string? DisplayName = null,
-    string? Email = null, DateTimeOffset? EmailConfirmedUtc = null, string? MailStatus = null, string? RequestId = null);
+    string? Email = null, DateTimeOffset? EmailConfirmedUtc = null, string? MailStatus = null, string? RequestId = null,
+    int? FailedLogins = null, DateTimeOffset? LockedUntilUtc = null);
 internal sealed record HostAccountRow(string Name, string Owner, string State, DateTimeOffset CreatedUtc,
     string? Message, string? Contact, DateTimeOffset? DecidedUtc, string DisplayName,
-    string? Email = null, DateTimeOffset? EmailConfirmedUtc = null, string? MailStatus = null, string? RequestId = null);
+    string? Email = null, DateTimeOffset? EmailConfirmedUtc = null, string? MailStatus = null, string? RequestId = null,
+    int? FailedLogins = null, DateTimeOffset? LockedUntilUtc = null);
 // RequestId groups the steps of one access request; Actor is "applicant", "system", "invitee" or the administrator's id.
 internal sealed record HostAudit(DateTimeOffset OccurredUtc, string Name, string Action, string Actor, string? RequestId = null);
 // Mode says how the approved person gets in: "password-link" (a single-use link to choose a password) or "existing-password"

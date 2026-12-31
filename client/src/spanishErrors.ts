@@ -170,6 +170,7 @@ export const spanishErrors: Record<string, string> = {
   'Aanvragen zijn momenteel gesloten.': 'Actualmente no se aceptan solicitudes.',
   'Deze quizmasternaam is al in gebruik.': 'Ese nombre de anfitrión ya está en uso.',
   'Kies een wachtwoord van 12 tot 256 tekens.': 'Elige una contraseña de entre 12 y 256 caracteres.',
+  'Dit wachtwoord is te makkelijk te raden. Kies een wachtwoord dat niet veel gebruikt wordt en geen gebruikersnaam of Roundmates bevat.': 'Esta contraseña es demasiado fácil de adivinar. Elige una que no se use mucho y que no contenga tu nombre de usuario ni Roundmates.',
   'Vertel in 10 tot 300 tekens waarom je quizmaster wilt worden.': 'Explica en entre 10 y 300 caracteres por qué quieres ser anfitrión.',
   'Gebruik 3 tot 120 tekens voor je contactgegevens, of laat het veld leeg.': 'Usa entre 3 y 120 caracteres para tus datos de contacto o deja el campo vacío.',
   'Er staan al veel aanvragen open. Probeer het later opnieuw.': 'Ya hay muchas solicitudes pendientes. Vuelve a intentarlo más tarde.',

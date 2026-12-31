@@ -35,7 +35,7 @@ builder.Services.AddHostedService<NorthStarRetention>();
 builder.Services.AddSingleton(new GameStore(gamesTable, northStar, hostAccess.IsAdministratorOwner));
 builder.Services.AddSingleton(new QuizStore(quizzesTable, quizSharesTable));
 builder.Services.AddSingleton(new FeedbackStore(feedbackTable));
-builder.Services.AddSingleton(new HostAccountStore(hostsTable));
+builder.Services.AddSingleton(services => new HostAccountStore(hostsTable, services.GetRequiredService<ILoggerFactory>().CreateLogger("FriendsQuiz.HostLogin")));
 builder.Services.AddSingleton(new AppearanceStore(settingsTable));
 builder.Services.AddSingleton(new AccessSettings(settingsTable));
 builder.Services.AddSingleton(new InvitationEmail(builder.Configuration));

@@ -33,5 +33,7 @@
     <Compile Include="..\..\server\InsightsRules.cs" Link="InsightsRules.cs" />
     <Compile Include="..\..\server\SystemMetrics.cs" Link="SystemMetrics.cs" />
     <Compile Include="..\..\server\SystemStatus.cs" Link="SystemStatus.cs" />
+    <Compile Include="..\..\server\HostLogin.cs" Link="HostLogin.cs" />
+    <Compile Include="..\..\server\PasswordRules.cs" Link="PasswordRules.cs" />
   </ItemGroup>
 </Project>

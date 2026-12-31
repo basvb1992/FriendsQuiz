@@ -315,9 +315,100 @@ try
             setup.PlainText.Contains("quizmaster") && !setup.PlainText.Contains(token) && !setup.PlainText.Contains(password),
             "Setup mail must be localized and keep the single-use token in the fragment.");
     }
-    Console.WriteLine("Account email checks passed: expiry, resends, concurrent leases, stale jobs, retries, setup links, audit trail, retention, legacy accounts and localized mail.");
+    await LoginChecks();
+    Console.WriteLine("Account email checks passed: expiry, resends, concurrent leases, stale jobs, retries, setup links, audit trail, retention, legacy accounts, localized mail, the sign-in oracle, the cool-off and the password denylist.");
 }
 finally
 {
     foreach (var scratch in scratchTables) await scratch.DeleteAsync();
+}
+
+async Task Activate(string name)
+{
+    var invite = await store.Create(name, null, "test-admin", ct);
+    await store.Redeem(invite.Code, password, null, ct);
+}
+
+async Task<(int Status, string Message)> Refusal(string name, string attempt)
+{
+    try { await store.Authenticate(name, attempt, ct); }
+    catch (GameError error) { return (error.Status, error.Message); }
+    return (200, "signed in");
+}
+
+async Task LoginChecks()
+{
+    // An account without a real password answers like an unknown name, whatever password is sent. The public stand-in password of
+    // the old code used to give an open or declined request away with a 403.
+    var standIn = "not-a-real-account-password";
+    await Request("oracleopen");
+    await Request("oracledeclined");
+    await store.Decline("oracledeclined", "test-admin", ct);
+    await store.Create("oracleinvited", null, "test-admin", ct);
+    var generic = (401, "Onjuiste quizmasternaam of wachtwoord.");
+    foreach (var name in new[] { "oracleopen", "oracledeclined", "oracleinvited", "oraclenobody", "x" })
+        foreach (var attempt in new[] { standIn, "not-the-stand-in", password })
+            Check(await Refusal(name, attempt) == generic, "A name without a real password must always get the generic 401.");
+    Check((await Account("oracledeclined")).GetString("State") == "declined" && !(await Account("oracleopen")).ContainsKey("FailedLogins"),
+        "Refused attempts on accounts without a password must not write to them.");
+
+    // A request from before applicants stopped choosing a password holds a real hash; only that password shows its status.
+    await Request("oraclelegacy");
+    var legacy = await Account("oraclelegacy");
+    legacy["PasswordHash"] = new Microsoft.AspNetCore.Identity.PasswordHasher<string>().HashPassword("u_oraclelegacy", password);
+    await Update(legacy);
+    Check(await Refusal("oraclelegacy", standIn) == generic, "A wrong password for a legacy request is the generic 401.");
+    Check(await Refusal("oraclelegacy", password) == (403, "Bevestig eerst je e-mailadres via de link in je e-mail."),
+        "The right password of a legacy request still shows its status.");
+
+    // A row that has never failed has none of the new fields and signs in without being written to.
+    await Activate("cooler");
+    Check(!(await Account("cooler")).ContainsKey("FailedLogins") && (await store.Authenticate("cooler", password, ct)).Identity?.IsAuthenticated == true &&
+        !(await Account("cooler")).ContainsKey("FailedLogins") && !(await Account("cooler")).ContainsKey("LockedUntilUtc"),
+        "An account without failure fields must sign in and stay without them.");
+    for (var failure = 1; failure <= 4; failure++)
+        Check(await Refusal("cooler", "wrong " + failure) == generic, "A wrong password is the generic 401.");
+    var counting = await Account("cooler");
+    Check(counting.GetInt32("FailedLogins") == 4 && !counting.ContainsKey("LockedUntilUtc"), "Four failures are counted and not yet a cool-off.");
+    Check(await Refusal("cooler", "wrong 5") == generic, "The fifth failure is the generic 401 too.");
+    var cooling = await Account("cooler");
+    var until = cooling.GetDateTimeOffset("LockedUntilUtc") ?? throw new InvalidOperationException("The fifth failure must start a cool-off.");
+    Check(cooling.GetInt32("FailedLogins") == 5 && until > DateTimeOffset.UtcNow.AddSeconds(30) && until < DateTimeOffset.UtcNow.AddMinutes(1).AddSeconds(5),
+        "The first cool-off lasts about a minute.");
+    var listed = (await store.List(ct)).Single(account => account.Name == "cooler");
+    Check(listed.FailedLogins == 5 && listed.LockedUntilUtc == until && (await store.List(ct)).Single(account => account.Name == "oracleopen") is { FailedLogins: null, LockedUntilUtc: null },
+        "The administrator's list shows the count and the end of the cool-off, and only for accounts that have them.");
+    var version = cooling.ETag;
+    Check(await Refusal("cooler", password) == generic && await Refusal("cooler", "wrong 6") == generic,
+        "During the cool-off the right password gets the same generic 401 as a wrong one.");
+    Check((await Account("cooler")).ETag == version, "A refused attempt must not change the account.");
+
+    cooling["LockedUntilUtc"] = DateTimeOffset.UtcNow.AddSeconds(-1);
+    await Update(cooling);
+    Check(await Refusal("cooler", "wrong 6") == generic, "A wrong password after the wait is the generic 401.");
+    var second = await Account("cooler");
+    Check(second.GetInt32("FailedLogins") == 6 && second.GetDateTimeOffset("LockedUntilUtc") is { } doubled &&
+        doubled > DateTimeOffset.UtcNow.AddSeconds(90) && doubled < DateTimeOffset.UtcNow.AddMinutes(2).AddSeconds(5), "The next cool-off doubles.");
+    second["LockedUntilUtc"] = DateTimeOffset.UtcNow.AddSeconds(-1);
+    await Update(second);
+    Check((await store.Authenticate("cooler", password, ct)).Identity?.IsAuthenticated == true, "The right password after the wait signs in.");
+    var clean = await Account("cooler");
+    Check(!clean.ContainsKey("FailedLogins") && !clean.ContainsKey("LockedUntilUtc") && !clean.ContainsKey("LastFailedLoginUtc"), "A sign-in after the wait starts over.");
+
+    // Failures arriving at the same moment are all counted.
+    await Activate("racer");
+    var racing = await Task.WhenAll(Enumerable.Range(1, 4).Select(index => Refusal("racer", "wrong " + index)));
+    Check(racing.All(answer => answer == generic), "Parallel wrong passwords all get the generic 401.");
+    Check((await Account("racer")).GetInt32("FailedLogins") == 4, "Parallel failures must not be lost.");
+    var reset = await store.Reset("racer", "test-admin", ct);
+    var afterReset = await Account("racer");
+    Check(!afterReset.ContainsKey("FailedLogins") && afterReset.GetString("State") == "pending" && reset.Reset, "A password reset clears the failures.");
+
+    // Passwords that are easy to guess are refused where they are chosen, and the link stays usable.
+    var invite = await store.Create("weakling", null, "test-admin", ct);
+    foreach (var weak in new[] { "Password1234!", "weakling-weakling", "my roundmates quiz night", "qwertyuiop123" })
+        await Reject(400, () => store.Redeem(invite.Code, weak, null, ct));
+    Check((await Account("weakling")).GetString("State") == "pending", "A refused password must not use up the invitation.");
+    await store.Redeem(invite.Code, password, null, ct);
+    Check((await store.Authenticate("weakling", password, ct)).Identity?.IsAuthenticated == true, "A good password still works after refusals.");
 }

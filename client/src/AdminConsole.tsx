@@ -311,6 +311,10 @@ export function AdminConsole() {
               <Badge state={account.state} approved={Boolean(account.requestId)} />
               {account.email && <span className="muted">{account.email}</span>}
               {account.mailStatus && <span className="muted">{mailLabels[account.mailStatus]}</span>}
+              {account.lockedUntilUtc ? <span className="muted">{tr(`Inloggen gepauzeerd tot ${when(account.lockedUntilUtc)}`,
+                `Sign-in paused until ${when(account.lockedUntilUtc)}`, `Inicio de sesión en pausa hasta ${when(account.lockedUntilUtc)}`)}</span>
+                : account.failedLogins ? <span className="muted">{tr(`${account.failedLogins} mislukte inlogpogingen`,
+                  `${account.failedLogins} failed sign-ins`, `${account.failedLogins} inicios de sesión fallidos`)}</span> : null}
             </div>
             <div className="admin-row-actions">
               {(account.state === 'active' || account.state === 'pending' && account.requestId) && account.mailStatus === 'failed' && <button className="button" disabled={busy || !auth.accountEmail}

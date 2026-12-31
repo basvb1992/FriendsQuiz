@@ -271,6 +271,7 @@ internal sealed partial class HostAccountStore
             account.Remove("Email");
             account.Remove("VerificationHash");
             account.Remove("PasswordHash");
+            ClearLoginFailures(account);
             ClearMail(account);
             try
             {
