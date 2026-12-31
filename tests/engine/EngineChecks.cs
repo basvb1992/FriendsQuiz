@@ -1229,6 +1229,7 @@ ScoreboardTokenChecks.Run();
 NorthStarChecks.Run();
 InsightsChecks.Run();
 SystemChecks.Run();
+await BackupChecks.Run();
 SiteSettingsChecks.Run();
 SiteNoticeChecks.Run();
 HostLoginChecks.Run();

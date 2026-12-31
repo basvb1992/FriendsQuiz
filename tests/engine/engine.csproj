@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Azure.Data.Tables" Version="12.11.0" />
     <Compile Include="..\..\server\Game.cs" Link="Game.cs" />
     <Compile Include="..\..\server\HerdAnswers.cs" Link="HerdAnswers.cs" />
     <Compile Include="..\..\server\Quiz.cs" Link="Quiz.cs" />
@@ -35,5 +36,9 @@
     <Compile Include="..\..\server\SystemStatus.cs" Link="SystemStatus.cs" />
     <Compile Include="..\..\server\HostLogin.cs" Link="HostLogin.cs" />
     <Compile Include="..\..\server\PasswordRules.cs" Link="PasswordRules.cs" />
+    <Compile Include="..\..\server\BackupStorage.cs" Link="BackupStorage.cs" />
+    <Compile Include="..\..\server\BackupFormat.cs" Link="BackupFormat.cs" />
+    <Compile Include="..\..\server\BackupExporter.cs" Link="BackupExporter.cs" />
+    <Compile Include="..\..\tools\restore-tables\BackupRestore.cs" Link="BackupRestore.cs" />
   </ItemGroup>
 </Project>

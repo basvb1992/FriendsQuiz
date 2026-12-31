@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>restore-tables</AssemblyName>
+    <RootNamespace>FriendsQuiz</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Azure.Data.Tables" Version="12.11.0" />
+    <PackageReference Include="Azure.Identity" Version="1.17.1" />
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.27.0" />
+    <Compile Include="..\..\server\BackupFormat.cs" Link="BackupFormat.cs" />
+    <Compile Include="..\..\server\BackupStorage.cs" Link="BackupStorage.cs" />
+    <Compile Include="..\..\server\BackupAzure.cs" Link="BackupAzure.cs" />
+  </ItemGroup>
+</Project>
