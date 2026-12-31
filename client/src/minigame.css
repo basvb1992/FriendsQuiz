@@ -163,13 +163,14 @@
 .mini-round .mini-grid.mole .mini-tile { min-width: 0; min-height: 3.25rem; aspect-ratio: 1; padding: .2rem; }
 .mini-round[data-game=mole] .mini-grid { border-radius: var(--r-card); }
 .mini-round .mini-grid.pairs .mini-tile { min-width: 0; min-height: 3rem; aspect-ratio: 1; }
-.mini-round .mini-grid.catalog .mini-tile { min-width: 0; min-height: 3.5rem; padding: .2rem; aspect-ratio: auto; }
+.mini-round .mini-grid.catalog .mini-tile { min-width: 0; min-height: 3.5rem; padding: .2rem 0; aspect-ratio: auto; }
 .mini-round .mini-grid.catalog .mini-glyph { font-size: 1.65rem; }
-.mini-round .mini-grid.catalog .mini-tile small { font-size: var(--fs-read); white-space: nowrap; }
+.mini-round .mini-grid.catalog .mini-tile small { white-space: nowrap; }
 .mini-round .mini-tile > .icon { position: absolute; top: .25rem; right: .25rem; width: 1.1rem; height: 1.1rem; color: var(--cp-ok); }
 .mini-round .mini-glyph { font-size: 2rem; }
 .mini-round .mini-word { font-size: 1.125rem; font-weight: 800; }
-.mini-round .mini-tile small { display: block; color: var(--cp-text-muted); font-size: var(--fs-read); font-weight: 700; }
+/* Four tiles across a 320px phone are about 54px wide, too narrow for a one-word label at the reading size. */
+.mini-round .mini-tile small { display: block; color: var(--cp-text-muted); font-size: clamp(var(--fs-label), 3.6vw, var(--fs-read)); font-weight: 700; }
 .mini-round .mini-grid.odd .mini-tile { min-width: 0; min-height: 3.25rem; aspect-ratio: 1; padding: .2rem; }
 .mini-round .odd-pattern { width: min(100%, 2.75rem); height: auto; overflow: visible; color: var(--cp-text); }
 .mini-round .odd-pattern circle, .mini-round .odd-pattern rect, .mini-round .odd-pattern ellipse { fill: currentColor; }
