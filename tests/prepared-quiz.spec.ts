@@ -343,7 +343,7 @@ test('open answers are reviewed privately before players vote', async ({ page, b
     await expect(page.getByText('Naar het strand')).toBeVisible();
     await expect(page.getByText('2 antwoorden klaar · minimaal 2 nodig')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    for (const button of ['Bewerk antwoord Naar het strand', 'Verwijder antwoord Niet geschikt', 'Open de stemronde']) {
+    for (const button of ['Bewerken: Naar het strand', 'Verwijderen: Niet geschikt', 'Open de stemronde']) {
       const box = await page.getByRole('button', { name: button }).boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(48);
     }
@@ -351,7 +351,7 @@ test('open answers are reviewed privately before players vote', async ({ page, b
     expect((await anonymous.post(`${url}/control`, {
       headers: hostHeader(players[0]), data: { action: 'editSuggestion', target: suggestion.id, name: 'Onbevoegd' },
     })).status()).toBe(403);
-    await page.getByRole('button', { name: 'Bewerk antwoord Naar het strand' }).click();
+    await page.getByRole('button', { name: 'Bewerken: Naar het strand' }).click();
     await expect(page.getByRole('button', { name: 'Open de stemronde' })).toBeDisabled();
     const edited = page.getByLabel('Antwoord wijzigen');
     await edited.fill('niet geschikt');
@@ -366,7 +366,7 @@ test('open answers are reviewed privately before players vote', async ({ page, b
     await page.setViewportSize({ width: 768, height: 1024 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
     page.once('dialog', dialog => dialog.accept());
-    await page.getByRole('button', { name: 'Verwijder antwoord Niet geschikt' }).click();
+    await page.getByRole('button', { name: 'Verwijderen: Niet geschikt' }).click();
     await expect(page.getByRole('button', { name: 'Open de stemronde' })).toBeDisabled();
     await page.getByLabel('Antwoord toevoegen').fill('Naar het park');
     await expect(page.getByRole('button', { name: 'Open de stemronde' })).toBeDisabled();
