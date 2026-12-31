@@ -9,6 +9,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Azure.Data.Tables" Version="12.11.0" />
     <Compile Include="..\..\server\Game.cs" Link="Game.cs" />
+    <Compile Include="..\..\server\RoomWriter.cs" Link="RoomWriter.cs" />
+    <Compile Include="..\..\server\RoomNotifier.cs" Link="RoomNotifier.cs" />
+    <Compile Include="..\..\server\RoomAvatars.cs" Link="RoomAvatars.cs" />
     <Compile Include="..\..\server\HerdAnswers.cs" Link="HerdAnswers.cs" />
     <Compile Include="..\..\server\Quiz.cs" Link="Quiz.cs" />
     <Compile Include="..\..\server\MiniGames.cs" Link="MiniGames.cs" />

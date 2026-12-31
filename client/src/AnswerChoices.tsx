@@ -11,7 +11,8 @@ function fillFor(seed: string) {
 }
 
 export function AvatarIcon({ avatar, seed, size = 28 }: { avatar: string; seed?: string; size?: number }) {
-  const photo = /^data:image\/(jpeg|webp);base64,/.test(avatar);
+  // A photo arrives as a link in a room view and as a data URL while it is being chosen.
+  const photo = /^(data:image\/(jpeg|webp);base64,|\/api\/rooms\/)/.test(avatar);
   return <span className="avatar" aria-hidden="true">{photo
     ? <img src={avatar} alt="" width={size} height={size} className="avatar-photo" />
     : <Mate id={avatar} fill={fillFor(seed ?? avatar)} size={size} />}</span>;

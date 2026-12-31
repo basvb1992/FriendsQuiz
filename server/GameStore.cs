@@ -4,12 +4,31 @@ using Azure.Data.Tables;
 
 namespace FriendsQuiz;
 
-internal sealed class GameStore(TableClient table, NorthStarStore? northStar = null, Func<string, bool>? isAdministrator = null)
+internal sealed class GameStore
 {
     private const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private const string RowKey = "game";
-    private readonly SemaphoreSlim[] _writeLocks =
-        Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1)).ToArray();
+    // A shared write is not tied to one request, so it has its own limit: a hanging call must not hold up the room.
+    private static readonly TimeSpan StorageLimit = TimeSpan.FromSeconds(30);
+    private readonly TableClient table;
+    private readonly NorthStarStore? northStar;
+    private readonly Func<string, bool>? isAdministrator;
+    private readonly RoomWriter<TableEntity, Game> writer;
+
+    public GameStore(TableClient table, NorthStarStore? northStar = null, Func<string, bool>? isAdministrator = null)
+    {
+        this.table = table;
+        this.northStar = northStar;
+        this.isAdministrator = isAdministrator;
+        writer = new(async code =>
+        {
+            using var limit = new CancellationTokenSource(StorageLimit);
+            return await Load(code, limit.Token);
+        }, TablePayload.Read<Game>, Save);
+    }
+
+    // Raised with the code of a room that has been deleted.
+    public event Action<string>? Removed;
 
     public static string NormalizeCode(string? code)
     {
@@ -48,37 +67,9 @@ internal sealed class GameStore(TableClient table, NorthStarStore? northStar = n
 
     public async Task<Game> Read(string code, CancellationToken ct) => TablePayload.Read<Game>(await Load(code, ct));
 
-    public async Task Change(string code, Action<Game> change, CancellationToken ct)
-    {
-        // Avoid competing writes inside one process; the ETag also guards against other writers.
-        var gate = _writeLocks[(uint)StringComparer.Ordinal.GetHashCode(code) % _writeLocks.Length];
-        await gate.WaitAsync(ct);
-        try
-        {
-            for (var attempt = 0; ; attempt++)
-            {
-                var entity = await Load(code, ct);
-                var game = TablePayload.Read<Game>(entity);
-                change(game);
-                var reached = Serialize(entity, game);
-                try
-                {
-                    await table.UpdateEntityAsync(entity, entity.ETag, TableUpdateMode.Replace, ct);
-                    await CountNorthStar(entity, reached);
-                    return;
-                }
-                catch (RequestFailedException error) when (error.Status == 412)
-                {
-                    if (attempt == 4) throw new GameError(503, "De kamer is druk. Probeer het opnieuw.");
-                    await Task.Delay(TimeSpan.FromMilliseconds(20 * (attempt + 1)), ct);
-                }
-            }
-        }
-        finally
-        {
-            gate.Release();
-        }
-    }
+    // Returns once the change is stored. Changes to a room that arrive together are committed in one write; a change that is
+    // refused throws to its own caller only.
+    public Task Change(string code, Action<Game> change, CancellationToken ct) => writer.Change(code, change, ct);
 
     public async Task<SessionSummary[]> List(string owner, CancellationToken ct)
     {
@@ -140,6 +131,7 @@ internal sealed class GameStore(TableClient table, NorthStarStore? northStar = n
         {
             throw new GameError(409, "De kamer is gewijzigd. Probeer het opnieuw.");
         }
+        Forget(code);
     }
 
     public async Task DeleteOwned(string owner, Func<string, Task> onDeleted, CancellationToken ct)
@@ -149,6 +141,7 @@ internal sealed class GameStore(TableClient table, NorthStarStore? northStar = n
             select: ["PartitionKey", "RowKey"], cancellationToken: ct))
         {
             await table.DeleteEntityAsync(entity.PartitionKey, entity.RowKey, ETag.All, ct);
+            Forget(entity.PartitionKey);
             await onDeleted(entity.PartitionKey);
         }
     }
@@ -158,12 +151,34 @@ internal sealed class GameStore(TableClient table, NorthStarStore? northStar = n
         var filter = TableClient.CreateQueryFilter($"RowKey eq {RowKey} and ExpiresUtc le {now}");
         await foreach (var entity in table.QueryAsync<TableEntity>(filter, select: ["PartitionKey", "RowKey"], cancellationToken: ct))
         {
-            try { await table.DeleteEntityAsync(entity, entity.ETag, ct); }
+            try
+            {
+                await table.DeleteEntityAsync(entity, entity.ETag, ct);
+                Forget(entity.PartitionKey);
+            }
             catch (RequestFailedException error) when (error.Status is 404 or 412)
             {
                 // The room was removed, or a more recent change extended its retention.
             }
         }
+    }
+
+    private void Forget(string code)
+    {
+        writer.Forget(code);
+        Removed?.Invoke(code);
+    }
+
+    // Returns the written row with its new ETag, ready for the next change.
+    private async Task<TableEntity?> Save(string code, TableEntity entity, Game game)
+    {
+        var reached = Serialize(entity, game);
+        using var limit = new CancellationTokenSource(StorageLimit);
+        var response = await table.UpdateEntityAsync(entity, entity.ETag, TableUpdateMode.Replace, limit.Token);
+        await CountNorthStar(entity, reached);
+        if (!response.Headers.TryGetValue("ETag", out var etag)) return null;
+        entity.ETag = new ETag(etag);
+        return entity;
     }
 
     private async Task<TableEntity> Load(string code, CancellationToken ct)

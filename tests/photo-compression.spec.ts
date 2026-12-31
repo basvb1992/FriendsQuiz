@@ -141,8 +141,10 @@ for (const [name, spec, profile] of worstCases) {
       await expect(page.getByRole('heading', { name: 'Je zit aan tafel', exact: false })).toBeVisible();
       const seat = page.locator('.seats img');
       await expect(seat).toHaveCount(1);
-      await expect(seat).toHaveAttribute('src', photo);
-      expect(await seat.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+      await expect(seat).toHaveAttribute('src', new RegExp(`^/api/rooms/${code}/avatars/[0-9a-f]{32}/[0-9a-f]{32}$`));
+      const served = await request.get((await seat.getAttribute('src'))!);
+      expect((await served.body()).equals(Buffer.from(photo.split(',')[1], 'base64'))).toBe(true);
+      await expect.poll(() => seat.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
     } finally { await context.close(); }
   });
 }
