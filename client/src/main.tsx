@@ -17,6 +17,10 @@ const previewFrame = new URLSearchParams(location.search).get('preview') === 'fr
 const practiceRound = new URLSearchParams(location.search).get('demo') === '1';
 
 document.documentElement.lang = language;
+// The service worker only shows offline.html when a page cannot be loaded (public/sw.js).
+if (import.meta.env.PROD && !previewFrame && 'serviceWorker' in navigator) {
+  addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+}
 createRoot(document.getElementById('root')!).render(<StrictMode><AppearanceProvider remote={!practiceRound}>{previewFrame
   ? <Suspense fallback={null}><PreviewFrame /></Suspense>
   : <><NoticeMount /><App /></>}</AppearanceProvider></StrictMode>);

@@ -82,6 +82,8 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
 @media (max-height: 30rem) { .shell[data-compact] > .language-selector { display: none; } }
 .sheet-danger { display: grid; gap: .6rem; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 2px solid var(--cp-border-strong); }
 .sheet-danger > .button { width: 100%; }
+/* The warning after "back" floats above the answers without taking their taps. */
+.back-hint { position: fixed; z-index: 30; inset: auto 1rem calc(1rem + env(safe-area-inset-bottom)); max-width: 30rem; margin: 0 auto; background: var(--cp-surface); box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .35); pointer-events: none; }
 .library-list .actions .button-remove { margin-left: auto; border-color: transparent; background: transparent; box-shadow: none; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
 .review-list .review-buttons .button { white-space: nowrap; }
 .bonus-zero { margin-top: 1rem; }

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FriendsQuiz;
 
@@ -31,7 +33,20 @@ internal static class StaticEntries
             endpoints.MapFallbackToFile(ExactEntries.Contains(name) ? name : $"{name}/{{**path:nonfile}}", $"{name}/index.html");
         foreach (var page in OccasionPages)
             if (webRoot is not null && File.Exists(Path.Combine(webRoot, page, "index.html"))) endpoints.MapFallbackToFile(page, $"{page}/index.html");
-        endpoints.MapFallbackToFile("index.html");
+        // The app lives on / (and /tv). Any other path still gets the app shell, but with status 404 so it is not a "soft 404".
+        endpoints.MapFallbackToFile("/", "index.html");
+        endpoints.MapFallbackToFile("tv", "index.html");
+        endpoints.MapFallback(NotFoundShell).WithMetadata(new HttpMethodMetadata([HttpMethods.Get, HttpMethods.Head]));
+    }
+
+    private static Task NotFoundShell(HttpContext context)
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        var shell = context.RequestServices.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider.GetFileInfo("index.html");
+        if (!shell.Exists) return Task.CompletedTask;
+        context.Response.ContentType = "text/html; charset=utf-8";
+        context.Response.ContentLength = shell.Length;
+        return HttpMethods.IsHead(context.Request.Method) ? Task.CompletedTask : context.Response.SendFileAsync(shell, context.RequestAborted);
     }
 
     // The static file middleware leaves out directories that start with a dot, so /.well-known/security.txt would fall through to the

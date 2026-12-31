@@ -1,9 +1,13 @@
-import { expect, test, type BrowserContext } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { Quiz, RoomAccess, SavedQuiz, Theme } from '../client/src/api';
 import { ContrastAudit } from './contrast-helper';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const roomHeaders = (token: string) => ({ ...csrf, 'X-FriendsQuiz-Room': token });
+// Joined players choose their language in the menu; the host page shows the selector directly.
+const openMenu = async (page: Page) => {
+  if (!await page.getByRole('dialog').isVisible()) await page.getByRole('button', { name: /^Men[uú]$/ }).click();
+};
 
 for (const theme of ['party', 'neon', 'classic', 'contrast', 'lounge'] satisfies Theme[]) {
   test(`language flags remain visible and readable for host and player: ${theme}`, async ({ browser, page, baseURL }, info) => {
@@ -39,12 +43,14 @@ for (const theme of ['party', 'neon', 'classic', 'contrast', 'lounge'] satisfies
         const personal = await context.newPage();
         await personal.goto(role === 'host' ? `/?host=${room.code}` : `/?room=${room.code}`);
         const selector = personal.locator('.language-selector');
-        await expect(selector).toBeVisible();
         await expect(personal.locator('.room-code').first()).toHaveText(room.code);
+        if (role === 'player') await openMenu(personal);
+        await expect(selector).toBeVisible();
         expect((await personal.locator('header.brand').boundingBox())!.height).toBeLessThanOrEqual(64);
         for (const [name, code] of [['Nederlands', 'nl'], ['English', 'en'], ['Español', 'es']] as const) {
           await personal.getByRole('button', { name, exact: true }).click();
           await expect(personal.locator('html')).toHaveAttribute('lang', code);
+          if (role === 'player') await openMenu(personal);
           await expect(personal.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
           await expect(selector.locator('svg.language-flag')).toHaveCount(3);
           expect(await personal.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -114,8 +120,12 @@ test('quiz language controls shared screens while participants choose their own 
     await expect(board.getByRole('heading', { name: 'Marcador', exact: true })).toBeVisible();
     await expect(player.locator('html')).toHaveAttribute('lang', 'nl');
     await expect(second.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(player.getByRole('group', { name: 'Taal kiezen' })).toBeVisible();
-    await expect(second.getByRole('group', { name: 'Choose language' })).toBeVisible();
+    for (const [joined, group] of [[player, 'Taal kiezen'], [second, 'Choose language']] as const) {
+      await openMenu(joined);
+      await expect(joined.getByRole('group', { name: group })).toBeVisible();
+      await joined.keyboard.press('Escape');
+      await expect(joined.getByRole('dialog')).toBeHidden();
+    }
     await expect(tv.locator('.language-selector')).toHaveCount(0);
     await expect(board.locator('.language-selector')).toHaveCount(0);
     expect(await tv.evaluate(() => localStorage.getItem('friendsquiz:language'))).toBe('en');
@@ -130,6 +140,7 @@ test('quiz language controls shared screens while participants choose their own 
     await expect(cast.locator('html')).toHaveAttribute('lang', 'es');
     await expect(cast.getByText('2 participantes en la sala de espera')).toBeVisible();
     expect(await cast.evaluate(() => localStorage.getItem('friendsquiz:language'))).toBe('en');
+    await openMenu(player);
     await player.getByRole('button', { name: 'English', exact: true }).click({ timeout: 10_000 });
     await expect(player.locator('html')).toHaveAttribute('lang', 'en');
     await expect(player.getByText('You’re at the table.', { exact: true })).toBeVisible();

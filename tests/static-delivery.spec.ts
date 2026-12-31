@@ -25,3 +25,16 @@ test('hashed assets are compressed and immutable, the API is not compressed and 
   expect(api.status()).toBe(200);
   expect(api.headers()['content-encoding']).toBeUndefined();
 });
+
+test('a page that cannot be loaded without a connection shows the offline page, and only that page is cached', async ({ page, context }) => {
+  await page.goto('/?join=1');
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Geen internetverbinding' })).toBeVisible();
+  await context.setOffline(false);
+  await page.getByRole('link', { name: /Opnieuw proberen/ }).click();
+  await expect(page.getByLabel('Je naam', { exact: true })).toBeVisible();
+  expect(await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async name => (await caches.open(name)).keys())))
+    .flat().map(request => new URL(request.url).pathname))).toEqual(['/offline.html']);
+});
