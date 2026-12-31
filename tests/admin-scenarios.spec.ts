@@ -449,9 +449,9 @@ test.describe('admin console layout', () => {
   const stamp = unique('lay');
   const names = ['q', 'i', 'v', 'a'].map(kind => `${stamp}-${kind.repeat(19)}`);
   const [requested, invited, revoked, active] = names;
-  const labels = ['Overzicht', 'Aanvragen', 'Hulp', 'Quizmasters', 'Inzichten', 'Assistmate', 'Contacten', 'Feedback', 'Weergave', 'Activiteit', 'Systeem'];
+  const labels = ['Overzicht', 'Aanvragen', 'Hulp', 'Quizmasters', 'Inzichten', 'Assistmate', 'Contacten', 'Feedback', 'Weergave', 'Activiteit', 'Instellingen', 'Aankondiging', 'Systeem'];
   // The layout checks cover every tab, in the order of the strip; the language check above keeps its own list.
-  const tabIds = ['overview', 'requests', 'support', 'quizmasters', 'insights', 'assistant', 'contacts', 'feedback', 'appearance', 'activity', 'system'] as const;
+  const tabIds = ['overview', 'requests', 'support', 'quizmasters', 'insights', 'assistant', 'contacts', 'feedback', 'appearance', 'activity', 'settings', 'notice', 'system'] as const;
 
   test.beforeAll(async ({ playwright, baseURL }) => {
     const admin = await playwright.request.newContext({ baseURL, storageState: adminSession });
