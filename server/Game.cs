@@ -205,6 +205,9 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         PairedScreenHashes.Add(hash);
     }
 
+    // Answers are clocked on arrival (before the room queue) and stay valid this long after the deadline.
+    public static readonly TimeSpan AnswerGrace = TimeSpan.FromSeconds(1);
+
     private Phase CurrentPhase(DateTimeOffset now) =>
         CurrentQuestion.Mode == "minigame" && Stage is (Phase.QuestionActive or Phase.Paused) &&
             MiniStartedUtc is { } started && now >= started.AddMinutes(5) ? Phase.VotingClosed :
@@ -359,7 +362,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     {
         if (CurrentQuestion.Mode == "minigame") throw new GameError(409, "Speel deze minigame met de spelknoppen.");
         if (viewer.PlayerId is not { } playerId) throw new GameError(403, "Alleen spelers kunnen stemmen.");
-        if (CurrentPhase(now) != Phase.QuestionActive) throw new GameError(409, "Stemmen is niet meer mogelijk.");
+        if (CurrentPhase(now - AnswerGrace) != Phase.QuestionActive) throw new GameError(409, "Stemmen is niet meer mogelijk.");
         if (!CanVote(playerId)) throw new GameError(409, "Je kunt vanaf de volgende vraag stemmen.");
         if (joker && (Quiz?.Jokers != true || JokersUsed.ContainsKey(playerId)))
             throw new GameError(409, "Je joker is niet beschikbaar.");
@@ -395,7 +398,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     {
         if (viewer.PlayerId is not { } id) throw new GameError(403, "Alleen spelers kunnen deze minigame spelen.");
         if (CurrentQuestion.Mode != "minigame" || request.QuestionNumber != Number + 1 ||
-            CurrentPhase(now) != Phase.QuestionActive)
+            CurrentPhase(now - AnswerGrace) != Phase.QuestionActive)
             throw new GameError(409, "Deze minigame is niet actief.");
         if (!CanVote(id) || !ActivePlayers.Any(player => player.Id == id))
             throw new GameError(409, "Je kunt vanaf de volgende vraag meedoen.");
@@ -418,7 +421,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     public void Suggest(Viewer viewer, string? text, DateTimeOffset now)
     {
         if (viewer.PlayerId is not { } playerId) throw new GameError(403, "Alleen spelers kunnen antwoorden insturen.");
-        if (CurrentPhase(now) != Phase.CollectingAnswers) throw new GameError(409, "Antwoorden insturen is gesloten.");
+        if (CurrentPhase(now - AnswerGrace) != Phase.CollectingAnswers) throw new GameError(409, "Antwoorden insturen is gesloten.");
         if (!CanVote(playerId)) throw new GameError(409, "Je kunt vanaf de volgende vraag meedoen.");
         if (SubmittedAnswers.Contains(playerId)) throw new GameError(409, "Je hebt al een antwoord ingestuurd.");
         var answer = QuizRules.Text(text, 50, "Gebruik een antwoord van 1 tot 50 tekens.");

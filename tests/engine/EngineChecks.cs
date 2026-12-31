@@ -499,6 +499,49 @@ Reject(400, () => AssistantDraft.Propose("""{"title":"Spel","rounds":[{"name":"R
 Reject(400, () => AssistantDraft.Propose("not json", "nl"));
 Reject(400, () => AssistantDraft.Propose(null, "nl"));
 
+// Answers are clocked when they arrive, not when the room queue gets to them.
+(Game Room, Guid[] Ids) graceRoom()
+{
+    var room = new Game("test", 40, false, false, "host", "screen")
+    {
+        Quiz = QuizRules.Validate(new("Grace", "party", false, true, false, false,
+            [new("Round", "", 1, [new("Hoeveel poten heeft een spin?", 40, false, false, ["6", "8"], [], "trivia", CorrectAnswer: "8", SpeedBonus: true)])])),
+    };
+    var ids = Enumerable.Range(1, 3).Select(_ => Guid.NewGuid()).ToArray();
+    for (var index = 0; index < ids.Length; index++)
+        room.Join(new(ids[index], $"Speler {index + 1}", Tokens.Hash($"grace{index + 1}")));
+    room.Control(host, "start", now);
+    room.Control(host, "open", now);
+    return (room, ids);
+}
+{
+    var (room, ids) = graceRoom();
+    var deadline = room.DeadlineUtc!.Value;
+    var answer = room.Options[0].Id;
+    var viewer = (int index) => new Viewer(Audience.Player, ids[index]);
+    room.Vote(viewer(0), answer, null, deadline.AddMilliseconds(-1), false);
+    room.Vote(viewer(1), answer, null, deadline.AddMilliseconds(900), false);
+    Reject(409, () => room.Vote(viewer(2), answer, null, deadline.AddSeconds(2), false));
+    Check(room.Votes.Count == 2, "A vote that arrived inside the grace must count; one two seconds late must not.");
+    Check(room.FastVotes.Count == 0, "Votes in the last seconds must not earn the speed bonus.");
+    room.Control(host, "close", deadline.AddMilliseconds(500));
+    Reject(409, () => room.Vote(viewer(2), answer, null, deadline.AddMilliseconds(-5_000), false));
+}
+{
+    var (room, ids) = graceRoom();
+    var answer = room.Options[0].Id;
+    room.Control(host, "close", now.AddSeconds(5));
+    Reject(409, () => room.Vote(new(Audience.Player, ids[0]), answer, null, now.AddSeconds(5), false));
+}
+{
+    var (room, ids) = graceRoom();
+    var answer = room.Options[0].Id;
+    room.Vote(new(Audience.Player, ids[2]), answer, null, now.AddSeconds(30), false);
+    room.Vote(new(Audience.Player, ids[1]), answer, null, now.AddSeconds(10), false);
+    room.Vote(new(Audience.Player, ids[0]), answer, null, now.AddSeconds(1), false);
+    Check(room.FastVotes.SetEquals([ids[0], ids[1]]), "The speed bonus must follow arrival time, not processing order.");
+}
+
 // Revising the quiz that is open in the editor: five questions in two rounds, one with media and one mini-game.
 var familyQuiz = QuizRules.Validate(new("Familiequiz", "neon", false, true, false, true,
 [

@@ -233,13 +233,14 @@ app.MapGet("/api/rooms/{code}", async (string code, HttpContext context, GameSto
 app.MapPost("/api/rooms/{code}/vote", async (string code, VoteRequest request, HttpContext context,
     GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
 {
+    var arrived = DateTimeOffset.UtcNow;
     code = GameStore.NormalizeCode(code);
     var token = RoomToken(context, access);
     await store.Change(code, game =>
     {
         var viewer = game.Authorize(token);
         if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
-        game.Vote(viewer, request.AnswerId, request.Order, DateTimeOffset.UtcNow, request.Joker, request.Text);
+        game.Vote(viewer, request.AnswerId, request.Order, arrived, request.Joker, request.Text);
     }, ct);
     await Notify(hub, code);
     return Results.NoContent();
@@ -279,6 +280,7 @@ app.MapPost("/api/rooms/{code}/ready", async (string code, ReadyRequest request,
 app.MapPost("/api/rooms/{code}/minigame", async (string code, MiniGameRequest request, HttpContext context,
     GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
 {
+    var arrived = DateTimeOffset.UtcNow;
     SiteGate.RequireMiniGames();
     code = GameStore.NormalizeCode(code);
     var token = RoomToken(context, access);
@@ -287,7 +289,7 @@ app.MapPost("/api/rooms/{code}/minigame", async (string code, MiniGameRequest re
     {
         var viewer = game.Authorize(token);
         if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
-        completed = game.PlayMiniGame(viewer, request, DateTimeOffset.UtcNow);
+        completed = game.PlayMiniGame(viewer, request, arrived);
     }, ct);
     // Private moves only refresh their sender; a completion changes public turnout.
     if (completed) await Notify(hub, code);
@@ -297,13 +299,14 @@ app.MapPost("/api/rooms/{code}/minigame", async (string code, MiniGameRequest re
 app.MapPost("/api/rooms/{code}/suggestion", async (string code, SuggestionRequest request, HttpContext context,
     GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
 {
+    var arrived = DateTimeOffset.UtcNow;
     code = GameStore.NormalizeCode(code);
     var token = RoomToken(context, access);
     await store.Change(code, game =>
     {
         var viewer = game.Authorize(token);
         if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
-        game.Suggest(viewer, request.Text, DateTimeOffset.UtcNow);
+        game.Suggest(viewer, request.Text, arrived);
     }, ct);
     await Notify(hub, code);
     return Results.NoContent();
