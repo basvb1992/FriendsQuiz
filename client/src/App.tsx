@@ -492,7 +492,7 @@ function Room({ role, code }: { role: Role; code: string }) {
               observedAt={snapshot?.observedAt ?? 0} remaining={remaining} busy={busy || Boolean(error)}
               onRefresh={reload} onPlay={action => act(() => playMiniGame(code, token, action))} />
             : <Round key={game.questionNumber} game={game} role={role} remaining={remaining} busy={busy || Boolean(error)}
-              onVote={(id, joker) => void act(() => voteInRoom(code, token, id, joker))}
+              onVote={(id, joker) => act(() => voteInRoom(code, token, id, joker))}
               onType={(text, joker) => void act(() => typeAnswerInRoom(code, token, text, joker))} />;
 
   const roomGone = role === 'player' && !game && errorStatus === 404;
@@ -574,7 +574,10 @@ function Room({ role, code }: { role: Role; code: string }) {
       {host && !error && lobbyMusic.mode !== 'off' &&
         <LobbyMusicPlayer key={musicKey} music={lobbyMusic} suspended={Boolean(game.musicFragment)} />}
       {game.phase === 'Lobby' && game.myPlayerId && <PlayerWarmup game={game} busy={busy || Boolean(error)}
-        onReady={ready => void act(() => setPlayerReady(code, token, ready))} />}
+        onReady={ready => {
+          if (ready && !wakeLock.enabled) wakeLock.toggle();
+          void act(() => setPlayerReady(code, token, ready));
+        }} />}
       <ReactionDisplay event={reaction} enabled={Boolean(game.reactions && isReactionPhase(game.phase))} />
       {game.reactions && game.myPlayerId && <ReactionBar code={code} token={token} phase={game.phase} live={live} />}
       {game.mascot && game.myPlayerId && <DuckEasterEgg roomCode={code} phase={game.phase} />}
@@ -1030,7 +1033,7 @@ function Lobby({ game, role, showCode, busy, onTeam }: { game: Game; role: Role;
 }
 
 function Round({ game, role, remaining, busy, onVote, onType }: {
-  game: Game; role: Role; remaining: number | null; busy: boolean; onVote: (choice: string | string[], joker: boolean) => void;
+  game: Game; role: Role; remaining: number | null; busy: boolean; onVote: (choice: string | string[], joker: boolean) => Promise<unknown> | void;
   onType: (text: string, joker: boolean) => void;
 }) {
   const [joker, setJoker] = useState(false);
@@ -1046,6 +1049,26 @@ function Round({ game, role, remaining, busy, onVote, onType }: {
   const typing = herd && player && game.mayVote && !game.myAnswer && (game.phase === 'QuestionActive' || game.phase === 'Paused');
   const fill = timer !== null && game.questionSeconds > 0 ? Math.max(0, Math.min(1, timer / game.questionSeconds)) : 0;
 
+  // Players see the answers first; the turnout moves below them so the tiles stay in view on a small phone.
+  const progress = game.phase !== 'ResultsRevealed' && <div className="vote-progress">
+    <span className="voter-dock" aria-hidden="true">{Array.from({ length: Math.min(game.eligibleCount, 24) }, (_, index) =>
+      <i key={index} className={index < game.voteCount ? 'is-in' : undefined} />)}</span>
+    <p className={tv ? 'vote-status' : 'muted'} role="status">
+      {herd
+        ? tr(`${game.voteCount} van ${game.eligibleCount} antwoorden binnen`, `${game.voteCount} of ${game.eligibleCount} answers received`, `${game.voteCount} de ${game.eligibleCount} respuestas recibidas`)
+        : tr(`${game.voteCount} van ${game.eligibleCount} stemmen binnen`, `${game.voteCount} of ${game.eligibleCount} votes received`, `${game.voteCount} de ${game.eligibleCount} votos recibidos`)}
+    </p>
+  </div>;
+
+  const results = game.result && <Results key={`${game.roundNumber}-${game.questionNumber}`} game={game} result={game.result} tv={tv} />;
+  const verdict = player && game.questionMode === 'trivia' && game.result && chosen && (() => {
+    const winners = game.result.distribution.filter(entry => entry.winner);
+    const right = winners.some(entry => entry.playerId === chosen.id);
+    return <p className={`notice verdict ${right ? 'is-correct' : 'is-wrong'}`} role="status">
+      <span aria-hidden="true">{right ? '✓ ' : '✗ '}</span>{right ? tr('Goed!', 'Correct!', '¡Correcto!')
+        : tr(`Helaas, het was ${winners.map(entry => entry.name).join(' & ')}`, `Sorry, it was ${winners.map(entry => entry.name).join(' & ')}`, `Lástima, era ${winners.map(entry => entry.name).join(' y ')}`)}</p>;
+  })();
+
   return <section className="panel">
     <div className="round-meta">
       <p className="eyebrow">{game.prepared ? `${game.roundName} · ${game.questionNumber}/${game.questionCount}` : tr('De vraag', 'The question', "La pregunta")}</p>
@@ -1056,7 +1079,7 @@ function Round({ game, role, remaining, busy, onVote, onType }: {
     {game.media && game.media.fragmentStartSeconds == null && <PromptMedia key={game.media.url} media={game.media} />}
     {game.musicFragment && role === 'player' && <p className="notice">{tr('Luister naar het fragment op de tv of bij de quizmaster.',
       'Listen to the fragment on the TV or the quizmaster’s device.', 'Escucha el fragmento en la TV o en el dispositivo del anfitrión.')}</p>}
-    <div className="chips scoring-chips" aria-label={tr('Puntentelling', 'Scoring', "Puntuación")}>
+    <div className={`chips scoring-chips${player ? ' is-strip' : ''}`} tabIndex={player ? 0 : undefined} role={player ? 'group' : undefined} aria-label={tr('Puntentelling', 'Scoring', "Puntuación")}>
       <span>{game.questionMode === 'ranking' ? tr('Alleen de exacte volgorde scoort', 'Only the exact order scores', "Solo puntúa el orden exacto")
         : game.questionMode === 'trivia' ? tr('Goed antwoord scoort', 'Correct answer scores', "Puntúa la respuesta correcta")
           : herd ? tr('Meest gegeven antwoord scoort', 'Most common answer scores', 'Puntúa la respuesta más común')
@@ -1104,15 +1127,7 @@ function Round({ game, role, remaining, busy, onVote, onType }: {
       <p className={tv ? 'notice tv-banner' : 'notice'} role="status">{herd
         ? tr('Antwoorden gesloten. Wacht op de uitslag.', 'Answers are closed. Wait for the reveal.', "Las respuestas han terminado. Espera a que se revelen los resultados.")
         : tr('Stemmen gesloten. Wacht op de uitslag.', 'Voting is closed. Wait for the reveal.', "La votación ha terminado. Espera a que se revelen los resultados.")}</p>}
-    {game.phase !== 'ResultsRevealed' && <div className="vote-progress">
-      <span className="voter-dock" aria-hidden="true">{Array.from({ length: Math.min(game.eligibleCount, 24) }, (_, index) =>
-        <i key={index} className={index < game.voteCount ? 'is-in' : undefined} />)}</span>
-      <p className={tv ? 'vote-status' : 'muted'} role="status">
-        {herd
-          ? tr(`${game.voteCount} van ${game.eligibleCount} antwoorden binnen`, `${game.voteCount} of ${game.eligibleCount} answers received`, `${game.voteCount} de ${game.eligibleCount} respuestas recibidas`)
-          : tr(`${game.voteCount} van ${game.eligibleCount} stemmen binnen`, `${game.voteCount} of ${game.eligibleCount} votes received`, `${game.voteCount} de ${game.eligibleCount} votos recibidos`)}
-      </p>
-    </div>}
+    {!player && progress}
     {player && chosen && <p className="notice" role="status">{tr(`Je koos ${chosen.name} ✓`, `You chose ${chosen.name} ✓`, `Has elegido ${chosen.name} ✓`)}</p>}
     {player && herd && game.myAnswer && !game.result && <p className="notice" role="status">{tr(`Je antwoord: ${game.myAnswer} ✓`, `Your answer: ${game.myAnswer} ✓`, `Tu respuesta: ${game.myAnswer} ✓`)}</p>}
     {herd && !player && (game.phase === 'QuestionActive' || game.phase === 'Paused') && <p className="lead mt-4">{tr(
@@ -1123,19 +1138,23 @@ function Round({ game, role, remaining, busy, onVote, onType }: {
     {game.myJokerPlayed && <p className="notice" role="status">{tr('Joker ingezet voor deze vraag.', 'Joker played for this question.', "Comodín usado en esta pregunta.")}</p>}
     {player && answersOpen && game.canUseJoker && !chosen && !game.hasRanked && !game.myAnswer &&
       <label className="check mt-4"><input type="checkbox" checked={joker} disabled={busy} onChange={event => setJoker(event.target.checked)} />
-        {tr('Zet mijn joker in: verdubbel mijn punten op deze vraag. Ook bij een fout antwoord is de joker verbruikt.',
-          'Play my joker: double my points on this question. A wrong answer also uses up the joker.', "Usar mi comodín: duplicar mis puntos en esta pregunta. También se consume si la respuesta es incorrecta.")}</label>}
+        {tr('Zet mijn joker in (×2)', 'Play my joker (×2)', "Usar mi comodín (×2)")}</label>}
     {player && !game.mayVote && answersOpen && <p className="notice">{tr('Je kunt vanaf de volgende vraag stemmen.', 'You can vote starting with the next question.', "Podrás votar a partir de la siguiente pregunta.")}</p>}
     {game.questionMode === 'ranking' && !game.result && (player && game.mayVote && !game.hasRanked
       ? <Ranking answers={game.answers} busy={busy || !answersOpen} onSubmit={submitVote} />
       : !player && <ul className="chips">{game.answers.map(answer => <li key={answer.id}>{answer.name}</li>)}</ul>)}
     {typing && <HerdForm busy={busy || !answersOpen} onSubmit={text => onType(text, joker && game.canUseJoker)} />}
+    {player && verdict}
+    {player && results}
+    {player && interactive && !game.myVote && game.questionMode !== 'ranking' && game.questionMode !== 'open' &&
+      <p className="muted vote-final">{tr('Je eerste keuze staat vast.', 'Your first choice is final.', 'Tu primera elección es definitiva.')}</p>}
     {interactive &&
-      <AnswerChoices style={game.answerStyle} answers={game.answers} busy={busy} chosenId={game.myVote ?? undefined} onPick={submitVote} />}
+      <AnswerChoices style={game.answerStyle} answers={game.answers} busy={busy} chosenId={game.myVote ?? undefined} onPick={submitVote}
+        correctIds={game.questionMode === 'trivia' && game.result ? game.result.distribution.filter(entry => entry.winner).map(entry => entry.playerId) : undefined} />}
+    {player && progress}
     {game.questionMode !== 'ranking' && !player && !game.result && game.answers.length > 0 &&
       <AnswerDisplay style={game.answerStyle} answers={game.answers} people={tv ? game.players : undefined} />}
-    {game.result && <Results key={`${game.roundNumber}-${game.questionNumber}`} game={game} result={game.result} tv={tv} />}
-  </section>;
+    {!player && results}  </section>;
 }
 
 function PromptMedia({ media }: { media: QuestionMedia }) {

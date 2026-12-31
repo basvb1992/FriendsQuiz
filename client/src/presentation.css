@@ -13,6 +13,13 @@
 .answer-grid:is(.answer-classic, .answer-arcade) .answer-picked { margin-inline-start: auto; }
 .answer[aria-pressed=true] { background: var(--cp-accent); color: var(--cp-accent-fg); opacity: 1; }
 .answer[aria-pressed=true] .answer-glyph { color: var(--cp-accent-fg); background: transparent; }
+/* Trivia reveal: ink on paper with a thick coloured edge; the verdict is also written out in the tile. */
+.answer-grid.answer-grid .answer:is(.is-correct, .is-wrong) { background: var(--panel); color: var(--cp-text); border: 4px solid var(--cp-ok); filter: none; }
+.answer-grid.answer-grid .answer.is-wrong { border-color: var(--cp-bad); border-style: dashed; }
+.answer-grid.answer-grid .answer:is(.is-correct, .is-wrong) .answer-glyph { background: var(--cp-accent-soft); color: var(--cp-text); border-color: currentColor; }
+.verdict { font-size: 1.25rem; font-weight: 800; }
+.verdict.is-correct { border-left: 6px solid var(--cp-ok); }
+.verdict.is-wrong { border-left: 6px dashed var(--cp-bad); }
 @keyframes tile-pop { from { scale: .6; opacity: 0; } to { scale: 1; opacity: 1; } }
 
 /* Pills: stacked, full width, at least 56 px high. The default. */

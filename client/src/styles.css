@@ -97,7 +97,7 @@ label { display: grid; gap: .35rem; font-weight: 600; }
 label input:not([type=checkbox]):not([type=radio]) { border: var(--ctl-width) solid var(--ctl-border); border-radius: var(--app-radius); min-height: 3rem; padding: .6rem .8rem; background: var(--panel); color: var(--cp-text); font: inherit; font-size: 1rem; width: 100%; }
 label input::placeholder { color: var(--muted); }
 label.check { display: flex; align-items: flex-start; gap: .65rem; min-height: 2.75rem; padding-block: .6rem; font-weight: 400; line-height: 1.4; }
-.check input { flex: none; margin: .1rem 0 0; accent-color: var(--cp-accent); width: 1.25rem; height: 1.25rem; }
+.check input { flex: none; margin: .1rem 0 0; accent-color: var(--cp-accent); width: 1.5rem; height: 1.5rem; }
 .room-input { text-transform: uppercase; letter-spacing: .15em; font-family: var(--font-mono); font-weight: 700; }
 .button, .answer { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; text-align: center; min-height: 3rem; border: var(--ctl-width) solid var(--ctl-border); border-radius: var(--r-pill); background: var(--panel); color: var(--cp-text); font: inherit; font-weight: 700; padding: .5rem 1.1rem; cursor: pointer;
   box-shadow: var(--press-shadow); transition: background-color var(--t-tick) var(--ease-out), transform var(--t-tick) var(--ease-out), box-shadow var(--t-tick) var(--ease-out); }

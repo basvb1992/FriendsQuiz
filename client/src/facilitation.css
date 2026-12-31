@@ -1,5 +1,6 @@
 .player-warmup { display: grid; gap: .8rem; margin-top: 1rem; }
 .player-warmup > * { margin: 0; }
+.player-ready-bar > p { margin: .4rem 0 0; font-size: .875rem; text-align: center; color: var(--muted); }
 .practice-board { display: grid; gap: .75rem; padding: 1rem; background: var(--cp-surface-soft); border: 1px solid var(--cp-border-strong); border-radius: var(--app-radius); }
 .practice-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
 .practice-answers .button[aria-pressed="true"] { background: var(--cp-lamp); color: var(--cp-lamp-fg); }

@@ -10,7 +10,7 @@ export function PlayerWarmup({ game, busy, onReady }: {
   const [choice, setChoice] = useState('');
   const [open, setOpen] = useState(false);
   const ready = game.myPlayerId !== null && game.readyPlayers.includes(game.myPlayerId);
-  return <section className="panel player-warmup" aria-labelledby="warmup-title">
+  return <><section className="panel player-warmup" aria-labelledby="warmup-title">
     <p className="eyebrow">{tr('Even landen', 'Settle in', "Ponte cómodo")}</p>
     <h2 id="warmup-title">{tr('Proefrondje, zonder punten', 'A practice round, no points', "Una ronda de práctica, sin puntos")}</h2>
     <p>{tr('Probeer een antwoordknop en geef aan wanneer je klaar zit. Dit is geen echte quizvraag.',
@@ -36,11 +36,13 @@ export function PlayerWarmup({ game, busy, onReady }: {
         : tr('Kies een antwoord. Je kunt dit proefrondje zo vaak proberen als je wilt.',
           'Choose an answer. You can try this practice round as often as you like.', "Elige una respuesta. Puedes repetir esta ronda de práctica tantas veces como quieras.")}</p>
     </div>}
+  </section>
+  <div className="join-actions player-ready-bar">
     <button type="button" className={`button ${ready ? '' : 'primary'}`} disabled={busy} aria-pressed={ready}
       onClick={() => onReady(!ready)}>{ready ? tr('Toch nog niet klaar', 'Not ready after all', "Aún no estoy listo") : tr('Ik ben klaar', 'I’m ready', "Estoy listo")}</button>
     <p role="status">{ready ? tr('Je quizmaster ziet dat je klaar bent.', 'Your host can see that you are ready.', "El anfitrión puede ver que estás listo.")
-      : tr('Klaar melden is optioneel. De quizmaster bepaalt wanneer de quiz begint.', 'Marking yourself ready is optional. The host decides when the quiz starts.', "Indicar que estás listo es opcional. El anfitrión decide cuándo empieza el concurso.")}</p>
-  </section>;
+      : tr('Tik op Ik ben klaar als je zit. De quizmaster bepaalt wanneer de quiz begint.', 'Tap I’m ready when you are seated. The host decides when the quiz starts.', "Pulsa Estoy listo cuando estés sentado. El anfitrión decide cuándo empieza el concurso.")}</p>
+  </div></>;
 }
 
 export const setupChecklist = [
