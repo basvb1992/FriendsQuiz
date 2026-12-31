@@ -1,0 +1,45 @@
+name: Uptime
+
+# Independent of Azure: if Azure Monitor or the App Service itself is down, this still notices.
+# A failed run makes GitHub mail the repository owner.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe production
+        shell: bash
+        run: |
+          set -u
+          failed=0
+          for path in /health/ready /api/site /; do
+            ok=0
+            for attempt in 1 2 3; do
+              code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "https://roundmates.net${path}" || echo 000)
+              if [ "$code" = "200" ]; then ok=1; break; fi
+              echo "attempt ${attempt}: ${path} -> ${code}"
+              sleep 20
+            done
+            if [ "$ok" = "1" ]; then echo "${path} ok"; else echo "::error::${path} did not return 200"; failed=1; fi
+          done
+          exit $failed
+
+      - name: Check the certificate lifetime
+        shell: bash
+        run: |
+          # App Service renews the managed certificate itself; fewer than 14 days left means that renewal is failing (e.g. a CAA record without digicert.com).
+          end=$(echo | openssl s_client -connect roundmates.net:443 -servername roundmates.net 2>/dev/null | openssl x509 -noout -enddate | cut -d= -f2)
+          days=$(( ( $(date -d "$end" +%s) - $(date +%s) ) / 86400 ))
+          echo "certificate expires ${end} (${days} days)"
+          if [ "$days" -lt 14 ]; then echo "::error::the certificate expires in ${days} days"; exit 1; fi
