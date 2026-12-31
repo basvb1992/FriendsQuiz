@@ -17,7 +17,7 @@ import './admin.css';
 
 const AdminInsights = lazy(() => import('./AdminInsights').then(module => ({ default: module.AdminInsights })));
 
-const tabs = ['overview', 'insights', 'requests', 'support', 'quizmasters', 'assistant', 'contacts', 'feedback', 'appearance', 'activity', 'system'] as const;
+const tabs = ['overview', 'requests', 'support', 'quizmasters', 'insights', 'assistant', 'contacts', 'feedback', 'appearance', 'activity', 'system'] as const;
 type Tab = typeof tabs[number];
 const tabLabels: Record<Tab, string> = {
   overview: tr('Overzicht', 'Overview', 'Resumen'),

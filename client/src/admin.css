@@ -17,7 +17,7 @@
 
 /* Tabs: a scrollable row on a phone, with the selected tab underlined and bold. */
 .admin .admin-tabs { display: flex; flex-wrap: nowrap; gap: .25rem; margin: 1.25rem 0 0; padding: 0; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--cp-border-strong); }
-.admin .admin-tab { flex: none; display: inline-flex; align-items: center; gap: .5rem; min-height: 3rem; padding: .5rem 1rem; border: 0; border-radius: var(--app-radius) var(--app-radius) 0 0; background: transparent;
+.admin .admin-tab { position: relative; flex: none; display: inline-flex; align-items: center; gap: .5rem; min-height: 3rem; padding: .5rem 1rem; border: 0; border-radius: var(--app-radius) var(--app-radius) 0 0; background: transparent;
   color: var(--cp-text-muted); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; box-shadow: none; }
 .admin .admin-tab:hover { background: var(--cp-surface-soft); color: var(--cp-text); }
 .admin .admin-tab[aria-selected=true] { background: var(--cp-accent-soft); color: var(--cp-text); font-weight: 800; box-shadow: inset 0 -4px 0 var(--cp-accent); }
