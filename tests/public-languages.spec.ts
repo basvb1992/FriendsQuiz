@@ -65,6 +65,20 @@ test('app parameters on a language route open the app on /, so room, demo and jo
   await expect(page).toHaveURL(/\/\?join=1$/);
 });
 
+test('?lang= in an app link wins over the stored language, is remembered and goes when another is chosen', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('friendsquiz:language') === null) localStorage.setItem('friendsquiz:language', 'nl');
+  });
+  await page.goto('/?join=1&lang=en');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.goto('/?join=1');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.goto('/?join=1&lang=en');
+  await page.getByRole('button', { name: 'Español', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page).toHaveURL(/\/\?join=1$/);
+});
+
 test('the client app-parameter list matches the server noindex list', () => {
   const server = readFileSync(join(process.cwd(), 'server', 'SearchIndexing.cs'), 'utf8');
   const block = /FunctionalParameters = new[^{]*\{([^}]*)\}/.exec(server)?.[1] ?? '';
