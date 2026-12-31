@@ -504,6 +504,8 @@ Run these from the repository root; every step must exit 0. They are the steps o
 
 ```powershell
 npm ci
+npm audit --omit=dev --audit-level=high       # no high or critical advisory in the production npm packages
+dotnet list server package --vulnerable --include-transitive   # must not print "has the following vulnerable packages"
 npm run build                                  # type-check and bundle the client
 dotnet build server                            # compile the API
 dotnet run --project tests\engine --nologo     # game engine checks: scoring, privacy, mini-games, assistant, music fragments, social moods, contact opt-ins

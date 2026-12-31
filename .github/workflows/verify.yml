@@ -29,6 +29,13 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: npm ci
+      - name: Audit the production npm packages for known vulnerabilities
+        run: npm audit --omit=dev --audit-level=high
+      - name: Check the API's NuGet packages for known vulnerabilities
+        run: |
+          report=$(dotnet list server package --vulnerable --include-transitive)
+          echo "$report"
+          if grep -q 'has the following vulnerable packages' <<< "$report"; then exit 1; fi
       - name: Build the web client
         run: npm run build
       - name: Check the bundle size budget of the public pages
