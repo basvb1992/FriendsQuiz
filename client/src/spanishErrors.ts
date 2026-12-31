@@ -62,6 +62,9 @@ export const spanishErrors: Record<string, string> = {
   'Net te laat voor deze vraag. Vanaf de volgende doe je mee!': 'Has llegado tarde para esta pregunta. ¡Participarás en la siguiente!',
   'Deze kamer is vol.': 'Esta sala está llena.',
   'Die naam is al bezet. Kies een bijnaam.': 'Ese nombre ya está ocupado. Elige un apodo.',
+  'Die naam is al bezet. Ben jij dit al? Open de link in dezelfde browser als eerst, of kies een bijnaam (bijvoorbeeld Anna2).':
+    'Ese nombre ya está ocupado. ¿Eres tú? Abre el enlace en el mismo navegador de antes o elige un apodo (por ejemplo Anna2).',
+  'Deze quiz is afgelopen.': 'Este concurso ha terminado.',
   'Gebruik een naam van 1 tot 24 tekens.': 'Usa un nombre de entre 1 y 24 caracteres.',
   'Kies een geldige speler.': 'Elige un participante válido.',
   'Stemmen is niet meer mogelijk.': 'La votación ha terminado.',

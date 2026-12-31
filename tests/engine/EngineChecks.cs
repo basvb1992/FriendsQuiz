@@ -542,6 +542,20 @@ Reject(400, () => AssistantDraft.Propose(null, "nl"));
     Check(room.FastVotes.SetEquals([ids[0], ids[1]]), "The speed bonus must follow arrival time, not processing order.");
 }
 
+// Joining: a finished quiz says so, and a taken name explains how to get back in.
+{
+    string joinError(Game room, string name)
+    {
+        try { room.Join(new(Guid.NewGuid(), name, Tokens.Hash(name))); }
+        catch (GameError error) { return error.Message; }
+        return "";
+    }
+    var (room, _) = graceRoom();
+    Check(joinError(room, "speler 1").Contains("Ben jij dit al?"), "A taken name at joining must explain how to return.");
+    room.Control(host, "finish", now.AddSeconds(1));
+    Check(joinError(room, "Laat") == "Deze quiz is afgelopen.", "Joining a finished quiz must say the quiz is over.");
+}
+
 // Revising the quiz that is open in the editor: five questions in two rounds, one with media and one mini-game.
 var familyQuiz = QuizRules.Validate(new("Familiequiz", "neon", false, true, false, true,
 [

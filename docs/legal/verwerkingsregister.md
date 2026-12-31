@@ -185,7 +185,7 @@
 | Onderdeel | Inhoud | Bron in de code |
 |---|---|---|
 | App-logs | Alleen aantallen/redencodes (hoeveel kamers zijn opgeruimd, tokentellingen, foutredenen); geen namen, e-mailadressen of kamercodes. | `server/GameStore.cs` (`GameRetention`), `server/QuizAssistant.cs` |
-| IP-adres | Sleutel van in-memory rate limiters (`Connection.RemoteIpAddress`); niet door de app opgeslagen. Er is geen `ForwardedHeaders`-configuratie: achter de App Service-proxy is niet bewezen welk adres de app ziet. | `server/Program.cs` (`Limit`) |
+| IP-adres | Sleutel van in-memory rate limiters (`Connection.RemoteIpAddress`); niet door de app opgeslagen. Er is geen eigen `ForwardedHeaders`-code, maar `infra/main.bicep` zet `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, waardoor het framework de `X-Forwarded-For`-header van de App Service-proxy toepast; het admin-systeemoverzicht toont deze instelling. | `server/Program.cs` (`Limit`) |
 | Platformlogs | Er is **geen** Application Insights, Log Analytics of diagnostische instelling in `infra/`. Wat App Service/Azure zelf loggen (toegangslogs, IP) en hoe lang is **te controleren door owner**. | `infra/*.bicep` |
 | Back-ups | Geen soft-delete of back-up in de Bicep; herstel na verwijdering is dus niet ingericht (relevant voor "verwijderd is verwijderd"). De roadmap noemt een volledige Table-restore als open werk. | `infra/main.bicep`, `ROADMAP.md` |
 | Rechtsgrond (**VOORSTEL**) | Gerechtvaardigd belang (beveiliging/stabiliteit; art. 6 lid 1 f). | — |

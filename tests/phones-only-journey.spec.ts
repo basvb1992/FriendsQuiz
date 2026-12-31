@@ -784,7 +784,7 @@ const pollQuiz = (title: string): Quiz => ({
 const dropRoomApi = (page: Page, pattern = '**/api/rooms/**') => page.route(pattern, route => route.abort('connectionfailed'));
 
 test.describe('a phone that loses its connection', () => {
-  const lines = [['nl', /Geen verbinding/], ['en', /No connection/], ['es', /Sin conexión/]] as const;
+  const lines = [['nl', /Verbinding wordt hersteld/], ['en', /Reconnecting/], ['es', /Restableciendo la conexión/]] as const;
 
   test('says so in the interface language instead of the browser\'s English error', async ({ browser, playwright, baseURL }) => {
     const editor = await playwright.request.newContext({ baseURL, storageState: editorSession });
@@ -826,7 +826,7 @@ test.describe('a phone that loses its connection', () => {
         await dropRoomApi(page);
         await page.locator('button.answer').first().click();
         await expect(page.getByRole('alert')).toHaveCount(1);
-        await expect(page.getByRole('alert')).toContainText(/Geen verbinding/);
+        await expect(page.getByRole('alert')).toContainText(/Verbinding wordt hersteld/);
         await page.unroute('**/api/rooms/**');
         await expect(page.getByRole('alert')).toHaveCount(0, { timeout: 10_000 });
         await expect(page.locator('button.answer').first()).toBeEnabled();

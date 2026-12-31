@@ -72,6 +72,9 @@ const errors: Record<string, string> = {
   'Net te laat voor deze vraag. Vanaf de volgende doe je mee!': 'Just too late for this question. You join from the next one!',
   'Deze kamer is vol.': 'This room is full.',
   'Die naam is al bezet. Kies een bijnaam.': 'That name is taken. Pick a nickname.',
+  'Die naam is al bezet. Ben jij dit al? Open de link in dezelfde browser als eerst, of kies een bijnaam (bijvoorbeeld Anna2).':
+    'That name is taken. Is that you? Open the link in the same browser as before, or pick a nickname (for example Anna2).',
+  'Deze quiz is afgelopen.': 'This quiz is over.',
   'Gebruik een naam van 1 tot 24 tekens.': 'Use a name of 1 to 24 characters.',
   'Kies een geldige speler.': 'Choose a valid player.',
   'Stemmen is niet meer mogelijk.': 'Voting is closed.',

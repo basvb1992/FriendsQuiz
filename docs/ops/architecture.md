@@ -28,7 +28,7 @@ Status 2026-12-31. Beschrijft hoe Roundmates in Azure draait, wat bewust zo is e
 
 ## Bekende beperkingen
 
-1. **Eén instance, geen slots.** Roomstatus staat in het geheugen en wordt uit opslag hersteld; een deploy of herstart verbreekt live-verbindingen (clients maken opnieuw verbinding). Plan deploys buiten een lopende quizavond.
+1. **Eén instance, geen slots.** Roomstatus staat in Azure Table Storage; alleen aanwezigheid (`RoomPresence`) staat in het geheugen. Een deploy of herstart verbreekt live-verbindingen (clients maken vanzelf opnieuw verbinding) maar wist geen spel. Plan deploys buiten een lopende quizavond.
 2. **Geen scale-out.** Meer dan één instance werkt niet zonder een backplane (Azure SignalR Service of Redis) en gedeelde roomstatus. Verticaal schalen (B2/B3) kan wel. Pas bouwen als de belasting het vraagt.
 3. **SCM-site (Kudu)** heeft geen IP-beperking maar is alleen bereikbaar met Entra-identiteit (basic auth staat uit). Een allow-list op het thuisadres van de eigenaar zou de aanvalsvlakte verder verkleinen maar kan de eigenaar buitensluiten bij een wisselend IP; bewust niet gedaan.
 4. **Single-region, LRS.** Een regiostoring betekent downtime tot Azure herstelt. Het herstel van gegevens loopt via de back-ups (35 dagen).

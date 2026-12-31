@@ -284,8 +284,8 @@ export class ApiError extends Error {
   constructor(public readonly status: number, message: string, public readonly code?: string) { super(message); }
 }
 
-export const connectionLostMessage = () => tr('Geen verbinding. Probeer het opnieuw zodra je weer online bent.',
-  'No connection. Try again once you are back online.', 'Sin conexión. Inténtalo de nuevo cuando vuelvas a tener conexión.');
+export const connectionLostMessage = () => tr('Verbinding wordt hersteld… je hoeft niets te doen.',
+  'Reconnecting… no need to do anything.', 'Restableciendo la conexión… no tienes que hacer nada.');
 
 async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', token?: string, data?: object,
   signal?: AbortSignal, ifMatch?: string) {
@@ -309,6 +309,8 @@ async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
     // A 429 with a code is an assistant allowance the caller explains itself; any other 429 is the generic rate limit.
     if (response.status === 429 && !problem?.code)
       throw new ApiError(429, tr('Te veel verzoeken. Wacht even en probeer het opnieuw.', 'Too many requests. Wait a moment and try again.', 'Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.'));
+    // A restart or deploy answers with a bare 5xx from the proxy or the generic 500; GameErrors carry their own explanation.
+    if (response.status >= 500 && (response.status === 500 || !problem?.title)) throw new ApiError(response.status, connectionLostMessage());
     if (problem?.title) throw new ApiError(response.status, gateMessage(problem.code, problem.until) ?? localizeBonusError(problem.title), problem.code);
     throw new ApiError(response.status, tr(`Het verzoek is mislukt (${response.status}).`, `The request failed (${response.status}).`, `La solicitud ha fallado (${response.status}).`));
   }

@@ -311,10 +311,12 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     {
         if (JoiningLocked && !member.IsHost)
             throw new GameError(409, "De quizmaster heeft nieuwe deelnemers tijdelijk geblokkeerd. Vraag om de kamer te openen.");
-        if ((Quiz is null && Stage != Phase.Lobby) || Stage is Phase.GameFinished or Phase.Highlights or Phase.BonusFinale)
+        if (Stage is Phase.GameFinished or Phase.Highlights or Phase.BonusFinale)
+            throw new GameError(409, "Deze quiz is afgelopen.");
+        if (Quiz is null && Stage != Phase.Lobby)
             throw new GameError(409, "Net te laat voor deze vraag. Vanaf de volgende doe je mee!");
         if (Players.Count >= Site.Current.MaxPlayers) throw new GameError(409, "Deze kamer is vol.");
-        RequireUniqueName(member.Name);
+        RequireUniqueName(member.Name, joining: true);
         var eligibleFrom = Stage is Phase.Lobby or Phase.RoundIntroduction or Phase.QuestionReady ? Number : Number + 1;
         var team = Quiz?.Teams?.MinBy(name => ActivePlayers.Count(player => player.Team == name));
         Players.Add(member with { EligibleFrom = eligibleFrom, Team = team });
@@ -352,10 +354,12 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         if (option >= 0) Options[option] = Options[option] with { Name = corrected };
     }
 
-    private void RequireUniqueName(string name, Guid? except = null)
+    private void RequireUniqueName(string name, Guid? except = null, bool joining = false)
     {
         if (ActivePlayers.Any(player => player.Id != except && string.Equals(player.Name, name, StringComparison.OrdinalIgnoreCase)))
-            throw new GameError(409, "Die naam is al bezet. Kies een bijnaam.");
+            throw new GameError(409, joining
+                ? "Die naam is al bezet. Ben jij dit al? Open de link in dezelfde browser als eerst, of kies een bijnaam (bijvoorbeeld Anna2)."
+                : "Die naam is al bezet. Kies een bijnaam.");
     }
 
     public void Vote(Viewer viewer, Guid? answerId, Guid[]? order, DateTimeOffset now, bool joker, string? text = null)
