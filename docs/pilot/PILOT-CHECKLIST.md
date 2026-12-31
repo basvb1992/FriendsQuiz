@@ -37,6 +37,7 @@ Het audit stelt als fase 1 (R05, §5.1):
   - Hoeveel voorbereiding heb je over voor zo'n spel?
 - [ ] Laat de host zonder uitleg de homepage en de demo gebruiken en noteer waar die blijft hangen.
 - [ ] Bij een onafhankelijke avond: geef geen aanwijzingen. Alleen zo weet je of een host zonder hulp kan starten.
+- [ ] Bij een grote avond (20+ spelers, één tv): volg ook het [draaiboek voor de quizavond](../ops/event-night-runbook.md) (vriesbeleid, checklist en wat te doen als iets stukgaat).
 
 ## 4. Tijdens de avond: wat je observeert
 
