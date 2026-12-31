@@ -71,6 +71,12 @@ builder.Services.AddAuthentication(HostAccess.Cookie).AddCookie(HostAccess.Cooki
     options.ExpireTimeSpan = TimeSpan.FromHours(12);
 });
 builder.Services.AddSignalR();
+// Only the app shell and static assets are compressed; JSON, SignalR and event streams are not in the list.
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.MimeTypes = ["text/html", "text/css", "text/javascript", "application/javascript", "image/svg+xml"];
+});
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks().AddAsyncCheck("room-storage", async ct =>
 {
@@ -153,8 +159,17 @@ app.Use(async (context, next) =>
     await next(context);
 });
 SearchIndexing.Use(app);
+app.UseResponseCompression();
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = context =>
+    {
+        var headers = context.Context.Response.Headers;
+        if (context.Context.Request.Path.StartsWithSegments("/assets"))
+            headers.CacheControl = "public, max-age=31536000, immutable";
+    },
+});
 app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/api"))
