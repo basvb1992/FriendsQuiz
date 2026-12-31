@@ -1,0 +1,38 @@
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: [supply-chain]
+    commit-message:
+      prefix: deps
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: nuget
+    directories: [/server, /tests/engine, /tests/accounts]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: [supply-chain]
+    commit-message:
+      prefix: deps
+    groups:
+      nuget-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: [supply-chain]
+    commit-message:
+      prefix: deps
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]

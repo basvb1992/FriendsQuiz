@@ -395,6 +395,7 @@ app.MapPost("/api/rooms/{code}/control", async (string code, ControlRequest requ
 });
 
 app.Map("/api/{**path}", () => Results.NotFound());
+StaticEntries.MapWellKnown(app, app.Environment.WebRootPath);
 if (!hostAccess.Development) StaticEntries.MapFallbacks(app, app.Environment.WebRootPath);
 await app.RunAsync();
 

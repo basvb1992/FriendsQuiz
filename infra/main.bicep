@@ -65,6 +65,7 @@ resource site 'Microsoft.Web/sites@2024-04-01' = {
     siteConfig: {
       linuxFxVersion: 'DOTNETCORE|10.0'
       alwaysOn: true
+      http20Enabled: true
       webSocketsEnabled: true
       ftpsState: 'Disabled'
       minTlsVersion: '1.2'
