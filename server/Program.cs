@@ -34,7 +34,18 @@ builder.Services.AddSingleton(hostAccess);
 var northStar = new NorthStarStore(tables.GetTableClient("FriendsQuizNorthStar"));
 builder.Services.AddSingleton(northStar);
 builder.Services.AddHostedService<NorthStarRetention>();
-builder.Services.AddSingleton(new GameStore(gamesTable, northStar, hostAccess.IsAdministratorOwner));
+var games = new GameStore(gamesTable, northStar, hostAccess.IsAdministratorOwner);
+var roomAvatars = new RoomAvatars();
+games.Removed += roomAvatars.Forget;
+builder.Services.AddSingleton(games);
+builder.Services.AddSingleton(roomAvatars);
+builder.Services.AddSingleton(services =>
+{
+    var hub = services.GetRequiredService<IHubContext<GameHub>>();
+    var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("FriendsQuiz.Rooms");
+    return new RoomNotifier(code => hub.Clients.Group(code).SendAsync("GameChanged"), TimeSpan.FromMilliseconds(250),
+        error => logger.LogWarning(error, "A room change notice could not be sent."));
+});
 builder.Services.AddSingleton(new QuizStore(quizzesTable, quizSharesTable));
 builder.Services.AddSingleton(new FeedbackStore(feedbackTable));
 builder.Services.AddSingleton(services => new HostAccountStore(hostsTable, services.GetRequiredService<ILoggerFactory>().CreateLogger("FriendsQuiz.HostLogin")));
@@ -219,7 +230,7 @@ app.MapPost("/api/rooms", async (CreateRequest request, HttpContext context, Gam
 }).RequireRateLimiting("create");
 
 app.MapPost("/api/rooms/{code}/join", async (string code, JoinRequest request, GameStore store,
-    IHubContext<GameHub> hub, CancellationToken ct) =>
+    RoomNotifier notifier, CancellationToken ct) =>
 {
     SiteGate.RequireJoining();
     code = GameStore.NormalizeCode(code);
@@ -228,11 +239,12 @@ app.MapPost("/api/rooms/{code}/join", async (string code, JoinRequest request, G
     var avatar = QuizRules.Avatar(request.Avatar);
     var member = new Member(Guid.NewGuid(), name, Tokens.Hash(token), avatar);
     await store.Change(code, game => game.Join(member), ct);
-    await Notify(hub, code);
+    await notifier.Changed(code);
     return Results.Ok(new { token });
 }).RequireRateLimiting("join");
 
-app.MapGet("/api/rooms/{code}", async (string code, HttpContext context, GameStore store, RoomPresence presence, HostAccess access, CancellationToken ct) =>
+app.MapGet("/api/rooms/{code}", async (string code, HttpContext context, GameStore store, RoomPresence presence,
+    RoomAvatars avatars, HostAccess access, CancellationToken ct) =>
 {
     code = GameStore.NormalizeCode(code);
     var token = RoomToken(context, access);
@@ -241,12 +253,23 @@ app.MapGet("/api/rooms/{code}", async (string code, HttpContext context, GameSto
     if (viewer.Audience == Audience.Host && (game.Quiz is not null || !access.Development) &&
         access.RequireOwner(context) != game.Owner)
         throw new GameError(404, "Kamer niet gevonden.");
-    var view = game.View(code, viewer, DateTimeOffset.UtcNow);
+    var view = avatars.Link(game.View(code, viewer, DateTimeOffset.UtcNow));
     return Results.Ok(viewer.Audience == Audience.Host ? view with { ConnectedPlayers = presence.Players(code) } : view);
 });
 
+// Images cannot send the room token: the unguessable address, only found in a room view, is what grants access.
+app.MapGet("/api/rooms/{code}/avatars/{player:guid}/{hash}", async (string code, Guid player, string hash,
+    HttpContext context, GameStore store, RoomAvatars avatars, CancellationToken ct) =>
+{
+    code = GameStore.NormalizeCode(code);
+    var picture = await avatars.Find(code, player, hash, () => store.Read(code, ct));
+    // The address changes with the photo, so the browser may keep it.
+    context.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+    return Results.Bytes(picture.Bytes, picture.ContentType);
+});
+
 app.MapPost("/api/rooms/{code}/vote", async (string code, VoteRequest request, HttpContext context,
-    GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
+    GameStore store, RoomNotifier notifier, HostAccess access, CancellationToken ct) =>
 {
     var arrived = DateTimeOffset.UtcNow;
     code = GameStore.NormalizeCode(code);
@@ -257,12 +280,12 @@ app.MapPost("/api/rooms/{code}/vote", async (string code, VoteRequest request, H
         if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
         game.Vote(viewer, request.AnswerId, request.Order, arrived, request.Joker, request.Text);
     }, ct);
-    await Notify(hub, code);
+    await notifier.Changed(code);
     return Results.NoContent();
 }).RequireRateLimiting("vote");
 
 app.MapPost("/api/rooms/{code}/team", async (string code, TeamRequest request, HttpContext context,
-    GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
+    GameStore store, RoomNotifier notifier, HostAccess access, CancellationToken ct) =>
 {
     code = GameStore.NormalizeCode(code);
     var token = RoomToken(context, access);
@@ -272,12 +295,12 @@ app.MapPost("/api/rooms/{code}/team", async (string code, TeamRequest request, H
         if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
         game.ChooseTeam(viewer, request.Name);
     }, ct);
-    await Notify(hub, code);
+    await notifier.Changed(code);
     return Results.NoContent();
 }).RequireRateLimiting("vote");
 
 app.MapPost("/api/rooms/{code}/ready", async (string code, ReadyRequest request, HttpContext context,
-    GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
+    GameStore store, RoomNotifier notifier, HostAccess access, CancellationToken ct) =>
 {
     HostEndpoints.RequireSameOriginRequest(context);
     code = GameStore.NormalizeCode(code);
@@ -288,12 +311,12 @@ app.MapPost("/api/rooms/{code}/ready", async (string code, ReadyRequest request,
         if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
         game.SetReady(viewer, request.Ready ?? throw new GameError(400, "Geef aan of je klaar bent."));
     }, ct);
-    await Notify(hub, code);
+    await notifier.Changed(code);
     return Results.NoContent();
 }).RequireRateLimiting("vote");
 
 app.MapPost("/api/rooms/{code}/minigame", async (string code, MiniGameRequest request, HttpContext context,
-    GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
+    GameStore store, RoomNotifier notifier, HostAccess access, CancellationToken ct) =>
 {
     var arrived = DateTimeOffset.UtcNow;
     SiteGate.RequireMiniGames();
@@ -307,12 +330,12 @@ app.MapPost("/api/rooms/{code}/minigame", async (string code, MiniGameRequest re
         completed = game.PlayMiniGame(viewer, request, arrived);
     }, ct);
     // Private moves only refresh their sender; a completion changes public turnout.
-    if (completed) await Notify(hub, code);
+    if (completed) await notifier.Changed(code);
     return Results.NoContent();
 }).RequireRateLimiting("minigame");
 
 app.MapPost("/api/rooms/{code}/suggestion", async (string code, SuggestionRequest request, HttpContext context,
-    GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
+    GameStore store, RoomNotifier notifier, HostAccess access, CancellationToken ct) =>
 {
     var arrived = DateTimeOffset.UtcNow;
     code = GameStore.NormalizeCode(code);
@@ -323,7 +346,7 @@ app.MapPost("/api/rooms/{code}/suggestion", async (string code, SuggestionReques
         if (viewer.Audience == Audience.Host) HostEndpoints.RequireRoomOwner(context, access, game);
         game.Suggest(viewer, request.Text, arrived);
     }, ct);
-    await Notify(hub, code);
+    await notifier.Changed(code);
     return Results.NoContent();
 }).RequireRateLimiting("vote");
 
@@ -387,7 +410,7 @@ app.MapPost("/api/rooms/{code}/approve-screen", async (string code, ScreenApprov
 }).RequireRateLimiting("screenpair");
 
 app.MapPost("/api/rooms/{code}/bonus-award", async (string code, BonusAwardRequest request, HttpContext context,
-    GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
+    GameStore store, RoomNotifier notifier, HostAccess access, CancellationToken ct) =>
 {
     code = GameStore.NormalizeCode(code);
     var token = RoomToken(context, access);
@@ -398,12 +421,12 @@ app.MapPost("/api/rooms/{code}/bonus-award", async (string code, BonusAwardReque
             HostEndpoints.RequireRoomOwner(context, access, game);
         game.AwardBonus(viewer, request.PlayerId, request.Points);
     }, ct);
-    await Notify(hub, code);
+    await notifier.ChangedNow(code);
     return Results.NoContent();
 }).RequireRateLimiting("vote");
 
 app.MapPost("/api/rooms/{code}/control", async (string code, ControlRequest request, HttpContext context,
-    GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
+    GameStore store, RoomNotifier notifier, HostAccess access, CancellationToken ct) =>
 {
     code = GameStore.NormalizeCode(code);
     var token = RoomToken(context, access);
@@ -414,7 +437,7 @@ app.MapPost("/api/rooms/{code}/control", async (string code, ControlRequest requ
             HostEndpoints.RequireRoomOwner(context, access, game);
         game.Control(viewer, request.Action, DateTimeOffset.UtcNow, request.Target, request.Name, request.QuestionNumber);
     }, ct);
-    await Notify(hub, code);
+    await notifier.ChangedNow(code);
     return Results.NoContent();
 });
 
@@ -422,8 +445,6 @@ app.Map("/api/{**path}", () => Results.NotFound());
 StaticEntries.MapWellKnown(app, app.Environment.WebRootPath);
 if (!hostAccess.Development) StaticEntries.MapFallbacks(app, app.Environment.WebRootPath);
 await app.RunAsync();
-
-static Task Notify(IHubContext<GameHub> hub, string code) => hub.Clients.Group(code).SendAsync("GameChanged");
 
 // The per-minute limit of an endpoint group is read per request, so a change by the administrator applies at once. Development has no
 // limits until one is set explicitly.
@@ -464,7 +485,7 @@ internal sealed record ScreenApprovalRequest(string? Approval);
 internal sealed record ControlRequest(string? Action, Guid? Target, string? Name, int? QuestionNumber = null);
 internal sealed record BonusAwardRequest(Guid? PlayerId, int? Points);
 
-internal sealed class GameHub(GameStore store, RoomPresence presence) : Hub
+internal sealed class GameHub(GameStore store, RoomPresence presence, RoomNotifier notifier) : Hub
 {
     public bool CheckDisplay() => true;
 
@@ -478,7 +499,7 @@ internal sealed class GameHub(GameStore store, RoomPresence presence) : Hub
             var viewer = game.Authorize(token);
             await Groups.AddToGroupAsync(Context.ConnectionId, code, Context.ConnectionAborted);
             if (viewer.PlayerId is { } playerId && presence.Connect(code, Context.ConnectionId, playerId))
-                await Clients.Group(code).SendAsync("GameChanged", Context.ConnectionAborted);
+                await notifier.Changed(code);
         }
         catch (GameError error)
         {
@@ -488,7 +509,7 @@ internal sealed class GameHub(GameStore store, RoomPresence presence) : Hub
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        await Task.WhenAll(presence.Disconnect(Context.ConnectionId).Select(code => Clients.Group(code).SendAsync("GameChanged")));
+        await Task.WhenAll(presence.Disconnect(Context.ConnectionId).Select(notifier.Changed));
         await base.OnDisconnectedAsync(exception);
     }
 }

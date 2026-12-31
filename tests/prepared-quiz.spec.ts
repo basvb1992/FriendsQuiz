@@ -87,8 +87,18 @@ test('ten independent windows verify scores, reconnect, TV, private history, ful
     const read = async (token: string): Promise<Game> =>
       (await page.request.get(url, { headers: hostHeader(token) })).json();
     expect(new Set((await Promise.all(tokens.map(read))).map(game => game.myPlayerId)).size).toBe(10);
-    expect((await read(tokens[0])).players.find(player => player.name === 'Speler0')!.avatar).toBe(photo);
+    // The photo is linked from the view and served as a cacheable image instead of travelling with every room read.
+    const link = (await read(tokens[0])).players.find(player => player.name === 'Speler0')!.avatar;
+    expect(link).toMatch(new RegExp(`^${url}/avatars/[0-9a-f]{32}/[0-9a-f]{32}$`));
+    const served = await page.request.get(link);
+    expect(served.headers()['cache-control']).toBe('private, max-age=31536000, immutable');
+    expect(served.headers()['content-type']).toBe(photo.slice(5, photo.indexOf(';')));
+    expect((await served.body()).equals(image)).toBe(true);
+    expect((await page.request.get(link.replace(/[0-9a-f]{32}$/, '0'.repeat(32)))).status()).toBe(404);
     await expect(players[1].locator('.seats img')).toHaveCount(1);
+    for (const surface of [players[1].locator('.seats img'), tv.locator('img.avatar-photo').first()]) {
+      await expect.poll(() => surface.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    }
     await page.goto('/');
     await page.evaluate(({ code, token }) => localStorage.setItem(`friendsquiz:host:${code}`, token),
       { code, token: room!.hostToken });
