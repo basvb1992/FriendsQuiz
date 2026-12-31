@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useRef, 
 import { ApiError, errorMessage, hostApi, type AdminHelp, type ChatMessage, type ChatRole, type ChatSummary, type ChatView, type SavedQuiz } from './api';
 import { locale, tr } from './language';
 import { MenuSheet } from './MenuSheet';
+import { confirmDialog } from './confirm';
 import './support-chat.css';
 
 const MAX_TEXT = 1000;
@@ -284,7 +285,8 @@ function OwnerChat({ id, quizTitle, enabled, onSaved, refresh }: {
   };
 
   const clear = async () => {
-    if (!window.confirm(tr('Dit gesprek definitief wissen?', 'Delete this conversation for good?', '¿Eliminar esta conversación definitivamente?'))) return;
+    if (!await confirmDialog(tr('Dit gesprek definitief wissen?', 'Delete this conversation for good?', '¿Eliminar esta conversación definitivamente?'),
+      tr('Gesprek wissen', 'Delete conversation', 'Eliminar conversación'))) return;
     const done = await perform(async () => { await hostApi.chatClear(id); return true; });
     if (!done) return;
     thread.reset();

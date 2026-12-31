@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { errorMessage, hostApi, type PilotFeedbackRoleSummary, type PilotFeedbackSummary } from './api';
 import { locale, tr } from './language';
 import './pilot-feedback.css';
+import { confirmDialog } from './confirm';
 
 const count = (value: number) => value.toLocaleString(locale);
 const share = (value: number) => value.toLocaleString(locale, { style: 'percent', maximumFractionDigits: 0 });
@@ -67,9 +68,10 @@ export function AdminPilotFeedback() {
   useEffect(() => { void refresh(); }, []);
 
   async function erase(id: string) {
-    if (!window.confirm(tr('Dit antwoord definitief verwijderen, ook de waardering? Doe dit bijvoorbeeld als er persoonsgegevens in staan.',
+    if (!await confirmDialog(tr('Dit antwoord definitief verwijderen, ook de waardering? Doe dit bijvoorbeeld als er persoonsgegevens in staan.',
       'Permanently delete this answer, including its rating? Do this if it contains personal details, for example.',
-      '¿Eliminar definitivamente esta respuesta, incluida la valoración? Hazlo, por ejemplo, si contiene datos personales.'))) return;
+      '¿Eliminar definitivamente esta respuesta, incluida la valoración? Hazlo, por ejemplo, si contiene datos personales.'),
+      tr('Verwijderen', 'Delete', 'Eliminar'))) return;
     setBusy(true);
     setError('');
     try {

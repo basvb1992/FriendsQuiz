@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Game, Quiz, RoomAccess, SavedQuiz, SessionDetail } from '../client/src/api';
+import { answerConfirm } from './support/confirm';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const roomHeaders = (token: string) => ({ ...csrf, 'X-FriendsQuiz-Room': token });
@@ -133,11 +134,11 @@ test('the host can cancel or confirm skipping the bonus without awarding points'
       expect((await page.request.post(`${url}/control`, { headers: roomHeaders(room.hostToken), data: { action } })).status()).toBe(204);
     }
     const skip = page.getByRole('button', { name: 'Bonus overslaan' });
-    page.once('dialog', dialog => { expect(dialog.message()).toContain('bonusfinale overslaan'); void dialog.dismiss(); });
     await skip.click();
+    expect(await answerConfirm(page, false)).toContain('bonusfinale overslaan');
     await expect(skip).toBeVisible();
-    page.once('dialog', dialog => void dialog.accept());
     await skip.click();
+    await answerConfirm(page, true);
     await expect(page.getByRole('heading', { name: 'Jullie podium' })).toBeVisible();
     const final: Game = await (await page.request.get(url, { headers: roomHeaders(player) })).json();
     expect(final.leaderboard!.every(row => row.score === 0)).toBe(true);

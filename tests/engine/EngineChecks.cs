@@ -1158,6 +1158,16 @@ await AssistantBudgetChecks.Run();
     Check(herdOpen.Room.Recap().First(item => item.Key == "unanimous") is { Value: "Noem een kleur van de regenboog", Count: 60 },
         "The recap must read the biggest group as the agreement on a same-answer question.");
 
+    var herdPending = herdRoom(3);
+    herdType(herdPending.Room, herdPending.Ids[1], "Rood");
+    var pendingElsewhere = JsonSerializer.Serialize(herdPending.Room.View("HERD01", new(Audience.Player, herdPending.Ids[0]), now), herdJson) +
+        JsonSerializer.Serialize(herdPending.Room.View("HERD01", new(Audience.Screen), now), herdJson);
+    Check(herdPending.Room.View("HERD01", host, now).PendingPlayerIds is { } waiting &&
+        waiting.SequenceEqual([herdPending.Ids[0], herdPending.Ids[2]]) && !pendingElsewhere.Contains("pendingPlayerIds"),
+        "Only the quizmaster may see who has not answered yet.");
+    herdReveal(herdPending.Room);
+    Check(herdPending.Room.View("HERD01", host, now).PendingPlayerIds is null, "Nobody is waited for once voting is closed.");
+
     var herdTied = herdPlayed(["Rood", "rood", "Blauw", "BLAUW", "Geel", "Groen"]);
     Check(herdTied.Room.Result!.Distribution.Where(entry => entry.Winner).Select(entry => entry.Name).Order().SequenceEqual(["Blauw", "Rood"]) &&
         herdTied.Room.Scores.Count == 4 && herdTied.Ids[..4].All(id => herdTied.Room.Scores[id] == 1),

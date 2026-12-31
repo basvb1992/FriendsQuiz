@@ -54,6 +54,9 @@ internal sealed record GameView(
     Guid[]? Excluded, bool CanExclude, DateTimeOffset? HighlightsStartedUtc)
 {
     public Guid[]? ConnectedPlayers { get; init; }
+    // Only for the quizmaster: who still has to answer, never what anyone answered.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[]? PendingPlayerIds { get; init; }
     public string QuestionMode { get; init; } = "majority";
     public PlayerOption[]? Suggestions { get; init; }
     public int SuggestionCount { get; init; }
@@ -261,6 +264,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             Reactions = (Quiz?.Reactions ?? false) && Site.Current.ReactionsOn,
             ComebackSpotlight = Quiz?.ComebackSpotlight ?? false,
             JoiningLocked = JoiningLocked,
+            PendingPlayerIds = viewer.Audience == Audience.Host ? PendingPlayers(phase) : null,
             TvPanel = TvPanel && viewer.Audience is Audience.Host or Audience.Screen,
             ReadyPlayers = phase == Phase.Lobby ? ActivePlayers.Where(player => ReadyPlayers.Contains(player.Id)).Select(player => player.Id).ToArray() : [],
             HostOutline = viewer.Audience == Audience.Host && Quiz is { } outlineQuiz
@@ -966,6 +970,21 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     }
 
     private bool CanVote(Guid id) => Quiz is null ? ActivePlayers.Any(player => player.Id == id) : Eligible.Contains(id);
+
+    private Guid[]? PendingPlayers(Phase phase)
+    {
+        var minigame = CurrentQuestion.Mode == "minigame";
+        var collecting = CurrentQuestion.Mode == "open" && Options.Length == 0;
+        // Nobody can answer before a mini-game or music question has been resumed for the first time.
+        var open = phase is Phase.QuestionActive or Phase.CollectingAnswers || phase == Phase.Paused &&
+            (minigame ? MiniStartedUtc is not null
+                : CurrentQuestion.Media?.FragmentStartSeconds is null || PausedMilliseconds < CurrentQuestion.Seconds * 1000L);
+        if (!open) return null;
+        bool Answered(Guid id) => collecting ? SubmittedAnswers.Contains(id)
+            : minigame ? MiniAttempts.TryGetValue(id, out var attempt) && attempt.Done
+            : Votes.ContainsKey(id) || Rankings.ContainsKey(id) || TypedAnswers.ContainsKey(id);
+        return ActivePlayers.Where(player => CanVote(player.Id) && !Answered(player.Id)).Select(player => player.Id).ToArray();
+    }
 
     private void RequirePlayers()
     {

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { awardBonus, errorMessage, type AnswerRecap, type BonusAward, type BonusFinaleConfig, type Game, type Role } from './api';
 import { tr } from './language';
+import { confirmDialog } from './confirm';
 import './bonus-finale.css';
 
 export function BonusFinaleEditor({ value, onChange }: {
@@ -85,8 +86,9 @@ function ZeroForAll({ awards, code, token, onChanged }: { awards: BonusAward[]; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function run() {
-    if (!window.confirm(tr('Iedereen die nog niet beoordeeld is 0 punten geven? Dit kan niet worden gewijzigd.',
-      'Give 0 points to everyone not scored yet? This cannot be changed.', "¿Dar 0 puntos a todos los que aún no tienen puntuación? No se podrá cambiar."))) return;
+    if (!await confirmDialog(tr('Iedereen die nog niet beoordeeld is 0 punten geven? Dit kan niet worden gewijzigd.',
+      'Give 0 points to everyone not scored yet? This cannot be changed.', "¿Dar 0 puntos a todos los que aún no tienen puntuación? No se podrá cambiar."),
+      tr('Geef iedereen 0 punten', 'Give everyone 0 points', "Dar 0 puntos a todos"))) return;
     setBusy(true);
     setError('');
     try {

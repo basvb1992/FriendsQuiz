@@ -5,6 +5,7 @@ import type { AdminHelpActivity, AssistantQuota, HostAccount, QuizRevision, Room
 import { defaultAppearance, type Appearance, type SavedAppearance } from '../client/src/Appearance';
 import { ContrastAudit } from './contrast-helper';
 import { approveAndSetPassword, confirmSignup } from './support/account-signup';
+import { answerConfirm } from './support/confirm';
 
 // The quizmaster's switch "Beheerders mogen meehelpen", the administrators' support queue and the support tools of Assistmate.
 // Every test makes its own quizmasters and filters on them, because the server is shared with the other specs.
@@ -723,9 +724,6 @@ const consoleAlert = (page: Page) => page.locator('.admin-feedback').getByRole('
 test.describe('the switch in the quizmaster editor', () => {
   test('applies at once without touching the unsaved changes of the editor, and shows what administrators did', async ({ page, playwright, baseURL }) => {
     const [anna] = await team(playwright, baseURL, 'Anna');
-    // A confirmation would mean the switch made the editor dirty.
-    const dialogs: string[] = [];
-    page.on('dialog', dialog => { dialogs.push(dialog.message()); void dialog.dismiss(); });
     try {
       const title = unique('Schakelaar');
       const saved = await keep(anna.host, plainQuiz(title));
@@ -797,8 +795,9 @@ test.describe('the switch in the quizmaster editor', () => {
       expect((await openSupport(anna.name, saved.id)).status()).toBe(404);
 
       await page.getByRole('group', { name: 'Opslaan en publiceren' }).getByRole('button', { name: 'Sluiten', exact: true }).click();
+      // A confirmation would mean the switch made the editor dirty.
       await expect(page.locator('#quiz-editor')).toHaveCount(0);
-      expect(dialogs).toEqual([]);
+      await expect(page.locator('dialog.confirm-dialog')).toHaveCount(0);
     } finally { await dismiss(anna); }
   });
 
@@ -1076,9 +1075,6 @@ test.describe('the support queue of the administrator', () => {
 
   test('asks before unsaved changes are thrown away, and leaves the quiz alone when the answer is no', async ({ page, playwright, baseURL }) => {
     const [anna] = await team(playwright, baseURL, 'Anna');
-    const dialogs: string[] = [];
-    let discard = false;
-    page.on('dialog', dialog => { dialogs.push(dialog.message()); void (discard ? dialog.accept() : dialog.dismiss()); });
     try {
       const title = unique('Weggooien');
       const saved = await keep(anna.host, plainQuiz(title));
@@ -1091,17 +1087,17 @@ test.describe('the support queue of the administrator', () => {
       await field.fill(`${title} (concept)`);
 
       await saveBar(page).getByRole('button', { name: 'Terug naar de lijst' }).click();
+      expect(await answerConfirm(page, false)).toBe('Niet-opgeslagen wijzigingen weggooien?');
       await page.getByRole('tab', { name: 'Overzicht' }).click();
+      expect(await answerConfirm(page, false)).toBe('Niet-opgeslagen wijzigingen weggooien?');
       await expect(banner(page)).toBeVisible();
       await expect(page.getByRole('tab', { name: /^Hulp/ })).toHaveAttribute('aria-selected', 'true');
       await expect(field).toHaveValue(`${title} (concept)`);
-      expect(dialogs).toEqual(['Niet-opgeslagen wijzigingen weggooien?', 'Niet-opgeslagen wijzigingen weggooien?']);
 
-      discard = true;
       await page.getByRole('tab', { name: 'Overzicht' }).click();
+      await answerConfirm(page, true);
       await expect(page.getByRole('tab', { name: 'Overzicht' })).toHaveAttribute('aria-selected', 'true');
       await expect(banner(page)).toHaveCount(0);
-      expect(dialogs).toHaveLength(3);
       expect((await stored(anna.host, saved.id)).quiz.title).toBe(title);
       expect(flow(await events(anna.name))).toEqual(['granted:owner', 'opened:editor']);
     } finally { await dismiss(anna); }
@@ -1613,8 +1609,6 @@ for (const language of ['en', 'es'] as const) {
   test.describe(`[${code}] the switch in the quizmaster editor`, () => {
     test('applies at once, and shows what administrators did', async ({ page, playwright, baseURL }) => {
       const [anna] = await team(playwright, baseURL, 'Anna');
-      const dialogs: string[] = [];
-      page.on('dialog', dialog => { dialogs.push(dialog.message()); void dialog.dismiss(); });
       try {
         const title = unique('Switch');
         const saved = await keep(anna.host, plainQuiz(title));
@@ -1681,7 +1675,7 @@ for (const language of ['en', 'es'] as const) {
 
         await page.getByRole('group', { name: words.publishGroup }).getByRole('button', { name: words.close, exact: true }).click();
         await expect(page.locator('#quiz-editor')).toHaveCount(0);
-        expect(dialogs).toEqual([]);
+        await expect(page.locator('dialog.confirm-dialog')).toHaveCount(0);
       } finally { await dismiss(anna); }
     });
 

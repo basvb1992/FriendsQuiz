@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import type { AccountRequestAnswer, HostAccount, HostAudit } from '../client/src/api';
 import { administrator, askAccess, csrf, message, overflowOf, password, removeAccount, unique, type Session } from './builder-helpers';
 import { approveRequest, confirmSignup, setPassword } from './support/account-signup';
+import { answerConfirm } from './support/confirm';
 
 // The beta request asks for a name and an address only: the password is chosen after approval, through a link in the mail.
 let adminSession: Session;
@@ -252,13 +253,13 @@ for (const [language, size, label] of [['nl', desktop, 'desktop'], ['nl', phone,
       steps = await open(card(yes));
       await expect(steps).toHaveText([new RegExp(t.confirmed), new RegExp(t.requested)]);
 
-      page.once('dialog', dialog => void dialog.accept());
       const decided = page.waitForResponse(reply => reply.url().endsWith(`/api/host/accounts/${yes}/approve`));
       await card(yes).getByRole('button', { name: t.approve(yes) }).click();
+      await answerConfirm(page, true);
       const { devToken } = await (await decided).json() as { devToken: string };
       await expect(card(yes)).toHaveCount(0);
-      page.once('dialog', dialog => void dialog.accept());
       await card(no).getByRole('button', { name: t.decline(no) }).click();
+      await answerConfirm(page, true);
       await expect(card(no)).toHaveCount(0);
 
       await tab(t.hosts).click();

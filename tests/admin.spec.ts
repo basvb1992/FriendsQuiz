@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import type { AdminOverview, HostAccount, HostAuth, HostInvite, Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
 import { approveAndSetPassword, approveRequest, confirmSignup, setPassword } from './support/account-signup';
+import { answerConfirm } from './support/confirm';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
@@ -259,17 +260,17 @@ test('the admin console shows usage and lets the administrator approve and decli
     await expect(yesRow).toContainText(`${yes}@example.test`);
     await expect(page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: no }) })).toContainText('Ik wil graag een eigen quiz');
 
-    page.once('dialog', dialog => void dialog.dismiss());
     await yesRow.getByRole('button', { name: `Keur ${yes} goed` }).click();
+    await answerConfirm(page, false);
     await expect(yesRow).toBeVisible();
     expect((await accountsOf(admin)).find(account => account.name === yes)).toMatchObject({ state: 'requested' });
 
-    page.once('dialog', dialog => void dialog.accept());
     await yesRow.getByRole('button', { name: `Keur ${yes} goed` }).click();
+    await answerConfirm(page, true);
     await expect(page.getByRole('status').filter({ hasText: `${yes} is goedgekeurd` })).toBeVisible();
     await expect(yesRow).toHaveCount(0);
-    page.once('dialog', dialog => void dialog.accept());
     await page.getByRole('button', { name: `Wijs ${no} af` }).click();
+    await answerConfirm(page, true);
     await expect(page.getByRole('status').filter({ hasText: `De aanvraag van ${no} is afgewezen.` })).toBeVisible();
     await expect(page.getByText('Geen openstaande aanvragen.')).toBeVisible();
     const state = (name: string) => accountsOf(admin).then(list => list.find(account => account.name === name)?.state);
@@ -282,8 +283,8 @@ test('the admin console shows usage and lets the administrator approve and decli
     const activeRow = page.getByRole('listitem').filter({ hasText: yes });
     await expect(activeRow).toContainText('Goedgekeurd, kiest wachtwoord');
     await expect(activeRow).toContainText('Quizmaster van Breda');
-    page.once('dialog', dialog => void dialog.accept());
     await noRow.getByRole('button', { name: 'Account en gegevens verwijderen' }).click();
+    await answerConfirm(page, true);
     await expect(noRow).toHaveCount(0);
 
     await page.getByRole('tab', { name: 'Activiteit' }).click();

@@ -1,0 +1,6 @@
+.confirm-dialog { position: fixed; inset: 0; margin: auto; width: min(calc(100% - 2rem), 26rem); height: fit-content; max-height: 90dvh; padding: 0; border: 2px solid var(--cp-border-strong); border-radius: var(--r-card); background: var(--cp-surface); color: var(--cp-text); overflow-y: auto; }
+.confirm-dialog::backdrop { background: rgb(26 11 30 / .6); }
+.confirm-body { display: grid; gap: 1.25rem; padding: 1.25rem; }
+.confirm-body p { margin: 0; font-size: 1.0625rem; line-height: 1.45; overflow-wrap: break-word; }
+.confirm-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.confirm-actions .button { flex: 1 1 7rem; min-height: 3rem; }

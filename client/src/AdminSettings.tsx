@@ -4,6 +4,7 @@ import { locale, tr } from './language';
 import { noticeSectionLabel, noticeTrailText } from './noticeText';
 import { answerStyleOptions, revealStyleOptions } from './presentation';
 import './sitecfg.css';
+import { confirmDialog } from './confirm';
 
 export type SiteValue = number | boolean | string | string[];
 export type SiteFieldView = {
@@ -279,9 +280,9 @@ export function AdminSettings() {
     } finally { setBusy(false); }
   }
 
-  function reload() {
-    if (anyDirty && !window.confirm(t('Niet-opgeslagen wijzigingen weggooien en de nieuwste versie laden?', 'Discard unsaved changes and load the latest version?',
-      '¿Descartar los cambios sin guardar y cargar la última versión?'))) return;
+  async function reload() {
+    if (anyDirty && !await confirmDialog(t('Niet-opgeslagen wijzigingen weggooien en de nieuwste versie laden?', 'Discard unsaved changes and load the latest version?',
+      '¿Descartar los cambios sin guardar y cargar la última versión?'), t('Weggooien en laden', 'Discard and load', 'Descartar y cargar'))) return;
     setBusy(true);
     setError('');
     setMessage('');

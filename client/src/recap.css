@@ -25,6 +25,7 @@ section.team-scores { margin-top: 1rem; }
   background: var(--cp-lamp); color: var(--cp-lamp-fg); font: 800 1.5rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .eve-highlights strong { display: block; font-size: 1.0625rem; line-height: 1.25; }
 .eve-highlights p { margin: .15rem 0 0; color: var(--cp-text-muted); }
+.eve-highlights small { font-size: .875rem; }
 
 @media (min-width: 40rem) {
   .eve-stats { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
@@ -86,7 +87,7 @@ section.team-scores { margin-top: 1rem; }
 .shared-answer-summary > p { margin: .5em 0; font-weight: 700; }
 .shared-chart { display: grid; gap: .6rem; list-style: none; padding: 0; margin: .7rem 0; }
 .shared-chart li > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
-.shared-chart li span { flex: none; font-size: .85em; }
+.shared-chart li span { flex: none; font-size: max(.875rem, .85em); }
 .shared-bar { height: .55rem; margin-top: .2rem; border-radius: 1rem; background: var(--cp-border); overflow: hidden; }
 .shared-bar > span { display: block; height: 100%; background: var(--cp-accent); }
 .shared-order { padding-left: 1.5em; margin: .5em 0; }

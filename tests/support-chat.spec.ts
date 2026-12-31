@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type APIResponse, type Browser, t
 import type { ChatSummary, ChatView, HostAccount, SavedQuiz, SupportItem } from '../client/src/api';
 import { ContrastAudit } from './contrast-helper';
 import { approveAndSetPassword, confirmSignup } from './support/account-signup';
+import { answerConfirm } from './support/confirm';
 
 // "Hulp vragen": the quizmaster asks the administrators for help with a message, the two sides talk about that quiz, and the quizmaster
 // can stop the help at any time. Every test makes its own quizmasters, because the server is shared with the other specs.
@@ -336,7 +337,6 @@ test.describe('the conversation in the browser', () => {
     const [anna] = await team(playwright, baseURL, 'Anna');
     const desk = await second(browser, baseURL);
     const adminPage = desk.page;
-    page.on('dialog', dialog => { void dialog.accept(); });
     try {
       const title = unique('Gesprek');
       const saved = await keep(anna.host, plainQuiz(title));
@@ -429,6 +429,7 @@ test.describe('the conversation in the browser', () => {
       await helpDialog(page).getByRole('button', { name: 'Hulp stoppen' }).click();
       await expect(helpDialog(page).getByRole('button', { name: 'Gesprek wissen' })).toBeVisible();
       await helpDialog(page).getByRole('button', { name: 'Gesprek wissen' }).click();
+      expect(await answerConfirm(page, true)).toContain('definitief wissen');
       await expect(helpDialog(page).getByRole('status')).toContainText('Gesprek gewist');
       await expect(conversation(page)).toHaveCount(0);
       await expect(helpDialog(page).getByLabel('Waar wil je hulp bij?')).toBeVisible();

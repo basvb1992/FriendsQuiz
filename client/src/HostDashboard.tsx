@@ -30,6 +30,7 @@ import { hostDisplayNameHint, hostNameHint, hostNamePattern } from './hostNames'
 import { type BackupStatus, clearBackups, type EditorBackup, listBackups, newBackupKey, refillPhotos, removeBackup, writeBackup } from './editorBackup';
 import './library.css';
 import './editor.css';
+import { confirmDialog } from './confirm';
 
 const QuizPreview = lazy(() => import('./QuizPreview'));
 const QuickstartChoice = lazy(() => import('./QuickstartChoice'));
@@ -280,8 +281,9 @@ export function HostDashboard() {
   const templateLanguages: Language[] = templateLanguage === 'all' ? ['nl', 'en', 'es'] : [templateLanguage];
   const languageLabel = (value: Language) => ({ nl: 'Nederlands', en: 'English', es: 'Español' })[value];
 
-  function mayLeave() {
-    return !dirty || window.confirm(tr('Niet-opgeslagen wijzigingen weggooien?', 'Discard unsaved changes?', '¿Descartar los cambios sin guardar?'));
+  async function mayLeave() {
+    return !dirty || await confirmDialog(tr('Niet-opgeslagen wijzigingen weggooien?', 'Discard unsaved changes?', '¿Descartar los cambios sin guardar?'),
+      tr('Weggooien', 'Discard', 'Descartar'));
   }
 
   // A fresh editor remounts so uncontrolled fields restart; a save keeps the form (and the host's place in it).
@@ -335,8 +337,8 @@ export function HostDashboard() {
     };
   }, []);
 
-  function restoreBackup(backup: EditorBackup) {
-    if (!mayLeave()) return;
+  async function restoreBackup(backup: EditorBackup) {
+    if (!await mayLeave()) return;
     const saved = quizzes.find(item => item.id === backup.quizId);
     const quiz = backup.photosDropped && saved ? refillPhotos(backup.quiz, saved.quiz) : backup.quiz;
     // Keep the version the work started from: a newer saved version is never overwritten without choosing that.
@@ -548,8 +550,8 @@ export function HostDashboard() {
     });
   }
 
-  function reloadQuiz() {
-    if (!editing?.id || !mayLeave()) return;
+  async function reloadQuiz() {
+    if (!editing?.id || !await mayLeave()) return;
     const id = editing.id;
     void act(async () => {
       const saved = await hostApi.quizzes();
@@ -625,7 +627,7 @@ export function HostDashboard() {
   }
 
   async function openAssistantDraft(quiz: Quiz, options: DraftOptions = {}) {
-    if (!mayLeave()) return false;
+    if (!await mayLeave()) return false;
     let opened = false;
     await act(async () => {
       const saved = await hostApi.importTemplate({ version: 1, quiz: { ...quiz, draft: true } });
@@ -658,25 +660,32 @@ export function HostDashboard() {
 
   // Nothing is saved here: the proposal becomes unsaved editor changes, so the usual save, publish and discard rules apply.
   // `quiet` is used while the assistant panel stays open: the editor then does not scroll or take the focus away from the panel.
-  function applyAssistantRevision(revision: QuizRevision, target: RevisionTarget, quiet = false) {
+  function applyAssistantRevision(revision: QuizRevision, target: RevisionTarget, quiet = false): boolean | Promise<boolean> {
     const base = revisionBase(target.id);
     if (!base || fingerprint(base) !== target.fingerprint) return false;
     const revised = applyRevision(base, revision);
-    if (editing && editing.id === target.id) setEditing({ ...editing, quiz: revised });
-    else {
-      const saved = quizzes.find(item => item.id === target.id);
-      if (!saved || !mayLeave()) return false;
+    const applied = () => {
+      setEditorKey(key => key + 1);
+      if (!quiet) setReveal(count => count + 1);
+      flash(tr('Assistmate heeft wijzigingen in de editor klaargezet. Er is nog niets opgeslagen: controleer ze en sla de quiz op als concept of met Publiceren.',
+        'Assistmate prepared changes in the editor. Nothing is saved yet: check them, then save the quiz as a draft or with Publish.',
+        'Assistmate ha preparado cambios en el editor. Todavía no se ha guardado nada: revísalos y guarda el concurso como borrador o con Publicar.'));
+      return true;
+    };
+    if (editing && editing.id === target.id) {
+      setEditing({ ...editing, quiz: revised });
+      return applied();
+    }
+    const saved = quizzes.find(item => item.id === target.id);
+    if (!saved) return false;
+    return mayLeave().then(ok => {
+      if (!ok) return false;
       resetBackup(newBackupKey(saved.id));
       setEditing({ ...saved, quiz: revised });
       setInitialQuiz(saved.quiz);
       setEditConflict(false);
-    }
-    setEditorKey(key => key + 1);
-    if (!quiet) setReveal(count => count + 1);
-    flash(tr('Assistmate heeft wijzigingen in de editor klaargezet. Er is nog niets opgeslagen: controleer ze en sla de quiz op als concept of met Publiceren.',
-      'Assistmate prepared changes in the editor. Nothing is saved yet: check them, then save the quiz as a draft or with Publish.',
-      'Assistmate ha preparado cambios en el editor. Todavía no se ha guardado nada: revísalos y guarda el concurso como borrador o con Publicar.'));
-    return true;
+      return applied();
+    });
   }
 
   // Puts the quiz back as it was before Assistmate's changes, but only while the editor still holds exactly those changes.
@@ -779,7 +788,7 @@ export function HostDashboard() {
         {inviting && !auth.administrator && <p className="notice">{tr('Alleen de beheerder kan quizmasters uitnodigen.',
           'Only the administrator can invite quizmasters.', 'Solo el administrador puede invitar a anfitriones.')}</p>}
         <div className="actions library-actions">
-          <button className="button primary" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz: blankQuiz() }); }}>
+          <button className="button primary" disabled={busy} onClick={async () => { if (await mayLeave()) startEditing({ quiz: blankQuiz() }); }}>
             {tr('Nieuwe quiz', 'New quiz', 'Nuevo concurso')}
           </button>
           {auth.administrator && <a className="button" href="/?host=admin">
@@ -788,12 +797,12 @@ export function HostDashboard() {
               `${auth.pendingRequests} open requests`, `${auth.pendingRequests} solicitudes pendientes`)}>{auth.pendingRequests}</span>}
           </a>}
           <a className="button" href="/?host=minigames">{tr('Minigames uitproberen', 'Try out mini-games', 'Probar minijuegos')}</a>
-          {loaded && quizzes.length === 0 && <button className="button" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz: sampleQuiz() }); }}>
+          {loaded && quizzes.length === 0 && <button className="button" disabled={busy} onClick={async () => { if (await mayLeave()) startEditing({ quiz: sampleQuiz() }); }}>
             {tr('Voorbeeld met 50 vragen', 'Example with 50 questions', 'Ejemplo con 50 preguntas')}
           </button>}
           {auth.development || !auth.administrator
-            ? <button className="button sign-out" disabled={busy} onClick={() => {
-              if (mayLeave()) void act(async () => { await hostApi.logout(); openEditor(null); signOutBackups(); await load(); });
+            ? <button className="button sign-out" disabled={busy} onClick={async () => {
+              if (await mayLeave()) void act(async () => { await hostApi.logout(); openEditor(null); signOutBackups(); await load(); });
             }}>
               {tr('Afmelden', 'Sign out', 'Cerrar sesión')}
             </button>
@@ -844,14 +853,14 @@ export function HostDashboard() {
         <LibraryOrder returning={quizzes.length > 0 && !startChoice}><>
         {loaded && <HostQuickstart hasQuiz={quizzes.length > 0} canPlay={quizzes.some(item => !item.quiz.draft)} busy={busy} onChooseTemplate={showTemplates}
           playTitle={latestPublished(quizzes)?.quiz.title}
-          onPlay={() => {
+          onPlay={async () => {
             const first = latestPublished(quizzes);
-            if (first && mayLeave()) void act(async () => { const room = await hostApi.play(first.id); openEditor(null); enterHostRoom(room); });
+            if (first && await mayLeave()) void act(async () => { const room = await hostApi.play(first.id); openEditor(null); enterHostRoom(room); });
           }} />}
         {loaded && !editing && (quizzes.length === 0 || startChoice) && <Suspense fallback={null}><QuickstartChoice busy={busy} assistant={Boolean(auth?.assistant && auth.assistantSession)}
-          onAdvanced={() => { if (mayLeave()) startEditing({ quiz: blankQuiz() }); }}
-          onQuiz={quiz => {
-            if (!mayLeave()) return;
+          onAdvanced={async () => { if (await mayLeave()) startEditing({ quiz: blankQuiz() }); }}
+          onQuiz={async quiz => {
+            if (!await mayLeave()) return;
             startEditing({ quiz });
             flash(tr('Je quiz staat klaar als concept. Bekijk hem, pas aan wat je wilt en publiceer hem om te starten.', 'Your quiz is ready as a draft. Review it, change what you like and publish it to start.',
               'Tu concurso está listo como borrador. Revísalo, cambia lo que quieras y publícalo para empezar.'));
@@ -900,7 +909,7 @@ export function HostDashboard() {
                 </ul>
                 <p className="muted">{languageLabel(pack.quizLanguage)} · {tr(`± ${pack.minutes} min`, `~${pack.minutes} min`, `~${pack.minutes} min`)} · {questionsLabel(pack.questionCount)}</p>
               </div>
-              <button className="button" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz: pack.create() }); }}>
+              <button className="button" disabled={busy} onClick={async () => { if (await mayLeave()) startEditing({ quiz: pack.create() }); }}>
                 {tr(`Open pack ${pack.title}`, `Open pack ${pack.title}`, `Abrir pack ${pack.title}`)}{templateLanguage === 'all' && ` (${languageLabel(pack.quizLanguage)})`}
               </button>
             </li>)}</ul>
@@ -916,7 +925,7 @@ export function HostDashboard() {
                 <div className="min-w-0"><h4>{quiz.title}</h4>
                   <p className="muted">{languageLabel(quizLanguage)} · {roundsLabel(quiz.rounds.length)} · {questionsLabel(countQuestions(quiz))}</p>
                 </div>
-                <button className="button" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz }); }}>
+                <button className="button" disabled={busy} onClick={async () => { if (await mayLeave()) startEditing({ quiz }); }}>
                   {tr(`Open voorbeeld (${languageLabel(quizLanguage)})`, `Open example (${languageLabel(quizLanguage)})`, `Abrir ejemplo (${languageLabel(quizLanguage)})`)}
                 </button>
               </li>;
@@ -936,7 +945,7 @@ export function HostDashboard() {
                     <p>{description}</p>
                     <p className="muted">{languageLabel(quizLanguage)} · {roundsLabel(quiz.rounds.length)} · {questionsLabel(countQuestions(quiz))}{quiz.socialMode && ` · ${socialMoodName(quiz.socialLevel)}`}</p>
                   </div>
-                  <button className="button" disabled={busy} onClick={() => { if (mayLeave()) startEditing({ quiz }); }}>
+                  <button className="button" disabled={busy} onClick={async () => { if (await mayLeave()) startEditing({ quiz }); }}>
                     {tr(`Gebruik ${quiz.title}`, `Use ${quiz.title}`, `Usar ${quiz.title}`)}{templateLanguage === 'all' && ` (${languageLabel(quizLanguage)})`}
                   </button>
                 </li>;
@@ -946,10 +955,10 @@ export function HostDashboard() {
         </details>
         <details className="mt-4"><summary>{tr('Roundmates-bestand (.json) importeren', 'Import a Roundmates file (.json)', 'Importar un archivo de Roundmates (.json)')}</summary>
           <label className="mt-3">{tr('Roundmates JSON-bestand', 'Roundmates JSON file', 'Archivo JSON de Roundmates')}
-            <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
+            <input type="file" accept=".json,application/json" disabled={busy} onChange={async event => {
               const file = event.target.files?.[0];
               event.target.value = '';
-              if (file && mayLeave()) void act(() => importTemplate(file));
+              if (file && await mayLeave()) void act(() => importTemplate(file));
             }} />
           </label>
         </details>
@@ -970,23 +979,23 @@ export function HostDashboard() {
           </div>
           <PreparationProgress quiz={quiz} issues={publishIssues(quiz, miniGames)} published={!quiz.draft} compact />
           <div className="quiz-actions">
-            <button className={`button${quiz.draft ? '' : ' primary'}`} disabled={busy || quiz.draft} onClick={() => {
-              if (mayLeave()) void act(async () => { const room = await hostApi.play(id); openEditor(null); enterHostRoom(room); });
+            <button className={`button${quiz.draft ? '' : ' primary'}`} disabled={busy || quiz.draft} onClick={async () => {
+              if (await mayLeave()) void act(async () => { const room = await hostApi.play(id); openEditor(null); enterHostRoom(room); });
             }}>
               {tr('Spelen', 'Play', 'Jugar')}
             </button>
-            <button className={`button${quiz.draft ? ' primary' : ''}`} disabled={busy} onClick={() => {
-              if (mayLeave()) startEditing({ id, version, updatedUtc, quiz, sharedWithMe, adminHelp });
+            <button className={`button${quiz.draft ? ' primary' : ''}`} disabled={busy} onClick={async () => {
+              if (await mayLeave()) startEditing({ id, version, updatedUtc, quiz, sharedWithMe, adminHelp });
             }}>{tr('Bewerken', 'Edit', 'Editar')}</button>
             <RowMenu label={tr(`Meer acties voor ${quiz.title}`, `More actions for ${quiz.title}`, `Más acciones para ${quiz.title}`)}>
-              <button className="button" disabled={busy} onClick={() => {
-                if (mayLeave()) void act(async () => { startEditing(await hostApi.duplicate(id)); await load(); });
+              <button className="button" disabled={busy} onClick={async () => {
+                if (await mayLeave()) void act(async () => { startEditing(await hostApi.duplicate(id)); await load(); });
               }}>{tr('Dupliceren', 'Duplicate', 'Duplicar')}</button>
               {!sharedWithMe && <button className="button" disabled={busy} onClick={() => downloadTemplate(quiz)}>{tr('Download sjabloon', 'Download template', 'Descargar plantilla')}</button>}
               {!sharedWithMe && <button className="button" disabled={busy} onClick={() => void act(() => exportQuiz(quiz, 'xlsx'))}>{tr('Download als Excel', 'Download as Excel', 'Descargar como Excel')}</button>}
               {!sharedWithMe && <button className="button" disabled={busy} onClick={() => void act(() => exportQuiz(quiz, 'csv'))}>{tr('Download als CSV', 'Download as CSV', 'Descargar como CSV')}</button>}
-              {!sharedWithMe && <button className="button danger" disabled={busy} onClick={() => {
-                if (!window.confirm(tr('Deze quiz verwijderen?', 'Delete this quiz?', '¿Eliminar este concurso?'))) return;
+              {!sharedWithMe && <button className="button danger" disabled={busy} onClick={async () => {
+                if (!await confirmDialog(tr('Deze quiz verwijderen?', 'Delete this quiz?', '¿Eliminar este concurso?'), tr('Quiz verwijderen', 'Delete quiz', 'Eliminar concurso'))) return;
                 void act(async () => { await hostApi.deleteQuiz(id); if (editing?.id === id) openEditor(null); await load(); });
               }}>{tr('Verwijderen', 'Delete', 'Eliminar')}</button>}
             </RowMenu>
@@ -1001,8 +1010,8 @@ export function HostDashboard() {
       </section>
       {editing && <QuizEditor key={editorKey} editing={editing} miniGames={miniGames} dirty={dirty} backupStatus={backupStatus}
         setQuiz={quiz => setEditing(current => current ? { ...current, quiz } : null)} save={save}
-        close={() => {
-          if (!mayLeave()) return;
+        close={async () => {
+          if (!await mayLeave()) return;
           const id = editing.id;
           openEditor(null);
           // The editor sits below the library: bring the card you were working on back into view.
@@ -1031,8 +1040,9 @@ export function HostDashboard() {
               {tr('Bekijk resultaten', 'View results', 'Ver resultados')}
             </button>
             <RowMenu label={tr(`Meer acties voor ${session.title}`, `More actions for ${session.title}`, `Más acciones para ${session.title}`)}>
-              <button className="button" disabled={busy} onClick={() => {
-                if (!window.confirm(tr('Deze sessie en alle spelersgegevens verwijderen?', 'Delete this session and its player data?', '¿Eliminar esta sesión y los datos de sus participantes?'))) return;
+              <button className="button" disabled={busy} onClick={async () => {
+                if (!await confirmDialog(tr('Deze sessie en alle spelersgegevens verwijderen?', 'Delete this session and its player data?', '¿Eliminar esta sesión y los datos de sus participantes?'),
+                  tr('Sessie verwijderen', 'Delete session', 'Eliminar sesión'))) return;
                 void act(async () => { await hostApi.deleteSession(session.code); setDetail(null); await load(); });
               }}>{tr('Verwijder sessie', 'Delete session', 'Eliminar sesión')}</button>
             </RowMenu>
@@ -1141,8 +1151,9 @@ function SharingControls({ id, busy, act }: { id: string; busy: boolean; act: (a
     </form>
     <ul className="library-list">{collaborators.map(item => <li key={item.name}>
       <strong>{item.name}</strong> · {tr('kan deze quiz bekijken en bewerken', 'can view and edit this quiz', 'puede ver y editar este concurso')}
-      <button className="button" disabled={busy} onClick={() => {
-        if (!window.confirm(tr(`Toegang van ${item.name} tot deze quiz intrekken?`, `Remove ${item.name}'s access to this quiz?`, `¿Retirar a ${item.name} el acceso a este concurso?`))) return;
+      <button className="button" disabled={busy} onClick={async () => {
+        if (!await confirmDialog(tr(`Toegang van ${item.name} tot deze quiz intrekken?`, `Remove ${item.name}'s access to this quiz?`, `¿Retirar a ${item.name} el acceso a este concurso?`),
+          tr('Toegang intrekken', 'Remove access', 'Retirar acceso'))) return;
         void act(async () => {
           await hostApi.unshare(id, item.name);
           setCollaborators(current => current.filter(existing => existing.name !== item.name));
@@ -1197,10 +1208,11 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
     }
     save(false);
   }
-  function saveDraft() {
-    if (!quiz.draft && !window.confirm(tr(
+  async function saveDraft() {
+    if (!quiz.draft && !await confirmDialog(tr(
       'Terugzetten naar concept? De quiz kan niet meer worden gestart totdat je deze opnieuw publiceert. Lopende avonden blijven werken.',
-      'Return to draft? The quiz cannot be started until you publish it again. Ongoing quiz nights keep working.', '¿Volver al borrador? El concurso no se podrá iniciar hasta que lo publiques de nuevo. Las sesiones en curso seguirán funcionando.'))) return;
+      'Return to draft? The quiz cannot be started until you publish it again. Ongoing quiz nights keep working.', '¿Volver al borrador? El concurso no se podrá iniciar hasta que lo publiques de nuevo. Las sesiones en curso seguirán funcionando.'),
+      tr('Terug naar concept', 'Return to draft', 'Volver al borrador'))) return;
     save(true);
   }
   function changeRound(index: number, round: QuizRound) {
@@ -1346,10 +1358,11 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
             <button type="button" className="button" aria-label={`${tr('Ronde omlaag', 'Move round down', 'Bajar ronda')} ${ri + 1}`} disabled={ri === quiz.rounds.length - 1} onClick={() => setQuiz({ ...quiz, rounds: moved(quiz.rounds, ri, ri + 1) })}><span aria-hidden="true">↓</span></button>
             <button type="button" className="button danger" disabled={quiz.rounds.length < 2}
               aria-label={`${tr('Verwijder ronde', 'Delete round', 'Eliminar ronda')} ${ri + 1}`}
-              onClick={() => {
+              onClick={async () => {
                 const count = round.questions.length;
-                if (!window.confirm(tr(`Ronde ${ri + 1} met ${count} ${count === 1 ? 'vraag' : 'vragen'} verwijderen?`, `Delete round ${ri + 1} with ${count} ${count === 1 ? 'question' : 'questions'}?`,
-                  `¿Eliminar la ronda ${ri + 1} con ${count} ${count === 1 ? 'pregunta' : 'preguntas'}?`))) return;
+                // The editor may be remounted while the question is open; then the captured quiz is stale.
+                if (!await confirmDialog(tr(`Ronde ${ri + 1} met ${count} ${count === 1 ? 'vraag' : 'vragen'} verwijderen?`, `Delete round ${ri + 1} with ${count} ${count === 1 ? 'question' : 'questions'}?`,
+                  `¿Eliminar la ronda ${ri + 1} con ${count} ${count === 1 ? 'pregunta' : 'preguntas'}?`), tr('Ronde verwijderen', 'Delete round', 'Eliminar ronda')) || !form.current) return;
                 setQuiz({ ...quiz, rounds: quiz.rounds.filter((_, index) => index !== ri) });
               }}>{tr('Verwijder ronde', 'Delete round', 'Eliminar ronda')}</button>
           </div>
@@ -1386,8 +1399,9 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
               <button type="button" className="button" disabled={qi === round.questions.length - 1} aria-label={`${tr('Vraag omlaag', 'Move question down', 'Bajar pregunta')} ${qi + 1}`}
                 onClick={() => changeRound(ri, { ...round, questions: moved(round.questions, qi, qi + 1) })}><span aria-hidden="true">↓</span></button>
               <button type="button" className="button danger" disabled={round.questions.length < 2} aria-label={`${tr('Verwijder vraag', 'Delete question', 'Eliminar pregunta')} ${qi + 1}`}
-                onClick={() => {
-                  if (question.text.trim() && !window.confirm(tr(`Vraag ${qi + 1} verwijderen?`, `Delete question ${qi + 1}?`, `¿Eliminar la pregunta ${qi + 1}?`))) return;
+                onClick={async () => {
+                  if (question.text.trim() && (!await confirmDialog(tr(`Vraag ${qi + 1} verwijderen?`, `Delete question ${qi + 1}?`, `¿Eliminar la pregunta ${qi + 1}?`),
+                    tr('Vraag verwijderen', 'Delete question', 'Eliminar pregunta')) || !form.current)) return;
                   changeRound(ri, { ...round, questions: round.questions.filter((_, index) => index !== qi) });
                 }}><ToolIcon path="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /><span className="tool-text">{tr('Verwijder vraag', 'Delete question', 'Eliminar pregunta')}</span></button>
             </div>
@@ -1396,16 +1410,17 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
             onChange={event => changeQuestion(ri, qi, { ...question, text: event.target.value })} /></label>
           <div className="q-meta">
           <label>{tr('Vraagtype', 'Question type', 'Tipo de pregunta')}
-            <select value={currentMode} onChange={event => {
+            <select value={currentMode} onChange={async event => {
               const mode = event.target.value as QuestionMode;
               const removeAnswers = mode === 'open' || mode === 'majority' || mode === 'minigame' || mode === 'herd';
               if (((removeAnswers && question.answers.length > 0) || (mode !== 'majority' && question.excludedNames.length > 0) ||
                 (mode === 'minigame' && question.media)) &&
-                !window.confirm(mode === 'minigame'
+                (!await confirmDialog(mode === 'minigame'
                   ? tr('De bestaande antwoorden, uitgesloten namen en media worden verwijderd. Doorgaan?',
                     'Existing answers, excluded names and media will be removed. Continue?', 'Se eliminarán las respuestas, los nombres excluidos y los archivos multimedia existentes. ¿Continuar?')
                   : tr('De bestaande antwoorden en uitgesloten namen worden verwijderd. Doorgaan?',
-                    'Existing answers and excluded names will be removed. Continue?', 'Se eliminarán las respuestas y los nombres excluidos existentes. ¿Continuar?'))) return;
+                    'Existing answers and excluded names will be removed. Continue?', 'Se eliminarán las respuestas y los nombres excluidos existentes. ¿Continuar?'),
+                  tr('Doorgaan', 'Continue', 'Continuar')) || !form.current)) return;
               changeQuestion(ri, qi, { ...question, mode, correctAnswer: null, speedBonus: false,
                 miniGame: mode === 'minigame' ? miniGames[0]?.id ?? null : null,
                 miniGameDifficulty: mode === 'minigame' ? 'medium' : null,

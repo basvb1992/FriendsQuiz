@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page, type PlaywrightWorkerArgs } from '@playwright/test';
 import type { HostAccount, Quiz, QuizQuestion, SavedQuiz } from '../client/src/api';
 import { approveAndSetPassword, confirmSignup } from './support/account-signup';
+import { answerConfirm } from './support/confirm';
 
 export const csrf = { 'X-FriendsQuiz-Request': '1' };
 export const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
@@ -11,10 +12,7 @@ export const unique = (prefix: string) => `${prefix}-${Math.random().toString(36
 export type Session = Awaited<ReturnType<APIRequestContext['storageState']>>;
 export type Factory = PlaywrightWorkerArgs['playwright'];
 
-export const dialogOnce = (page: Page, accept: boolean) => new Promise<string>(resolve => page.once('dialog', dialog => {
-  resolve(dialog.message());
-  void (accept ? dialog.accept() : dialog.dismiss());
-}));
+export const dialogOnce = answerConfirm;
 
 export const overflowOf = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 

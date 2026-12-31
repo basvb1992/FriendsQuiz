@@ -116,6 +116,7 @@ test.describe('the referral at the end of an evening', () => {
     await room.control('start', 'open', 'close', 'reveal', 'leaderboard', 'finish');
     const host = await open(browser, baseURL!, room, 'host', 'en', { share: true });
     const card = host.page.getByTestId('finale-referral');
+    await host.page.getByText('Wrap up: feedback and next evening').click();
     await expect(card.getByRole('heading', { name: 'Plan another evening?' })).toBeVisible();
     await expect(card.getByRole('link', { name: 'Plan a new evening' })).toHaveAttribute('href', '/?host=dashboard');
     await card.getByRole('button', { name: 'Share Roundmates' }).click();
@@ -132,6 +133,7 @@ test.describe('the referral at the end of an evening', () => {
     await room.control('start', 'open', 'close', 'reveal', 'leaderboard', 'finish');
     const host = await open(browser, baseURL!, room, 'host', 'en', { clipboard: false });
     const card = host.page.getByTestId('finale-referral');
+    await host.page.getByText('Wrap up: feedback and next evening').click();
     await expect(card.getByRole('button', { name: 'Share Roundmates' })).toHaveCount(0);
     await card.getByRole('button', { name: 'Copy link' }).click();
     const link = card.getByRole('textbox', { name: 'Link to share' });
