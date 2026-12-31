@@ -163,7 +163,7 @@ test('tapping an answer shows "sending" at once, ignores a second tap and restor
 
     await page.route('**/api/rooms/*/vote', route => route.abort('connectionfailed'));
     await pizza.click();
-    await expect(page.getByRole('alert').first()).toContainText(/Geen verbinding/);
+    await expect(page.getByRole('alert').first()).toContainText(/Verbinding wordt hersteld/);
     await expect(pizza).toBeEnabled();
     await expect(pizza).not.toHaveAttribute('aria-pressed', /.*/);
     await expect(pizza).not.toContainText('Versturen');
