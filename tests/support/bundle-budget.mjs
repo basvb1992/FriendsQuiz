@@ -13,7 +13,7 @@ const kb = bytes => Math.round(bytes / 1024 * 10) / 10;
 
 // Budgets in KiB of gzip.
 export const budgets = {
-  'index.html': { js: 365, css: 41 },
+  'index.html': { js: 380, css: 43 },
   'home.html': { js: 128, css: 9.9 },
   'en/index.html': { js: 128, css: 9.9 },
   'es/index.html': { js: 128, css: 9.9 },

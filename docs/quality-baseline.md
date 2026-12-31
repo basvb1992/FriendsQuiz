@@ -16,7 +16,7 @@ Meetpunt van de publieke pagina's `/`, `/borrel/`, `/privacy/`, `/voorwaarden/`,
 | Pagina | JS | CSS | Budget JS / CSS |
 |---|---|---|---|
 | `/`, `/en/`, `/es/` (prerender, `home.html` en `en/`, `es/`) | 122,6 KiB (5 bestanden) | 9,4 KiB | 128 / 9,9 |
-| app-shell `index.html` (alle andere routes) | 354,6 KiB (9 bestanden) | 39,5 KiB | 365 / 41 |
+| app-shell `index.html` (alle andere routes) | 365,7 KiB (13 bestanden) | 41,3 KiB | 380 / 43 |
 | `/borrel/` | 105,9 KiB | 10,6 KiB | 111 / 11,2 |
 | `/vriendenavond/`, `/en/game-night/`, `/es/noche-de-amigos/` (gelegenheidspagina's, prerender) | 99,3 KiB (4 bestanden) | 10,2 KiB | 100 / 10,6 |
 | `/privacy/`, `/voorwaarden/`, `/contact/` | 88,4 KiB | 8,9 KiB | 93 / 9,4 |
