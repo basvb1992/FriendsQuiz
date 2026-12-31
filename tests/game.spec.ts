@@ -413,6 +413,8 @@ test('a server deadline closes voting without awarding points for an empty round
   expect(lateJoin.status()).toBe(409);
   await expect.poll(async () => (await snapshot(request, game)).phase, { timeout: 10_000 }).toBe('VotingClosed');
   const before = await snapshot(request, game);
+  // A tap that left the phone just before the deadline is still counted for one second (Game.AnswerGrace).
+  await new Promise(resolve => setTimeout(resolve, 1_250));
   expect((await vote(request, game, token, before.players[0].id)).status()).toBe(409);
   expect(before.result).toBeNull();
   expect((await command(request, game, 'reveal')).status()).toBe(204);

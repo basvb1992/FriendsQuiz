@@ -310,7 +310,8 @@ async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
     if (response.status === 429 && !problem?.code)
       throw new ApiError(429, tr('Te veel verzoeken. Wacht even en probeer het opnieuw.', 'Too many requests. Wait a moment and try again.', 'Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.'));
     // A restart or deploy answers with a bare 5xx from the proxy or the generic 500; GameErrors carry their own explanation.
-    if (response.status >= 500 && (response.status === 500 || !problem?.title)) throw new ApiError(response.status, connectionLostMessage());
+    // Only the live room calls say "no need to do anything"; the editor and the admin console keep the status code.
+    if (path.startsWith('/rooms/') && response.status >= 500 && (response.status === 500 || !problem?.title)) throw new ApiError(response.status, connectionLostMessage());
     if (problem?.title) throw new ApiError(response.status, gateMessage(problem.code, problem.until) ?? localizeBonusError(problem.title), problem.code);
     throw new ApiError(response.status, tr(`Het verzoek is mislukt (${response.status}).`, `The request failed (${response.status}).`, `La solicitud ha fallado (${response.status}).`));
   }
