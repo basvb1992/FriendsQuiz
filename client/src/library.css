@@ -34,7 +34,7 @@
   border: 1px solid var(--cp-border-strong); border-radius: var(--app-radius); background: var(--cp-surface-soft); color: var(--cp-text); }
 .quiz-preparation[data-compact=true] { margin-top: 0; padding: .875rem; }
 .preparation-heading { display: flex; justify-content: space-between; align-items: baseline; gap: .35rem .75rem; flex-wrap: wrap; }
-.preparation-heading > span { font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.preparation-heading > span { font-size: var(--fs-read); font-variant-numeric: tabular-nums; }
 .quiz-preparation progress { appearance: none; display: block; width: 100%; height: .625rem; overflow: hidden;
   border: 1px solid var(--cp-border-strong); border-radius: var(--r-pill); background: var(--panel); color: var(--cp-accent); }
 .quiz-preparation progress::-webkit-progress-bar { background: var(--panel); }

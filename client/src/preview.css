@@ -33,7 +33,7 @@
 .preview-panes { display: grid; gap: .75rem; min-width: 0; align-items: start; }
 .preview-pane { display: grid; gap: .3rem; min-width: 0; margin: 0; }
 .preview-pane[data-active=false] { display: none; }
-.preview-pane figcaption { color: var(--muted); font-size: .8125rem; text-align: center; }
+.preview-pane figcaption { color: var(--muted); font-size: var(--fs-read); text-align: center; }
 .preview-viewport { position: relative; width: 100%; overflow: hidden; border: 2px solid var(--cp-border-strong); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
 .preview-viewport iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; transform: scale(var(--scale, .5)); background: transparent; }
 .preview-pane[data-view=phone] .preview-viewport { width: min(100%, 22rem); margin-inline: auto; }
@@ -60,7 +60,7 @@
 .style-live-bar .button { min-height: 3rem; }
 .style-live-bar .button[aria-pressed=true] { border-color: var(--cp-accent); background: var(--cp-accent-soft); box-shadow: inset 0 0 0 1px var(--cp-accent); }
 .style-live-note { margin: 0; font-size: .875rem; }
-.style-live .preview-badge { font-size: .6875rem; }
+.style-live .preview-badge { font-size: var(--fs-label); }
 
 /* The frame: the real app screens rendered on their own */
 html:has(.preview-frame), body:has(.preview-frame) { margin: 0; background: transparent; }

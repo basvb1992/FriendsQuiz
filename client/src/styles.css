@@ -24,12 +24,19 @@
   --cp-runner: #D9CDB8;
   --app-radius: 10px;
   --app-padding: 2rem;
+  /* Type scale below body size: labels and badges, then the smallest text meant to be read. */
+  --fs-label: .75rem;
+  --fs-badge: .8125rem;
+  --fs-read: .875rem;
   --t-tick: 120ms;
   --t-move: 320ms;
   --t-moment: 1200ms;
   --ease-out: cubic-bezier(.22, 1, .36, 1);
   --ease-spring: cubic-bezier(.3, 1.35, .5, 1);
 }
+
+/* Tailwind shrinks <small> to 80%, which lands under 14px in body text. */
+small { font-size: max(var(--fs-read), 80%); }
 
 /* Derived tokens are re-derived on every themed element, because a var() inside a custom property resolves where it is declared. */
 :root, .shell, .appearance-preview, .preset-device {
@@ -112,7 +119,7 @@ label.check { display: flex; align-items: flex-start; gap: .65rem; min-height: 2
 :where(details > summary) { padding-block: .7rem; }
 :where(button, a, input, select, textarea, summary):focus-visible { outline: 3px solid var(--cp-you); outline-offset: 3px; }
 .room-code { color: var(--cp-text); font-weight: 800; letter-spacing: .12em; font-family: var(--font-mono); }
-.connection { color: var(--muted); font-size: .8125rem; }
+.connection { color: var(--muted); font-size: var(--fs-read); }
 .connection.live { color: var(--cp-ok); }
 .lobby-grid, .results { display: grid; gap: 1.5rem; margin-top: 1.25rem; }
 .qr-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .6rem; padding: .9rem; }
@@ -207,9 +214,9 @@ html[data-theme=dark] body:has(.shell[data-participant]) { background: #2A1230; 
 .rq-steps-list { display: grid; gap: .65rem; margin-top: .75rem; padding: 0; list-style: none; }
 .rq-steps-list li { display: grid; gap: .15rem; }
 .rq-steps-list li[aria-current=step] { border-left: 4px solid var(--cp-accent); padding-left: .65rem; }
-.rq-steps-badge { justify-self: start; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.rq-steps-badge { justify-self: start; font-size: var(--fs-badge); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .rq-steps-text, .rq-form-note { color: var(--muted, inherit); }
-.admin-count { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; margin-left: .4rem; padding: 0 .35rem; border-radius: 999px; background: var(--mint); color: var(--cp-accent-fg); font-size: .8rem; font-weight: 800; }
+.admin-count { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; margin-left: .4rem; padding: 0 .35rem; border-radius: 999px; background: var(--mint); color: var(--cp-accent-fg); font-size: var(--fs-badge); font-weight: 800; }
 .review-list > li { display: grid; gap: .75rem; }
 .review-list > li > span { overflow-wrap: anywhere; }
 .review-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
