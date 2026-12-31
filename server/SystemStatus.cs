@@ -22,8 +22,12 @@ internal sealed record SystemCounters(long Requests, long ServerErrors, long Rat
 internal sealed record SystemMail(string State, int Pending, int Retrying, int Sending, int Failed, int? OldestPendingSeconds,
     int UsedThisHour, int HourlyCap, DateTimeOffset? LastSentUtc);
 
+// The table export, only when it is switched on: times, a fixed failure word and how many rows each table had. Never a row or a file name.
+internal sealed record SystemBackup(bool Running, DateTimeOffset? LastSuccessUtc, DateTimeOffset? LastAttemptUtc, string? Failure, long Rows,
+    int RetentionDays, BackupTableCount[] Tables);
+
 internal sealed record SystemSnapshot(DateTimeOffset GeneratedUtc, string Overall, SystemInstance Instance, SystemCheck[] Config,
-    SystemDependency[] Dependencies, SystemCounters Counters, SystemMail? Mail, SystemError[] Errors);
+    SystemDependency[] Dependencies, SystemCounters Counters, SystemMail? Mail, SystemError[] Errors, SystemBackup? Backup = null);
 
 // Raw facts about this instance. Text in here may be anything the environment holds; SystemStatus.Build lets only whitelisted
 // shapes through.
@@ -31,7 +35,7 @@ internal sealed record SystemInputs(DateTimeOffset Now, DateTimeOffset StartedUt
     string? InstanceKey, string? Release, DateTimeOffset? DeployedUtc, string? Runtime, bool MailEnabled, string? MailTransport,
     bool AssistantEnabled, string? AssistantModel, bool CastConfigured, bool CastInvalid, bool CanonicalHost, bool ForwardedHeaders,
     StorageResult? Storage, MailHealthSummary? Mail, AssistantMarks Assistant, SystemCounts Counts, int Rooms, int Players,
-    IReadOnlyList<SystemError> Errors);
+    IReadOnlyList<SystemError> Errors, BackupStatus? Backup = null);
 
 internal static class SystemStatus
 {
@@ -43,6 +47,8 @@ internal static class SystemStatus
     public static readonly TimeSpan SlowStorage = TimeSpan.FromMilliseconds(500);
     public static readonly TimeSpan VerySlowStorage = TimeSpan.FromMilliseconds(2000);
     public static readonly TimeSpan RecentAiError = TimeSpan.FromHours(1);
+    public static readonly TimeSpan BackupLate = TimeSpan.FromHours(26);
+    public static readonly TimeSpan BackupStale = TimeSpan.FromHours(50);
 
     private static readonly string[] StorageFailures = ["timeout", "denied", "unreachable", "other"];
 
@@ -76,6 +82,25 @@ internal static class SystemStatus
 
     public static SystemCheck StorageMode(bool production) =>
         new("storageMode", Ok, production ? "managed-identity" : "development", null);
+
+    // Only a backup that is switched on has a line. A run that failed is a problem at once; otherwise the age of the last success counts:
+    // a night is 24 hours, so two hours of slack is fine, two days is not.
+    public static SystemCheck? Backup(BackupStatus? backup, DateTimeOffset now)
+    {
+        if (backup is not { Enabled: true }) return null;
+        if (BackupFailures.Known(backup.Failure) is { } failure) return new("backup", Bad, "failed", failure);
+        if (backup.LastSuccessUtc is not { } success) return new("backup", Warn, "never", null);
+        var age = now - success;
+        return age <= BackupLate ? new("backup", Ok, "ok", null) : age <= BackupStale ? new("backup", Warn, "late", null) : new("backup", Bad, "stale", null);
+    }
+
+    private static SystemBackup? BackupDetail(BackupStatus? backup)
+    {
+        if (backup is not { Enabled: true }) return null;
+        var tables = backup.Tables.Where(count => BackupNames.IsAppTable(count.Table)).Take(64).Select(count => count with { Rows = Math.Max(0, count.Rows) }).ToArray();
+        return new(backup.Running, backup.LastSuccessUtc, backup.LastAttemptUtc, BackupFailures.Known(backup.Failure), tables.Sum(count => count.Rows),
+            Math.Clamp(backup.RetentionDays, 1, 3650), tables);
+    }
 
     public static SystemDependency Storage(StorageResult? probe)
     {
@@ -123,7 +148,8 @@ internal static class SystemStatus
             CanonicalHost(input.Production, input.CanonicalHost),
             ForwardedHeaders(input.Production, input.ForwardedHeaders),
             StorageMode(input.Production),
-        };
+            Backup(input.Backup, input.Now),
+        }.OfType<SystemCheck>().ToArray();
         var dependencies = new[]
         {
             Storage(input.Storage),
@@ -140,7 +166,7 @@ internal static class SystemStatus
             [.. input.Errors.Take(SystemMetrics.MaxErrors).Select(error => error with
             {
                 Type = SystemText.ExceptionType(error.Type), Route = SystemText.Route(error.Route),
-            })]);
+            })], BackupDetail(input.Backup));
     }
 
     // A short fingerprint that tells instances apart without being the platform's own instance id.

@@ -27,6 +27,7 @@ const configLabels: Record<string, string> = {
   canonicalHost: tr('Vast publiek adres', 'Canonical host', 'Dirección pública fija'),
   forwardedHeaders: tr('Doorgestuurde headers', 'Forwarded headers', 'Cabeceras reenviadas'),
   storageMode: tr('Toegang tot opslag', 'Storage access', 'Acceso al almacenamiento'),
+  backup: tr('Back-up van de gegevens', 'Data backup', 'Copia de seguridad de los datos'),
 };
 
 const configNotes: Record<string, string> = {
@@ -46,6 +47,11 @@ const configNotes: Record<string, string> = {
   'forwardedHeaders:off': tr('Staat uit: achter de Azure-proxy ziet de server alle bezoekers als één adres, dus limieten werken niet goed.', 'Off: behind the Azure proxy the server sees all visitors as one address, so limits do not work well.', 'Desactivado: tras el proxy de Azure el servidor ve a todos los visitantes como una sola dirección, así que los límites no funcionan bien.'),
   'storageMode:managed-identity': tr('Opslag werkt met de beheerde identiteit van de app: er staat geen sleutel in de instellingen.', 'Storage uses the app’s managed identity: no key sits in the settings.', 'El almacenamiento usa la identidad administrada de la app: no hay ninguna clave en los ajustes.'),
   'storageMode:development': tr('Lokale ontwikkelopslag, niet bedoeld voor de live site.', 'Local development storage, not meant for the live site.', 'Almacenamiento local de desarrollo, no pensado para el sitio en vivo.'),
+  'backup:ok': tr('De laatste nachtelijke back-up van alle tabellen is gelukt.', 'The last nightly backup of all tables succeeded.', 'La última copia nocturna de todas las tablas se hizo bien.'),
+  'backup:never': tr('De back-up staat aan, maar er is nog geen back-up gemaakt.', 'Backup is on, but no backup has been made yet.', 'La copia está activada, pero todavía no se ha hecho ninguna.'),
+  'backup:late': tr('De laatste gelukte back-up is ouder dan een dag: controleer of de nachtelijke run draait.', 'The last successful backup is more than a day old: check that the nightly run works.', 'La última copia correcta tiene más de un día: comprueba que la ejecución nocturna funciona.'),
+  'backup:stale': tr('Er is al meer dan twee dagen geen back-up gelukt: herstel dit, anders ontbreken er straks gegevens bij een ramp.', 'No backup has succeeded for over two days: fix this, or data will be missing after a disaster.', 'Hace más de dos días que no se hace ninguna copia: arréglalo o faltarán datos tras un desastre.'),
+  'backup:failed': tr('De laatste back-up is mislukt (reden hiernaast): zie docs/ops/backup.md.', 'The last backup failed (reason shown next to it): see docs/ops/backup.md.', 'La última copia falló (motivo al lado): consulta docs/ops/backup.md.'),
 };
 
 const dependencyLabels: Record<string, string> = {

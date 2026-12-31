@@ -73,6 +73,7 @@ internal static class HostEndpoints
             return Results.Ok(MailHealthSummary.Build(queue, await log.Read(ct), email.Enabled, budget.Used(now), budget.PerHour, now, email.TransportName));
         }).RequireRateLimiting("hostmanage");
         AdminSystem.Map(host);
+    BackupEndpoints.Map(host);
         host.MapGet("/admin/north-star", async (HttpContext http, HostAccess access, NorthStarStore northStar, HostAccountStore accounts,
             PilotFeedbackStore feedback, CancellationToken ct) =>
         {

@@ -57,6 +57,7 @@ builder.Services.AddSingleton(new QuizAssistant(builder.Configuration, builder.E
 builder.Services.AddSingleton<RoomPresence>();
 var systemMetrics = SystemMonitoring.Register(builder.Services, gamesTable);
 builder.Services.AddHostedService<GameRetention>();
+BackupService.Register(builder.Services, builder.Configuration, tables, hostAccess.Development);
 PilotFeedbackEndpoints.Register(builder.Services, tables);
 SiteSettingsStore.Register(builder.Services, settingsTable, builder.Configuration, builder.Environment.IsDevelopment());
 builder.Services.AddAuthentication(HostAccess.Cookie).AddCookie(HostAccess.Cookie, options =>

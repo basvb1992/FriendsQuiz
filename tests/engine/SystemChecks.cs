@@ -224,6 +224,18 @@ internal static class SystemChecks
             "Mail data that could not be read is reported as unavailable.");
         Check(clean.Config.Single(check => check.Key == "assistant").Detail == "gpt-5-mini", "A clean model name is shown.");
         Check(SystemStatus.Build(input with { Release = Commit, Now = Now, StartedUtc = Now.AddDays(1) }).Instance.UptimeSeconds == 0, "Uptime is never negative.");
+
+        Check(snapshot.Backup is null && snapshot.Config.All(check => check.Key != "backup") &&
+              SystemStatus.Build(input with { Backup = new(false, false, Now, Now, null, 1, [new("FriendsQuizGames", 1)], 35) }) is { Backup: null } off && off.Config.All(check => check.Key != "backup"),
+            "A backup that is off adds nothing to the system snapshot.");
+        var tableNames = new BackupTableCount[] { new("FriendsQuizGames", 7), new(connection, 5), new("FriendsQuiz@" + key, 9), new("FriendsQuizHosts", -3) };
+        var backed = SystemStatus.Build(input with { Backup = new(true, false, Now.AddHours(-1), Now.AddHours(-1), endpoint, 21, tableNames, 35) });
+        var backedJson = JsonSerializer.Serialize(backed, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        foreach (var secret in secrets) Check(!backedJson.Contains(secret, StringComparison.OrdinalIgnoreCase), $"The backup status must not leak '{secret}'.");
+        Check(backed.Backup is { Failure: "other", Rows: 7, RetentionDays: 35, Tables.Length: 2 } && backed.Backup.Tables.All(table => table.Table is "FriendsQuizGames" or "FriendsQuizHosts" && table.Rows >= 0) &&
+              backed.Config.Single(check => check.Key == "backup") is { Status: "bad", Code: "failed", Detail: "other" } && backed.Overall == "bad",
+            "Only app tables, clean numbers and a fixed failure word reach the snapshot, and a failed backup is a problem.");
+        Check(Strings(JsonDocument.Parse(backedJson).RootElement).All(text => Regex.IsMatch(text, @"^[A-Za-z0-9 ._:/{}\-+`*=]*$")), "Every text in the snapshot with a backup is a plain word.");
     }
 
     private static IEnumerable<string> Strings(JsonElement element) => element.ValueKind switch

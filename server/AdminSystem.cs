@@ -14,7 +14,7 @@ namespace FriendsQuiz;
 // latest sanitised errors. It reads state this process already keeps and runs one bounded storage probe; it changes nothing.
 internal sealed class AdminSystem(IConfiguration config, IWebHostEnvironment environment, HostAccess access, SystemMetrics metrics,
     StorageProbe storage, RoomPresence presence, QuizAssistant assistant, InvitationEmail email, HostAccountStore accounts,
-    ContactStore contacts, MailHealthLog mailLog, MailBudget budget)
+    ContactStore contacts, MailHealthLog mailLog, MailBudget budget, BackupMonitor backup)
 {
     private readonly Lazy<(string? Release, DateTimeOffset? Deployed)> _release = new(() => ReadRelease(environment.WebRootPath));
 
@@ -61,7 +61,7 @@ internal sealed class AdminSystem(IConfiguration config, IWebHostEnvironment env
             castId is not null, castId is null && !string.IsNullOrWhiteSpace(config["Cast:ApplicationId"]),
             new CanonicalHost(config["FRIENDSQUIZ_PUBLIC_ORIGIN"]).Origin is not null,
             IsTrue(config["ASPNETCORE_FORWARDEDHEADERS_ENABLED"]) || IsTrue(config["FORWARDEDHEADERS_ENABLED"]),
-            probe, mail, assistant.Health.Read(), metrics.Counts(), rooms, players, metrics.Errors()));
+            probe, mail, assistant.Health.Read(), metrics.Counts(), rooms, players, metrics.Errors(), backup.Read()));
     }
 
     private static bool IsTrue(string? value) => string.Equals(value?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
