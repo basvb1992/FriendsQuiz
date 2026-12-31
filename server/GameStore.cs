@@ -111,6 +111,9 @@ internal sealed class GameStore(TableClient table, NorthStarStore? northStar = n
         return false;
     }
 
+    public Task<InsightScan> Insights(DateTimeOffset now, int cap, CancellationToken ct) =>
+        InsightsRoomColumns.Scan(table, isAdministrator, now, cap, ct);
+
     public async Task<RoomActivity[]> Activity(CancellationToken ct)
     {
         var rooms = new List<RoomActivity>();
@@ -187,6 +190,7 @@ internal sealed class GameStore(TableClient table, NorthStarStore? northStar = n
         if (game.QuizId is { } quizId) entity["QuizId"] = quizId.ToString("N");
         entity["LastActiveUtc"] = DateTimeOffset.UtcNow;
         entity["ExpiresUtc"] = game.FinishedUtc?.AddDays(Site.Current.RetentionFinishedDays) ?? DateTimeOffset.UtcNow.AddDays(Site.Current.RetentionLiveDays);
+        InsightsRoomColumns.Write(entity, game);
 
         var peak = Math.Max(entity.GetInt32("PeakPlayers") ?? 0, game.Players.Count(player => !player.Removed));
         entity["PeakPlayers"] = peak;

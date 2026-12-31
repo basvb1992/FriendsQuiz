@@ -1227,6 +1227,8 @@ MailTransportChecks.Run();
 PilotFeedbackChecks.Run();
 ScoreboardTokenChecks.Run();
 NorthStarChecks.Run();
+InsightsChecks.Run();
+SystemChecks.Run();
 SiteSettingsChecks.Run();
 SiteNoticeChecks.Run();
 

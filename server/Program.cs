@@ -48,12 +48,14 @@ builder.Services.AddSingleton(new SupportChatStore(supportChatTable));
 builder.Services.AddSingleton<SupportDesk>();
 builder.Services.AddSingleton<SupportChatDesk>();
 builder.Services.AddSingleton<AdminAssistant>();
+builder.Services.AddSingleton<AdminInsights>();
 builder.Services.AddSingleton(new MailBudget(hourlyMail, ContactRules.MailGap(hourlyMail), () => Site.Current.MailHourly));
 builder.Services.AddSingleton(new MailHealthLog(settingsTable));
 builder.Services.AddSingleton<ContactMailer>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ContactMailer>());
 builder.Services.AddSingleton(new QuizAssistant(builder.Configuration, builder.Environment, assistantUsage, assistantBudget));
 builder.Services.AddSingleton<RoomPresence>();
+var systemMetrics = SystemMonitoring.Register(builder.Services, gamesTable);
 builder.Services.AddHostedService<GameRetention>();
 PilotFeedbackEndpoints.Register(builder.Services, tables);
 SiteSettingsStore.Register(builder.Services, settingsTable, builder.Configuration, builder.Environment.IsDevelopment());
@@ -80,6 +82,7 @@ builder.Services.AddHealthChecks().AddAsyncCheck("room-storage", async ct =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = SystemMonitoring.OnRejected(systemMetrics);
     var development = builder.Environment.IsDevelopment();
     options.AddPolicy("join", context => Limit(context, "join", development));
     options.AddPolicy("create", context => Limit(context, "create", development));
@@ -128,6 +131,7 @@ app.Use(async (context, next) =>
     else
         await next(context);
 });
+SystemMonitoring.Use(app, systemMetrics);
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
     StatusCodeSelector = exception => exception is BadHttpRequestException request

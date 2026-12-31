@@ -1,9 +1,10 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, lazy, Suspense, useEffect, useState } from 'react';
 import { type AccountApproval, type AdminHost, type AdminOverview, type AdminProposal, type AssistantAccount, type AssistantBudget, type AssistantMonitor, clearAssistantHistory, type ContactSummary, errorMessage, type HostAccount,
   type HostAudit, type HostAuth, hostApi, type HostInvite, type Quiz, type SupportItem } from './api';
 import { AdminPilotFeedback } from './AdminPilotFeedback';
 import { AdminSettings, SiteAuditList } from './AdminSettingsLazy';
 import { AdminNotice } from './AdminNoticeLazy';
+import { AdminSystemTab } from './AdminSystemTab';
 import { AppearanceEditor } from './Appearance';
 import { Assistant } from './Assistant';
 import { EmptyArt } from './BrandArt';
@@ -16,10 +17,13 @@ import { NorthStarCard } from './NorthStar';
 import { SupportDesk, useSupportSession } from './SupportDesk';
 import './admin.css';
 
-const tabs = ['overview', 'requests', 'support', 'quizmasters', 'assistant', 'contacts', 'feedback', 'appearance', 'activity', 'settings', 'notice'] as const;
+const AdminInsights = lazy(() => import('./AdminInsights').then(module => ({ default: module.AdminInsights })));
+
+const tabs = ['overview', 'requests', 'support', 'quizmasters', 'insights', 'assistant', 'contacts', 'feedback', 'appearance', 'activity', 'settings', 'notice', 'system'] as const;
 type Tab = typeof tabs[number];
 const tabLabels: Record<Tab, string> = {
   overview: tr('Overzicht', 'Overview', 'Resumen'),
+  insights: tr('Inzichten', 'Insights', 'Informes'),
   requests: tr('Aanvragen', 'Requests', 'Solicitudes'),
   support: tr('Hulp', 'Support', 'Ayuda'),
   quizmasters: tr('Quizmasters', 'Quizmasters', 'Anfitriones'),
@@ -30,6 +34,7 @@ const tabLabels: Record<Tab, string> = {
   activity: tr('Activiteit', 'Activity', 'Actividad'),
   settings: tr('Instellingen', 'Settings', 'Ajustes'),
   notice: tr('Aankondiging', 'Announcement', 'Anuncio'),
+  system: tr('Systeem', 'System', 'Sistema'),
 };
 const auditActions: Record<HostAudit['action'], string> = {
   created: tr('Uitgenodigd', 'Invited', 'Invitado'),
@@ -259,6 +264,7 @@ export function AdminConsole() {
         {tab === 'overview' && (overview
           ? <Overview overview={overview} pending={requests.length} openRequests={() => choose('requests')} waiting={waiting} openSupport={() => choose('support')} />
           : <p role="status">{tr('Overzicht laden…', 'Loading overview…', 'Cargando resumen…')}</p>)}
+        {tab === 'insights' && <Suspense fallback={<p role="status" className="muted">{tr('Inzichten laden…', 'Loading insights…', 'Cargando informes…')}</p>}><AdminInsights /></Suspense>}
         {tab === 'requests' && <Requests accounts={requests} open={auth.requestsOpen !== false} busy={busy}
           decide={(name, approve) => void act(async () => {
             const approval = approve ? await hostApi.approveAccount(name) : (await hostApi.declineAccount(name), undefined);
@@ -345,6 +351,7 @@ export function AdminConsole() {
         {tab === 'assistant' && <AssistantUsage />}
         {tab === 'contacts' && <Contacts />}
         {tab === 'feedback' && <AdminPilotFeedback />}
+        {tab === 'system' && <AdminSystemTab />}
         {tab === 'activity' && <><section className="panel">
           <h2>{tr('Recente beheeracties', 'Recent admin activity', 'Actividad administrativa reciente')}</h2>
           <p className="muted mt-2">{tr('Wie wat deed, nieuwste bovenaan.', 'Who did what, newest first.', 'Quién hizo qué, empezando por lo más reciente.')}</p>

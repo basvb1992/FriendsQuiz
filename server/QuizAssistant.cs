@@ -73,6 +73,11 @@ internal sealed partial class QuizAssistant
 
     public bool Enabled => _endpoint is not null;
 
+    // The model deployment name only (validated at startup), never the endpoint; and what the model endpoint did last, per instance.
+    public string? Deployment => _endpoint is null ? null : _deployment;
+
+    public AssistantHealth Health { get; } = new();
+
     public Task<AssistantQuota> Quota(string owner, CancellationToken ct) =>
         _endpoint is null ? throw new GameError(404, "De assistent is niet ingesteld.") : _usage.Quota(owner, ct);
 
@@ -198,7 +203,7 @@ internal sealed partial class QuizAssistant
                 ["reasoning_effort"] = Site.Current.AssistantReasoning,
             };
             JsonObject reply;
-            try { reply = await Complete(language, body, spend, logger, ct); }
+            try { reply = await Observed(language, body, spend, logger, ct); }
             // A stop that arrives after a draft, an edit or a proposal is ready keeps that result instead of throwing it away.
             catch (GameError error) when (iteration > 0 && error.Code is "budget" or "paused" or "ledger" &&
                 (draft is not null || revision is not null || proposal is not null))
@@ -299,6 +304,22 @@ internal sealed partial class QuizAssistant
     private sealed record OpenQuiz(Quiz Quiz, string Outline, string? Locked, string? SupportOwner = null)
     {
         public bool Support => SupportOwner is not null;
+    }
+
+    // Notes the outcome for the system tab: an answer, or a failure of the model endpoint itself (not an allowance or budget stop).
+    private async Task<JsonObject> Observed(string language, JsonObject body, AssistantSpend spend, ILogger logger, CancellationToken ct)
+    {
+        try
+        {
+            var reply = await Complete(language, body, spend, logger, ct);
+            Health.Succeeded(DateTimeOffset.UtcNow);
+            return reply;
+        }
+        catch (GameError error) when (error.Code is null && error.Status >= 500)
+        {
+            Health.Failed(AssistantHealth.Kind(error.Status), DateTimeOffset.UtcNow);
+            throw;
+        }
     }
 
     private async Task<JsonObject> Complete(string language, JsonObject body, AssistantSpend spend, ILogger logger, CancellationToken ct)

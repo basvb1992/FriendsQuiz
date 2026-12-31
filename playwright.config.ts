@@ -51,6 +51,7 @@ export default defineConfig({
         FRIENDSQUIZ_ASSISTANT_DEPLOYMENT: 'mock',
         FRIENDSQUIZ_ASSISTANT_DAILY_LIMIT: '30',
         FRIENDSQUIZ_ASSISTANT_DAILY_TOKENS: '20000',
+        FRIENDSQUIZ_INSIGHTS_CACHE_SECONDS: '0',
         FRIENDSQUIZ_STORAGE_CONNECTION: `DefaultEndpointsProtocol=http;AccountName=quiztest;AccountKey=${storageKey};TableEndpoint=http://127.0.0.1:${storagePort}/quiztest`,
       },
     },

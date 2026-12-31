@@ -449,7 +449,9 @@ test.describe('admin console layout', () => {
   const stamp = unique('lay');
   const names = ['q', 'i', 'v', 'a'].map(kind => `${stamp}-${kind.repeat(19)}`);
   const [requested, invited, revoked, active] = names;
-  const labels = ['Overzicht', 'Aanvragen', 'Hulp', 'Quizmasters', 'Assistmate', 'Contacten', 'Feedback', 'Weergave', 'Activiteit'];
+  const labels = ['Overzicht', 'Aanvragen', 'Hulp', 'Quizmasters', 'Inzichten', 'Assistmate', 'Contacten', 'Feedback', 'Weergave', 'Activiteit', 'Systeem'];
+  // The layout checks cover every tab, in the order of the strip; the language check above keeps its own list.
+  const tabIds = ['overview', 'requests', 'support', 'quizmasters', 'insights', 'assistant', 'contacts', 'feedback', 'appearance', 'activity', 'system'] as const;
 
   test.beforeAll(async ({ playwright, baseURL }) => {
     const admin = await playwright.request.newContext({ baseURL, storageState: adminSession });
@@ -478,7 +480,7 @@ test.describe('admin console layout', () => {
   const clipped = (page: Page) => page.locator('.admin').evaluate(root => {
     const limit = window.innerWidth + 1;
     return [...root.querySelectorAll('*')]
-      .filter(node => !node.closest('.admin-table-wrap, .admin-tabs'))
+      .filter(node => !node.closest('.admin-table-wrap, .admin-tabs, .insight-scroll'))
       .filter(node => {
         const box = node.getBoundingClientRect();
         return box.width > 1 && box.height > 1 && (box.left < -1 || box.right > limit);

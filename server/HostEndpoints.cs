@@ -72,6 +72,7 @@ internal static class HostEndpoints
             var queue = (await accounts.MailQueue(now, ct)).Concat(await contacts.MailQueue(now, ct));
             return Results.Ok(MailHealthSummary.Build(queue, await log.Read(ct), email.Enabled, budget.Used(now), budget.PerHour, now, email.TransportName));
         }).RequireRateLimiting("hostmanage");
+        AdminSystem.Map(host);
         host.MapGet("/admin/north-star", async (HttpContext http, HostAccess access, NorthStarStore northStar, HostAccountStore accounts,
             PilotFeedbackStore feedback, CancellationToken ct) =>
         {
@@ -200,6 +201,19 @@ internal static class HostEndpoints
         {
             access.RequireAdministrator(http);
             return Results.Ok(await AdminOverview.Build(access, accounts, games, quizzes, feedback, settings, ct));
+        }).RequireRateLimiting("hostmanage");
+        host.MapGet("/admin/insights", async (int? days, HttpContext http, HostAccess access, AdminInsights insights, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            return Results.Ok(await insights.Snapshot(days ?? 30, ct));
+        }).RequireRateLimiting("hostmanage");
+        host.MapGet("/admin/insights/export", async (int? days, HttpContext http, HostAccess access, AdminInsights insights, CancellationToken ct) =>
+        {
+            access.RequireAdministrator(http);
+            var snapshot = await insights.Snapshot(days ?? 30, ct);
+            // The byte order mark lets a spreadsheet read accented quiz titles as UTF-8.
+            return Results.File([.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(InsightsExport.Csv(snapshot))], "text/csv; charset=utf-8",
+                $"roundmates-insights-{snapshot.Period.Days}d-{DateTimeOffset.UtcNow:yyyy-MM-dd}.csv");
         }).RequireRateLimiting("hostmanage");
         host.MapPost("/accounts/{name}/approve", async (string name, HttpContext http, HostAccess access, HostAccountStore accounts,
             InvitationEmail email, ContactMailer mailer, CancellationToken ct) =>
