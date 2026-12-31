@@ -64,6 +64,8 @@ To rerun the ten-player browser rehearsal in isolation, run `npx playwright test
 - [docs/hosting-research.md](docs/hosting-research.md): official-app research and the host/participant facilitation pack.
 - [docs/pilot/PILOT-CHECKLIST.md](docs/pilot/PILOT-CHECKLIST.md): Dutch checklist for running a beta pilot evening, what to observe and how to read the [pilot feedback](#pilot-feedback); owner decisions are marked.
 - [docs/legal/README.md](docs/legal/README.md): Dutch legal documentation set (draft, not yet reviewed by a lawyer): processing register, processors, risk screening, data-subject rights, incident runbook and open questions for the jurist.
+- [SECURITY.md](SECURITY.md): how to report a vulnerability privately (Dutch and English); `/.well-known/security.txt` points to it.
+- [docs/ops/github-settings.md](docs/ops/github-settings.md): the intended GitHub repository settings (branch protection, Dependabot, private vulnerability reporting, the `production` environment), the deploy identity (OIDC) and the audit steps of Verify.
 - [BEOORDELING.md](BEOORDELING.md): the architecture and marketing assessment.
 
 ## Customize the appearance
@@ -559,7 +561,7 @@ The template provisions a Linux App Service **Basic B1** plan and a Standard LRS
 ### GitHub deployment
 
 1. Create a **separate** Microsoft Entra deployment identity with a [GitHub OIDC federated credential](https://learn.microsoft.com/azure/developer/github/connect-from-azure-openid-connect). Run `gh api repos/<owner>/<repository>/actions/oidc/customization/sub --jq .sub_claim_prefix` and append `:environment:production` to the returned prefix. Repositories with immutable subjects include the owner and repository IDs; legacy repositories use `repo:<owner>/<repository>`. Set the audience to `api://AzureADTokenExchange`. Grant **Website Contributor** on the Roundmates App Service only. Infrastructure RBAC remains part of the one-time bootstrap.
-2. In GitHub, create a `production` environment, restrict deployments to `main`, and configure an approval if available. Add environment secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID` for the deployment identity. Set environment variables `AZURE_WEBAPP_NAME` to the provisioned web app name and `AZURE_WEBAPP_URL` to the Bicep `appUrl` output.
+2. In GitHub, create a `production` environment and restrict deployments to `main`. It has no required reviewer on purpose (see [docs/ops/github-settings.md](docs/ops/github-settings.md)). Add environment secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID` for the deployment identity. Set environment variables `AZURE_WEBAPP_NAME` to the provisioned web app name and `AZURE_WEBAPP_URL` to the Bicep `appUrl` output.
 3. On `main`, run **Actions → Deploy Roundmates → Run workflow**. The workflow first runs the full regression above (about 25 minutes on the hosted runner), then deploys over OIDC without a publish profile, and checks room storage readiness and the installable app assets. Open `/?host=dashboard` to sign in and use the quiz library. The regular join page remains anonymous.
 
 ### Operational checks

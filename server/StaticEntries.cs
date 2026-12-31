@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 
 namespace FriendsQuiz;
@@ -31,6 +32,16 @@ internal static class StaticEntries
         foreach (var page in OccasionPages)
             if (webRoot is not null && File.Exists(Path.Combine(webRoot, page, "index.html"))) endpoints.MapFallbackToFile(page, $"{page}/index.html");
         endpoints.MapFallbackToFile("index.html");
+    }
+
+    // The static file middleware leaves out directories that start with a dot, so /.well-known/security.txt would fall through to the
+    // app shell. It is mapped as an endpoint instead, and served as UTF-8 plain text as RFC 9116 asks.
+    public static void MapWellKnown(IEndpointRouteBuilder endpoints, string? webRoot)
+    {
+        if (webRoot is null) return;
+        var file = Path.Combine(Path.GetFullPath(webRoot), ".well-known", "security.txt");
+        if (!File.Exists(file)) return;
+        endpoints.MapMethods("/.well-known/security.txt", ["GET", "HEAD"], () => Results.File(file, "text/plain; charset=utf-8"));
     }
 
     // The name becomes part of a route template, so only plain lower-case segments are used.

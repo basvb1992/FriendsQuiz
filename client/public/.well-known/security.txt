@@ -1,0 +1,5 @@
+Contact: https://github.com/basvb1992/FriendsQuiz/security/advisories/new
+Expires: 2027-12-31T00:00:00.000Z
+Preferred-Languages: nl, en
+Policy: https://github.com/basvb1992/FriendsQuiz/blob/main/SECURITY.md
+Canonical: https://roundmates.net/.well-known/security.txt

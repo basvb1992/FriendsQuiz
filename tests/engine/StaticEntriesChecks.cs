@@ -29,6 +29,8 @@ internal static class StaticEntriesChecks
             Page("Not A Route", "ignored");
             Directory.CreateDirectory(Path.Combine(webRoot, "assets"));
             File.WriteAllText(Path.Combine(webRoot, "assets", "app.js"), "// asset");
+            Directory.CreateDirectory(Path.Combine(webRoot, ".well-known"));
+            File.WriteAllText(Path.Combine(webRoot, ".well-known", "security.txt"), "Contact: https://example.com/report\n");
 
             Check(string.Join(',', StaticEntries.Find(webRoot)) == "borrel,cast-receiver,ontdek,vriendenavond",
                 "Only directories with an index.html and a plain name are entries.");
@@ -42,6 +44,7 @@ internal static class StaticEntriesChecks
             app.UseDefaultFiles();
             app.UseStaticFiles();
             app.Map("/api/{**path}", () => Results.NotFound());
+            StaticEntries.MapWellKnown(app, app.Environment.WebRootPath);
             StaticEntries.MapFallbacks(app, app.Environment.WebRootPath);
             await app.StartAsync();
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
@@ -66,6 +69,13 @@ internal static class StaticEntriesChecks
             await Serves("/vriendenavond/deep/link", "shell");
             await Serves("/en/other", "shell");
             Check(await Get("/assets/app.js") == "// asset", "Built assets are served as files.");
+            using (var securityTxt = await client.GetAsync("/.well-known/security.txt"))
+            {
+                Check((int)securityTxt.StatusCode == 200 && securityTxt.Content.Headers.ContentType?.ToString() == "text/plain; charset=utf-8" &&
+                    await securityTxt.Content.ReadAsStringAsync() == "Contact: https://example.com/report\n",
+                    "/.well-known/security.txt must be served as the file, as UTF-8 plain text, not as the app shell.");
+            }
+            await Get("/.well-known/missing.txt", 404);
             await Get("/assets/missing.js", 404);
             await Get("/cast-receiver/missing.js", 404);
             await Get("/api/missing", 404);
