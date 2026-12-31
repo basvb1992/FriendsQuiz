@@ -1,7 +1,7 @@
 .lobby-music { display: grid; gap: .65rem; margin-top: 1rem; padding: 1rem; border: 2px solid var(--cp-border-strong);
   border-radius: var(--r-card); background: var(--cp-surface-soft); }
 .lobby-music p { margin: 0; }
-.lobby-music input[type="range"] { width: 100%; min-height: 44px; padding: 0; }
+.lobby-music input[type="range"] { width: 100%; min-height: 44px; padding: 0; accent-color: var(--cp-accent); }
 .lobby-music-settings form { display: grid; gap: .75rem; margin-top: .75rem; }
 .tv-corner:has(.lobby-music) { gap: .7vh; }
 .tv-corner:has(.lobby-music) .tv-hint { margin-top: 0; }

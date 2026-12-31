@@ -286,3 +286,31 @@ label textarea, label select { border: 1px solid var(--cp-border-strong); border
 @media (max-width: 26rem) {
   .brand { flex-wrap: wrap; max-height: none; }
 }
+
+/* ux-design: skip link, long names, reduced motion, forced colours (kept together at the end of the sheet) */
+.skip-link { position: fixed; left: 1rem; top: -5rem; z-index: 60; padding: .75rem 1.25rem; min-height: 2.75rem; display: inline-flex; align-items: center;
+  background: var(--cp-surface); color: var(--cp-text); border: 2px solid var(--cp-text); border-radius: var(--r-pill); font-weight: 700; text-decoration: none; }
+.skip-link:focus { top: 1rem; }
+#game-content:focus { outline: none; }
+.seat, .chips > *, .leaderboard li > *, .leaderboard .who-name, .podium-people, .podium-name, .column-name, .answer-name, .seat-name { min-width: 0; overflow-wrap: anywhere; }
+.seats > .seat, .chips > * { max-width: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
+}
+@media (forced-colors: active) {
+  .timer-bar { border: 1px solid CanvasText; }
+  .timer-bar > i, .bar > div { background: Highlight; forced-color-adjust: none; }
+  .voter-dock > i { border-color: CanvasText; }
+  .voter-dock > i.is-in { background: Highlight; border-color: Highlight; forced-color-adjust: none; }
+  .answer { border: 2px solid ButtonText; }
+  .answer[aria-pressed=true] { outline: 3px solid Highlight; outline-offset: 2px; }
+  .seat, .chips > * { border: 1px solid CanvasText; }
+  .seat.is-me { outline: 3px solid Highlight; }
+  .language-option[aria-pressed=true] { outline: 3px solid Highlight; }
+  :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+}
+.join-actions .error { margin: 0 0 .5rem; }
+.shell:not(.screen) .seats { grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); }
+.shell:not(.screen) .lobby-grid { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 38rem) { .shell:not(.screen) .lobby-grid.has-qr { grid-template-columns: minmax(0, 1fr) auto; } }
