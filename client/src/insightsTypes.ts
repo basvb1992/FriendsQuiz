@@ -1,0 +1,27 @@
+export type InsightUnit = 'count' | 'percent' | 'players' | 'minutes' | 'cents';
+export type InsightKpi = { key: string; unit: InsightUnit; value: number | null; previous: number | null; delta: number | null; percent: number | null;
+  direction: 'up' | 'down' | 'flat' | 'none'; trend: 'good' | 'bad' | 'neutral' | 'none' };
+export type InsightFunnelKey = 'requested' | 'confirmed' | 'approved' | 'quiz' | 'evening' | 'finished' | 'repeat';
+export type InsightCount = { key: string; count: number };
+export type InsightBreakdown = { items: InsightCount[]; other: number; hidden: number; known: number };
+export type InsightHost = { name: string; displayName: string; state: string; evenings: number; finished: number; opened: number;
+  averagePlayers: number | null; quizzes: number; lastActiveUtc: string | null; newInPeriod: boolean; assistantRequests: number; daily: number[] };
+export type InsightsSnapshot = {
+  generatedUtc: string;
+  period: { days: number; from: string; to: string; previousFrom: string; previousTo: string; timeZone: string; startUtc: string; endUtc: string; previousStartUtc: string };
+  limits: { minGroup: number; roomsScanned: number; truncated: boolean; previousComplete: boolean; unfinishedComplete: boolean; assistantComplete: boolean;
+    assistantPreviousComplete: boolean; openRoomDays: number; finishedRoomDays: number; assistantDays: number };
+  funnel: { steps: { key: InsightFunnelKey; count: number; previous: number | null; fromPrevious: number | null; overall: number | null }[]; maturing: number };
+  quality: { kpis: InsightKpi[]; players: { from: number; to: number | null; count: number }[]; playersHidden: number;
+    daily: { date: string; evenings: number; finished: number; players: number }[]; peak: { players: number; atUtc: string | null };
+    rehearsals: number; unknownDuration: number };
+  heatMap: { cells: (number | null)[][]; total: number; hidden: number };
+  content: { titles: { title: string; evenings: number; finished: number }[]; titlesHidden: number; averageQuestions: number | null;
+    medianQuestions: number | null; questionsKnown: number; answerStyles: InsightBreakdown; revealStyles: InsightBreakdown; themes: InsightBreakdown;
+    languages: InsightBreakdown; miniGames: { id: string; dutch: string; english: string; spanish: string; evenings: number; plays: number;
+      participants: number; completed: number; successPercent: number | null }[]; miniGamesHidden: number; miniEvenings: number;
+    contentKnown: number; contentUnknown: number };
+  quizmasters: { kpis: InsightKpi[]; inactive: { active: number; days14: number; days30: number; days60: number; never: number };
+    hosts: InsightHost[]; hostsTotal: number };
+  assistmate: { kpis: InsightKpi[]; users: number };
+};

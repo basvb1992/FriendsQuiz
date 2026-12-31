@@ -1,4 +1,5 @@
 import type { Appearance, SavedAppearance } from './Appearance';
+import type { InsightsSnapshot } from './insightsTypes';
 import { offerStartGuide } from './startGuideState';
 
 export type Phase = 'Lobby' | 'QuestionActive' | 'Paused' | 'VotingClosed' | 'ResultsRevealed' |
@@ -429,6 +430,8 @@ export const hostApi = {
   adminContacts: () => hostJson<ContactSummary>('/admin/contacts'),
   adminMailHealth: () => hostJson<MailHealth>('/admin/mail-health'),
   adminNorthStar: () => hostJson<NorthStarSummary>('/admin/north-star'),
+  adminInsights: (days: number) => hostJson<InsightsSnapshot>(`/admin/insights?days=${days}`),
+  exportInsights: async (days: number) => (await request(`/host/admin/insights/export?days=${days}`, 'GET')).blob(),
   adminPilotFeedback: () => hostJson<PilotFeedbackSummary>('/admin/pilot-feedback'),
   deletePilotFeedback: async (id: string) => { await request('/host/admin/pilot-feedback/delete', 'POST', undefined, { id }); },
   exportContacts: async (audience: 'marketing' | 'accounts') => (await request(`/host/admin/contacts/export?audience=${audience}`, 'GET')).blob(),
