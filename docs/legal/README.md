@@ -62,7 +62,7 @@ Alle punten staan op **Open**. Werk de kolom *Status* bij zodra er een besluit i
 | 10 | Opvolger van ACS Email (stopgezet per 2028-09-30) (Q15) | `verwerkers-en-doorgifte.md` P3 | Owner | Open | — |
 | 11 | Cookies en lokale opslag: geen banner nodig? lijst volledig? (Q16, AF-06) | `verwerkingsregister.md` V13 | Jurist | Open | — |
 | 12 | Bewaartermijnen onderbouwen; auditrijen een termijn geven (Q17, Q18, AF-02, AF-05) | `verwerkingsregister.md` | Owner + jurist | Open | — |
-| 13 | Afwijkingen AF-01–AF-13: per punt kiezen tussen tekst- of codewijziging | `vragen-voor-jurist.md` §3 | Owner | Open | — |
+| 13 | Afwijkingen AF-01–AF-13: per punt kiezen tussen tekst- of codewijziging (AF-01, AF-02, AF-04, AF-05, AF-11 opgelost in code op branch p/privacy, nog niet live) | `vragen-voor-jurist.md` §3 | Owner | Open | — |
 | 14 | Rechtenroute en gaten G01–G11 beoordelen; reactietermijn bevestigen (Q19) | `rechten-en-verwijderroute.md` | Owner + jurist | Open | — |
 | 15 | Incidentprocedure doorlopen als droogtest; sjablonen beoordelen (Q20) | `incidentprocedure.md` | Owner + jurist | Open | — |
 | 16 | DPIA-screening en FG-vraag bevestigen (Q04) | `risico-en-dpia-light.md` | Jurist/DPO | Open | — |

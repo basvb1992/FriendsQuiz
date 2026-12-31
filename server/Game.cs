@@ -665,6 +665,9 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         }
         if (action is "pause" or "close" or "review" or "reveal" or "leaderboard" or "next" or "finish" or "bonusFinale")
             StopFragment();
+        // Who cast a lone vote only matters for their own "this was you" flag during this reveal, so it is dropped after it.
+        if (Stage != Phase.ResultsRevealed && Result?.LonePick is { VoterId: not null } lone)
+            Result = Result with { LonePick = lone with { VoterId = null } };
         if (Stage != phase || action == "conversation") { ReviewQuestion = null; ReviewPage = 0; }
         if (!Facilitation.BetweenQuestions(Stage)) ConversationId = null;
     }

@@ -59,7 +59,36 @@ internal static class AvatarChecks
         RejectAvatar(WebpPrefix + Convert.ToBase64String(Jpeg(96, 96)), "A JPEG behind a WebP header is refused.");
         RejectAvatar("data:image/png;base64," + Convert.ToBase64String(Jpeg(96, 96)), "Other image types are refused.");
         RejectAvatar("data:image/svg+xml;base64," + Convert.ToBase64String(Webp(96, 96, 600)), "Other image types are refused.");
+
+        MemoryPhotos();
     }
+
+    // Saving a quiz removes camera and editor metadata from memory photos and leaves the picture itself as it was.
+    private static void MemoryPhotos()
+    {
+        byte[] jfif = Segment(0xe0, [.. "JFIF\0"u8, 1, 1, 0, 0, 1, 0, 1, 0, 0]);
+        byte[] profile = Segment(0xe2, [.. "ICC_PROFILE\0"u8, 1, 1, 9, 9]);
+        byte[] frame = Segment(0xc0, [8, 0, 96, 0, 96, 1, 1, 0x11, 0]);
+        byte[] scan = [.. Segment(0xda, [1, 1, 0, 0, 63, 0]), 1, 0xff, 0, 0xff, 0xd0, 2];
+        byte[] clean = [0xff, 0xd8, .. jfif, .. profile, .. frame, .. scan, 0xff, 0xd9];
+        byte[] tagged =
+        [
+            0xff, 0xd8, .. jfif, .. Segment(0xe1, [.. "Exif\0\0"u8, .. "52.37N 4.89E"u8]), .. profile,
+            .. Segment(0xe1, [.. "http://ns.adobe.com/xap/1.0/\0<x:xmpmeta/>"u8]), .. Segment(0xed, [.. "Photoshop 3.0"u8]),
+            .. Segment(0xfe, [.. "Sanne"u8]), .. frame, .. scan, 0xff, 0xd9,
+            0xff, 0xd8, .. Segment(0xe1, [.. "Exif\0\0"u8, 1]), 0xff, 0xd9,
+        ];
+        Check(Stored(clean) == JpegPrefix + Convert.ToBase64String(clean), "A memory photo without metadata is stored unchanged.");
+        Check(Stored(tagged) == JpegPrefix + Convert.ToBase64String(clean),
+            "EXIF, XMP, other application blocks, comments and appended pictures are removed from a memory photo.");
+        try { Stored([0xff, 0xd8, 0xff, 0xe1, 0x40, 0, 0xff, 0xd9]); }
+        catch (GameError error) when (error.Status == 400) { return; }
+        throw new InvalidOperationException("A memory photo that cannot be read is refused.");
+    }
+
+    private static string Stored(byte[] photo) => QuizRules.Validate(new("Foto", "party", false, false, false, false,
+        [new("Ronde", "", 1, [new("Wie?", 30, false, false, ["Ja", "Nee"], [], "poll",
+            Media: new("memory", JpegPrefix + Convert.ToBase64String(photo), "Herinnering"))])])).Rounds[0].Questions[0].Media!.Url;
 
     private static byte[] Segment(byte marker, byte[] data) =>
         [0xff, marker, (byte)((data.Length + 2) >> 8), (byte)(data.Length + 2), .. data];

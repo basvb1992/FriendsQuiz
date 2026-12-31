@@ -1288,6 +1288,8 @@ test('invited quizmasters run isolated sessions and revocation removes access', 
     expect((await guest.get('/api/host/quizzes')).status()).toBe(401);
     expect((await guest.get(`/api/rooms/${room.code}`, { headers: hostHeader(room.hostToken) })).status()).toBe(401);
     expect((await guest.delete('/api/host/accounts/guesthost/data', { headers: csrf })).status()).toBe(403);
+    const before = await (await request.get('/api/host/accounts/audit')).json();
+    const alias = `#${before.find((entry: { name: string }) => entry.name === 'guesthost').requestId}`;
     expect((await request.delete('/api/host/accounts/guesthost/data', { headers: csrf })).status()).toBe(204);
     expect((await request.get('/api/host/feedback')).json()).resolves.not.toContainEqual(
       expect.objectContaining({ id: feedback.id }));
@@ -1295,7 +1297,8 @@ test('invited quizmasters run isolated sessions and revocation removes access', 
     expect((await secondHost.get(`/api/host/sessions/${secondRoom.code}`)).status()).toBe(200);
     expect(await (await request.get('/api/host/accounts')).json()).not.toContainEqual(expect.objectContaining({ name: 'guesthost' }));
     const audit = await (await request.get('/api/host/accounts/audit')).json();
-    expect(audit.filter((entry: { name: string }) => entry.name === 'guesthost').map((entry: { action: string }) => entry.action))
+    expect(audit.filter((entry: { name: string }) => entry.name === 'guesthost')).toEqual([]);
+    expect(audit.filter((entry: { name: string }) => entry.name === alias).map((entry: { action: string }) => entry.action))
       .toEqual(['deleted', 'revoked', 'password-set', 'reset', 'password-set', 'reissued', 'created']);
     expect(JSON.stringify(audit)).not.toContain(recovery.code);
     expect((await request.post('/api/host/accounts', { headers: csrf, data: { name: 'guesthost' } })).status()).toBe(200);

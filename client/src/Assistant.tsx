@@ -530,7 +530,7 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
         </button>
       </div>}
       <form className="assistant-form" onSubmit={submit}>
-        {context && <label className="assistant-share"><input type="checkbox" checked={share} onChange={event => setShare(event.target.checked)} />
+        {context && <label className="assistant-share"><input type="checkbox" checked={share} aria-describedby="assistant-share-note" onChange={event => setShare(event.target.checked)} />
           <span>{support
             ? tr(`Laat Assistmate meekijken in “${context.title || 'zonder titel'}” van ${support.label}`,
               `Let Assistmate look at “${context.title || 'untitled'}” by ${support.label}`,
@@ -538,6 +538,8 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
             : tr(`Deel de geopende quiz “${context.title || 'zonder titel'}” met Assistmate`,
               `Share the open quiz “${context.title || 'untitled'}” with Assistmate`,
               `Compartir el concurso abierto “${context.title || 'sin título'}” con Assistmate`)}</span></label>}
+        {context && <p id="assistant-share-note" className="assistant-note assistant-share-note muted">{tr('Zet geen gegevens van spelers in de quiz die je deelt of in je vraag.',
+          'Don’t put player data in the quiz you share or in your question.', 'No incluyas datos de jugadores en el concurso que compartas ni en tu pregunta.')}</p>}
         {context && share && onApplyRevision && <label className="assistant-share"><input type="checkbox" checked={auto} onChange={event => changeAuto(event.target.checked)} />
           <span>{tr('Wijzigingen direct toepassen in de editor', 'Apply changes directly in the editor', 'Aplicar los cambios directamente en el editor')}</span></label>}
         <label className="assistant-field"><span className="sr-only">{tr('Je vraag', 'Your question', 'Tu pregunta')}</span>

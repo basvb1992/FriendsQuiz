@@ -31,6 +31,9 @@ const shareOf = (page: Page, label = 'Uitnodiging delen') => page.locator(`secti
 const overviewOf = async (admin: APIRequestContext) => await (await admin.get('/api/host/admin/overview')).json() as AdminOverview;
 const trailOf = async (admin: APIRequestContext, name: string) =>
   (await (await admin.get('/api/host/accounts/audit')).json() as HostAudit[]).filter(entry => entry.name === name).map(entry => entry.action);
+// Removing account data replaces the name in the trail by "#" and the request id.
+const aliasOf = async (admin: APIRequestContext, name: string) =>
+  `#${(await (await admin.get('/api/host/accounts/audit')).json() as HostAudit[]).find(entry => entry.name === name)!.requestId}`;
 const stateOf = async (admin: APIRequestContext, name: string) => (await accountsOf(admin)).find(account => account.name === name)?.state;
 const createInvite = (admin: APIRequestContext, name: string, displayName?: string) =>
   admin.post('/api/host/accounts', { headers: csrf, data: { name, displayName } });
@@ -160,8 +163,10 @@ scenario('the account state machine refuses impossible transitions in every stat
 
     expect((await actOn(admin, 'data', name('declined'))).status()).toBe(204);
     expect(await stateOf(admin, name('declined'))).toBeUndefined();
+    const revokedAlias = await aliasOf(admin, name('revoked'));
     expect((await actOn(admin, 'data', name('revoked'))).status()).toBe(204);
-    expect(await trailOf(admin, name('revoked'))).toEqual(['deleted', 'revoked', 'created']);
+    expect(await trailOf(admin, name('revoked'))).toEqual([]);
+    expect(await trailOf(admin, revokedAlias)).toEqual(['deleted', 'revoked', 'created']);
     expect((await actOn(admin, 'data', name('revoked'))).status(), 'a deleted account is gone').toBe(404);
     expect(await login('revoked')).toBe(401);
   } finally {
@@ -210,6 +215,7 @@ scenario('a revoked quizmaster keeps quizzes and sessions until the account data
     await expect(cells.nth(1)).toHaveText('1');
     await expect(cells.nth(2)).toHaveText('1');
 
+    const alias = await aliasOf(admin, name);
     expect((await actOn(admin, 'data', name)).status()).toBe(204);
     const gone = await overviewOf(admin);
     expect(gone.quizmasters).toEqual(before.quizmasters);
@@ -222,7 +228,8 @@ scenario('a revoked quizmaster keeps quizzes and sessions until the account data
     expect(reused.status()).toBe(200);
     expect((await overviewOf(admin)).quizmasters).toEqual({ ...before.quizmasters, invited: before.quizmasters.invited + 1 });
     expect((await overviewOf(admin)).hosts.some(row => row.name === name)).toBe(false);
-    expect(await trailOf(admin, name)).toEqual(['created', 'deleted', 'revoked', 'password-set', 'approved', 'email-confirmed', 'requested']);
+    expect(await trailOf(admin, name)).toEqual(['created']);
+    expect(await trailOf(admin, alias)).toEqual(['deleted', 'revoked', 'password-set', 'approved', 'email-confirmed', 'requested']);
   } finally {
     await member?.dispose();
     await removeAccount(admin, name);
@@ -306,14 +313,16 @@ scenario('the console takes an invitation through renewal, redemption, reset, re
     expect(await login()).toBe(401);
     await expectKpis();
 
+    const alias = await aliasOf(admin, name);
     await confirm('Account en gegevens verwijderen', `${name} definitief verwijderen, met alle quizzen, avonden en spelersgegevens?`);
     await expect(row).toHaveCount(0);
     expect(await stateOf(admin, name)).toBeUndefined();
 
     await tabOf(page, 'Activiteit').click();
-    const log = page.locator('ul.admin-log li').filter({ hasText: name });
+    const log = page.locator('ul.admin-log li').filter({ hasText: `Verwijderd account ${alias}` });
     await expect(log.locator('.admin-action')).toHaveText([
       'Account verwijderd', 'Toegang ingetrokken', 'Wachtwoordherstel gestart', 'Wachtwoord gekozen', 'Code vernieuwd', 'Uitgenodigd']);
+    await expect(page.locator('ul.admin-log li').filter({ hasText: name })).toHaveCount(0);
   } finally {
     await removeAccount(admin, name);
   }

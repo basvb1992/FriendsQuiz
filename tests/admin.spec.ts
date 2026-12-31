@@ -119,15 +119,20 @@ test('applicants wait for approval, approved ones choose a password and declined
     expect((await admin.delete(`/api/host/accounts/${approved}/data`, { headers: csrf })).status()).toBe(409);
     expect((await admin.delete(`/api/host/accounts/${approved}`, { headers: csrf })).status()).toBe(204);
     expect((await login(approved)).status()).toBe(401);
+    const before = await (await admin.get('/api/host/accounts/audit')).json() as { name: string; requestId: string }[];
+    const requestIdOf = (name: string) => before.find(entry => entry.name === name)!.requestId;
+    const approvedId = requestIdOf(approved), declinedId = requestIdOf(declined);
     expect((await admin.delete(`/api/host/accounts/${approved}/data`, { headers: csrf })).status()).toBe(204);
     expect((await admin.delete(`/api/host/accounts/${declined}/data`, { headers: csrf })).status()).toBe(204);
     expect(await accountsOf(admin)).not.toContainEqual(expect.objectContaining({ name: declined }));
 
-    const audit = await (await admin.get('/api/host/accounts/audit')).json() as { name: string; action: string }[];
-    expect(audit.filter(entry => entry.name === approved).map(entry => entry.action))
-      .toEqual(['deleted', 'revoked', 'password-set', 'approved', 'email-confirmed', 'requested']);
-    expect(audit.filter(entry => entry.name === declined).map(entry => entry.action))
-      .toEqual(['deleted', 'declined', 'email-confirmed', 'requested']);
+    // The trail keeps what happened and when, but the name of a removed account is gone from every entry.
+    const audit = await (await admin.get('/api/host/accounts/audit')).json() as { name: string; action: string; requestId: string }[];
+    expect(audit.filter(entry => [approved, declined].includes(entry.name))).toEqual([]);
+    expect(audit.filter(entry => entry.requestId === approvedId).map(entry => [entry.name, entry.action]))
+      .toEqual(['deleted', 'revoked', 'password-set', 'approved', 'email-confirmed', 'requested'].map(action => [`#${approvedId}`, action]));
+    expect(audit.filter(entry => entry.requestId === declinedId).map(entry => [entry.name, entry.action]))
+      .toEqual(['deleted', 'declined', 'email-confirmed', 'requested'].map(action => [`#${declinedId}`, action]));
   } finally {
     for (const name of [approved, declined, robot, plain]) await remove(admin, name).catch(() => undefined);
     await applicant.dispose();

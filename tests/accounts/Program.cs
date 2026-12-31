@@ -221,9 +221,13 @@ try
 
     var declinedToken = await Request("declined");
     await store.ConfirmEmail(declinedToken, ct);
+    var withHash = await Account("declined");
+    withHash["PasswordHash"] = "held since before passwords were chosen after approval";
+    await Update(withHash);
     await store.Decline("declined", "test-admin", ct);
     Check((await Actions("declined")).SequenceEqual(["declined", "email-confirmed", "requested"]), "A declined request must be audited too.");
-    Check((await Account("declined")).GetString("Email") is null, "A declined request must release its address.");
+    Check((await Account("declined")).GetString("Email") is null && !(await Account("declined")).ContainsKey("PasswordHash"),
+        "A declined request must release its address and keep no password hash.");
 
     var invitation = await store.Create("legacy", null, "test-admin", ct);
     await store.Redeem(invitation.Code, password, null, ct);
@@ -244,14 +248,38 @@ try
     var verified = await Account("verified");
     verified["CreatedUtc"] = now.AddDays(-15);
     await Update(verified);
-    await store.PruneVerifications(now, ct);
-    var pruned = await Account("unconfirmed");
-    Check(pruned.GetString("State") == "declined" && pruned.GetString("Email") is null &&
-        pruned.GetString("PasswordHash") is null && pruned.GetString("VerificationHash") is null &&
-        pruned.GetString("MailToken") is null, "Old unverified requests must release their slot and remove sensitive data.");
-    Check(!(await table.GetEntityIfExistsAsync<TableEntity>("hosts", "v_" + Tokens.Hash(staleToken))).HasValue, "Expired verification rows must be removed.");
-    Check((await store.RecentAudit(ct)).Any(entry => entry.Name == "unconfirmed" && entry.Action == "request-expired" && entry.Actor == "system"),
-        "Automatic expiry must be audited.");
+    // Unconfirmed requests also go when an older version only marked them declined, or the administrator declined them.
+    await Request("oldexpired");
+    var oldExpired = await Account("oldexpired");
+    oldExpired["State"] = "declined";
+    oldExpired["CreatedUtc"] = now.AddDays(-40);
+    foreach (var field in new[] { "Email", "VerificationHash", "ConfirmationCount" }) oldExpired.Remove(field);
+    await Update(oldExpired);
+    var quickToken = await Request("quickdeclined");
+    await store.Decline("quickdeclined", "test-admin", ct);
+    var quick = await Account("quickdeclined");
+    quick["CreatedUtc"] = now.AddDays(-15);
+    await Update(quick);
+    var confirmedDeclined = await Account("declined");
+    confirmedDeclined["CreatedUtc"] = now.AddDays(-15);
+    confirmedDeclined["PasswordHash"] = "left behind by an older version";
+    await Update(confirmedDeclined);
+    var staleId = (await Account("unconfirmed")).GetString("RequestId");
+    await store.PruneVerifications(DateTimeOffset.UtcNow, ct);
+    foreach (var name in new[] { "unconfirmed", "oldexpired", "quickdeclined" })
+        Check(!(await table.GetEntityIfExistsAsync<TableEntity>("hosts", "u_" + name)).HasValue,
+            "An unconfirmed request older than 14 days must be removed with its name and motivation.");
+    Check(!(await table.GetEntityIfExistsAsync<TableEntity>("hosts", "v_" + Tokens.Hash(staleToken))).HasValue &&
+        !(await table.GetEntityIfExistsAsync<TableEntity>("hosts", "v_" + Tokens.Hash(quickToken))).HasValue,
+        "Verification rows of removed requests must be removed.");
+    var recent = await store.RecentAudit(ct);
+    Check(recent.All(entry => entry.Name is not ("unconfirmed" or "oldexpired" or "quickdeclined")) &&
+        recent.Where(entry => entry.RequestId == staleId).Select(entry => (entry.Name, entry.Action, entry.Actor))
+            .SequenceEqual([("#" + staleId, "request-expired", "system"), ("#" + staleId, "requested", "applicant")]),
+        "Automatic expiry must be audited, without the name in any entry of that request.");
+    Check((await Account("declined")).GetString("State") == "declined" && !(await Account("declined")).ContainsKey("PasswordHash"),
+        "A confirmed, declined request stays until its data is deleted, without a password hash.");
+    await Request("unconfirmed");
     Check((await Account("verified")).GetString("State") == "requested", "Retention must preserve verified requests.");
     Check((await Account("legacy")).GetString("State") == "requested", "Retention must preserve legacy requests.");
     var legacyDecision = await store.Approve("legacy", "test-admin", ct);
