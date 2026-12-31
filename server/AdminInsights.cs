@@ -72,11 +72,13 @@ internal static class InsightsRoomColumns
 // The Insights tab: figures over a period, computed from light table columns only and kept for a minute, so opening or switching
 // periods never costs the live game more than one bounded scan per minute.
 internal sealed class AdminInsights(HostAccess access, HostAccountStore accounts, GameStore games, QuizStore quizzes,
-    AssistantUsageStore usage, AssistantBudget budget)
+    AssistantUsageStore usage, AssistantBudget budget, IConfiguration configuration)
 {
     public const int RoomCap = 20_000;
-    private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(20);
+    // A minute by default; the end-to-end suite sets FRIENDSQUIZ_INSIGHTS_CACHE_SECONDS=0 so a test sees the rooms it just played.
+    private readonly TimeSpan Fresh = TimeSpan.FromSeconds(
+        int.TryParse(configuration["FRIENDSQUIZ_INSIGHTS_CACHE_SECONDS"], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var seconds) && seconds <= 300 ? seconds : 60);
     private readonly SemaphoreSlim _gate = new(1);
     private readonly Dictionary<int, InsightsSnapshot> _snapshots = [];
     private (DateTimeOffset At, InsightInput Input)? _input;

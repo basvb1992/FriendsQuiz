@@ -24,6 +24,8 @@
 .admin .admin-tab:focus-visible { outline: 3px solid var(--cp-you); outline-offset: -3px; }
 /* Nine tabs have to fit the 64rem content width on a desktop without scrolling. */
 @media (min-width: 48rem) { .admin .admin-tab { padding-inline: .7rem; gap: .4rem; } }
+/* More tabs than one row holds wrap on a desktop instead of scrolling out of sight. */
+@media (min-width: 40rem) { .admin .admin-tabs { flex-wrap: wrap; overflow-x: visible; } }
 .admin .admin-count { display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; margin: 0; padding: 0 .4rem; border-radius: var(--r-pill); background: var(--cp-accent); color: var(--cp-accent-fg); font-size: .8125rem; font-weight: 800; }
 
 /* Callout when requests are waiting */

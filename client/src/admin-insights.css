@@ -60,7 +60,7 @@
 .admin .insight-heat-cell[data-hidden] { outline: 1px dashed var(--cp-text-muted); outline-offset: -1px; background: repeating-linear-gradient(45deg, transparent 0 2px, var(--cp-border-strong) 2px 4px); }
 .admin .insight-details { margin-top: .75rem; }
 .admin .insight-details summary { display: flex; align-items: center; min-height: 2.75rem; font-weight: 700; cursor: pointer; }
-.admin .insight-scroll { margin-top: .75rem; overflow-x: auto; border: 1px solid var(--cp-border); border-radius: var(--app-radius); }
+.admin .insight-scroll { position: relative; margin-top: .75rem; overflow-x: auto; border: 1px solid var(--cp-border); border-radius: var(--app-radius); }
 .admin .insight-scroll:focus-visible { outline: 3px solid var(--cp-you); outline-offset: 3px; }
 .admin .insight-table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
 .admin .insight-table th, .admin .insight-table td { padding: .55rem .75rem; border-bottom: 1px solid var(--cp-border); text-align: left; vertical-align: middle; }

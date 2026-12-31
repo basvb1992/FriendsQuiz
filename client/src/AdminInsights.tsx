@@ -268,6 +268,8 @@ function Quality({ snapshot }: { snapshot: InsightsSnapshot }) {
             `Veladas por día, ${daily.length} días. Día más activo: ${busiest.evenings} el ${busiest.date ? day(busiest.date) : '–'}.`)} />
         <p className="insight-axis"><span>{daily[0] && day(daily[0].date)}</span><span>{daily.at(-1) && day(daily.at(-1)!.date)}</span></p>
         <p className="insight-legend"><span data-kind="started">{tr('Begonnen', 'Started', 'Iniciadas')}</span><span data-kind="finished">{tr('Afgerond', 'Finished', 'Terminadas')}</span></p>
+        {daily.length > snapshot.period.days && <p className="insight-note">{tr('De periode loopt tot nu, dus de eerste en de laatste dag zijn gedeeltelijk.',
+          'The period runs up to now, so the first and the last day are partial.', 'El periodo llega hasta ahora, así que el primer y el último día son parciales.')}</p>}
         <details className="insight-details">
           <summary>{tr('Toon als tabel', 'Show as table', 'Mostrar como tabla')}</summary>
           <Scroll label={tr('Avonden per dag', 'Evenings per day', 'Veladas por día')}>
