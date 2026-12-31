@@ -148,10 +148,14 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
 
 /* TV stage: no chrome, everything sized by screen height so it reads from the sofa */
 body:has(.tv-stage) { overflow: hidden; }
-.tv-stage { --qr: 16vh; position: fixed; inset: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4vw; align-items: start;
+.tv-stage { --qr: 16vh; position: fixed; inset: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); gap: 4vw; align-items: start;
   padding: 5vh 5vw; overflow: hidden; background: var(--cp-bg); color: var(--cp-text); font-size: 3.8vh; line-height: 1.25; text-wrap: pretty; }
 .tv-stage[data-phase=Lobby] { --qr: 42vh; }
-.tv-stage .tv-main { min-width: 0; min-height: 0; max-height: 100%; overflow: hidden; }
+.tv-stage .tv-main { min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+/* The phase is never squeezed: useFitStage scales it down when it is taller than the stage. */
+.tv-stage .tv-main > * { flex: none; }
+.tv-stage .tv-main > .room-phase { flex: 1 0 auto; display: flex; flex-direction: column; }
+.tv-stage .room-phase > * { flex: none; }
 .tv-stage .panel { padding: 0; border: 0; background: none; box-shadow: none; }
 .tv-stage .stage, .tv-stage .recap-slide { animation: none; }
 .tv-stage .eyebrow { font-size: 2.8vh; }
@@ -177,13 +181,13 @@ body:has(.tv-stage) { overflow: hidden; }
 .tv-stage .avatar > svg, .tv-stage .avatar > img { width: 100%; height: 100%; }
 .tv-stage .seats { grid-template-columns: repeat(auto-fill, minmax(32vh, 1fr)); gap: 1.4vh; margin-top: 2vh; }
 .tv-stage .seat { min-height: 8vh; padding: .8vh 2vh .8vh .8vh; font-size: 3.8vh; }
-.tv-stage .seat small { font-size: 2.4vh; }
+.tv-stage .seat small { font-size: 2.6vh; }
 .tv-stage .seats[data-crowd] { display: flex; flex-wrap: wrap; gap: .8vh; margin-top: 1.2vh; }
 .tv-stage .seats[data-crowd] .seat { flex-wrap: nowrap; max-width: calc((100% - 1.6vh) / 3); min-height: 0; gap: 1vh; padding: .4vh 1.4vh .4vh .4vh; font-size: 2.7vh; }
 .tv-stage .seats[data-crowd] .avatar { width: 4.2vh; height: 4.2vh; }
 .tv-stage .seats[data-crowd] .seat-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tv-stage .seats[data-crowd] small { font-size: 2vh; }
-.tv-stage .seats[data-crowd=packed] .seat { max-width: calc((100% - 2.4vh) / 4); gap: .6vh; font-size: 2.2vh; }
+.tv-stage .seats[data-crowd] small { font-size: 2.6vh; }
+.tv-stage .seats[data-crowd=packed] .seat { max-width: calc((100% - 2.4vh) / 4); gap: .6vh; font-size: 2.6vh; }
 .tv-stage .seats[data-crowd=packed] .avatar { width: 3.3vh; height: 3.3vh; }
 .tv-stage .lobby-grid { margin-top: 1vh; }
 .tv-stage .answer-grid { margin-top: 2vh; gap: 1.4vh; }
@@ -211,7 +215,33 @@ body:has(.tv-stage) { overflow: hidden; }
 .tv-stage .final-stage .leaderboard li { padding-block: .4vh; font-size: 3.4vh; }
 .tv-stage .final-stage .leaderboard li strong { font-size: 3.6vh; }
 .tv-stage .recap-count { font-size: 14vh; margin-top: 2vh; }
-.tv-stage[data-phase=Highlights] .tv-main { align-self: center; }
+.tv-stage:is([data-phase=Highlights], [data-phase=RoundIntroduction], [data-phase=QuestionReady], [data-phase=Leaderboard], [data-phase=GameFinished]):not([data-review]) .room-phase { justify-content: center; }
+/* Up to four answers have room to spare: make them readable from the back of the room. Beside a music fragment the column is narrower, so the normal size stays. */
+.tv-stage .room-phase:not(:has(> .music-fragment)) section.panel:not(:has(> .question-media)) > .answer-static:not(:has(> :nth-child(5))) .answer { font-size: 6.2vh; }
+.tv-stage .room-phase:not(:has(> .music-fragment)) section.panel:not(:has(> .question-media)) > .answer-classic.answer-static:not(:has(> :nth-child(5))) .answer { min-height: 15vh; }
+.tv-stage .room-phase:not(:has(> .music-fragment)) section.panel:not(:has(> .question-media)) > .answer-gameshow.answer-static:not(:has(> :nth-child(5))) .answer { min-height: 18vh; }
+.tv-stage .room-phase:not(:has(> .music-fragment)) section.panel:not(:has(> .question-media)) > .answer-arcade.answer-static:not(:has(> :nth-child(5))) .answer { min-height: 14vh; font-size: 5.4vh; }
+.tv-stage .room-phase:not(:has(> .music-fragment)) section.panel:not(:has(> .question-media)) > .answer-wanted.answer-static:not(:has(> :nth-child(5))) .answer { min-height: 22vh; font-size: 5.4vh; }
+.tv-stage .room-phase:not(:has(> .music-fragment)) section.panel:not(:has(> .question-media)) > .answer-bubbles.answer-static:not(:has(> :nth-child(5))) .answer { font-size: 4.4vh; }
+.tv-stage .room-phase:has(> .music-fragment) .answer-static:is(.answer-classic, .answer-gameshow):not(:has(> :nth-child(5))) .answer { font-size: 4.6vh; }
+.tv-stage .chart li > div > strong { flex: none; white-space: nowrap; }
+/* Media: on the question it keeps to the upper part, on the reveal it moves beside the result. */
+.tv-stage .question-media { margin-top: 1.6vh; }
+.tv-stage .question-media :is(img, video) { max-height: 38vh; margin-inline: auto; }
+.tv-stage .question-media iframe { width: min(100%, 70vh); margin-inline: auto; }
+.tv-stage .room-phase > .panel:has(> .question-media :is(img, video, iframe)):has(> .results) { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 2fr); column-gap: 3vw; align-content: start; }
+.tv-stage .room-phase > .panel:has(> .question-media :is(img, video, iframe)):has(> .results) > * { grid-column: 1 / -1; }
+.tv-stage .room-phase > .panel:has(> .results) > .question-media:has(:is(img, video, iframe)) { grid-column: 1; order: 1; align-self: start; }
+.tv-stage .room-phase > .panel:has(> .question-media :is(img, video, iframe)) > .results { grid-column: 2; order: 2; gap: 2vw; }
+.tv-stage .room-phase > .panel:has(> .results) > .question-media :is(img, video) { width: 100%; max-height: 55vh; }
+.tv-stage .room-phase > .panel:has(> .results) > .question-media iframe { width: 100%; }
+/* A music fragment sits beside the question instead of pushing the answers down, and leaves the screen when the night moves on. */
+.tv-stage:is([data-phase=Paused], [data-phase=QuestionActive], [data-phase=CollectingAnswers], [data-phase=ReviewingAnswers], [data-phase=VotingClosed], [data-phase=ResultsRevealed]) .room-phase:has(> .music-fragment) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 30%); column-gap: 3vw; align-content: start; }
+.tv-stage .room-phase:has(> .music-fragment) > * { grid-column: 1; }
+.tv-stage .room-phase > .music-fragment { grid-column: 2; grid-row: 1; align-self: start; margin-top: 0; }
+.tv-stage:is([data-phase=Leaderboard], [data-phase=GameFinished], [data-phase=Highlights], [data-phase=BonusFinale]) .music-fragment { display: none; }
+.tv-stage .recap-slide .recap-explanation { font-size: 2.8vh; }
+.tv-stage .shared-chart li span { font-size: 1em; }
 .tv-stage .recap-slide h1 { font-size: 9vh; }
 .tv-stage .recap-slide .lead { font-size: 4.2vh; }
 .tv-stage .review-list, .tv-stage .library-list { gap: 1vh; }
@@ -227,16 +257,30 @@ body:has(.tv-stage) { overflow: hidden; }
 .tv-stage[data-phase=Lobby] .tv-corner .room-code { font-size: 12vh; }
 .tv-url { margin: 0; font-size: 2.8vh; color: var(--muted); }
 .tv-corner .connection { font-size: 2.8vh; }
-.tv-hint { display: grid; gap: .4vh; margin: 2vh 0 0; font-size: 2.4vh; color: var(--muted); }
+.tv-hint { display: grid; gap: .4vh; margin: 2vh 0 0; font-size: 2.6vh; color: var(--muted); }
+/* With the lobby music panel the column is full: the key hints share a line. Low specificity, so the Cast receiver can still hide them. */
+:where(.tv-stage .tv-corner:has(.lobby-music)) .tv-hint { display: flex; flex-wrap: wrap; justify-content: center; gap: .2vh 1.8vh; }
+/* The lobby can stay up for a long time: the bright QR block moves a few pixels now and then so it does not burn in. */
+.tv-stage[data-phase=Lobby] .tv-corner { position: relative; animation: tv-shift 480s steps(1, end) infinite; }
+@keyframes tv-shift {
+  0%, 100% { left: 0; top: 0; }
+  20% { left: -6px; top: 0; }
+  40% { left: -6px; top: 6px; }
+  60% { left: 0; top: 6px; }
+  80% { left: -3px; top: 3px; }
+}
 .tv-effects { display: flex; flex-wrap: wrap; justify-content: center; gap: .6vh; }
 .tv-effects .button { min-height: 3.5vh; padding: .5vh 1vh; font-size: clamp(.75rem, 1.8vh, 1.25rem); }
 
-/* The TV layout is sized by height for 16:9. On squarer screens (16:10 laptops, 4:3 projectors) the same layout is scaled down so nothing is cut off. */
-@media (max-aspect-ratio: 8/5) { .tv-stage { zoom: .92; } }
-@media (max-aspect-ratio: 3/2) { .tv-stage { zoom: .84; } }
-@media (max-aspect-ratio: 4/3) { .tv-stage { zoom: .74; } }
-@media (max-aspect-ratio: 5/4) { .tv-stage { zoom: .68; } }
+/* The TV layout is sized by height for 16:9. On squarer screens (16:10 laptops, 4:3 projectors) it is scaled down a little; useFitStage shrinks a crowded phase further. */
+@media (max-aspect-ratio: 8/5) { .tv-stage { zoom: .95; } }
+@media (max-aspect-ratio: 3/2) { .tv-stage { zoom: .9; } }
+@media (max-aspect-ratio: 4/3) { .tv-stage { zoom: .85; } }
+@media (max-aspect-ratio: 5/4) { .tv-stage { zoom: .8; } }
+/* Ultrawide: keep the content together in the middle instead of hugging the left edge. */
+@media (min-aspect-ratio: 2/1) { .tv-stage .room-phase { width: min(100%, 170vh); margin-inline: auto; } }
 
 @media (prefers-reduced-motion: reduce) {
   .timer-bar > i, .icon-button, .sheet[open] { transition: none; animation: none; }
+  .tv-stage[data-phase=Lobby] .tv-corner { animation: none; }
 }

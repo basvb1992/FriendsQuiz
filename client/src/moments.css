@@ -72,7 +72,7 @@
 .tv-stage .callout { gap: 1.4vh; margin-top: 1.4vh; padding: 1.2vh 2vh; font-size: 3.6vh; }
 .tv-stage .faces .avatar { width: 4.4vh; height: 4.4vh; margin-left: -.8vh; }
 .tv-stage .faces .avatar:first-child { margin-left: 0; }
-.tv-stage .faces-more { font-size: 2.4vh; }
+.tv-stage .faces-more { font-size: 2.6vh; }
 .tv-stage .leaderboard .points { gap: 1.4vh; }
 /* One line per player on the TV: a long name ends in an ellipsis instead of pushing the other rows off the screen. */
 .tv-stage .leaderboard .who { grid-template-columns: minmax(0, 1fr); }
@@ -82,7 +82,14 @@
 .tv-stage .leaderboard .who-name .avatar > svg, .tv-stage .leaderboard .who-name .avatar > img { width: 100%; height: 100%; }
 .tv-stage .rank-move { font-size: 2.6vh; }
 .tv-stage .you-tag { font-size: 2.2vh; }
-.tv-stage .tie-note { font-size: 2.2vh; }
+.tv-stage .tie-note { font-size: 2.7vh; }
+/* A long ranking runs down the first column and continues in the next, so every player is on screen. */
+.tv-stage .leaderboard.is-compact, .tv-stage .final-stage .leaderboard.is-compact { grid-auto-flow: column; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), auto); gap: .8vh 1.6vw; }
+.tv-stage .leaderboard.is-compact li, .tv-stage .final-stage .leaderboard.is-compact li { grid-template-columns: 4.4vh minmax(0, 1fr) auto; gap: 1vh; padding: .3vh 1.2vh; font-size: 2.8vh; }
+.tv-stage .leaderboard.is-compact li strong, .tv-stage .final-stage .leaderboard.is-compact li strong { font-size: 3vh; }
+.tv-stage .leaderboard.is-compact .who-name .avatar { width: 3.6vh; height: 3.6vh; }
+.tv-stage .leaderboard.is-compact .tie-note { display: none; }
+.tv-stage .leaderboard.is-compact .points { gap: .8vh; }
 .tv-stage .podium-stage { gap: 2vh; margin: 1.5vh 0; }
 .tv-stage .podium-stage > li { max-width: none; gap: 1vh; }
 .tv-stage .podium-people { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 1.4vh 2vh; }
@@ -94,9 +101,15 @@
 .tv-stage .podium-stage > li:only-child { flex: 0 1 60%; }
 .tv-stage .podium-step { min-height: calc(4vh + var(--step) * 13vh); padding: 1vh; font-size: 3.2vh; }
 .tv-stage .podium-step strong { font-size: 6vh; }
-.tv-stage .podium-step small { font-size: 2.2vh; }
+.tv-stage .podium-step small { font-size: 2.6vh; }
+.tv-stage .podium-step .podium-people { margin-bottom: 1vh; }
+.tv-stage .podium-step .podium-person .avatar { width: 7.5vh; height: 7.5vh; }
+.tv-stage .final-stage:has(.leaderboard.is-compact) .podium-step { min-height: calc(3vh + var(--step) * 8vh); }
+.tv-stage .final-stage:has(.leaderboard.is-compact) .podium-person .avatar { width: 6.5vh; height: 6.5vh; }
+/* The first rows of a revealed order take their time; a long list does not keep the room waiting. */
+.tv-stage .reveal-cascade li:nth-child(n+7) { animation-delay: calc(2700ms + (var(--i) - 6) * 200ms); }
 .tv-stage .next-up { margin-top: 1vh; font-size: 4vh; }
-.tv-stage .next-up span { font-size: 2.2vh; }
+.tv-stage .next-up span { font-size: 2.6vh; }
 
 /* Status never moves the layout: banners and the link badge float above the stage. */
 .tv-stage .notice.tv-banner { position: fixed; left: 50%; bottom: 3vh; z-index: 30; translate: -50% 0; max-width: 80vw; margin: 0; padding: 1.2vh 3vh; border: .4vh solid var(--cp-text); border-radius: 1.6vh; background: var(--cp-bg); font-size: 3vh; font-weight: 800; text-align: center; pointer-events: none; }

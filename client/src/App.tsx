@@ -39,9 +39,11 @@ import { Mate, MateSprite, mateNames, playerFills } from './Mates';
 import { MenuSheet } from './MenuSheet';
 import { CastButton } from './cast/CastButton';
 import { PairingNotice, StartGuideSlot } from './StartGuide';
-import { Faces, LonePickCallout, MyNight, Podium, Scoreboard, VersusGroup, podiumShown, voterFaces } from './Moments';
+import { Faces, LonePickCallout, MyNight, Podium, Scoreboard, VersusGroup, podiumShown, tvColumns, voterFaces } from './Moments';
 import { HerdForm, HerdVerdict } from './HerdAnswer';
 import { useRoomSound, useRoomTransitions } from './useRoomEffects';
+import { useFitStage } from './tvFit';
+import { onCastReceiver, pressTvMedia } from './cast/tvMedia';
 import { LegalLinks } from './LegalLinks';
 
 const paths = (code: string) => new URL(`/?room=${encodeURIComponent(code)}`, location.origin).href;
@@ -404,6 +406,8 @@ function Room({ role, code }: { role: Role; code: string }) {
   const sound = useRoomSound(game);
   const phaseTarget = useRef<HTMLDivElement>(null);
   const transitions = useRoomTransitions(game, phaseTarget);
+  const mainRef = useRef<HTMLDivElement>(null);
+  useFitStage(mainRef, phaseTarget, screen);
   const wakeLock = useKeepScreenAwake();
   const autoAwake = useRef(false);
   const soundToggle = sound.toggle;
@@ -443,7 +447,7 @@ function Room({ role, code }: { role: Role; code: string }) {
     return () => document.removeEventListener('fullscreenchange', changed);
   }, [screen]);
 
-  // The TV has no visible controls; a remote keyboard or the browser on the TV drives these three keys.
+  // The TV has no visible controls; a remote keyboard or the browser on the TV drives these keys.
   useEffect(() => {
     if (!screen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -455,6 +459,10 @@ function Room({ role, code }: { role: Role; code: string }) {
         void soundToggle();
       } else if (key === 'l') {
         setLightStage(current => !current);
+      } else if (['enter', ' ', 'mediaplaypause', 'mediaplay', 'mediapause'].includes(key)
+        && !(event.target as Element | null)?.closest?.('a, button, input, select, textarea, summary, audio, video')
+        && pressTvMedia()) {
+        event.preventDefault();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -626,7 +634,7 @@ function Room({ role, code }: { role: Role; code: string }) {
       <ReactionDisplay event={reaction} enabled={Boolean(game?.reactions && isReactionPhase(game.phase))} />
       {(tvLinkLost || (started && !live)) && <p className="tv-link" role="status"><i aria-hidden="true" />
         {tr('Verbinding wordt hersteld…', 'Restoring the connection…', "Restableciendo la conexión…")}</p>}
-      <div className="tv-main">
+      <div ref={mainRef} className="tv-main">
         {statusBlocks}
         <div ref={phaseTarget} className="room-phase" data-transitions={transitions.enabled ? 'on' : 'off'}>{phaseView}{fragmentView}</div>
       </div>
@@ -1190,7 +1198,7 @@ function Round({ game, role, remaining, busy, onVote, onType }: {
     </div>
     {timer !== null && <div className="timer-bar" aria-hidden="true"><i style={{ transform: `scaleX(${fill})` }} /></div>}
     <h1 className="question" data-length={(game.question?.length ?? 0) > 90 ? 'long' : (game.question?.length ?? 0) > 50 ? 'medium' : 'short'}>{game.question}</h1>
-    {game.media && game.media.fragmentStartSeconds == null && <PromptMedia key={game.media.url} media={game.media} />}
+    {game.media && game.media.fragmentStartSeconds == null && <PromptMedia key={game.media.url} media={game.media} live />}
     {game.musicFragment && role === 'player' && <p className="notice">{tr('Luister naar het fragment op de tv of bij de quizmaster.',
       'Listen to the fragment on the TV or the quizmaster’s device.', 'Escucha el fragmento en la TV o en el dispositivo del anfitrión.')}</p>}
     <div className={`chips scoring-chips${player ? ' is-strip' : ''}`} tabIndex={player ? 0 : undefined} role={player ? 'group' : undefined} aria-label={tr('Puntentelling', 'Scoring', "Puntuación")}>
@@ -1236,7 +1244,9 @@ function Round({ game, role, remaining, busy, onVote, onType }: {
       {(game.canUseJoker || game.myJokerPlayed) && <p>{tr('Een joker verdubbelt je vraagpunten en wordt ook bij nul punten verbruikt.',
         'A joker doubles your points for this question and is used even if you score zero.', "Un comodín duplica tus puntos en esta pregunta y se consume aunque no puntúes.")}</p>}
     </details>}
-    {game.phase === 'Paused' && <p className={tv ? 'notice tv-banner' : 'notice'} role="status">{tr('De vraag is gepauzeerd.', 'The question is paused.', "La pregunta está en pausa.")}</p>}
+    {game.phase === 'Paused' && <p className={tv ? 'notice tv-banner' : 'notice'} role="status">{tv && game.musicFragment
+      ? tr('Luister goed… de tijd staat stil.', 'Listen closely… the clock is stopped.', 'Escucha bien… el tiempo está parado.')
+      : tr('De vraag is gepauzeerd.', 'The question is paused.', "La pregunta está en pausa.")}</p>}
     {(game.phase === 'VotingClosed' || (game.phase === 'QuestionActive' && !answersOpen)) &&
       <p className={tv ? 'notice tv-banner' : 'notice'} role="status">{herd
         ? tr('Antwoorden gesloten. Wacht op de uitslag.', 'Answers are closed. Wait for the reveal.', "Las respuestas han terminado. Espera a que se revelen los resultados.")
@@ -1277,34 +1287,59 @@ function Round({ game, role, remaining, busy, onVote, onType }: {
     {!player && results}  </section>;
 }
 
-function PromptMedia({ media }: { media: QuestionMedia }) {
+function PromptMedia({ media, live }: { media: QuestionMedia; live?: boolean }) {
   const [failed, setFailed] = useState(false);
   const onError = () => setFailed(true);
   const image = media.kind === 'image' || media.kind === 'memory';
   const videoId = media.kind === 'youtube' ? /^https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/.exec(media.url)?.[1] : undefined;
+  // A Chromecast has nothing to click, so the question's media starts by itself there, muted when the TV insists.
+  const autoPlays = Boolean(live) && onCastReceiver();
+  const player = useRef<HTMLMediaElement | null>(null);
+  const [sound, setSound] = useState<'on' | 'muted' | 'blocked'>('on');
+  const playerRef = useCallback((element: HTMLMediaElement | null) => { player.current = element; }, []);
+  useEffect(() => {
+    const element = player.current;
+    if (!autoPlays || !element) return;
+    void element.play().catch((error: unknown) => {
+      if (!(error instanceof DOMException) || error.name !== 'NotAllowedError') return;
+      if (!(element instanceof HTMLVideoElement)) { setSound('blocked'); return; }
+      element.muted = true;
+      void element.play().then(() => setSound('muted'), () => setSound('blocked'));
+    });
+  }, [autoPlays]);
   return <figure className="question-media">
     {failed || (media.kind === 'youtube' && !videoId)
       ? <p className="notice" role="status">{tr('De media konden niet worden geladen.', 'The media could not be loaded.', "No se pudo cargar el contenido multimedia.")}</p>
-      : videoId ? <YouTubePlayer videoId={videoId} title={media.description} />
+      : videoId ? <YouTubePlayer videoId={videoId} title={media.description} autoPlay={autoPlays} />
         : image ? <img src={media.url} alt={media.description} referrerPolicy="no-referrer" onError={onError} />
-          : media.kind === 'audio' ? <audio src={media.url} controls preload="none" aria-label={media.description} onError={onError} />
-            : <video src={media.url} controls playsInline preload="none" aria-label={media.description} onError={onError} />}
+          : media.kind === 'audio' ? <audio ref={playerRef} src={media.url} controls preload="none" aria-label={media.description} onError={onError} />
+            : <video ref={playerRef} src={media.url} controls playsInline preload="none" aria-label={media.description} onError={onError} />}
+    {sound !== 'on' && <p className="notice" role="status">{sound === 'muted'
+      ? tr('Deze tv speelt de video zonder geluid af.', 'This TV plays the video without sound.', 'Esta TV reproduce el vídeo sin sonido.')
+      : tr('Deze tv blokkeert automatisch afspelen.', 'This TV blocks automatic playback.', 'Esta TV bloquea la reproducción automática.')}</p>}
     {(media.kind !== 'image' || failed) && <figcaption className="muted mt-2">{media.description}</figcaption>}
   </figure>;
 }
 
-function YouTubePlayer({ videoId, title }: { videoId: string; title: string }) {
-  const [open, setOpen] = useState(false);
+function YouTubePlayer({ videoId, title, autoPlay }: { videoId: string; title: string; autoPlay: boolean }) {
+  const receiver = onCastReceiver();
+  const [open, setOpen] = useState(receiver);
+  // Opened with a remote on the TV: nobody can click inside the player, so it starts right away.
+  const [remote, setRemote] = useState(false);
+  const starts = autoPlay || remote;
   return <>
-    <button className="button" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+    {!receiver && <button className="button" type="button" aria-expanded={open} onClick={event => {
+      setRemote(event.detail === 0 && Boolean(event.currentTarget.closest('.tv-stage')));
+      setOpen(!open);
+    }}>
       {open ? tr('YouTube-speler sluiten', 'Close YouTube player', "Cerrar reproductor de YouTube") : tr('YouTube-speler laden', 'Load YouTube player', "Cargar reproductor de YouTube")}
-    </button>
+    </button>}
     {open && <>
-      <iframe className="mt-2" title={title} src={`https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1`}
-        referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media" allowFullScreen />
-      <a className="text-link" href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noreferrer">
+      <iframe className="mt-2" title={title} src={`https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1${starts ? '&autoplay=1' : ''}`}
+        referrerPolicy="strict-origin-when-cross-origin" allow={starts ? 'autoplay; encrypted-media' : 'encrypted-media'} allowFullScreen />
+      {!receiver && <a className="text-link" href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noreferrer">
         {tr('Open op YouTube', 'Open on YouTube', "Abrir en YouTube")}
-      </a>
+      </a>}
     </>}
   </>;
 }
@@ -1341,6 +1376,18 @@ function Results({ game, result, tv }: { game: Game; result: NonNullable<Game['r
   const [phase, setPhase] = useState<'playing' | 'finished' | 'skipped'>(staged ? 'playing' : 'skipped');
   const playing = phase === 'playing';
   const finish = useCallback(() => setPhase(current => current === 'playing' ? 'finished' : current), []);
+  // The TV has no skip button: OK on the remote shows the result at once.
+  useEffect(() => {
+    if (!tv || !playing) return;
+    const skip = (event: KeyboardEvent) => {
+      if ((event.key !== 'Enter' && event.key !== ' ') || (event.target as Element | null)?.closest?.('a, button, input, select, textarea, summary')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPhase('skipped');
+    };
+    window.addEventListener('keydown', skip, true);
+    return () => window.removeEventListener('keydown', skip, true);
+  }, [tv, playing]);
   const shownAnswers = herd ? Math.max(tv ? 5 : 8, winners.length) : tv ? 5 : result.distribution.length;
   const distribution = result.distribution.slice(0, shownAnswers);
   const hiddenAnswers = result.distribution.length - distribution.length;
@@ -1385,7 +1432,7 @@ function Results({ game, result, tv }: { game: Game; result: NonNullable<Game['r
             </div>
           </li>)}
         </ul>
-        {herd && hiddenAnswers > 0 && <p className="muted mt-2">{tr(`+${hiddenAnswers} andere antwoorden`, `+${hiddenAnswers} other answers`, `+${hiddenAnswers} respuestas más`)}</p>}
+        {hiddenAnswers > 0 && <p className="muted mt-2">{tr(`+${hiddenAnswers} andere antwoorden`, `+${hiddenAnswers} other answers`, `+${hiddenAnswers} respuestas más`)}</p>}
       </>)}
     </div>
     <div hidden={playing}>
@@ -1416,24 +1463,23 @@ function Intro({ game, host }: { game: Game; host: boolean }) {
 function FinalStandings({ game, tv, player }: { game: Game; tv: boolean; player: boolean }) {
   const final = game.phase === 'GameFinished';
   const rows = game.leaderboard ?? [];
-  const limit = tv ? 3 : 4;
-  const beyond = final ? rows.filter(entry => entry.rank > 3) : rows;
-  const tvRows = tv ? beyond.slice(0, final ? 2 : 6) : beyond;
-  const unseen = tv ? rows.length - tvRows.length - (final ? podiumShown(rows, limit) : 0) : 0;
+  // The TV lists everyone who is not already named on the podium.
+  const onPodium = tv && final ? podiumShown(rows, true) : null;
+  const listed = onPodium ? rows.filter(entry => !onPodium.has(entry.playerId)) : rows;
   const comeback = final && game.comebackSpotlight ? game.highlights?.find(item => item.key === 'comeback') : null;
   return <section className={`panel ${final ? 'stage final-stage' : ''}`}>
     <p className="eyebrow">{game.title}</p>
     <h1>{final ? tr('Jullie podium', 'Your podium', "Tu podio") : tr('Zo staat het ervoor', 'How it stands', "Así va la partida")}</h1>
     {!final && game.nextRoundName && <p className="next-up"><span>{tr('Straks', 'Up next', "A continuación")}</span>{game.nextRoundName}</p>}
     {final && !tv && game.myNight && <MyNight night={game.myNight} players={rows.length} />}
-    {final && rows.length > 0 && <Podium rows={rows} players={game.players} limit={limit} />}
+    {final && rows.length > 0 && <Podium rows={rows} players={game.players} tv={tv} />}
     {comeback && <p className="notice comeback-spotlight"><strong>{tr('Comeback van de avond', 'Comeback of the night', "Remontada de la noche")}</strong>
       {' · '}{comeback.value} · {tr(`${comeback.count} ${comeback.count === 1 ? 'plaats' : 'plaatsen'} gestegen`,
         `up ${comeback.count} ${comeback.count === 1 ? 'place' : 'places'}`, `ha subido ${comeback.count} puesto${comeback.count === 1 ? '' : 's'}`)}</p>}
     {final && rows.length > 0 && <div className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, index) =>
       <i key={index} style={{ left: `${7 * index}%`, animationDelay: `${(index % 5) * 90}ms` }} />)}</div>}
-    <Scoreboard rows={tv ? tvRows : rows} all={rows} you={game.myPlayerId} crowns={!final} players={tv ? game.players : undefined} />
-    {tv && unseen > 0 && <p className="muted">{tr(`en nog ${unseen} andere spelers`, `and ${unseen} more players`, `y ${unseen} jugadores más`)}</p>}
+    <Scoreboard rows={listed} all={rows} you={game.myPlayerId} crowns={!final} players={tv ? game.players : undefined}
+      columns={tv ? tvColumns(listed.length) : 1} />
     <TeamScores rows={game.teamLeaderboard} />
     {final && !tv && game.evening && <EveningOverview stats={game.evening} highlights={game.highlights ?? []} />}
     {final && !tv && game.evening && <FinaleCard stats={game.evening} />}

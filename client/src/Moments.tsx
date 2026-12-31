@@ -34,11 +34,16 @@ function avatarOf(players: Player[] | undefined, playerId: string) {
   return player ? <AvatarIcon avatar={player.avatar} seed={player.id} size={44} /> : null;
 }
 
+// The TV lists everyone, so it packs a long list into columns instead of cutting it off.
+export const tvColumns = (rows: number) => rows <= 6 ? 1 : rows <= 16 ? 2 : rows <= 30 ? 3 : 4;
+
 // Ties only count once someone has points: at 0 pt everybody shares first place, and nobody is leading yet.
-export function Scoreboard({ rows, all = rows, you, crowns = true, players }: { rows: Standing[]; all?: Standing[]; you?: string | null; crowns?: boolean; players?: Player[] }) {
+export function Scoreboard({ rows, all = rows, you, crowns = true, players, columns = 1 }: { rows: Standing[]; all?: Standing[]; you?: string | null; crowns?: boolean; players?: Player[]; columns?: number }) {
   const sharing = new Map<number, number>();
   for (const entry of all) sharing.set(entry.rank, (sharing.get(entry.rank) ?? 0) + 1);
-  return <ol className="leaderboard">{rows.map(entry => {
+  const compact = columns > 1;
+  return <ol className={compact ? 'leaderboard is-compact' : 'leaderboard'}
+    style={compact ? { '--columns': columns, '--rows': Math.ceil(rows.length / columns) } as CSSProperties : undefined}>{rows.map(entry => {
     const tied = entry.score > 0 && (sharing.get(entry.rank) ?? 0) > 1;
     const leader = entry.rank === 1 && entry.score > 0;
     const me = entry.playerId === you;
@@ -133,26 +138,35 @@ export function podiumSteps(rows: Standing[]): Step[] {
   return steps.length === 3 ? [steps[1], steps[0], steps[2]] : steps;
 }
 
-export function Podium({ rows, players, limit }: { rows: Standing[]; players: Player[]; limit: number }) {
+// A TV step with nothing beside it has room for more names.
+const stepLimit = (steps: Step[], tv: boolean) => tv && steps.length === 1 ? 8 : 4;
+
+export function Podium({ rows, players, tv = false }: { rows: Standing[]; players: Player[]; tv?: boolean }) {
   const steps = podiumSteps(rows);
+  const limit = stepLimit(steps, tv);
   const height = (rank: number) => rank === 1 ? 1 : rank === 2 ? .72 : .52;
-  return <ol className="podium-stage" aria-label={tr('Podium', 'Podium', "Podio")}>{steps.map(step => <li key={step.rank} data-rank={step.rank}
-    style={{ '--step': height(step.rank) } as CSSProperties}>
-    <span className="podium-people">{step.people.slice(0, limit).map(person => {
+  return <ol className="podium-stage" aria-label={tr('Podium', 'Podium', "Podio")}>{steps.map(step => {
+    const people = <span className="podium-people">{step.people.slice(0, limit).map(person => {
       const player = players.find(entry => entry.id === person.playerId);
       return <span key={person.playerId} className="podium-person">
         {step.rank === 1 && step.score > 0 && <Crown />}
         {player && <AvatarIcon avatar={player.avatar} seed={player.id} size={56} />}
         <span className="podium-name">{person.name}</span>
       </span>;
-    })}{step.people.length > limit && <span className="podium-more">{tr(`+${step.people.length - limit} met dezelfde score`, `+${step.people.length - limit} with the same score`, `+${step.people.length - limit} con la misma puntuación`)}</span>}</span>
-    <span className="podium-step"><strong>{step.rank}</strong><span>{step.score} pt</span>
-      {step.people.length > 1 && step.score > 0 && <small>{tr('gedeeld', 'shared', "compartido")}</small>}</span>
-  </li>)}</ol>;
+    })}{step.people.length > limit && <span className="podium-more">{tr(`+${step.people.length - limit} met dezelfde score`, `+${step.people.length - limit} with the same score`, `+${step.people.length - limit} con la misma puntuación`)}</span>}</span>;
+    // On the TV a shared place is one block: everyone who shares it stands inside the step.
+    const together = tv && step.people.length > 1;
+    return <li key={step.rank} data-rank={step.rank} data-shared={together || undefined} style={{ '--step': height(step.rank) } as CSSProperties}>
+      {!together && people}
+      <span className="podium-step">{together && people}<strong>{step.rank}</strong><span>{step.score} pt</span>
+        {step.people.length > 1 && step.score > 0 && <small>{tr('gedeeld', 'shared', "compartido")}</small>}</span>
+    </li>;
+  })}</ol>;
 }
 
-export function podiumShown(rows: Standing[], limit: number) {
-  return podiumSteps(rows).reduce((sum, step) => sum + Math.min(step.people.length, limit), 0);
+export function podiumShown(rows: Standing[], tv: boolean) {
+  const steps = podiumSteps(rows);
+  return new Set(steps.flatMap(step => step.people.slice(0, stepLimit(steps, tv))).map(entry => entry.playerId));
 }
 
 export function MyNight({ night, players }: { night: NonNullable<Game['myNight']>; players: number }) {
