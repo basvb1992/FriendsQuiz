@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
+// Kestrel announces itself with "Server: Kestrel", which tells an attacker nothing they need and costs nothing to leave out.
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 var hostAccess = new HostAccess(builder.Environment, builder.Configuration);
 var tables = hostAccess.Development
     ? new TableServiceClient(builder.Configuration["FRIENDSQUIZ_STORAGE_CONNECTION"] ?? "UseDevelopmentStorage=true")
@@ -124,6 +126,9 @@ await Task.WhenAll(gamesTable.CreateIfNotExistsAsync(), quizzesTable.CreateIfNot
     supportTable.CreateIfNotExistsAsync(), supportChatTable.CreateIfNotExistsAsync(), assistantBudgetTable.CreateIfNotExistsAsync());
 await app.Services.GetRequiredService<SiteSettingsStore>().Refresh(CancellationToken.None);
 var canonicalHost = new CanonicalHost(builder.Configuration["FRIENDSQUIZ_PUBLIC_ORIGIN"]);
+var reportOnlyCsp = SecurityHeaders.IsReportOnly(builder.Configuration[SecurityHeaders.ReportOnlySetting]);
+if (reportOnlyCsp) app.Logger.LogWarning("{Setting} is on: the Content-Security-Policy is only reported, not enforced.", SecurityHeaders.ReportOnlySetting);
+SecurityHeaders.Use(app, reportOnlyCsp);
 app.Use(async (context, next) =>
 {
     if (canonicalHost.RedirectTarget(context.Request) is { } target)

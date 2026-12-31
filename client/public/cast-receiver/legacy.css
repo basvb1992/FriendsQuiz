@@ -1,0 +1,13 @@
+/* Notice for a Chromecast whose Chromium is too old for the quiz view. Plain CSS only: no layers, no inset, no clamp().
+   A file rather than an inline <style> so the Content-Security-Policy can keep style-src free of 'unsafe-inline'. */
+#cast-legacy[hidden] { display: none; }
+html.cast-legacy, html.cast-legacy body { margin: 0; overflow: hidden; background: #2A1230; }
+#cast-legacy {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center;
+  padding: 6vh 6vw; background: #2A1230; color: #FBF3E4; text-align: center;
+  font-family: Roboto, "Helvetica Neue", Arial, sans-serif; cursor: none;
+}
+#cast-legacy .brand { margin: 0 0 4vh; font-size: 2.4vw; font-weight: 800; letter-spacing: 0.2em; }
+#cast-legacy .brand span { opacity: 0.7; }
+#cast-legacy h1 { margin: 0 0 3vh; font-size: 5vw; font-weight: 800; line-height: 1.1; }
+#cast-legacy .detail { margin: 0; font-size: 2.4vw; line-height: 1.4; opacity: 0.85; }
