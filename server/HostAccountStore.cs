@@ -127,6 +127,8 @@ internal sealed partial class HostAccountStore(TableClient table, ILogger? log =
         else
         {
             account.Remove("Email");
+            account.Remove("PasswordHash");
+            ClearLoginFailures(account);
             ClearMail(account);
         }
         account.Remove("VerificationHash");
@@ -531,10 +533,7 @@ internal sealed partial class HostAccountStore(TableClient table, ILogger? log =
 
         try
         {
-            await table.SubmitTransactionAsync([
-                new(TableTransactionActionType.Delete, account, account.ETag),
-                Audit(account, "deleted", actor, DateTimeOffset.UtcNow)
-            ], ct);
+            await RemoveAccount(account, [], "deleted", actor, DateTimeOffset.UtcNow, ct);
         }
         catch (RequestFailedException error) when (error.Status is 404 or 412)
         {
@@ -542,15 +541,34 @@ internal sealed partial class HostAccountStore(TableClient table, ILogger? log =
         }
     }
 
+    // Removes an account row for good. Its trail keeps what happened and when, but no longer to whom: the name becomes
+    // "#" and the request id. All of it is one transaction whenever it fits, with the account row near the end.
+    private async Task RemoveAccount(TableEntity account, IEnumerable<TableTransactionAction> also, string action, string actor,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var name = account.GetString("Name");
+        var trail = TableClient.CreateQueryFilter(
+            $"PartitionKey eq {Partition} and RowKey ge {"a_"} and RowKey lt {"a`"} and Name eq {name}");
+        var actions = new List<TableTransactionAction>(also);
+        await foreach (var entry in table.QueryAsync<TableEntity>(trail, cancellationToken: ct))
+        {
+            entry["Name"] = "#" + (entry.GetString("RequestId") ?? RequestId(account));
+            actions.Add(new(TableTransactionActionType.UpdateReplace, entry, entry.ETag));
+        }
+        actions.Add(new(TableTransactionActionType.Delete, account, account.ETag));
+        actions.Add(Audit(account, action, actor, now, "#" + RequestId(account)));
+        foreach (var batch in actions.Chunk(100)) await table.SubmitTransactionAsync(batch, ct);
+    }
+
     private static string RequestId(TableEntity account) => account.GetString("RequestId") ??
         Tokens.Hash($"request:{account.RowKey}:{account.GetDateTimeOffset("CreatedUtc")?.UtcTicks}")[..12];
 
-    private static TableTransactionAction Audit(TableEntity account, string action, string actor, DateTimeOffset now)
+    private static TableTransactionAction Audit(TableEntity account, string action, string actor, DateTimeOffset now, string? name = null)
     {
         var reverseTicks = (DateTime.MaxValue.Ticks - now.UtcTicks).ToString("D19", CultureInfo.InvariantCulture);
         return new(TableTransactionActionType.Add, new TableEntity(Partition, $"a_{reverseTicks}_{Guid.NewGuid():N}")
         {
-            ["Name"] = account.GetString("Name"), ["Action"] = action, ["Actor"] = actor, ["OccurredUtc"] = now,
+            ["Name"] = name ?? account.GetString("Name"), ["Action"] = action, ["Actor"] = actor, ["OccurredUtc"] = now,
             ["RequestId"] = RequestId(account)
         });
     }

@@ -363,7 +363,7 @@ export function AdminConsole() {
             {tr('Goedkeuren, uitnodigen en afwijzen verschijnt hier.', 'Approvals, invitations and declines show up here.', 'Las aprobaciones, invitaciones y solicitudes rechazadas aparecen aquí.')}
           </Empty>}
           <ul className="admin-list admin-log">{audit.map((entry, index) => <li key={index} className="admin-row">
-            <strong className="admin-who">{entry.name}</strong>
+            <strong className="admin-who">{entry.name.startsWith('#') ? `${tr('Verwijderd account', 'Deleted account', 'Cuenta eliminada')} ${entry.name}` : entry.name}</strong>
             <span className="admin-action">{auditActions[entry.action]}</span>
             <time dateTime={entry.occurredUtc}>{when(entry.occurredUtc)}</time>
           </li>)}</ul>

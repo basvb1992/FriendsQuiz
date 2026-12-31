@@ -1273,6 +1273,39 @@ await AssistantBudgetChecks.Run();
         "Turning a question into a same-answer question must drop its answers, its correct answer and its speed bonus.");
 }
 
+{
+    Game loneRoom(out Guid lone)
+    {
+        var room = new Game("test", 30, false, false, "host", "screen")
+        {
+            Quiz = QuizRules.Validate(new("Lone", "party", false, false, false, false,
+                [new("Round", "", 1, [new("Koffie of thee?", 30, false, false, ["Koffie", "Thee"], [], "poll"),
+                    new("Nog een keer?", 30, false, false, ["Koffie", "Thee"], [], "poll")])])),
+        };
+        var ids = Enumerable.Range(1, 4).Select(_ => Guid.NewGuid()).ToArray();
+        for (var index = 0; index < ids.Length; index++)
+            room.Join(new(ids[index], $"Speler {index + 1}", Tokens.Hash($"lone{index + 1}")));
+        room.Control(host, "start", now);
+        room.Control(host, "open", now);
+        for (var index = 0; index < ids.Length; index++)
+            room.Vote(new(Audience.Player, ids[index]), room.Options[index == 3 ? 1 : 0].Id, null, now, false);
+        room.Control(host, "close", now);
+        room.Control(host, "reveal", now);
+        lone = ids[3];
+        return room;
+    }
+
+    foreach (var after in new[] { "leaderboard", "finish", "next" })
+    {
+        var room = loneRoom(out var voter);
+        Check(room.View("LONE01", new(Audience.Player, voter), now).Result?.LonePick is { Mine: true, VoterId: null },
+            "The lone voter must see that it was them during the reveal, without the id leaving the server.");
+        Check(room.Result?.LonePick?.VoterId == voter, "The lone voter stays known while the reveal is shown.");
+        room.Control(host, after, now);
+        Check(room.Result?.LonePick?.VoterId is null, $"After {after} the room must no longer hold who cast the lone vote.");
+    }
+}
+
 await StaticEntriesChecks.Run();
 await SecurityHeadersChecks.Run();
 CanonicalHostChecks.Run();

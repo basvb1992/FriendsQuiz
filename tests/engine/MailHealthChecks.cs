@@ -69,6 +69,22 @@ internal static class MailHealthChecks
             "An unknown code never becomes a reason.");
         Check(MailFailure.Reason(new InvalidOperationException("ada@example.test")) == "other", "Any other exception is just 'other'.");
 
+        bool Outage(MailQueueItem[] queue, MailMarks? marks = null, bool configured = true, int used = 0) =>
+            Build(queue, configured, used, marks).Outage(queue);
+        var failing = new MailMarks(Now.AddHours(-3), Now.AddMinutes(-5), "auth");
+        var retriedOnce = new MailQueueItem(MailQueueState.Retry, Now.AddMinutes(20), 1);
+        var retriedTwice = new MailQueueItem(MailQueueState.Retry, Now.AddMinutes(40), 2);
+        var gaveUp = new MailQueueItem(MailQueueState.Failed, null, 5);
+        Check(!Outage([]) && !Outage([Item(MailQueueState.Queued, -29)]), "An empty or briefly waiting outbox is healthy.");
+        Check(Outage([Item(MailQueueState.Queued, -30)]) && Outage([Item(MailQueueState.Queued, -40)], configured: false),
+            "Mail waiting for 30 minutes while nothing goes out is an outage, also when mail is not configured.");
+        Check(!Outage([Item(MailQueueState.Queued, -45)], new(Now.AddMinutes(-5), null, null)) &&
+              !Outage([Item(MailQueueState.Queued, -45)], used: 6), "A backlog that is being sent or waits for the budget is not an outage.");
+        Check(Outage([retriedTwice], failing) && Outage([gaveUp], failing), "Sends that keep failing without any success are an outage.");
+        Check(!Outage([retriedOnce], failing) && !Outage([retriedTwice], failing with { LastFailureReason = "address" }) &&
+              !Outage([gaveUp], failing with { LastSentUtc = Now.AddMinutes(-1) }) && !Outage([gaveUp], failing with { LastFailedUtc = Now.AddDays(-2), LastSentUtc = null }),
+            "One failure, a bad address, a later success or an old failure is not an outage.");
+
         Check(MailQueueItem.FromAccount("queued", "confirm", "requested", Now, null, Now) == new MailQueueItem(MailQueueState.Queued, Now) &&
               MailQueueItem.FromAccount("retry", "approved", "active", Now.AddMinutes(20), null, Now) == new MailQueueItem(MailQueueState.Retry, Now.AddMinutes(20)),
             "Queued and retry account mail keep their due time.");
@@ -93,7 +109,7 @@ internal static class MailHealthChecks
               MailQueueItem.FromContact(true, null, 0, Now)?.State == MailQueueState.Queued, "A fresh contact mail is queued.");
         Check(MailQueueItem.FromContact(true, Now.AddMinutes(10), 0, Now)?.State == MailQueueState.Sending, "A contact mail under a lease is being sent.");
         Check(MailQueueItem.FromContact(true, Now.AddMinutes(40), 2, Now)?.State == MailQueueState.Retry &&
-              MailQueueItem.FromContact(true, Now.AddMinutes(-1), 2, Now) == new MailQueueItem(MailQueueState.Retry, Now.AddMinutes(-1)),
+              MailQueueItem.FromContact(true, Now.AddMinutes(-1), 2, Now) == new MailQueueItem(MailQueueState.Retry, Now.AddMinutes(-1), 2),
             "A contact mail with failed attempts is a retry, and a late one is due.");
 
         var budget = new MailBudget(3, TimeSpan.Zero);

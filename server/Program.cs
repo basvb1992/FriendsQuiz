@@ -64,6 +64,7 @@ builder.Services.AddSingleton<AdminAssistant>();
 builder.Services.AddSingleton<AdminInsights>();
 builder.Services.AddSingleton(new MailBudget(hourlyMail, ContactRules.MailGap(hourlyMail), () => Site.Current.MailHourly));
 builder.Services.AddSingleton(new MailHealthLog(settingsTable));
+builder.Services.AddSingleton<MailProbe>();
 builder.Services.AddSingleton<ContactMailer>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ContactMailer>());
 builder.Services.AddSingleton(new QuizAssistant(builder.Configuration, builder.Environment, assistantUsage, assistantBudget));
@@ -198,6 +199,7 @@ app.Use(async (context, next) =>
 });
 
 app.MapGet("/health", () => Results.Ok());
+MailProbe.Map(app);
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
     ResponseWriter = (context, _) => context.Response.WriteAsync(

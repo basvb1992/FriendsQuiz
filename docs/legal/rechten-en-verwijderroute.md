@@ -49,6 +49,8 @@ De console toont de status van het account (`requested`, `active`, `revoked`, `d
 
 **Wat blijft staan (gat G05):** de auditrijen (`a_…`: quizmasternaam, actie, actor, tijd) worden **nergens** verwijderd, ook niet na "gegevens verwijderen". Een afgewezen/verlopen aanvraag blijft als rij bestaan tot deze stap is uitgevoerd (AF-02).
 
+**Branch p/privacy (nog niet live):** deze stap (en het verlopen van een onbevestigde aanvraag) vervangt de naam in de auditrijen door `#aanvraag-id`, afwijzen wist ook de wachtwoord-hash en een onbevestigde aanvraag verdwijnt na 14 dagen vanzelf, ook als die al was afgewezen.
+
 Controle achteraf: `GET /accounts` toont het account niet meer; `GET /accounts/audit` toont de regel "deleted".
 
 ### Scenario B — E-mailadres van nieuws of accountinteresse
@@ -102,7 +104,7 @@ Houd dit log **niet** in git; het bevat persoonsgegevens. Voorbeeld van kolommen
 | G02 | Geen zelfbediening voor spelers: geen "verlaat en wis mijn gegevens", geen foto/naam zelf wissen | Rechten van spelers hangen af van de quizmaster | Knop in de speler-view, of beleid "vraag de quizmaster" expliciet in de tekst | `server/Program.cs` (spelersroutes: `join`, `vote`, `team`, `ready`, `minigame`, `suggestion`) |
 | G03 | Speler verwijderen buiten de lobby zet alleen `Removed = true`; naam/avatar/foto en score blijven in de kamer (en in de eindranglijst) tot die verloopt | "Verwijderd" betekent niet "gewist" | Naam/foto wissen bij `remove`, of de eindranglijst pseudonimiseren | `server/Game.cs` (`"remove"`, regels 553–557; `Removed` in ranglijst regel ~803) |
 | G04 | Quizmaster kan het account niet zelf verwijderen en geen e-mailadres wijzigen | Eigen beheer vraagt tussenkomst van de beheerder | Verwijderverzoek-knop of procedure in de tekst; e-mailwijziging via nieuw account/herverificatie | `server/HostEndpoints.cs` (`/account/profile` kent alleen `DisplayName`) |
-| G05 | Auditrijen blijven onbeperkt bestaan; manuele afwijzing laat wachtwoord-hash staan tot stap 2; afgewezen/verlopen aanvraag blijft als rij staan (AF-02, AF-05) | Persoonsgegevens (quizmasternaam/weergavenaam) blijven na "verwijderd" | Bewaartermijn auditrijen + pseudonimiseren bij verwijderen | `server/HostAccountStore.cs` |
+| G05 | Auditrijen blijven onbeperkt bestaan; manuele afwijzing laat wachtwoord-hash staan tot stap 2; afgewezen/verlopen aanvraag blijft als rij staan (AF-02, AF-05) | Persoonsgegevens (quizmasternaam/weergavenaam) blijven na "verwijderd" | Bewaartermijn auditrijen + pseudonimiseren bij verwijderen. Pseudonimiseren, hash wissen en verlopen rijen verwijderen: opgelost in code (branch p/privacy, nog niet live); termijn open | `server/HostAccountStore.cs` |
 | G06 | Pilotfeedback en spelers zijn niet te herleiden per persoon | Inzage/verwijdering per persoon onmogelijk; AVG art. 11 (niet-identificeerbaar) kan hier gelden — jurist | Opnemen in de tekst; niets extra bijhouden | `server/PilotFeedback.cs` |
 | G07 | Geen back-up/soft-delete: verwijderd is definitief | Positief voor art. 17; negatief voor herstel na fout | Besluit documenteren | `infra/main.bicep` |
 | G08 | Admin-CSV-exports (e-mailadressen) zijn kopieën buiten het systeem | Een verwijderverzoek werkt niet door in die bestanden | Beleid: exports na gebruik wissen, bijhouden waar ze zijn | `server/HostEndpoints.cs` (`/admin/contacts/export`) |
