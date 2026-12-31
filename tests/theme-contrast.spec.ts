@@ -262,7 +262,7 @@ for (const theme of themes) {
       await run.command('review');
       await expect(run.host.getByRole('button', { name: 'Open de stemronde', exact: true })).toBeVisible();
       await scanViews(run, audit, 'reviewing-open-answers', '.panel');
-      await run.host.getByRole('button', { name: 'Bewerk antwoord Naar het strand', exact: true }).click();
+      await run.host.getByRole('button', { name: 'Bewerken: Naar het strand', exact: true }).click();
       await expect(run.host.getByLabel('Antwoord wijzigen')).toBeVisible();
       await audit.check(run.host, `${theme}/editing-open-answer`);
       await run.host.getByRole('button', { name: 'Annuleren', exact: true }).click();

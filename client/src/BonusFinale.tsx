@@ -81,6 +81,31 @@ function AwardRow({ entry, cap, code, token, onChanged }: {
   </li>;
 }
 
+function ZeroForAll({ awards, code, token, onChanged }: { awards: BonusAward[]; code: string; token: string; onChanged?: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function run() {
+    if (!window.confirm(tr('Iedereen die nog niet beoordeeld is 0 punten geven? Dit kan niet worden gewijzigd.',
+      'Give 0 points to everyone not scored yet? This cannot be changed.', "¿Dar 0 puntos a todos los que aún no tienen puntuación? No se podrá cambiar."))) return;
+    setBusy(true);
+    setError('');
+    try {
+      for (const entry of awards) if (entry.points === null) await awardBonus(code, token, entry.playerId, 0);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+      onChanged?.();
+    }
+  }
+  return <div className="bonus-zero">
+    <button type="button" className="button" disabled={busy} onClick={() => void run()}>
+      {tr('Geef iedereen 0 punten', 'Give everyone 0 points', "Dar 0 puntos a todos")}
+    </button>
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
 export function BonusFinalePanel({ game, role, token, onChanged }: {
   game: Game; role: Role; token?: string; onChanged?: () => void;
 }) {
@@ -96,6 +121,7 @@ export function BonusFinalePanel({ game, role, token, onChanged }: {
         'Have everyone do the task away from the app. Then score each player, including zero points.', "Haced la prueba fuera de la aplicación. Después puntúa a cada participante, incluso con cero puntos.")}</p>
       <ul className="bonus-awards">{finale.awards.map(entry => <AwardRow key={entry.playerId} entry={entry} cap={finale.pointsCap}
         code={game.code} token={token} onChanged={onChanged} />)}</ul>
+      {finale.awards.some(entry => entry.points === null) && <ZeroForAll awards={finale.awards} code={game.code} token={token} onChanged={onChanged} />}
     </> : <p>{tr('Voer de opdracht buiten de app uit. De quizmaster beoordeelt; de scores verschijnen op het eindpodium.',
       'Do the task away from the app. The quizmaster judges it; scores appear on the final podium.', "Haz la prueba fuera de la aplicación. El anfitrión la valora; las puntuaciones aparecen en el podio final.")}</p>}
   </section>;
