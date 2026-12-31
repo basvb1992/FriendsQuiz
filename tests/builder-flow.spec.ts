@@ -323,12 +323,12 @@ test('a quizmaster signs in, builds a quiz with every question type, validates, 
   await expect(editor(page).locator('fieldset.editor-round')).toHaveCount(2);
   await expect(editor(page).locator('.editor-count')).toHaveText('2 rondes · 9 vragen');
 
-  await button(editor(page), 'Voorbeeld').click();
+  await button(editor(page), 'Samenvatting').click();
   const preview = editor(page).getByRole('region', { name: 'Quizvoorbeeld' });
   await expect(preview.getByRole('heading', { name: title })).toBeVisible();
   await expect(preview.getByRole('heading', { level: 4 })).toHaveText(['Warming-up', 'Finale-ronde']);
   await expect(preview.locator('li')).toHaveCount(9);
-  await button(editor(page), 'Voorbeeld').click();
+  await button(editor(page), 'Samenvatting').click();
   await expect(preview).toHaveCount(0);
 
   await r2q3.getByLabel('Juiste antwoord').selectOption('');
@@ -669,7 +669,7 @@ for (const [width, height] of [[320, 640], [390, 844]]) {
     expect(await overflowOf(page), 'every section open').toBeLessThanOrEqual(0);
     expect(await offscreenOf(page), 'controls inside the viewport with every section open').toEqual([]);
 
-    await button(editor(page), 'Voorbeeld').click();
+    await button(editor(page), 'Samenvatting').click();
     await expect(editor(page).getByRole('region', { name: 'Quizvoorbeeld' })).toBeVisible();
     expect(await overflowOf(page), 'preview open').toBeLessThanOrEqual(0);
 

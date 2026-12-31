@@ -81,6 +81,7 @@ test('the social option and Lounge theme are independent, persist and survive te
   await login(page.request);
   await page.goto('/?host=dashboard');
   await page.getByText('Kies een quizsjabloon', { exact: true }).click();
+  await page.getByRole('button', { name: 'Alle sjablonen tonen', exact: true }).click();
   await page.getByRole('button', { name: 'Gebruik Borrelavond (18+)', exact: true }).click();
   await expect(page.getByLabel('Borrelspel (18+)', { exact: true })).toBeChecked();
   await expect(page.getByLabel('Anoniem stemmen', { exact: true })).toBeChecked();

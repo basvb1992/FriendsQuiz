@@ -271,7 +271,7 @@ test('a quizmaster can save a draft, prepare and reorder questions, and publish'
   await page.getByLabel('Quiztitel').press('Enter');
   await expect(page.getByLabel('Quiztitel')).toBeFocused();
   await expect(play).toBeDisabled();
-  await page.getByRole('button', { name: 'Voorbeeld', exact: true }).click();
+  await page.getByRole('button', { name: 'Samenvatting', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Quizvoorbeeld' }).getByRole('listitem').first()).toContainText('Wie komt altijd te laat?');
   await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
   await expect(page.getByText('Quiz gepubliceerd.')).toBeVisible();
@@ -1038,6 +1038,7 @@ test('built-in quiz templates open as editable copies and can be published', asy
   await page.context().addCookies(editorSession.cookies);
   await page.goto('/?host=dashboard');
   await page.getByText('Kies een quizsjabloon', { exact: true }).click();
+  await page.getByRole('button', { name: 'Alle sjablonen tonen', exact: true }).click();
   for (const title of ['Vriendenavond', 'Wereldreis', 'Muziek & film', 'Feestdagen']) {
     const useTemplate = page.getByRole('button', { name: `Gebruik ${title}`, exact: true });
     await useTemplate.click();
@@ -1071,7 +1072,7 @@ test('templates import as independent drafts and unsaved edits can be kept', asy
   const row = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Te delen quiz' }) });
   await row.getByLabel('Meer acties voor Te delen quiz').click();
   const [download] = await Promise.all([page.waitForEvent('download'), row.getByRole('button', { name: 'Download sjabloon' }).click()]);
-  await page.getByText('Quizsjabloon importeren').click();
+  await page.getByText('Roundmates-bestand (.json) importeren').click();
   await page.getByLabel('Roundmates JSON-bestand').setInputFiles(await download.path());
   await expect(page.getByText('Sjabloon geïmporteerd als concept.')).toBeVisible();
   await expect(row).toHaveCount(2);

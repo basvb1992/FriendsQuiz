@@ -233,7 +233,7 @@ test('the builder and its preview frames load without a violation', async ({ pag
   await form.getByLabel('Quiztitel').fill('Beveiligingsrondje');
   await form.getByLabel('Rondenaam').fill('Warming-up');
   await form.getByLabel('Vraag 1', { exact: true }).fill('Wie komt altijd te laat?');
-  await form.getByRole('button', { name: 'Voorbeeld bekijken', exact: true }).click();
+  await form.getByRole('button', { name: 'Proefrun starten', exact: true }).click();
   const dialog = page.locator('dialog.quiz-preview');
   await expect(dialog).toBeVisible();
   await expect(dialog.frameLocator('iframe[title^="Voorbeeld van het tv"]').getByText('Beveiligingsrondje').first()).toBeVisible();

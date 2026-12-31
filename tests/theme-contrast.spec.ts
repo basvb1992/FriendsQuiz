@@ -521,6 +521,7 @@ test('global house/night appearance: public pages, guides, join/TV, host library
       await expect(page.getByRole('button', { name: 'Nieuwe quiz', exact: true })).toBeVisible();
       await audit.check(page, `${preset}/host/library`);
       await page.getByText('Kies een quizsjabloon', { exact: true }).click();
+      await page.getByRole('button', { name: 'Alle sjablonen tonen', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Gebruik Vriendenavond', exact: true })).toBeVisible();
       await audit.check(page, `${preset}/host/template-library`);
       await page.getByRole('button', { name: 'Gebruik Vriendenavond', exact: true }).click();
