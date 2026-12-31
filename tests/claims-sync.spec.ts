@@ -34,12 +34,17 @@ test.describe('claims', () => {
     expect(claims.templatesPerLanguage).toBe(claims.regularTemplatesPerTopic * (quizTemplateTopics.length - 1) + claims.socialTemplateCount);
     for (const language of claims.languages) expect(sampleQuiz(language).rounds.flatMap(round => round.questions)).toHaveLength(claims.sampleQuizQuestions);
 
-    const game = read('server/Game.cs');
-    expect(game).toContain(`Players.Count >= ${claims.maxPlayers})`);
+    // The limits are site settings whose defaults are the public claims; the game and the quiz validation read them from there.
+    const settings = read('server/SiteSettings.cs');
+    expect(settings).toContain(`Number("maxPlayers", Game, ${claims.maxPlayers},`);
+    expect(settings).toContain(`Number("quizMaxRounds", Game, ${claims.maxRounds}, 1, ${claims.maxRounds})`);
+    expect(settings).toContain(`Number("quizMaxQuestions", Game, ${claims.maxQuestions}, 1, ${claims.maxQuestions})`);
+    expect(settings).toContain(`Number("quizMaxTeams", Game, ${claims.maxTeams}, ${claims.minTeams}, ${claims.maxTeams})`);
+    expect(read('server/Game.cs')).toContain('Players.Count >= Site.Current.MaxPlayers)');
     const quiz = read('server/Quiz.cs');
-    expect(quiz).toContain(`Length: >= 1 and <= ${claims.maxRounds}`);
-    expect(quiz).toContain(`> ${claims.maxQuestions})`);
-    expect(quiz).toContain(`teams.Length > ${claims.maxTeams}`);
+    expect(quiz).toContain('site.QuizMaxRounds');
+    expect(quiz).toContain('site.QuizMaxQuestions');
+    expect(quiz).toContain('teams.Length > maxTeams');
   });
 
   test('numbers quoted in copy and docs equal the claims', () => {
