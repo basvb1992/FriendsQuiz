@@ -27,5 +27,7 @@
     <Compile Include="..\..\server\PilotFeedbackRules.cs" Link="PilotFeedbackRules.cs" />
     <Compile Include="..\..\server\ScoreboardToken.cs" Link="ScoreboardToken.cs" />
     <Compile Include="..\..\server\NorthStarRules.cs" Link="NorthStarRules.cs" />
+    <Compile Include="..\..\server\SystemMetrics.cs" Link="SystemMetrics.cs" />
+    <Compile Include="..\..\server\SystemStatus.cs" Link="SystemStatus.cs" />
   </ItemGroup>
 </Project>

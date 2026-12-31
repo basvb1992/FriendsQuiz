@@ -34,4 +34,11 @@ internal sealed class RoomPresence
         lock (_gate)
             return _rooms.TryGetValue(room, out var connections) ? connections.Values.Distinct().ToArray() : [];
     }
+
+    // Rooms with at least one connected player, and the players in them (one per player, however many tabs they have open).
+    public (int Rooms, int Players) Counts()
+    {
+        lock (_gate)
+            return (_rooms.Count, _rooms.Values.Sum(connections => connections.Values.Distinct().Count()));
+    }
 }

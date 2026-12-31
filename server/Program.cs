@@ -54,6 +54,7 @@ builder.Services.AddSingleton<ContactMailer>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ContactMailer>());
 builder.Services.AddSingleton(new QuizAssistant(builder.Configuration, builder.Environment, assistantUsage, assistantBudget));
 builder.Services.AddSingleton<RoomPresence>();
+var systemMetrics = SystemMonitoring.Register(builder.Services, gamesTable);
 builder.Services.AddHostedService<GameRetention>();
 PilotFeedbackEndpoints.Register(builder.Services, tables);
 builder.Services.AddAuthentication(HostAccess.Cookie).AddCookie(HostAccess.Cookie, options =>
@@ -79,6 +80,7 @@ builder.Services.AddHealthChecks().AddAsyncCheck("room-storage", async ct =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = SystemMonitoring.OnRejected(systemMetrics);
     var development = builder.Environment.IsDevelopment();
     options.AddPolicy("join", context => Limit(context, 90, development));
     options.AddPolicy("create", context => Limit(context, 12, development));
@@ -126,6 +128,7 @@ app.Use(async (context, next) =>
     else
         await next(context);
 });
+SystemMonitoring.Use(app, systemMetrics);
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
     StatusCodeSelector = exception => exception is BadHttpRequestException request
