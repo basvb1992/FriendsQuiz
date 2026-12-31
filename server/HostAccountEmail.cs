@@ -8,8 +8,8 @@ internal sealed record HostAccountMail(string Name, string Owner, string Generat
 
 internal sealed partial class HostAccountStore
 {
-    private static readonly TimeSpan VerificationLifetime = TimeSpan.FromDays(7);
-    private static readonly TimeSpan SetupLifetime = TimeSpan.FromDays(7);
+    private static TimeSpan VerificationLifetime => Site.Current.ConfirmationLifetime;
+    private static TimeSpan SetupLifetime => Site.Current.SetupLifetime;
     private static readonly TimeSpan MailLease = TimeSpan.FromMinutes(10);
 
     // The link that lets an approved applicant choose a password: a single-use invitation row (stored under the hash of the code, as for

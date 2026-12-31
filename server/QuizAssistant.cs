@@ -43,7 +43,6 @@ internal sealed partial class QuizAssistant
 
     private readonly Uri? _endpoint;
     private readonly string _deployment = "";
-    private readonly string _reasoning = "medium";
     private readonly AssistantUsageStore _usage;
     private readonly AssistantBudget _budget;
     private readonly TokenCredential? _credential;
@@ -65,9 +64,8 @@ internal sealed partial class QuizAssistant
         _endpoint = new Uri(uri.GetLeftPart(UriPartial.Authority));
         _deployment = deployment;
         var effort = config["FRIENDSQUIZ_ASSISTANT_REASONING"];
-        if (!string.IsNullOrWhiteSpace(effort))
-            _reasoning = effort is "minimal" or "low" or "medium" or "high"
-                ? effort : throw new InvalidOperationException("FRIENDSQUIZ_ASSISTANT_REASONING must be minimal, low, medium or high.");
+        if (!string.IsNullOrWhiteSpace(effort) && effort is not ("minimal" or "low" or "medium" or "high"))
+            throw new InvalidOperationException("FRIENDSQUIZ_ASSISTANT_REASONING must be minimal, low, medium or high.");
         // A loopback http endpoint is a local stand-in for the model and has no authentication.
         if (uri.Scheme == Uri.UriSchemeHttps)
             _credential = environment.IsDevelopment() ? new AzureCliCredential() : new ManagedIdentityCredential();
@@ -197,7 +195,7 @@ internal sealed partial class QuizAssistant
                 ["tools"] = Tools(open, revisable, admin),
                 ["tool_choice"] = finish || (admin is not null && iteration == iterations - 1) ? "none" : "auto",
                 ["max_completion_tokens"] = AssistantBudgetSettings.MaxOutputTokens,
-                ["reasoning_effort"] = _reasoning,
+                ["reasoning_effort"] = Site.Current.AssistantReasoning,
             };
             JsonObject reply;
             try { reply = await Complete(language, body, spend, logger, ct); }

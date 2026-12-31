@@ -116,12 +116,12 @@ internal sealed class GameStore(TableClient table, NorthStarStore? northStar = n
         var rooms = new List<RoomActivity>();
         await foreach (var entity in table.QueryAsync<TableEntity>(
             TableClient.CreateQueryFilter($"RowKey eq {RowKey}"),
-            select: ["OwnerKey", "CreatedUtc", "FinishedUtc", "PlayerCount", "ExpiresUtc"], cancellationToken: ct))
+            select: ["OwnerKey", "CreatedUtc", "FinishedUtc", "PlayerCount", "ExpiresUtc", "LastActiveUtc"], cancellationToken: ct))
         {
             var finished = entity.GetDateTimeOffset("FinishedUtc");
             var created = entity.GetDateTimeOffset("CreatedUtc") ?? DateTimeOffset.MinValue;
-            // Every write renews the seven-day expiry of an unfinished room, so it dates the last activity.
-            var lastActive = finished ?? entity.GetDateTimeOffset("ExpiresUtc")?.AddDays(-7) ?? created;
+            // Every write records the moment of the last activity; rooms saved before that was stored date it from the seven-day expiry.
+            var lastActive = finished ?? entity.GetDateTimeOffset("LastActiveUtc") ?? entity.GetDateTimeOffset("ExpiresUtc")?.AddDays(-7) ?? created;
             rooms.Add(new(entity.GetString("OwnerKey") ?? "", created, finished, entity.GetInt32("PlayerCount") ?? 0,
                 lastActive < created ? created : lastActive));
         }
@@ -185,7 +185,8 @@ internal sealed class GameStore(TableClient table, NorthStarStore? northStar = n
         if (game.FinishedUtc is { } finished) entity["FinishedUtc"] = finished;
         entity["PlayerCount"] = game.Players.Count(player => !player.Removed);
         if (game.QuizId is { } quizId) entity["QuizId"] = quizId.ToString("N");
-        entity["ExpiresUtc"] = game.FinishedUtc?.AddDays(90) ?? DateTimeOffset.UtcNow.AddDays(7);
+        entity["LastActiveUtc"] = DateTimeOffset.UtcNow;
+        entity["ExpiresUtc"] = game.FinishedUtc?.AddDays(Site.Current.RetentionFinishedDays) ?? DateTimeOffset.UtcNow.AddDays(Site.Current.RetentionLiveDays);
 
         var peak = Math.Max(entity.GetInt32("PeakPlayers") ?? 0, game.Players.Count(player => !player.Removed));
         entity["PeakPlayers"] = peak;

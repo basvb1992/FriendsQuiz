@@ -6,10 +6,13 @@ namespace FriendsQuiz;
 // The rules of the support chat that need no storage: what a message may contain, how long a thread may grow and who has read what.
 internal static class SupportChatRules
 {
-    public const int MaxText = 1000;
-    public const int MaxMessages = 200;
+    public const int DefaultMaxText = 1000;
+    public const int DefaultMaxMessages = 200;
     public const int MaxRows = 260;
-    public const int BurstLimit = 10;
+    public const int DefaultBurstLimit = 10;
+    public static int MaxText => Site.Current.ChatMaxText;
+    public static int MaxMessages => Site.Current.ChatMaxMessages;
+    public static int BurstLimit => Site.Current.ChatBurst;
     public const int SnippetLength = 160;
     public const int MaxName = 60;
     public static readonly TimeSpan BurstWindow = TimeSpan.FromMinutes(1);

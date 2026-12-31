@@ -59,7 +59,7 @@ internal sealed class QuizStore(TableClient table, TableClient shares)
         var (entity, shared) = await LoadAccessible(owner, id, ct);
         if (expectedVersion is null) throw new GameError(428, "Vernieuw de quiz voordat je wijzigingen opslaat.");
         if (entity.ETag.ToString() != expectedVersion) throw ConcurrentEdit();
-        Write(entity, QuizRules.Validate(quiz));
+        Write(entity, QuizRules.Validate(quiz, TablePayload.Read<Quiz>(entity)));
         try { await table.UpdateEntityAsync(entity, entity.ETag, TableUpdateMode.Replace, ct); }
         catch (RequestFailedException error) when (error.Status == 412) { throw ConcurrentEdit(); }
         var updated = (await table.GetEntityAsync<TableEntity>(entity.PartitionKey, entity.RowKey, cancellationToken: ct)).Value;
@@ -149,7 +149,7 @@ internal sealed class QuizStore(TableClient table, TableClient shares)
         if (entity.ETag.ToString() != expectedVersion) throw ConcurrentEdit();
         // The owner alone decides when a quiz is published or goes back to draft.
         var stored = TablePayload.Read<Quiz>(entity);
-        Write(entity, QuizRules.Validate(quiz with { Draft = stored.Draft }));
+        Write(entity, QuizRules.Validate(quiz with { Draft = stored.Draft }, stored));
         entity["AdminHelpEditedUtc"] = DateTimeOffset.UtcNow;
         try { await table.UpdateEntityAsync(entity, entity.ETag, TableUpdateMode.Replace, ct); }
         catch (RequestFailedException error) when (error.Status == 412) { throw ConcurrentEdit(); }

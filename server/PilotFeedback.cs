@@ -117,6 +117,7 @@ internal static class PilotFeedbackEndpoints
             HostAccess access, PilotFeedbackStore feedback, PilotFeedbackThrottle throttle, CancellationToken ct) =>
         {
             HostEndpoints.RequireSameOriginRequest(context);
+            SiteGate.RequirePilotFeedback();
             code = GameStore.NormalizeCode(code);
             var token = context.Request.Headers["X-FriendsQuiz-Room"].ToString();
             if (token.Length != 43) throw new GameError(401, "Een sessiesleutel is vereist.");

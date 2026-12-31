@@ -31,7 +31,7 @@ internal sealed partial class HostAccountStore(TableClient table)
         var invitation = new TableEntity(Partition, "i_" + Tokens.Hash(code))
         {
             ["Account"] = account.RowKey,
-            ["ExpiresUtc"] = now.AddDays(7),
+            ["ExpiresUtc"] = now + SetupLifetime,
             ["Version"] = version
         };
         try
@@ -46,10 +46,10 @@ internal sealed partial class HostAccountStore(TableClient table)
         {
             throw new GameError(409, "Deze quizmasternaam is al in gebruik.");
         }
-        return new(name, code, now.AddDays(7), DisplayName: display);
+        return new(name, code, now + SetupLifetime, DisplayName: display);
     }
 
-    public const int MaxOpenRequests = 50;
+    public static int MaxOpenRequests => Site.Current.MaxOpenRequests;
 
     // The password is chosen after approval, through a single-use link (see Decide and Redeem), so a request carries none.
     public async Task<string> Request(string? username, string? displayName, string? message, string? email,
@@ -379,7 +379,7 @@ internal sealed partial class HostAccountStore(TableClient table)
         {
             code = Tokens.Generate();
             var version = Guid.NewGuid().ToString("N");
-            expires = now.AddDays(7);
+            expires = now + SetupLifetime;
             account["InviteVersion"] = version;
             if (reset)
             {

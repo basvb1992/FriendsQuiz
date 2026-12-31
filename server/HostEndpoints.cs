@@ -345,6 +345,7 @@ internal static class HostEndpoints
             GameStore games, CancellationToken ct) =>
         {
             var owner = access.RequireOwner(http);
+            SiteGate.RequireNewRooms();
             var quiz = (await quizzes.GetAccessible(owner, id, ct)).Quiz;
             if (quiz.Draft) throw new GameError(409, "Publiceer de quiz voordat je hem speelt.");
             var first = quiz.Rounds[0].Questions[0];
@@ -358,6 +359,7 @@ internal static class HostEndpoints
 
         SupportEndpoints.Map(host);
         SupportChatEndpoints.Map(host);
+        SiteSettingsEndpoints.Map(host);
 
         host.MapGet("/sessions", async (HttpContext http, HostAccess access, GameStore store, CancellationToken ct) =>
             Results.Ok(await store.List(access.RequireOwner(http), ct)));
@@ -403,7 +405,7 @@ internal static class HostEndpoints
             await store.Change(GameStore.NormalizeCode(code), game =>
             {
                 RequireRoomOwner(http, access, game);
-                token = ScoreboardTokens.Issue(game, now, ScoreboardTokens.Lifetime(configuration.GetValue<int?>("Scoreboard:TokenHours")));
+                token = ScoreboardTokens.Issue(game, now, ScoreboardTokens.Lifetime(null));
                 expires = ScoreboardTokens.EffectiveExpiry(game);
             }, ct);
             return Results.Ok(new { token, expiresUtc = expires });

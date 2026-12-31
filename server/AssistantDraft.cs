@@ -289,7 +289,7 @@ internal static class AssistantDraft
             Language = revision.Language is "nl" or "en" or "es" ? revision.Language : open.Language,
         };
         // A published quiz is checked as strictly as before and a draft as leniently as the editor allows; the Draft flag stays.
-        return new(QuizRules.Validate(quiz), sources.ToArray(), roundSources.ToArray());
+        return new(QuizRules.Validate(quiz, open), sources.ToArray(), roundSources.ToArray());
     }
 
     private static readonly ProposalQuestion NoChanges = new(null, null, null, null, null, null, null, null, null, null);

@@ -252,7 +252,7 @@ internal sealed class SupportDesk(HostAccountStore accounts, QuizStore quizzes, 
     {
         try
         {
-            QuizRules.Validate(quiz with { Draft = false });
+            QuizRules.Validate(quiz with { Draft = false }, quiz);
             return true;
         }
         catch (Exception)

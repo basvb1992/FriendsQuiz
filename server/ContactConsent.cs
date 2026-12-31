@@ -304,14 +304,17 @@ internal sealed class ContactRecord
 
 // A sliding one-hour window plus a minimum pause between mails. The Azure managed email domain allows only a handful
 // of sends per hour for the whole subscription, so contact mail keeps to its own small share and waits instead of failing.
-internal sealed class MailBudget(int perHour, TimeSpan gap)
+internal sealed class MailBudget(int perHour, TimeSpan gap, Func<int>? live = null)
 {
     private static readonly TimeSpan Window = TimeSpan.FromHours(1);
     private readonly Queue<DateTimeOffset> _sent = new();
     private readonly object _gate = new();
     private DateTimeOffset _last = DateTimeOffset.MinValue;
 
-    public int PerHour => perHour;
+    // With a live source the administrator can change the budget at run time; the pause between two mails follows it.
+    public int PerHour => live?.Invoke() ?? perHour;
+
+    private TimeSpan Gap => live is null ? gap : ContactRules.MailGap(PerHour);
 
     // How many permits the last hour used; read-only, for the administrator's mail health.
     public int Used(DateTimeOffset now)
@@ -330,8 +333,9 @@ internal sealed class MailBudget(int perHour, TimeSpan gap)
         {
             while (_sent.Count > 0 && now - _sent.Peek() >= Window) _sent.Dequeue();
             var wait = TimeSpan.Zero;
-            if (_last != DateTimeOffset.MinValue && now - _last < gap) wait = gap - (now - _last);
-            if (_sent.Count >= perHour) wait = TimeSpan.FromTicks(Math.Max(wait.Ticks, (_sent.Peek() + Window - now).Ticks));
+            var pause = Gap;
+            if (_last != DateTimeOffset.MinValue && now - _last < pause) wait = pause - (now - _last);
+            if (_sent.Count >= PerHour) wait = TimeSpan.FromTicks(Math.Max(wait.Ticks, (_sent.Peek() + Window - now).Ticks));
             if (wait > TimeSpan.Zero) return wait;
             _sent.Enqueue(now);
             _last = now;

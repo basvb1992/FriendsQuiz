@@ -12,7 +12,12 @@ internal static class ScoreboardTokens
     // After the finale the link keeps working briefly, so the group can still look at the final standings.
     public static readonly TimeSpan FinishedGrace = TimeSpan.FromHours(2);
 
-    public static TimeSpan Lifetime(int? hours) => TimeSpan.FromHours(hours is > 0 ? Math.Min(hours.Value, MaxHours) : DefaultHours);
+    // The administrator can change the default and the maximum; DefaultHours and MaxHours are what they are without a change.
+    public static TimeSpan Lifetime(int? hours)
+    {
+        var settings = Site.Current;
+        return TimeSpan.FromHours(Math.Min(hours is > 0 ? hours.Value : settings.ScoreboardDefaultHours, settings.ScoreboardMaxHours));
+    }
 
     public static string Issue(Game game, DateTimeOffset now, TimeSpan lifetime)
     {

@@ -24,7 +24,7 @@ var assistantUsageTable = tables.GetTableClient("FriendsQuizAssistantUsage");
 var contactsTable = tables.GetTableClient("FriendsQuizContacts");
 var supportTable = tables.GetTableClient("FriendsQuizSupport");
 var supportChatTable = tables.GetTableClient("FriendsQuizSupportChat");
-var assistantUsage = new AssistantUsageStore(assistantUsageTable, AssistantLimits.From(builder.Configuration));
+var assistantUsage = new AssistantUsageStore(assistantUsageTable);
 var assistantBudgetTable = tables.GetTableClient("FriendsQuizAssistantBudget");
 var assistantBudget = new AssistantBudget(new TableAssistantBudgetStorage(assistantBudgetTable), AssistantBudgetSettings.From(builder.Configuration));
 var hourlyMail = ContactRules.HourlyMail(builder.Configuration);
@@ -39,7 +39,7 @@ builder.Services.AddSingleton(new HostAccountStore(hostsTable));
 builder.Services.AddSingleton(new AppearanceStore(settingsTable));
 builder.Services.AddSingleton(new AccessSettings(settingsTable));
 builder.Services.AddSingleton(new InvitationEmail(builder.Configuration));
-builder.Services.AddSingleton(new AccessLimiter(AccessLimits.From(builder.Configuration, builder.Environment.IsDevelopment())));
+builder.Services.AddSingleton(new AccessLimiter(AccessLimits.From(builder.Configuration, builder.Environment.IsDevelopment()), live: () => Site.Current.Access));
 builder.Services.AddSingleton(assistantUsage);
 builder.Services.AddSingleton(assistantBudget);
 builder.Services.AddSingleton(new ContactStore(contactsTable));
@@ -48,7 +48,7 @@ builder.Services.AddSingleton(new SupportChatStore(supportChatTable));
 builder.Services.AddSingleton<SupportDesk>();
 builder.Services.AddSingleton<SupportChatDesk>();
 builder.Services.AddSingleton<AdminAssistant>();
-builder.Services.AddSingleton(new MailBudget(hourlyMail, ContactRules.MailGap(hourlyMail)));
+builder.Services.AddSingleton(new MailBudget(hourlyMail, ContactRules.MailGap(hourlyMail), () => Site.Current.MailHourly));
 builder.Services.AddSingleton(new MailHealthLog(settingsTable));
 builder.Services.AddSingleton<ContactMailer>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ContactMailer>());
@@ -56,6 +56,7 @@ builder.Services.AddSingleton(new QuizAssistant(builder.Configuration, builder.E
 builder.Services.AddSingleton<RoomPresence>();
 builder.Services.AddHostedService<GameRetention>();
 PilotFeedbackEndpoints.Register(builder.Services, tables);
+SiteSettingsStore.Register(builder.Services, settingsTable, builder.Configuration, builder.Environment.IsDevelopment());
 builder.Services.AddAuthentication(HostAccess.Cookie).AddCookie(HostAccess.Cookie, options =>
 {
     options.Cookie.Name = "FriendsQuiz.LocalHost";
@@ -80,20 +81,20 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     var development = builder.Environment.IsDevelopment();
-    options.AddPolicy("join", context => Limit(context, 90, development));
-    options.AddPolicy("create", context => Limit(context, 12, development));
-    options.AddPolicy("hostauth", context => Limit(context, 12, development));
-    options.AddPolicy("hostredeem", context => Limit(context, 12, development));
-    options.AddPolicy("hostmanage", context => Limit(context, 12, development));
-    options.AddPolicy("hostrequest", context => Limit(context, 4, development));
-    options.AddPolicy("inviteemail", context => Limit(context, 6, development));
-    options.AddPolicy("feedback", context => Limit(context, 6, development));
-    options.AddPolicy("assistant", context => Limit(context, 12, development));
-    options.AddPolicy("contact", context => Limit(context, 20, development));
-    options.AddPolicy("screenpair", context => Limit(context, 12, development));
-    options.AddPolicy("vote", context => Limit(context, 240, development));
-    options.AddPolicy("supportchat", context => Limit(context, 240, development));
-    options.AddPolicy("pilotfeedback", context => Limit(context, 20, development));
+    options.AddPolicy("join", context => Limit(context, "join", development));
+    options.AddPolicy("create", context => Limit(context, "create", development));
+    options.AddPolicy("hostauth", context => Limit(context, "hostauth", development));
+    options.AddPolicy("hostredeem", context => Limit(context, "hostredeem", development));
+    options.AddPolicy("hostmanage", context => Limit(context, "hostmanage", development));
+    options.AddPolicy("hostrequest", context => Limit(context, "hostrequest", development));
+    options.AddPolicy("inviteemail", context => Limit(context, "inviteemail", development));
+    options.AddPolicy("feedback", context => Limit(context, "feedback", development));
+    options.AddPolicy("assistant", context => Limit(context, "assistant", development));
+    options.AddPolicy("contact", context => Limit(context, "contact", development));
+    options.AddPolicy("screenpair", context => Limit(context, "screenpair", development));
+    options.AddPolicy("vote", context => Limit(context, "vote", development));
+    options.AddPolicy("supportchat", context => Limit(context, "supportchat", development));
+    options.AddPolicy("pilotfeedback", context => Limit(context, "pilotfeedback", development));
     options.AddPolicy("reactions", context =>
     {
         var token = context.Request.Headers["X-FriendsQuiz-Room"].ToString();
@@ -110,7 +111,7 @@ builder.Services.AddRateLimiter(options =>
         return development ? RateLimitPartition.GetNoLimiter(key) : RateLimitPartition.GetFixedWindowLimiter(key,
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
     });
-    options.AddPolicy("readiness", context => Limit(context, 12, development));
+    options.AddPolicy("readiness", context => Limit(context, "readiness", development));
 });
 
 var app = builder.Build();
@@ -118,6 +119,7 @@ await Task.WhenAll(gamesTable.CreateIfNotExistsAsync(), quizzesTable.CreateIfNot
     quizSharesTable.CreateIfNotExistsAsync(), feedbackTable.CreateIfNotExistsAsync(), hostsTable.CreateIfNotExistsAsync(),
     settingsTable.CreateIfNotExistsAsync(), assistantUsageTable.CreateIfNotExistsAsync(), contactsTable.CreateIfNotExistsAsync(),
     supportTable.CreateIfNotExistsAsync(), supportChatTable.CreateIfNotExistsAsync(), assistantBudgetTable.CreateIfNotExistsAsync());
+await app.Services.GetRequiredService<SiteSettingsStore>().Refresh(CancellationToken.None);
 var canonicalHost = new CanonicalHost(builder.Configuration["FRIENDSQUIZ_PUBLIC_ORIGIN"]);
 app.Use(async (context, next) =>
 {
@@ -172,11 +174,13 @@ ScoreboardEndpoints.Map(app);
 ReactionEndpoints.Map(app);
 ContactEndpoints.Map(app);
 PilotFeedbackEndpoints.Map(app);
+SiteSettingsEndpoints.MapPublic(app);
 app.MapGet("/api/appearance", async (AppearanceStore store, CancellationToken ct) => Results.Ok(await store.Read(ct)));
 
 app.MapPost("/api/rooms", async (CreateRequest request, HttpContext context, GameStore store, HostAccess access, CancellationToken ct) =>
 {
     if (!access.Development) throw new GameError(404, "Maak een kamer vanuit je quizbibliotheek.");
+    SiteGate.RequireNewRooms();
     access.ValidateLocalKey(Bearer(context));
     var question = QuizRules.Text(request.Question, 160, "Voer een vraag van 1 tot 160 tekens in.");
     if (request.Seconds is < 5 or > 180) throw new GameError(400, "Kies een tijd tussen 5 en 180 seconden.");
@@ -191,6 +195,7 @@ app.MapPost("/api/rooms", async (CreateRequest request, HttpContext context, Gam
 app.MapPost("/api/rooms/{code}/join", async (string code, JoinRequest request, GameStore store,
     IHubContext<GameHub> hub, CancellationToken ct) =>
 {
+    SiteGate.RequireJoining();
     code = GameStore.NormalizeCode(code);
     var name = QuizRules.PlayerName(request.Name);
     var token = Tokens.Generate();
@@ -263,6 +268,7 @@ app.MapPost("/api/rooms/{code}/ready", async (string code, ReadyRequest request,
 app.MapPost("/api/rooms/{code}/minigame", async (string code, MiniGameRequest request, HttpContext context,
     GameStore store, IHubContext<GameHub> hub, HostAccess access, CancellationToken ct) =>
 {
+    SiteGate.RequireMiniGames();
     code = GameStore.NormalizeCode(code);
     var token = RoomToken(context, access);
     var completed = false;
@@ -389,13 +395,16 @@ await app.RunAsync();
 
 static Task Notify(IHubContext<GameHub> hub, string code) => hub.Clients.Group(code).SendAsync("GameChanged");
 
-static RateLimitPartition<string> Limit(HttpContext context, int permitLimit, bool development)
+// The per-minute limit of an endpoint group is read per request, so a change by the administrator applies at once. Development has no
+// limits until one is set explicitly.
+static RateLimitPartition<string> Limit(HttpContext context, string group, bool development)
 {
+    var settings = Site.Current;
     var key = context.Connection.RemoteIpAddress?.ToString() ?? "local";
-    return development
-        ? RateLimitPartition.GetNoLimiter(key)
-        : RateLimitPartition.GetFixedWindowLimiter(key,
-            _ => new FixedWindowRateLimiterOptions { PermitLimit = permitLimit, Window = TimeSpan.FromMinutes(1) });
+    if (development && !settings.Overridden(SiteFields.Rate(group))) return RateLimitPartition.GetNoLimiter(key + "|none");
+    var permitLimit = settings.RateLimit(group);
+    return RateLimitPartition.GetFixedWindowLimiter($"{key}|{permitLimit}",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = permitLimit, Window = TimeSpan.FromMinutes(1) });
 }
 
 static string Bearer(HttpContext context)

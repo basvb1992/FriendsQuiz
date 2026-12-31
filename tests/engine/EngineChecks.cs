@@ -1227,5 +1227,6 @@ MailTransportChecks.Run();
 PilotFeedbackChecks.Run();
 ScoreboardTokenChecks.Run();
 NorthStarChecks.Run();
+SiteSettingsChecks.Run();
 
-Console.WriteLine("Engine checks passed: pause/restart, five-minute cap, exact scoring, replay, privacy, partial awards, pair cooldown, presentation styles, assistant drafts, assistant revisions, assistant limits, music fragments, social moods, same-answer questions, contact opt-ins, static page routes, the www redirect, the support chat rules and the pilot feedback rules.");
+Console.WriteLine("Engine checks passed: pause/restart, five-minute cap, exact scoring, replay, privacy, partial awards, pair cooldown, presentation styles, assistant drafts, assistant revisions, assistant limits, music fragments, social moods, same-answer questions, contact opt-ins, static page routes, the www redirect, the support chat rules, the pilot feedback rules and the site settings.");

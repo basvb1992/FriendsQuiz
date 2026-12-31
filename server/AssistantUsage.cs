@@ -6,13 +6,14 @@ namespace FriendsQuiz;
 
 // Durable daily counters for the assistant, so the limits survive restarts and are shared between instances.
 // PartitionKey is the UTC day (yyyyMMdd); RowKey is the account owner, or "_total" for everyone. Only counts are stored.
-internal sealed class AssistantUsageStore(TableClient table, AssistantLimits limits)
+internal sealed class AssistantUsageStore(TableClient table)
 {
     public const string Total = "_total";
     private const int Attempts = 8;
     private static readonly TimeSpan Retention = TimeSpan.FromDays(35);
 
-    public AssistantLimits Limits => limits;
+    // The administrator can change the limits at run time; the app settings are their default.
+    public AssistantLimits Limits => Site.Current.Assistant;
 
     public static string Day(DateTimeOffset moment) => moment.UtcDateTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
 
@@ -20,6 +21,7 @@ internal sealed class AssistantUsageStore(TableClient table, AssistantLimits lim
     // Returns the account's counters as they stand after this request was counted.
     public async Task<AssistantCounters> Reserve(string owner, CancellationToken ct)
     {
+        var limits = Limits;
         var now = DateTimeOffset.UtcNow;
         var day = Day(now);
         var (refusal, counters) = await Update(day, owner, row =>
@@ -76,7 +78,7 @@ internal sealed class AssistantUsageStore(TableClient table, AssistantLimits lim
     {
         var now = DateTimeOffset.UtcNow;
         var found = await table.GetEntityIfExistsAsync<TableEntity>(Day(now), owner, cancellationToken: ct);
-        return AssistantQuota.Of(found.HasValue ? Read(found.Value!) : new(), limits, now);
+        return AssistantQuota.Of(found.HasValue ? Read(found.Value!) : new(), Limits, now);
     }
 
     public async Task<AssistantUsageRow[]> Range(int days, CancellationToken ct)

@@ -28,17 +28,50 @@ internal static class QuizRules
     public static readonly string[] AnswerStyles = ["classic", "gameshow", "bubbles", "wanted", "arcade"];
     public static readonly string[] RevealStyles = ["bars", "drumroll", "race", "podium", "flip", "slots"];
 
-    private static string? Style(string? value, string[] styles, string message, bool inherit)
+    private static string? Style(string? value, string[] styles, string message, bool inherit, Func<string, bool> off, HashSet<string> carried)
     {
         if (string.IsNullOrWhiteSpace(value)) return inherit ? null : styles[0];
-        if (value == "surprise" || styles.Contains(value)) return value;
-        throw new GameError(400, message);
+        if (value == "surprise") return value;
+        if (!styles.Contains(value)) throw new GameError(400, message);
+        // A style the administrator switched off cannot be newly chosen, but a quiz that already used it can still be saved.
+        if (off(value) && !carried.Contains(value)) throw new GameError(400, "Deze weergave is tijdelijk niet beschikbaar.", "style-off");
+        return value;
     }
+
+    // What an already saved quiz uses. A setting that switches something off or lowers a limit applies to new choices only,
+    // so that the quiz stays valid and can still be saved.
+    private sealed class Carried(Quiz? previous)
+    {
+        public readonly HashSet<string> AnswerStyles = Collect(previous, quiz => quiz.AnswerStyle, question => question.AnswerStyle);
+        public readonly HashSet<string> RevealStyles = Collect(previous, quiz => quiz.RevealStyle, question => question.RevealStyle);
+        public readonly HashSet<string> MiniGames = Collect(previous, _ => null, question => question.MiniGame);
+        public readonly int Rounds = previous?.Rounds?.Length ?? 0;
+        public readonly long Questions = previous?.Rounds?.Sum(round => (long)(round?.Questions?.Length ?? 0)) ?? 0;
+        public readonly int Teams = previous?.Teams?.Length ?? 0;
+        public readonly int Photos = previous?.Rounds?.SelectMany(round => round?.Questions ?? []).Count(question => question?.Media?.Kind == "memory") ?? 0;
+
+        private static HashSet<string> Collect(Quiz? quiz, Func<Quiz, string?> ofQuiz, Func<QuizQuestion, string?> ofQuestion)
+        {
+            var used = new HashSet<string>();
+            if (quiz is null) return used;
+            if (ofQuiz(quiz) is { } own) used.Add(own);
+            foreach (var question in (quiz.Rounds ?? []).SelectMany(round => round?.Questions ?? []))
+                if (question is not null && ofQuestion(question) is { } value) used.Add(value);
+            return used;
+        }
+    }
+
+    // The styles in use right now: the default (always on) and every other style that is not switched off.
+    private static string[] Enabled(string[] styles) => [.. styles.Where((style, index) => index == 0 ||
+        !(ReferenceEquals(styles, RevealStyles) ? Site.Current.RevealStyleOff(style) : Site.Current.AnswerStyleOff(style)))];
 
     public static string EffectiveStyle(string? question, string? quiz, string[] styles, int number)
     {
         var requested = question ?? quiz;
-        return requested is null ? styles[0] : requested == "surprise" ? styles[1 + number % (styles.Length - 1)] : requested;
+        if (requested is null) return styles[0];
+        var enabled = Enabled(styles);
+        if (requested == "surprise") return enabled.Length == 1 ? styles[0] : enabled[1 + number % (enabled.Length - 1)];
+        return enabled.Contains(requested) ? requested : styles[0];
     }
 
     public static string PlayerName(string? value) => Text(value, 24, "Gebruik een naam van 1 tot 24 tekens.");
@@ -108,26 +141,35 @@ internal static class QuizRules
         return width is >= 1 and <= 128 && height is >= 1 and <= 128;
     }
 
-    public static Quiz Validate(Quiz quiz)
+    public static Quiz Validate(Quiz quiz, Quiz? previous = null)
     {
-        if (quiz.Rounds is not { Length: >= 1 and <= 12 } || quiz.Rounds.Any(round => round is null ||
-            round.Questions is not { Length: >= 1 }) || quiz.Rounds.Sum(round => (long)round.Questions.Length) > 60)
-            throw new GameError(400, "Een quiz heeft 1 tot 12 rondes en 1 tot 60 vragen nodig.");
+        var site = Site.Current;
+        var carried = new Carried(previous);
+        var maxRounds = Math.Max(site.QuizMaxRounds, carried.Rounds);
+        var maxQuestions = Math.Max(site.QuizMaxQuestions, carried.Questions);
+        if (quiz.Rounds is not { Length: >= 1 } || quiz.Rounds.Length > maxRounds || quiz.Rounds.Any(round => round is null ||
+            round.Questions is not { Length: >= 1 }) || quiz.Rounds.Sum(round => (long)round.Questions.Length) > maxQuestions)
+            throw new GameError(400, $"Een quiz heeft 1 tot {maxRounds} rondes en 1 tot {maxQuestions} vragen nodig.");
         if (quiz.Theme is not ("party" or "neon" or "classic" or "contrast" or "lounge")) throw new GameError(400, "Kies een geldig thema.");
         if (quiz.Language is not (null or "nl" or "en" or "es")) throw new GameError(400, "Kies een geldige taal.");
         if (quiz.SocialLevel is < 1 or > Facilitation.MaxSocialLevel) throw new GameError(400, "Kies een geldige sfeer voor het borrelspel.");
-        if (quiz.Rounds.SelectMany(round => round.Questions).Count(question => question?.Media?.Kind == "memory") > 6)
-            throw new GameError(400, "Voeg maximaal zes herinneringsfoto’s toe per quiz.");
+        var maxPhotos = Math.Max(site.QuizMaxMemoryPhotos, carried.Photos);
+        if (quiz.Rounds.SelectMany(round => round.Questions).Count(question => question?.Media?.Kind == "memory") > maxPhotos)
+            throw new GameError(400, maxPhotos == 0 ? "Herinneringsfoto’s zijn tijdelijk niet beschikbaar."
+                : $"Voeg maximaal {(maxPhotos == 6 ? "zes" : maxPhotos.ToString())} herinneringsfoto’s toe per quiz.");
         var teams = quiz.Teams?.Select(team => Text(team, 24, "Gebruik teamnamen van 1 tot 24 tekens.")).ToArray() ?? [];
-        if (teams.Length > 6 || (!quiz.Draft && teams.Length == 1) || teams.Distinct(StringComparer.OrdinalIgnoreCase).Count() != teams.Length)
-            throw new GameError(400, "Gebruik twee tot zes unieke teamnamen, of laat de teams leeg.");
+        var maxTeams = Math.Max(site.QuizMaxTeams, carried.Teams);
+        if (teams.Length > maxTeams || (!quiz.Draft && teams.Length == 1) || teams.Distinct(StringComparer.OrdinalIgnoreCase).Count() != teams.Length)
+            throw new GameError(400, $"Gebruik twee tot {(maxTeams == 6 ? "zes" : maxTeams.ToString())} unieke teamnamen, of laat de teams leeg.");
         return quiz with
         {
             Title = Text(quiz.Title, 70, "Geef de quiz een titel van maximaal 70 tekens."),
-            Rounds = quiz.Rounds.Select(round => ValidateRound(round, quiz.Draft)).ToArray(),
+            Rounds = quiz.Rounds.Select(round => ValidateRound(round, quiz.Draft, carried)).ToArray(),
             Teams = teams,
-            AnswerStyle = Style(quiz.AnswerStyle, AnswerStyles, "Kies een geldige antwoordweergave.", inherit: false),
-            RevealStyle = Style(quiz.RevealStyle, RevealStyles, "Kies een geldige onthulanimatie.", inherit: false),
+            AnswerStyle = Style(quiz.AnswerStyle, AnswerStyles, "Kies een geldige antwoordweergave.", inherit: false,
+                style => site.AnswerStyleOff(style), carried.AnswerStyles),
+            RevealStyle = Style(quiz.RevealStyle, RevealStyles, "Kies een geldige onthulanimatie.", inherit: false,
+                style => site.RevealStyleOff(style), carried.RevealStyles),
             BonusFinale = ValidateBonusFinale(quiz.BonusFinale),
             LobbyMusic = ValidateLobbyMusic(quiz.LobbyMusic, quiz.Draft),
             Language = quiz.Language ?? "nl",
@@ -174,18 +216,18 @@ internal static class QuizRules
         return finale with { Prompt = Text(finale.Prompt, 160, "Gebruik een bonusopdracht van 1 tot 160 tekens.") };
     }
 
-    private static QuizRound ValidateRound(QuizRound round, bool draft)
+    private static QuizRound ValidateRound(QuizRound round, bool draft, Carried carried)
     {
         if (round.Multiplier is < 1 or > 5) throw new GameError(400, "Kies een rondevermenigvuldiger tussen 1 en 5.");
         return round with
         {
             Name = Text(round.Name, 60, "Geef de ronde een naam van maximaal 60 tekens.", optional: draft),
             Description = Text(round.Description, 180, "Gebruik maximaal 180 tekens voor de rondebeschrijving.", optional: true),
-            Questions = round.Questions.Select(question => ValidateQuestion(question, draft)).ToArray(),
+            Questions = round.Questions.Select(question => ValidateQuestion(question, draft, carried)).ToArray(),
         };
     }
 
-    private static QuizQuestion ValidateQuestion(QuizQuestion question, bool draft)
+    private static QuizQuestion ValidateQuestion(QuizQuestion question, bool draft, Carried carried)
     {
         if (question is null) throw new GameError(400, "Voeg een geldige vraag toe.");
         if (question.Seconds is < 5 or > 180) throw new GameError(400, "Kies een tijd tussen 5 en 180 seconden.");
@@ -197,6 +239,8 @@ internal static class QuizRules
             throw new GameError(400, "Kies een geldig vraagtype.");
         if (question.Mode == "minigame")
         {
+            if (Site.Current.MiniGameOff(question.MiniGame) && !carried.MiniGames.Contains(question.MiniGame!))
+                throw new GameError(400, "Deze minigame is tijdelijk niet beschikbaar.", "minigame-off");
             if (question.Seconds < MiniGames.Definition(question.MiniGame).MinimumSeconds)
                 throw new GameError(400, "Geef deze minigame minstens vijftien seconden.");
             if (question.MiniGameDifficulty is not (null or "easy" or "medium" or "hard"))
@@ -235,9 +279,11 @@ internal static class QuizRules
             Media = ValidateMedia(question.Media, draft),
             MiniGameDifficulty = question.Mode == "minigame" ? question.MiniGameDifficulty ?? "medium" : null,
             AnswerStyle = question.Mode is "minigame" or "herd" ? null
-                : Style(question.AnswerStyle, AnswerStyles, "Kies een geldige antwoordweergave.", inherit: true),
+                : Style(question.AnswerStyle, AnswerStyles, "Kies een geldige antwoordweergave.", inherit: true,
+                    style => Site.Current.AnswerStyleOff(style), carried.AnswerStyles),
             RevealStyle = question.Mode == "minigame" ? null
-                : Style(question.RevealStyle, RevealStyles, "Kies een geldige onthulanimatie.", inherit: true),
+                : Style(question.RevealStyle, RevealStyles, "Kies een geldige onthulanimatie.", inherit: true,
+                    style => Site.Current.RevealStyleOff(style), carried.RevealStyles),
             ExcludedNames = question.ExcludedNames.Where(name => !string.IsNullOrWhiteSpace(name))
                 .Select(PlayerName)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),

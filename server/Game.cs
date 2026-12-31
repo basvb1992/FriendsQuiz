@@ -255,7 +255,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
                 ? LobbyMusic ?? Quiz?.LobbyMusic ?? new("default") : null,
             AnonymousResults = Quiz?.Anonymous != false || CurrentQuestion.AnonymousResults,
             Mascot = Quiz?.Mascot ?? false,
-            Reactions = Quiz?.Reactions ?? false,
+            Reactions = (Quiz?.Reactions ?? false) && Site.Current.ReactionsOn,
             ComebackSpotlight = Quiz?.ComebackSpotlight ?? false,
             JoiningLocked = JoiningLocked,
             TvPanel = TvPanel && viewer.Audience is Audience.Host or Audience.Screen,
@@ -310,7 +310,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             throw new GameError(409, "De quizmaster heeft nieuwe deelnemers tijdelijk geblokkeerd. Vraag om de kamer te openen.");
         if ((Quiz is null && Stage != Phase.Lobby) || Stage is Phase.GameFinished or Phase.Highlights or Phase.BonusFinale)
             throw new GameError(409, "Net te laat voor deze vraag. Vanaf de volgende doe je mee!");
-        if (Players.Count >= 50) throw new GameError(409, "Deze kamer is vol.");
+        if (Players.Count >= Site.Current.MaxPlayers) throw new GameError(409, "Deze kamer is vol.");
         RequireUniqueName(member.Name);
         var eligibleFrom = Stage is Phase.Lobby or Phase.RoundIntroduction or Phase.QuestionReady ? Number : Number + 1;
         var team = Quiz?.Teams?.MinBy(name => ActivePlayers.Count(player => player.Team == name));

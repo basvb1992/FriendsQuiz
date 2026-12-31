@@ -26,7 +26,8 @@ internal static partial class CastConfig
         app.MapGet("/api/cast/config", (HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            return Results.Ok(new { enabled = applicationId is not null, applicationId, @namespace = Namespace });
+            var enabled = applicationId is not null && Site.Current.CastOn;
+            return Results.Ok(new { enabled, applicationId = enabled ? applicationId : null, @namespace = Namespace });
         });
     }
 }

@@ -15,6 +15,7 @@ internal static class ContactEndpoints
         group.MapPost("", async (ContactRequest request, HostAccess access, ContactStore store, ContactMailer mailer,
             InvitationEmail email, CancellationToken ct) =>
         {
+            SiteGate.RequireContact();
             // A filled hidden field means a script: answer like a success and store nothing.
             if (!string.IsNullOrEmpty(request.LeaveEmpty)) return Results.Ok(new ContactAnswer(true, Confirmation(email), null));
             var submission = ContactSubmission.Parse(request.Email, request.Language, request.Source, request.AccountInterest, request.Marketing);

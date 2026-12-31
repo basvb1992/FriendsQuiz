@@ -27,7 +27,7 @@ internal sealed record AccessLimits(int RequestsPerIpHour, int RequestsPerEmailD
             : unlimitedByDefault ? int.MaxValue : fallback;
 }
 
-internal sealed class AccessLimiter(AccessLimits limits, Func<DateTimeOffset>? clock = null)
+internal sealed class AccessLimiter(AccessLimits fixedLimits, Func<DateTimeOffset>? clock = null, Func<AccessLimits>? live = null)
 {
     private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
     private static readonly TimeSpan Day = TimeSpan.FromDays(1);
@@ -36,20 +36,21 @@ internal sealed class AccessLimiter(AccessLimits limits, Func<DateTimeOffset>? c
     private readonly object gate = new();
     private readonly Func<DateTimeOffset> now = clock ?? (() => DateTimeOffset.UtcNow);
 
-    public AccessLimits Limits => limits;
+    // The limits the administrator can adjust at run time; without a live source the fixed ones apply.
+    public AccessLimits Limits => live?.Invoke() ?? fixedLimits;
 
     // One access request or confirmation mail asked for from this network.
-    public bool TryRequestFromNetwork(string? network) => Take("ip-request:" + Network(network), limits.RequestsPerIpHour, Hour, true);
+    public bool TryRequestFromNetwork(string? network) => Take("ip-request:" + Network(network), Limits.RequestsPerIpHour, Hour, true);
 
     // One attempt to use a link (confirm or choose a password) from this network. Tokens are unguessable, this only stops a flood.
-    public bool TryTokenFromNetwork(string? network) => Take("ip-token:" + Network(network), limits.TokenAttemptsPerIpHour, Hour, true);
+    public bool TryTokenFromNetwork(string? network) => Take("ip-token:" + Network(network), Limits.TokenAttemptsPerIpHour, Hour, true);
 
     // Whether this address may still file a new request. Nothing is counted until RequestFiled, so a rejected form costs nothing.
-    public bool EmailMayRequest(string? email) => Take(EmailKey("request", email), limits.RequestsPerEmailDay, Day, false);
+    public bool EmailMayRequest(string? email) => Take(EmailKey("request", email), Limits.RequestsPerEmailDay, Day, false);
 
-    public void RequestFiled(string? email) => Take(EmailKey("request", email), limits.RequestsPerEmailDay, Day, true);
+    public void RequestFiled(string? email) => Take(EmailKey("request", email), Limits.RequestsPerEmailDay, Day, true);
 
-    public bool TryResend(string? email) => Take(EmailKey("resend", email), limits.ResendsPerEmailDay, Day, true);
+    public bool TryResend(string? email) => Take(EmailKey("resend", email), Limits.ResendsPerEmailDay, Day, true);
 
     // Addresses are never kept in plain text, and "name+tag@host" counts as "name@host" so a tag cannot buy extra requests.
     internal static string EmailKey(string kind, string? email)
