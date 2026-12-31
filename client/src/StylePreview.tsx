@@ -31,7 +31,7 @@ export default function StylePreview({ quiz, question }: { quiz: Quiz; question?
       answerStyle: effectiveStyle(base.answerStyle, quiz.answerStyle, concreteAnswerStyles, plays),
       revealStyle: effectiveStyle(base.revealStyle, quiz.revealStyle, concreteRevealStyles, plays) };
     return previewPlan({ ...quiz, teams: [], bonusFinale: null, lobbyMusic: null, doubleFinale: false,
-      rounds: [{ name: '', description: '', multiplier: 1, questions: [concrete] }] }, []);
+      rounds: [{ name: tr('Ronde 1', 'Round 1', 'Ronda 1'), description: '', multiplier: 1, questions: [concrete] }] }, []);
   }, [quiz, question, plays]);
 
   const step: PreviewStep = { kind: view === 'question' ? 'answering' : 'reveal', round: 0, question: 0, number: 0 };

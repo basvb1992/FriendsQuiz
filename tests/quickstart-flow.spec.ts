@@ -131,7 +131,7 @@ test.describe('three ways to start for a new host', () => {
     await page.getByRole('button', { name: copy.nl.publish, exact: true }).click();
     await expect.poll(async () => (await saved()).map(item => item.quiz.draft)).toEqual([false]);
 
-    const start = page.locator('#host-quickstart').getByRole('button', { name: 'Eerste quiz starten' });
+    const start = page.locator('#host-quickstart').getByRole('button', { name: /^Start “/ });
     await expect(start).toBeEnabled();
     await start.click();
     await expect(page.getByRole('heading', { name: 'Voordat jullie beginnen' })).toBeVisible();

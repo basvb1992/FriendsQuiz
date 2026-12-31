@@ -3,6 +3,15 @@ import { tr } from './language';
 import './startguide.css';
 
 const storageKey = 'roundmates:quickstart:dismissed';
+const checklistKey = 'roundmates:checklist';
+
+function readChecked(): number[] {
+  try { const value = JSON.parse(localStorage.getItem(checklistKey) ?? '[]'); return Array.isArray(value) ? value.filter(item => Number.isInteger(item)) : []; } catch { return []; }
+}
+
+function writeChecked(value: number[]) {
+  try { localStorage.setItem(checklistKey, JSON.stringify(value)); } catch { /* private mode: the ticks just aren't remembered */ }
+}
 
 function readDismissed() {
   try { return localStorage.getItem(storageKey) === '1'; } catch { return false; }
@@ -22,11 +31,12 @@ const eveningChecklist = () => [
 ];
 
 // A short path to a first evening: pick a quiz, check the screen, share the link, start. Dismissal is remembered on this device only.
-export function HostQuickstart({ hasQuiz, canPlay, busy, onChooseTemplate, onPlay }: {
-  hasQuiz: boolean; canPlay: boolean; busy: boolean; onChooseTemplate: () => void; onPlay: () => void;
+export function HostQuickstart({ hasQuiz, canPlay, busy, playTitle, onChooseTemplate, onPlay }: {
+  hasQuiz: boolean; canPlay: boolean; busy: boolean; playTitle?: string; onChooseTemplate: () => void; onPlay: () => void;
 }) {
   const id = useId();
   const [dismissed, setDismissed] = useState(readDismissed);
+  const [checked, setChecked] = useState(readChecked);
   const [focus, setFocus] = useState<'heading' | 'reopen' | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const reopen = useRef<HTMLButtonElement>(null);
@@ -56,6 +66,7 @@ export function HostQuickstart({ hasQuiz, canPlay, busy, onChooseTemplate, onPla
     </div>;
   }
 
+  const playName = playTitle ? (playTitle.length > 28 ? `${playTitle.slice(0, 27)}…` : playTitle) : '';
   const steps = [
     {
       title: tr('Kies of maak een quiz', 'Pick or create a quiz', 'Elige o crea un concurso'),
@@ -81,13 +92,13 @@ export function HostQuickstart({ hasQuiz, canPlay, busy, onChooseTemplate, onPla
         ? tr('De startgids in de kamer loopt scherm, geluid en regels met je door.', 'The start-up guide in the room walks you through screen, sound and rules.', 'La guía de inicio de la sala te acompaña con pantalla, sonido y reglas.')
         : tr('Publiceer eerst een quiz; concepten kunnen nog niet gespeeld worden.', 'Publish a quiz first; drafts cannot be played yet.', 'Publica primero un concurso; los borradores aún no se pueden jugar.'),
       done: false,
-      action: <button type="button" className="button primary" disabled={busy || !canPlay} onClick={onPlay}>{tr('Eerste quiz starten', 'Start the first quiz', 'Empezar el primer concurso')}</button>,
+      action: <button type="button" className="button primary" disabled={busy || !canPlay} onClick={onPlay}>{playName ? tr(`Start “${playName}”`, `Start “${playName}”`, `Empezar «${playName}»`) : tr('Eerste quiz starten', 'Start the first quiz', 'Empezar el primer concurso')}</button>,
     },
   ];
 
   return <section className="panel host-quickstart mt-4" id="host-quickstart" aria-labelledby={`${id}-title`}>
     <header className="guide-head">
-      <p className="eyebrow">{tr('Quickstart', 'Quickstart', 'Inicio rápido')}</p>
+      <p className="eyebrow">{tr('Aan de slag', 'Getting started', 'Primeros pasos')}</p>
       <h2 id={`${id}-title`} ref={heading} tabIndex={-1}>{tr('Je eerste avond in vier stappen', 'Your first evening in four steps', 'Tu primera velada en cuatro pasos')}</h2>
     </header>
     <ol className="quickstart-steps">
@@ -103,7 +114,11 @@ export function HostQuickstart({ hasQuiz, canPlay, busy, onChooseTemplate, onPla
       <summary>{tr('Avond-checklist', 'Evening checklist', 'Lista para la velada')}</summary>
       <div className="evening-checklist">
         <h3>{tr('Avond-checklist · Roundmates', 'Evening checklist · Roundmates', 'Lista para la velada · Roundmates')}</h3>
-        <ul>{eveningChecklist().map(item => <li key={item}><label><input type="checkbox" /> {item}</label></li>)}</ul>
+        <ul>{eveningChecklist().map((item, index) => <li key={item}><label><input type="checkbox" checked={checked.includes(index)} onChange={event => {
+          const next = event.target.checked ? [...checked, index] : checked.filter(value => value !== index);
+          setChecked(next);
+          writeChecked(next);
+        }} /> {item}</label></li>)}</ul>
       </div>
       <button type="button" className="button" onClick={printChecklist}>{tr('Print de checklist', 'Print the checklist', 'Imprimir la lista')}</button>
     </details>

@@ -44,6 +44,11 @@ const stepsOf = (n: number) => `${n} van 4 stappen`;
 const expectSteps = (page: Page, n: number) => expect(editor(page).locator('progress')).toHaveAttribute('aria-valuetext', stepsOf(n));
 const expectReason = (page: Page, text: string) => expect(reasonOf(page)).toContainText(text);
 const READY = 'Klaar om te publiceren.';
+const confirmClick = async (page: Page, target: { click(): Promise<void> }) => {
+  const asked = dialogOnce(page, true);
+  await target.click();
+  await asked;
+};
 
 async function reveal(scope: Locator, summary: string, target: Locator) {
   if (!await target.isVisible()) await scope.locator('summary').filter({ hasText: summary }).first().click();
@@ -89,7 +94,7 @@ test('a quizmaster signs in, builds a quiz with every question type, validates, 
   await expect(editor(page).locator('.editor-count')).toHaveText('1 ronde · 1 vraag');
   await expect(stateOf(page)).toHaveText('Nieuwe quiz');
   await expectSteps(page, 0);
-  await expectReason(page, 'Geef de quiz een titel. (+2)');
+  await expectReason(page, 'Geef de quiz een titel. (nog 2 te doen)');
   await expect(roundOf(page, 1).getByRole('button', { name: 'Verwijder ronde 1' })).toBeDisabled();
   await expect(roundOf(page, 1).getByRole('button', { name: 'Ronde omhoog 1' })).toBeDisabled();
   await expect(button(questionOf(page, 1, 1), 'Verwijder vraag 1')).toBeDisabled();
@@ -222,7 +227,7 @@ test('a quizmaster signs in, builds a quiz with every question type, validates, 
   await expect(q5.getByLabel('Vraagtype')).toHaveValue('majority');
   await expect(q5.locator('.q-mode')).toHaveText('Wie van jullie?');
   await expect(editor(page).locator('.editor-count')).toHaveText('1 ronde · 5 vragen');
-  await button(q5, 'Verwijder vraag 5').click();
+  await confirmClick(page, button(q5, 'Verwijder vraag 5'));
   await expect(editor(page).locator('.editor-count')).toHaveText('1 ronde · 4 vragen');
   await expect(round1.locator('div.editor-question')).toHaveCount(4);
 
@@ -232,7 +237,7 @@ test('a quizmaster signs in, builds a quiz with every question type, validates, 
   await expectReason(page, 'Geef ronde 2 een naam.');
   const round2 = roundOf(page, 2);
   await round2.getByLabel('Rondenaam').fill('Finale-ronde');
-  await round2.getByLabel('Ronde multiplier').fill('3');
+  await round2.getByLabel('Puntenvermenigvuldiger').fill('3');
   await expectReason(page, 'Schrijf de tekst van ronde 2, vraag 1.');
   const r2q1 = questionOf(page, 2, 1);
   await textOf(r2q1, 1).fill('Zet de planeten op volgorde');
@@ -302,7 +307,7 @@ test('a quizmaster signs in, builds a quiz with every question type, validates, 
   await expect(textOf(questionOf(page, 2, 2), 2)).toHaveValue('Banaanreflex');
   await button(round2, 'Vraag omhoog 2').click();
   await expect(textOf(questionOf(page, 2, 1), 1)).toHaveValue('Banaanreflex');
-  await button(round2, 'Verwijder vraag 1').click();
+  await confirmClick(page, button(round2, 'Verwijder vraag 1'));
   await expect(textOf(questionOf(page, 2, 1), 1)).toHaveValue('Zet de planeten op volgorde');
   await expect(round2.locator('div.editor-question')).toHaveCount(5);
 
@@ -311,10 +316,10 @@ test('a quizmaster signs in, builds a quiz with every question type, validates, 
   await expect(roundOf(page, 2).getByLabel('Rondenaam')).toHaveValue('Warming-up');
   await button(editor(page), 'Ronde omhoog 2').click();
   await expect(roundOf(page, 1).getByLabel('Rondenaam')).toHaveValue('Warming-up');
-  await expect(roundOf(page, 2).getByLabel('Ronde multiplier')).toHaveValue('3');
+  await expect(roundOf(page, 2).getByLabel('Puntenvermenigvuldiger')).toHaveValue('3');
   await button(editor(page), 'Ronde toevoegen').click();
   await expect(roundOf(page, 3)).toBeVisible();
-  await button(roundOf(page, 3), 'Verwijder ronde 3').click();
+  await confirmClick(page, button(roundOf(page, 3), 'Verwijder ronde 3'));
   await expect(editor(page).locator('fieldset.editor-round')).toHaveCount(2);
   await expect(editor(page).locator('.editor-count')).toHaveText('2 rondes · 9 vragen');
 
@@ -350,7 +355,7 @@ test('a quizmaster signs in, builds a quiz with every question type, validates, 
   await expect(editor(page).getByLabel('Thema')).toHaveValue('neon');
   await expect(roundOf(page, 1).getByLabel('Rondenaam')).toHaveValue('Warming-up');
   await expect(roundOf(page, 2).getByLabel('Rondenaam')).toHaveValue('Finale-ronde');
-  await expect(roundOf(page, 2).getByLabel('Ronde multiplier')).toHaveValue('3');
+  await expect(roundOf(page, 2).getByLabel('Puntenvermenigvuldiger')).toHaveValue('3');
   await expect(editor(page).locator('[data-field="bonus-finale"]').getByLabel('Opdracht')).toHaveValue('Maak het beste eendengeluid');
   await expect(editor(page).getByLabel('Audiolink voor de lobby')).toHaveValue('https://cdn.example.com/lobby.mp3');
   await expect(editor(page).getByLabel('Teams (optioneel, één naam per regel)')).toHaveValue('Rood\nBlauw');
@@ -418,7 +423,7 @@ test('a published quiz can be reopened, edited, returned to draft, duplicated, s
     await editor(page).getByLabel('Quiztitel').fill(edited);
     await expect(stateOf(page)).toHaveText('Niet opgeslagen');
     await expectSteps(page, 3);
-    await button(editor(page), 'Publiceren').click();
+    await button(editor(page), 'Wijzigingen opslaan').click();
     await flash(page, 'Quiz gepubliceerd.');
     await expect(stateOf(page)).toHaveText('Gepubliceerd');
     await expectSteps(page, 4);
@@ -428,7 +433,7 @@ test('a published quiz can be reopened, edited, returned to draft, duplicated, s
     card = cardOf(page, edited);
     await expect(card.locator('.quiz-status')).toHaveText('Gepubliceerd');
 
-    await button(questionOf(page, 1, 2), 'Verwijder vraag 2').click();
+    await confirmClick(page, button(questionOf(page, 1, 2), 'Verwijder vraag 2'));
     await expect(editor(page).locator('.editor-count')).toHaveText('1 ronde · 1 vraag');
     let asked = dialogOnce(page, false);
     await button(editor(page), 'Terugzetten naar concept').click();
@@ -507,7 +512,7 @@ test('an incomplete draft leads the quizmaster through every missing piece until
   await expect(stateOf(page)).toHaveText('Concept bewaard');
   await expect(cardOf(page, title).locator('progress')).toHaveAttribute('aria-valuetext', stepsOf(1));
   await expectSteps(page, 1);
-  await expectReason(page, 'Geef ronde 1 een naam. (+5)');
+  await expectReason(page, 'Geef ronde 1 een naam. (nog 5 te doen)');
   await button(editor(page), 'Publiceren').click();
   await expect(roundOf(page, 1).getByLabel('Rondenaam')).toBeFocused();
 
@@ -541,7 +546,7 @@ test('an incomplete draft leads the quizmaster through every missing piece until
 const chrome = {
   en: {
     library: 'Quiz library', empty: 'No quizzes yet.', create: 'New quiz', count: (rounds: string, questions: string) => `${rounds} round · ${questions} question${questions === '1' ? '' : 's'}`,
-    progress: 'Preparation progress', steps: (n: number) => `${n} of 4 steps`, title: 'Give the quiz a title. (+2)', round: 'Name round 1.',
+    progress: 'Preparation progress', steps: (n: number) => `${n} of 4 steps`, title: 'Give the quiz a title. (2 more to do)', round: 'Name round 1.',
     text: 'Write the text of question 1.', ready: 'Ready to publish.', publish: 'Publish', save: 'Save draft', saved: 'Draft saved.',
     published: 'Quiz published.', draft: 'Draft saved', live: 'Published', titleLabel: 'Quiz title', roundLabel: 'Round name', question: 'Question',
     type: 'Question type', herd: 'Same answer', addQuestion: 'Add question', group: 'Save and publish', rules: 'House rules', chip: 'Draft',
@@ -549,7 +554,7 @@ const chrome = {
   },
   es: {
     library: 'Biblioteca de concursos', empty: 'Todavía no hay concursos.', create: 'Nuevo concurso', count: (rounds: string, questions: string) => `${rounds} ronda · ${questions} pregunta${questions === '1' ? '' : 's'}`,
-    progress: 'Progreso de preparación', steps: (n: number) => `${n} de 4 pasos`, title: 'Pon un título al concurso. (+2)', round: 'Pon un nombre a la ronda 1.',
+    progress: 'Progreso de preparación', steps: (n: number) => `${n} de 4 pasos`, title: 'Pon un título al concurso. (2 más por hacer)', round: 'Pon un nombre a la ronda 1.',
     text: 'Escribe el texto de la pregunta 1.', ready: 'Listo para publicar.', publish: 'Publicar', save: 'Guardar borrador', saved: 'Borrador guardado.',
     published: 'Concurso publicado.', draft: 'Borrador guardado', live: 'Publicado', titleLabel: 'Título del concurso', roundLabel: 'Nombre de la ronda', question: 'Pregunta',
     type: 'Tipo de pregunta', herd: 'Misma respuesta', addQuestion: 'Añadir pregunta', group: 'Guardar y publicar', rules: 'Reglas del juego', chip: 'Borrador',
@@ -669,11 +674,11 @@ for (const [width, height] of [[320, 640], [390, 844]]) {
     expect(await overflowOf(page), 'preview open').toBeLessThanOrEqual(0);
 
     await editor(page).getByLabel('Quiztitel').fill('');
-    await button(editor(page), 'Publiceren').click();
+    await button(editor(page), 'Wijzigingen opslaan').click();
     await expect(reasonOf(page)).toHaveAttribute('data-attempted', 'true');
     await expect(reasonOf(page)).toContainText('Geef de quiz een titel.');
     expect(await overflowOf(page), 'validation shown').toBeLessThanOrEqual(0);
-    await expect(button(editor(page), 'Publiceren')).toBeVisible();
+    await expect(button(editor(page), 'Wijzigingen opslaan')).toBeVisible();
     const bar = await editor(page).getByRole('group', { name: 'Opslaan en publiceren' }).boundingBox();
     expect(bar && bar.x >= 0 && bar.x + bar.width <= width + 1).toBe(true);
   });

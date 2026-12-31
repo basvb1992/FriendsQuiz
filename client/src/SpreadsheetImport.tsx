@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { errorMessage, type MiniGameDefinition, type Quiz } from './api';
 import { language, tr, type Language } from './language';
 import type { ParsedQuiz } from './quizSpreadsheet';
@@ -24,6 +24,13 @@ export function SpreadsheetImport({ miniGames, busy, assistant, onCreate }: {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   const disabled = busy || working;
+  const result = useRef<HTMLParagraphElement>(null);
+  const check = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const target = error ? result.current : check.current;
+    target?.scrollIntoView({ block: 'center' });
+    if (error) target?.focus();
+  }, [error, parsed]);
   const errors = parsed?.issues.filter(issue => issue.level === 'error').length ?? 0;
   const notes = (parsed?.issues.length ?? 0) - errors;
   const shown = parsed ? showAll ? parsed.issues : parsed.issues.slice(0, shownIssues) : [];
@@ -93,8 +100,8 @@ export function SpreadsheetImport({ miniGames, busy, assistant, onCreate }: {
         {working && !parsed && <p className="muted" role="status">{tr('Bestand wordt gecontroleerd…', 'Checking the file…', 'Comprobando el archivo…')}</p>}
       </section>
     </div>
-    {error && <p className="error" role="alert">{error}</p>}
-    {parsed && <section className="spreadsheet-preview" aria-labelledby={`${id}-check`}>
+    {error && <p className="error" role="alert" tabIndex={-1} ref={result}>{error}</p>}
+    {parsed && <section className="spreadsheet-preview" ref={check} aria-labelledby={`${id}-check`}>
       <h3 id={`${id}-check`}>{tr('Controle van', 'Check of', 'Comprobación de')} {fileName}</h3>
       <p role="status">
         {tr(`${parsed.rounds} rondes · ${parsed.questions} vragen`, `${parsed.rounds} rounds · ${parsed.questions} questions`, `${parsed.rounds} rondas · ${parsed.questions} preguntas`)}
