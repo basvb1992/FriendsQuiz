@@ -1,0 +1,52 @@
+/* The Systeem tab. Loaded only with that tab, so none of this reaches the public pages. */
+.admin .admin-sys { display: grid; gap: 1.25rem; }
+.admin .admin-sys-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem 1.25rem; }
+.admin .admin-sys-head h2 { margin: 0 0 .25rem; }
+.admin .admin-sys-head p { margin: 0; max-width: 46rem; }
+.admin .admin-sys-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.admin .admin-sys-overall { margin: 0; font-weight: 700; }
+.admin .admin-sys-notice { margin: 0; padding: .6rem .85rem; border: 1px solid var(--cp-border); border-left: 6px solid var(--cp-you); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
+.admin .admin-sys-stamp { margin: 0; font-size: .875rem; }
+
+.admin .admin-sys-block { display: grid; gap: .75rem; padding-top: 1rem; border-top: 1px solid var(--cp-border); }
+.admin .admin-sys-block > h3, .admin .admin-sys-block > h4, .admin .admin-sys-block > p { margin: 0; }
+.admin .admin-sys-block > h4 { margin-top: .5rem; font-size: 1rem; }
+
+.admin .admin-sys-light { --light: var(--cp-text-muted); display: inline-flex; align-items: center; gap: .35rem; min-height: 1.75rem; padding: .1rem .7rem; border: 2px solid var(--light); border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--light) 14%, var(--cp-surface)); color: var(--cp-text); font-size: .8125rem; font-weight: 700; white-space: nowrap; }
+.admin .admin-sys-light[data-level=ok] { --light: var(--cp-ok); }
+.admin .admin-sys-light[data-level=warn] { --light: var(--cp-lamp); }
+.admin .admin-sys-light[data-level=bad] { --light: var(--cp-bad); }
+
+.admin .admin-sys-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem 1.25rem; margin: 0; }
+.admin .admin-sys-facts > div { display: grid; gap: .1rem; min-width: 0; }
+.admin .admin-sys-facts dt { color: var(--cp-text-muted); font-size: .875rem; font-weight: 700; }
+.admin .admin-sys-facts dd { margin: 0; overflow-wrap: anywhere; }
+.admin .admin-sys-facts-tight { margin-top: .35rem; }
+@media (min-width: 40rem) { .admin .admin-sys-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } .admin .admin-sys-facts-tight { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.admin .admin-sys-lines { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.admin .admin-sys-line { --light: var(--cp-text-muted); min-width: 0; padding: .7rem .9rem; border: 1px solid var(--cp-border); border-left: 6px solid var(--light); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
+.admin .admin-sys-line[data-level=ok] { --light: var(--cp-ok); }
+.admin .admin-sys-line[data-level=warn] { --light: var(--cp-lamp); }
+.admin .admin-sys-line[data-level=bad] { --light: var(--cp-bad); }
+.admin .admin-sys-line-head { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; }
+.admin .admin-sys-line-head .admin-sys-light { margin-left: auto; }
+.admin .admin-sys-line p { margin: .35rem 0 0; overflow-wrap: anywhere; }
+.admin .admin-sys-detail { padding: .05rem .4rem; border-radius: .3rem; background: var(--cp-surface); overflow-wrap: anywhere; }
+
+.admin .admin-sys-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 0; }
+.admin .admin-sys-stat { display: grid; align-content: start; gap: .2rem; min-width: 0; padding: .85rem 1rem; border: 1px solid var(--cp-border); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
+.admin .admin-sys-stat dt { color: var(--cp-text-muted); font-size: .9375rem; font-weight: 700; overflow-wrap: anywhere; }
+.admin .admin-sys-stat dd { margin: 0; font: 800 1.75rem/1.15 var(--font-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.admin .admin-sys-stat dd.admin-sys-stat-hint { font: inherit; font-size: .875rem; color: var(--cp-text-muted); }
+@media (min-width: 40rem) { .admin .admin-sys-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.admin .admin-sys-groups { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.admin .admin-sys-groups li { display: inline-flex; align-items: baseline; gap: .6rem; padding: .3rem .75rem; border: 1px solid var(--cp-border); border-radius: var(--r-pill); background: var(--cp-surface-soft); font-variant-numeric: tabular-nums; }
+.admin .admin-sys-groups li span { font-weight: 800; }
+
+.admin .admin-sys-errors { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.admin .admin-sys-errors li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .9rem; min-width: 0; padding: .55rem .8rem; border: 1px solid var(--cp-border); border-left: 6px solid var(--cp-bad); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
+.admin .admin-sys-errors code { overflow-wrap: anywhere; }
+.admin .admin-sys-errors time { font-variant-numeric: tabular-nums; }

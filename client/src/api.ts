@@ -249,6 +249,17 @@ export type MailHealth = { generatedUtc: string; state: MailHealthState; reasons
   counts: { pending: number; retrying: number; sending: number; sent: number; failed: number };
   oldestPendingSeconds: number | null; lastSentUtc: string | null; lastFailedUtc: string | null;
   lastFailureReason: MailFailureReason | null; usedThisHour: number; hourlyCap: number; transport: string };
+export type SystemStatusLevel = 'ok' | 'warn' | 'bad' | 'unknown';
+export type SystemSnapshot = { generatedUtc: string; overall: SystemStatusLevel;
+  instance: { release: string | null; releaseShort: string | null; deployedUtc: string | null; environment: string; platform: 'app-service' | 'local';
+    runtime: string | null; startedUtc: string; uptimeSeconds: number; instanceId: string | null };
+  config: { key: string; status: SystemStatusLevel; code: string; detail: string | null }[];
+  dependencies: { key: 'storage' | 'mail' | 'ai'; status: SystemStatusLevel; code: string; checkedUtc: string | null; latencyMs: number | null;
+    okUtc: string | null; errorUtc: string | null; failure: string | null }[];
+  counters: { requests: number; serverErrors: number; rateLimited: number; rateGroups: { group: string; count: number }[]; connections: number; rooms: number; players: number };
+  mail: { state: MailHealthState; pending: number; retrying: number; sending: number; failed: number; oldestPendingSeconds: number | null;
+    usedThisHour: number; hourlyCap: number; lastSentUtc: string | null } | null;
+  errors: { atUtc: string; type: string; status: number; route: string }[] };
 export type NorthStarPoint = { period: string; evenings: number };
 export type NorthStarSummary = { generatedUtc: string; minPlayers: number; minReveals: number; windowDays: number;
   funnel: { created: number; joined: number; revealed: number; finale: number; evenings: number; rehearsals: number };
@@ -428,6 +439,8 @@ export const hostApi = {
     hostJson<AssistantBudget>('/admin/assistant/budget', 'PUT', change),
   adminContacts: () => hostJson<ContactSummary>('/admin/contacts'),
   adminMailHealth: () => hostJson<MailHealth>('/admin/mail-health'),
+  adminSystem: () => hostJson<SystemSnapshot>('/admin/system'),
+  adminSystemCheck: () => hostJson<SystemSnapshot>('/admin/system/check', 'POST'),
   adminNorthStar: () => hostJson<NorthStarSummary>('/admin/north-star'),
   adminPilotFeedback: () => hostJson<PilotFeedbackSummary>('/admin/pilot-feedback'),
   deletePilotFeedback: async (id: string) => { await request('/host/admin/pilot-feedback/delete', 'POST', undefined, { id }); },
