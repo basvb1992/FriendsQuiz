@@ -2,6 +2,7 @@ import { expect, test, type Browser, type PlaywrightWorkerArgs } from '@playwrig
 import { randomUUID } from 'node:crypto';
 import type { Game, Quiz, QuizQuestion, RoomAccess, SavedQuiz } from '../client/src/api';
 import type { Language } from '../client/src/language';
+import { answerConfirm } from './support/confirm';
 
 type Playwright = PlaywrightWorkerArgs['playwright'];
 
@@ -392,8 +393,8 @@ test('the editor offers the same-answer type and drops the answers it cannot use
     const type = page.getByLabel('Vraagtype').first();
     await type.selectOption('poll');
     await page.getByLabel('Eigen antwoorden (één per regel)').fill('Rood\nBlauw');
-    page.once('dialog', dialog => void dialog.accept());
     await type.selectOption('herd');
+    await answerConfirm(page, true);
     await expect(page.getByLabel('Eigen antwoorden (één per regel)')).toHaveCount(0);
     await expect(page.getByText('Antwoorden aanpassen')).toHaveCount(0);
     await expect(page.getByText(/^Spelers typen zelf een kort antwoord\./)).toBeVisible();

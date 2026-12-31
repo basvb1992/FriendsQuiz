@@ -110,6 +110,7 @@ export type Game = {
   excluded: string[] | null;
   canExclude: boolean;
   connectedPlayers: string[] | null;
+  pendingPlayerIds?: string[] | null;
   highlightsStartedUtc: string | null;
   questionMode: QuestionMode;
   suggestions: Player[] | null;

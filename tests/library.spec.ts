@@ -8,6 +8,7 @@ import { regularTemplatesPerTopic, socialTemplateCount, templatesPerLanguage } f
 import { sampleQuiz } from '../client/src/sample';
 import { eveningPackIds } from '../client/src/eveningPacks';
 import { approveAndSetPassword, confirmSignup } from './support/account-signup';
+import { answerConfirm } from './support/confirm';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
@@ -307,14 +308,14 @@ test.describe('the game history', () => {
       return route.fulfill({ status: 204 });
     });
     await menu.click();
-    page.once('dialog', dialog => void dialog.dismiss());
     await remove.click();
+    await answerConfirm(page, false);
     await expect(remove).toBeHidden();
     expect(deleted).toEqual([]);
 
     await menu.click();
-    page.once('dialog', dialog => void dialog.accept());
     await remove.click();
+    await answerConfirm(page, true);
     await expect(page.getByRole('heading', { name: 'Zondagquiz' })).toHaveCount(0);
     expect(deleted).toEqual(['DELETE']);
   });
@@ -404,13 +405,13 @@ for (const [language, labels] of [
       await expect(card.getByRole('progressbar')).toHaveAttribute('value', '4');
       await editor.locator('.preparation-next').click();
       await expect(page.getByLabel(labels.question, { exact: true })).toBeFocused();
-      page.once('dialog', dialog => void dialog.accept());
       await page.getByRole('button', { name: labels.close, exact: true }).click();
+      await answerConfirm(page, true);
       await card.getByRole('button', { name: labels.edit, exact: true }).click();
       await expect(progress).toHaveAttribute('value', '4');
       await expect(page.getByLabel(labels.question, { exact: true })).toHaveValue('Who knows everyone?');
-      page.once('dialog', dialog => void dialog.accept());
       await page.getByRole('button', { name: labels.unpublish, exact: true }).click();
+      await answerConfirm(page, true);
       await expect(progress).toHaveAttribute('value', '3');
       await expect(card.getByRole('progressbar')).toHaveAttribute('value', '3');
       await expect(card.getByRole('button', { name: labels.play, exact: true })).toBeDisabled();
@@ -514,12 +515,12 @@ test('quiz cards adapt to desktop and phone, respect themes and keep management 
     await expect(page.locator('#quiz-editor').getByRole('progressbar')).toHaveAttribute('value', '3');
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await menu.click();
-    page.once('dialog', dialog => void dialog.dismiss());
     await card.getByRole('button', { name: 'Delete', exact: true }).click();
+    await answerConfirm(page, false);
     await expect(card).toBeVisible();
     await menu.click();
-    page.once('dialog', dialog => void dialog.accept());
     await card.getByRole('button', { name: 'Delete', exact: true }).click();
+    await answerConfirm(page, true);
     await expect(card).toHaveCount(0);
     await audit.finish();
   } finally {

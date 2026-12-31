@@ -143,7 +143,7 @@ export function Podium({ rows, players, limit }: { rows: Standing[]; players: Pl
       return <span key={person.playerId} className="podium-person">
         {step.rank === 1 && step.score > 0 && <Crown />}
         {player && <AvatarIcon avatar={player.avatar} seed={player.id} size={56} />}
-        <span className="podium-name">{person.name}</span>
+        <span className="podium-name" data-long={person.name.length > 14 ? '' : undefined}>{person.name}</span>
       </span>;
     })}{step.people.length > limit && <span className="podium-more">{tr(`+${step.people.length - limit} met dezelfde score`, `+${step.people.length - limit} with the same score`, `+${step.people.length - limit} con la misma puntuación`)}</span>}</span>
     <span className="podium-step"><strong>{step.rank}</strong><span>{step.score} pt</span>

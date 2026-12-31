@@ -3,6 +3,7 @@ import type { MiniGameDefinition } from '../client/src/api';
 import { miniGameCatalog } from '../client/src/miniGameCatalog';
 import { ContrastAudit } from './contrast-helper';
 import { layoutProblems } from './layout-helpers';
+import { answerConfirm } from './support/confirm';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const backend = `http://127.0.0.1:${15075 + Number(process.env.FRIENDSQUIZ_E2E_PORT_OFFSET ?? 0)}`;
@@ -15,9 +16,9 @@ async function signIn(page: Page) {
 }
 
 async function finishAndReveal(page: Page, started = false) {
-  page.once('dialog', dialog => void dialog.accept());
   if (!started) await page.getByRole('button', { name: 'Start mijn spel', exact: true }).click();
   await page.getByRole('button', { name: 'Poging afronden', exact: true }).click();
+  await answerConfirm(page, true);
   const reveal = page.getByRole('button', { name: 'Bekijk uitslag', exact: true });
   await expect(reveal).toBeFocused();
   await reveal.click();

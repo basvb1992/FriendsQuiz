@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { type Game, type MiniGameAction, type MiniGameView, type Player } from './api';
 import { tr } from './language';
+import { confirmDialog } from './confirm';
 import { TeamScores } from './EveningOverview';
 import { AvatarIcon } from './AnswerChoices';
 import { Check, Chevron, Crown } from './Icons';
@@ -299,8 +300,9 @@ export function MiniGameRound({ game, screen, observedAt, remaining, busy, onPla
                 <div className="mini-foot">
                   {!practice && <Turnout game={game} />}
                   <button type="button" className="button button-quiet" disabled={disabled} onClick={() => {
-                    if (window.confirm(tr('Je poging nu afronden? Je kunt daarna niet verder spelen.',
-                      'Finish your attempt now? You cannot continue afterwards.', "¿Terminar tu intento ahora? No podrás continuar después."))) void send({ action: 'finish' });
+                    void confirmDialog(tr('Je poging nu afronden? Je kunt daarna niet verder spelen.',
+                      'Finish your attempt now? You cannot continue afterwards.', "¿Terminar tu intento ahora? No podrás continuar después."),
+                      tr('Poging afronden', 'Finish attempt', "Terminar intento")).then(ok => ok ? send({ action: 'finish' }) : undefined);
                   }}>{tr('Poging afronden', 'Finish attempt', "Terminar intento")}</button>
                 </div>
                 <details className="mini-help"><summary>{tr('Spelregels', 'Rules', "Reglas")}</summary><p>{description}</p></details>

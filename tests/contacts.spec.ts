@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import type { ContactAnswer, ContactOutcome, ContactSummary, HostAccount, Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
 import { ContrastAudit } from './contrast-helper';
 import { approveAndSetPassword, confirmSignup } from './support/account-signup';
+import { answerConfirm } from './support/confirm';
 
 type Playwright = PlaywrightWorkerArgs['playwright'];
 type LinkAction = 'confirm' | 'unsubscribe' | 'delete';
@@ -663,18 +664,17 @@ test.describe('the Contacten tab', () => {
     }
 
     const form = panel.locator('form.admin-erase');
-    let asked = '';
-    page.once('dialog', dialog => { asked = dialog.message(); void dialog.accept(); });
     await form.getByLabel('E-mailadres', { exact: true }).fill(confirmed.toUpperCase());
     await form.getByRole('button', { name: 'Adres verwijderen' }).click();
+    const asked = await answerConfirm(page, true);
     await expect(panel.getByText('Het adres is verwijderd.')).toBeVisible();
     expect(asked).toBe('Dit adres en alle bijbehorende toestemmingen definitief verwijderen?');
     expect(await changed()).toEqual(delta({ contacts: 3, accounts: 1, confirmed: 1, pending: 1, queued: 2, website: 2, nl: 2, en: 1 }));
     await expect(figure('Contacten')).toHaveText(String(tally(await summary()).contacts));
 
-    page.once('dialog', dialog => void dialog.accept());
     await form.getByLabel('E-mailadres', { exact: true }).fill(confirmed);
     await form.getByRole('button', { name: 'Adres verwijderen' }).click();
+    await answerConfirm(page, true);
     await expect(panel.getByRole('alert')).toHaveText('Dit e-mailadres staat niet op de lijst.');
     expect(await changed()).toEqual(delta({ contacts: 3, accounts: 1, confirmed: 1, pending: 1, queued: 2, website: 2, nl: 2, en: 1 }));
 

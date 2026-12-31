@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Browser, type Page, type PlaywrightWorkerArgs } from '@playwright/test';
 import type { PilotFeedbackRoleSummary, PilotFeedbackSummary, Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
 import { ContrastAudit } from './contrast-helper';
+import { answerConfirm } from './support/confirm';
 
 type Playwright = PlaywrightWorkerArgs['playwright'];
 
@@ -231,6 +232,8 @@ test.describe('the feedback form at the end of a quiz', () => {
     try {
       const card = page.locator('section.pilot-card');
       await expect(page.getByRole('heading', { name: 'Your podium' })).toBeVisible({ timeout: 15_000 });
+      await expect(card.getByRole('heading', { name: 'Help us make Roundmates better' })).toBeHidden();
+      await page.getByText('Wrap up: feedback and next evening').click();
       await expect(card.getByRole('heading', { name: 'Help us make Roundmates better' })).toBeVisible();
       await card.getByRole('button', { name: 'Yes, gladly' }).click();
       await expect(card.getByRole('group', { name: 'How easy was it to start your game night?' })).toBeVisible();
@@ -430,8 +433,8 @@ test.describe('the Feedback tab', () => {
       expect(await violations(page, '#admin-panel-feedback')).toEqual([]);
       await audit.finish();
 
-      page.once('dialog', dialog => void dialog.accept());
       await trouble.getByRole('button', { name: 'Verwijderen' }).click();
+      await answerConfirm(page, true);
       await expect(panel.locator('.pf-comment').filter({ hasText: `${marker} ging mis` })).toHaveCount(0);
       await expect(comments).toHaveCount(2);
       expect(await changed()).toEqual({ total: 2, playerCount: 1, hostCount: 1, playerRated5: 1, hostRated4: 1, playerYes: 1, hostMaybe: 1, other: 1, en: 1, es: 1 });

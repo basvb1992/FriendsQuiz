@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type { Game, Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
+import { answerConfirm } from './support/confirm';
 
 // The host console on a phone: quiet secondary buttons, a visible connection warning, the invite up front and large text.
 const csrf = { 'X-FriendsQuiz-Request': '1' };
@@ -13,9 +14,9 @@ const quiz: Quiz = {
   ],
 };
 
-async function setup(request: APIRequestContext) {
+async function setup(request: APIRequestContext, overrides: Partial<Quiz> = {}) {
   expect((await request.post('/api/host/login', { headers: csrf, data: { key: process.env.FRIENDSQUIZ_E2E_HOST_KEY } })).status()).toBe(204);
-  const saved: SavedQuiz = await (await request.post('/api/host/quizzes', { headers: csrf, data: quiz })).json();
+  const saved: SavedQuiz = await (await request.post('/api/host/quizzes', { headers: csrf, data: { ...quiz, ...overrides } })).json();
   const room: RoomAccess = await (await request.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf })).json();
   const url = `/api/rooms/${room.code}`;
   const join = async (name: string) => (await (await request.post(`${url}/join`, { data: { name } })).json()).token as string;
@@ -76,15 +77,46 @@ test('paused: the close button is a quiet secondary that asks before it closes, 
     expect(await close.evaluate(element => getComputedStyle(element).borderTopColor)).toBe('rgba(0, 0, 0, 0)');
     await expect(page.locator('.lobby-music')).toHaveCount(0);
 
-    let asked = '';
-    page.once('dialog', dialog => { asked = dialog.message(); void dialog.dismiss(); });
+    // The app's own dialog: focus starts on Cancel, Escape cancels and focus returns to the control that asked.
     await close.click();
-    expect(asked).toContain('Stemmen nu sluiten');
+    const ask = page.getByRole('alertdialog', { name: 'Stemmen nu sluiten?' });
+    await expect(ask.getByRole('button', { name: 'Annuleren' })).toBeFocused();
+    await expect(ask.getByRole('button', { name: 'Stemmen sluiten' })).toBeEnabled();
+    await page.keyboard.press('Tab');
+    await expect(ask.getByRole('button', { name: 'Stemmen sluiten' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(ask).toHaveCount(0);
+    await expect(close).toBeFocused();
     expect((await game.read()).phase).toBe('Paused');
 
-    page.once('dialog', dialog => void dialog.accept());
     await close.click();
+    await answerConfirm(page, true);
     await expect.poll(async () => (await game.read()).phase).toBe('VotingClosed');
+  } finally { await game.cleanup(); }
+});
+
+test('the quizmaster sees who still has to answer, who is offline and that the room is locked; the tv does not', async ({ page, context }) => {
+  const game = await setup(page.request, { hostVotes: true });
+  try {
+    const anna = await game.join('Anna');
+    await game.join('Bo');
+    await openHost(page, game.room);
+    await expect(page.getByText('2 spelers in de lobby · 2 offline')).toBeVisible();
+    expect((await page.request.post(`/api/rooms/${game.room.code}/control`, { headers: headers(game.room.hostToken), data: { action: 'joinHost', name: 'Quizzer' } })).status()).toBe(204);
+    await game.control('lockJoining');
+    await expect(page.locator('.lock-badge')).toContainText('Kamer op slot');
+
+    await game.control('start');
+    await game.control('open');
+    const duck = (await game.read()).answers.find(answer => answer.name === 'Duck')!.id;
+    expect((await page.request.post(`/api/rooms/${game.room.code}/vote`, { headers: headers(anna), data: { answerId: duck } })).status()).toBe(204);
+    await expect(page.locator('.cockpit-pending')).toHaveText('Jij hebt nog niet gestemd. Wacht ook op: Bo (offline)');
+
+    const tv = await context.newPage();
+    await tv.goto(`/?screen=${game.room.code}#${game.room.screenToken}`);
+    await expect(tv.getByRole('heading', { level: 1 })).toContainText('Which animal says quack?');
+    await expect(tv.getByText(/Wacht (ook )?op|nog niet gestemd/)).toHaveCount(0);
+    await tv.close();
   } finally { await game.cleanup(); }
 });
 
