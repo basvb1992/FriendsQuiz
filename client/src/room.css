@@ -63,6 +63,15 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
 @keyframes ready-pulse { 50% { transform: scale(1.04); box-shadow: 0 0 0 6px var(--cp-accent-soft); } }
 @media (prefers-reduced-motion: reduce) { .cockpit-row > .button.is-ready { animation: none; } }
 .brand-end .connection span { font-size: .8125rem; font-weight: 700; }
+/* On the narrowest phones the bold status text must not push the menu button onto a second header row. */
+@media (max-width: 22rem) {
+  .brand { gap: .1rem; }
+  .brand-end { gap: .2rem; }
+  .brand-end .connection { gap: .3rem; }
+  .brand-end .connection span { font-size: .75rem; }
+  .brand-end .room-code { padding-inline: .3rem; font-size: .75rem; }
+  .brand-end .icon-button { width: 2.75rem; height: 2.75rem; }
+}
 .shell[data-compact] > .language-selector .language-label { display: none; }
 .shell[data-compact] > .language-selector { margin-bottom: .5rem; }
 @media (max-height: 30rem) { .shell[data-compact] > .language-selector { display: none; } }
