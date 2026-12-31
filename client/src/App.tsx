@@ -95,6 +95,8 @@ function Shell({ children, screen = false, bare = false, compact = false, partic
   }, [theme, stage, screen, participant]);
   return <main className={screen ? 'shell screen' : 'shell'} data-theme={theme} data-stage={stage} data-participant={participant ? '' : undefined}>
     <MateSprite />
+    {!bare && <a className="skip-link" href="#game-content" onClick={event => { event.preventDefault(); document.getElementById('game-content')?.focus(); }}>
+      {tr('Naar hoofdinhoud', 'Skip to main content', 'Saltar al contenido principal')}</a>}
     {!bare && <header className="brand">
       <a className="brand-link" href="/" aria-label={tr('Roundmates startpagina', 'Roundmates home', "Inicio de Roundmates")}><Wordmark /></a>
       <div className="brand-end">
@@ -104,6 +106,7 @@ function Shell({ children, screen = false, bare = false, compact = false, partic
       </div>
     </header>}
     {!bare && <LanguageSelector />}
+    {!bare && <div id="game-content" tabIndex={-1} />}
     {children}
     {legal && !bare && !screen && <LegalLinks />}
   </main>;
@@ -119,6 +122,8 @@ function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [mate, setMate] = useState(randomMate);
   const [error, setError] = useState('');
+  const [errorField, setErrorField] = useState<'code' | 'name' | null>(null);
+  const invalidSeen = useRef(false);
   const [joinedRoom, setJoinedRoom] = useState('');
   const host = mode === 'host';
   const codeReady = /^[A-Za-z0-9]{6}$/.test(code ?? '');
@@ -132,9 +137,11 @@ function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setBusy(true);
     setError('');
+    setErrorField(null);
     try {
       if (host) {
         const room = await createRoom(String(form.get('key')), {
@@ -172,7 +179,28 @@ function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
     } catch (reason) {
       setError(errorMessage(reason));
       setBusy(false);
+      if (!host && reason instanceof ApiError && (reason.status === 404 || reason.status === 409)) {
+        const field = reason.status === 404 ? 'code' : 'name';
+        setErrorField(field);
+        queueMicrotask(() => formElement.querySelector<HTMLInputElement>(`[name="${field}"]`)?.focus());
+      }
     }
+  }
+
+  // The browser's own bubble is in the browser's language; show the message in the page language instead and move focus to the first field to fix.
+  function invalidInput(event: FormEvent<HTMLFormElement>) {
+    if (host) return;
+    const input = event.target as HTMLInputElement;
+    if (input.name !== 'code' && input.name !== 'name') return;
+    event.preventDefault();
+    if (invalidSeen.current) return;
+    invalidSeen.current = true;
+    queueMicrotask(() => { invalidSeen.current = false; });
+    setErrorField(input.name);
+    setError(input.name === 'code'
+      ? tr('Vul de kamercode van 6 tekens in.', 'Enter the 6-character room code.', 'Introduce el código de sala de 6 caracteres.')
+      : tr('Vul je naam in.', 'Enter your name.', 'Introduce tu nombre.'));
+    input.focus();
   }
 
   if (joinedRoom) return <Room role="player" code={joinedRoom} />;
@@ -191,7 +219,7 @@ function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
       <p className="lead">{host
         ? tr('Bedenk een vraag en nodig je vrienden uit.', 'Write a question and invite your friends.', "Escribe una pregunta e invita a tus amigos.")
         : tr('Kies wie het beste bij de vraag past. Stem je met de grootste groep mee, dan scoor je.', 'Pick who fits the question best. Vote with the biggest group to score.', "Elige a quien mejor encaje con la pregunta. Vota con la mayoría para sumar puntos.")}</p>
-      <form id="start-form" className="grid gap-4 mt-6" onSubmit={submit}>
+      <form id="start-form" className="grid gap-4 mt-6" onSubmit={submit} onInvalidCapture={invalidInput}>
         {host ? <>
           <label>{tr('Quizmastersleutel', 'Quizmaster key', "Clave de anfitrión")}<input name="key" type="password" autoComplete="off" maxLength={256} required /></label>
           <label>{tr('Vraag', 'Question', "Pregunta")}<input name="question" placeholder={tr('Wie komt altijd te laat?', 'Who is always late?', "¿Quién llega siempre tarde?")} maxLength={160} required /></label>
@@ -200,9 +228,11 @@ function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
           <label className="check"><input name="unanimous" type="checkbox" /> {tr('Bonus bij unanimiteit', 'Unanimity bonus', "Bonificación por unanimidad")}</label>
         </> : <>
           <label>{tr('Kamercode', 'Room code', "Código de sala")}<input name="code" className="room-input" defaultValue={code} minLength={6} maxLength={6}
-            autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="next" autoFocus={!codeReady} required /></label>
+            autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="next" autoFocus={!codeReady} required
+            aria-invalid={errorField === 'code' || undefined} aria-describedby={errorField === 'code' ? 'join-error' : undefined} /></label>
           <label>{tr('Je naam', 'Your name', "Tu nombre")}<input name="name" autoComplete="nickname" autoCapitalize="words" autoCorrect="off" enterKeyHint="go"
-            maxLength={24} autoFocus={codeReady} required /></label>
+            maxLength={24} autoFocus={codeReady} required
+            aria-invalid={errorField === 'name' || undefined} aria-describedby={errorField === 'name' ? 'join-error' : undefined} /></label>
           <ThemeSelector />
           <details className="join-extras" open={extrasOpen} onToggle={event => setExtrasOpen(event.currentTarget.open)}>
           <summary>{tr('Pas je avatar aan (optioneel)', 'Customise your avatar (optional)', "Personaliza tu avatar (opcional)")}</summary>
@@ -244,9 +274,9 @@ function StartForm({ mode, code }: { mode: 'host' | 'player'; code?: string }) {
             )}</p>
           </details>
         </>}
-        {error && <p className="error" role="alert">{error}</p>}
       </form>
       <div className="join-actions">
+        {error && <p id="join-error" className="error" role="alert">{error}</p>}
         <button className="button primary" form="start-form" disabled={busy || photoBusy}>{host ? tr('Kamer aanmaken', 'Create room', "Crear sala") : tr('Meedoen', 'Join', "Entrar")}</button>
       </div>
       <a className="text-link" href="/?host=dashboard">{host
