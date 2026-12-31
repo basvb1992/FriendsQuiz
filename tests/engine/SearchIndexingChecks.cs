@@ -132,10 +132,11 @@ internal static class SearchIndexingChecks
                 Check(Robots(await Get(path)) is null, $"{path} must not carry X-Robots-Tag.");
             foreach (var path in new[]
             {
-                "/?room=ABC123", "/?host=dashboard", "/?minigame=odd", "/?tv=1&utm_source=x", "/tv", "/rooms/ABC123", "/cast-receiver/",
+                "/?room=ABC123", "/?host=dashboard", "/?minigame=odd", "/?tv=1&utm_source=x", "/tv", "/cast-receiver/",
                 "/cast-receiver/?screen=ABC123",
             })
                 Check(Robots(await Get(path)) == "noindex, nofollow", $"{path} must carry X-Robots-Tag: noindex, nofollow.");
+            Check(Robots(await Get("/rooms/ABC123", HttpStatusCode.NotFound)) == "noindex, nofollow", "Unknown paths are noindex.");
             Check(Robots(await Get("/api/missing", HttpStatusCode.NotFound)) == "noindex, nofollow", "API answers are noindex.");
 
             foreach (var (path, location) in new[]
@@ -157,14 +158,17 @@ internal static class SearchIndexingChecks
             async Task<string> Page(string path, HttpStatusCode status = HttpStatusCode.OK) => await (await Get(path, status)).Content.ReadAsStringAsync();
             foreach (var path in new[] { "/", "/?utm_source=whatsapp&fbclid=x", "/?unknown=1" })
                 { var body = await Page(path); Check(body.Contains("<title>home</title>"), $"{path} must be the prerendered home page, got {body}."); }
-            foreach (var path in new[] { "/?room=ABC123", "/?join=1", "/?demo=1", "/?ROOM=ABC123", "/?host=dashboard&utm_source=x", "/rooms/ABC123" })
+            foreach (var path in new[] { "/?room=ABC123", "/?join=1", "/?demo=1", "/?ROOM=ABC123", "/?host=dashboard&utm_source=x" })
                 Check((await Page(path)).Contains("<title></title>"), $"{path} must be the app shell.");
             foreach (var (path, title) in new[] { ("/en/", "en"), ("/es/", "es"), ("/en/?utm_source=x", "en"), ("/en/?room=ABC123", "en") })
                 Check((await Page(path)).Contains($"<title>{title}</title>"), $"{path} must be the {title} page.");
-            foreach (var path in new[] { "/en/deep/link", "/es/deep", "/en/?room=ABC123" })
-                Check(Robots(await Get(path)) == "noindex, nofollow", $"{path} must carry X-Robots-Tag: noindex, nofollow.");
-            foreach (var path in new[] { "/en/deep/link", "/es/deep" })
-                Check((await Page(path)).Contains("<title></title>"), $"{path} is not a page and must be the app shell.");
+            Check(Robots(await Get("/en/?room=ABC123")) == "noindex, nofollow", "/en/?room=ABC123 must carry X-Robots-Tag: noindex, nofollow.");
+            foreach (var path in new[] { "/rooms/ABC123", "/en/deep/link", "/es/deep" })
+            {
+                using var response = await Get(path, HttpStatusCode.NotFound);
+                Check(Robots(response) == "noindex, nofollow", $"{path} must carry X-Robots-Tag: noindex, nofollow.");
+                Check((await response.Content.ReadAsStringAsync()).Contains("<title></title>"), $"{path} is not a page and must be the app shell.");
+            }
             Check(Robots(await Get("/home.html")) == "noindex, nofollow", "home.html is a duplicate of / and must be noindex.");
             using (var head = await Get("/", method: HttpMethod.Head)) Check(head.Content.Headers.ContentLength > 0, "HEAD / answers like GET.");
             foreach (var path in new[] { "/robots.txt", "/sitemap.xml" })

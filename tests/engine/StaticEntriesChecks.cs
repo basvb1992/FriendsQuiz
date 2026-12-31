@@ -56,8 +56,11 @@ internal static class StaticEntriesChecks
             }
             async Task Serves(string path, string title) =>
                 Check((await Get(path)).Contains($"<title>{title}</title>"), $"{path} must serve the {title} page.");
+            async Task NotFoundShell(string path) =>
+                Check((await Get(path, 404)).Contains("<title>shell</title>"), $"{path} must be a 404 with the app shell.");
 
-            foreach (var path in new[] { "/", "/rooms/ABC123", "/host/dashboard", "/ontdekken", "/tv" }) await Serves(path, "shell");
+            foreach (var path in new[] { "/", "/?room=ABC123", "/tv", "/tv/", "/TV" }) await Serves(path, "shell");
+            foreach (var path in new[] { "/rooms/ABC123", "/host/dashboard", "/ontdekken", "/tv/other" }) await NotFoundShell(path);
             foreach (var path in new[] { "/cast-receiver/", "/cast-receiver", "/cast-receiver/index.html", "/cast-receiver/?screen=ABC123" })
                 await Serves(path, "receiver");
             foreach (var path in new[] { "/ontdek/", "/ontdek/deep/link" }) await Serves(path, "promo");
@@ -66,8 +69,10 @@ internal static class StaticEntriesChecks
             foreach (var path in new[] { "/es/noche-de-amigos/", "/es/noche-de-amigos" }) await Serves(path, "noche");
             await Serves("/vriendenavond/", "vriendenavond");
             await Serves("/vriendenavond", "vriendenavond");
-            await Serves("/vriendenavond/deep/link", "shell");
-            await Serves("/en/other", "shell");
+            await NotFoundShell("/vriendenavond/deep/link");
+            await NotFoundShell("/en/other");
+            using (var head = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, "/nope")))
+                Check((int)head.StatusCode == 404 && head.Content.Headers.ContentLength > 0, "HEAD of an unknown path is a 404 too.");
             Check(await Get("/assets/app.js") == "// asset", "Built assets are served as files.");
             using (var securityTxt = await client.GetAsync("/.well-known/security.txt"))
             {
