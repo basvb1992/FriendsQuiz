@@ -2,6 +2,7 @@ import { type FormEvent, lazy, Suspense, useEffect, useState } from 'react';
 import { type AccountApproval, type AdminHost, type AdminOverview, type AdminProposal, type AssistantAccount, type AssistantBudget, type AssistantMonitor, clearAssistantHistory, type ContactSummary, errorMessage, type HostAccount,
   type HostAudit, type HostAuth, hostApi, type HostInvite, type Quiz, type SupportItem } from './api';
 import { AdminPilotFeedback } from './AdminPilotFeedback';
+import { AdminSystemTab } from './AdminSystemTab';
 import { AppearanceEditor } from './Appearance';
 import { Assistant } from './Assistant';
 import { EmptyArt } from './BrandArt';
@@ -16,7 +17,7 @@ import './admin.css';
 
 const AdminInsights = lazy(() => import('./AdminInsights').then(module => ({ default: module.AdminInsights })));
 
-const tabs = ['overview', 'insights', 'requests', 'support', 'quizmasters', 'assistant', 'contacts', 'feedback', 'appearance', 'activity'] as const;
+const tabs = ['overview', 'insights', 'requests', 'support', 'quizmasters', 'assistant', 'contacts', 'feedback', 'appearance', 'activity', 'system'] as const;
 type Tab = typeof tabs[number];
 const tabLabels: Record<Tab, string> = {
   overview: tr('Overzicht', 'Overview', 'Resumen'),
@@ -29,6 +30,7 @@ const tabLabels: Record<Tab, string> = {
   feedback: tr('Feedback', 'Feedback', 'Opiniones'),
   appearance: tr('Weergave', 'Appearance', 'Apariencia'),
   activity: tr('Activiteit', 'Activity', 'Actividad'),
+  system: tr('Systeem', 'System', 'Sistema'),
 };
 const auditActions: Record<HostAudit['action'], string> = {
   created: tr('Uitgenodigd', 'Invited', 'Invitado'),
@@ -343,6 +345,7 @@ export function AdminConsole() {
         {tab === 'assistant' && <AssistantUsage />}
         {tab === 'contacts' && <Contacts />}
         {tab === 'feedback' && <AdminPilotFeedback />}
+        {tab === 'system' && <AdminSystemTab />}
         {tab === 'activity' && <section className="panel">
           <h2>{tr('Recente beheeracties', 'Recent admin activity', 'Actividad administrativa reciente')}</h2>
           <p className="muted mt-2">{tr('Wie wat deed, nieuwste bovenaan.', 'Who did what, newest first.', 'Quién hizo qué, empezando por lo más reciente.')}</p>
