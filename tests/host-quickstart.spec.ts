@@ -124,7 +124,7 @@ test.describe('quickstart for a brand-new host', () => {
     quizId = (await response.json() as { id: string }).id;
 
     await page.goto('/?host=dashboard');
-    const start = page.locator('#host-quickstart').getByRole('button', { name: copy.nl.start });
+    const start = page.locator('#host-quickstart').    getByRole('button', { name: /^Start “/ });
     await expect(start).toBeEnabled();
     await start.click();
     await expect(page.getByRole('heading', { name: 'Voordat jullie beginnen' })).toBeVisible();

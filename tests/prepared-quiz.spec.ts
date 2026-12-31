@@ -845,7 +845,7 @@ test('question media, team scores and jokers stay private until their reveal', a
     await page.getByLabel('Teams (optioneel, één naam per regel)').fill('Sterren\nManen');
     await page.getByRole('checkbox', { name: 'Eén joker per speler voor dubbele vraagpunten' }).check();
     await page.getByLabel('Rondenaam').fill('Ordenen');
-    await page.getByLabel('Ronde multiplier').fill('2');
+    await page.getByLabel('Puntenvermenigvuldiger').fill('2');
     await page.getByLabel('Vraag 1', { exact: true }).fill('Zet de kleuren op volgorde');
     await page.getByLabel('Vraagtype').selectOption('ranking');
     await page.getByLabel('Juiste volgorde (3 tot 6 antwoorden, één per regel)').fill('Rood\nGroen\nBlauw');

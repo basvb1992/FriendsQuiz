@@ -71,6 +71,10 @@ export type Editing = { id?: string; version?: string; updatedUtc?: string; shar
 type Move = { round: number; question?: number };
 type Issue = { field: string; text: string };
 
+// The quickstart plays the published quiz that was edited last, not the alphabetically first one.
+const latestPublished = (quizzes: SavedQuiz[]) => quizzes.filter(item => !item.quiz.draft)
+  .reduce<SavedQuiz | undefined>((best, item) => !best || item.updatedUtc > best.updatedUtc ? item : best, undefined);
+
 const filled = (items: string[]) => items.map(item => item.trim()).filter(Boolean);
 const validUrl = (value: string) => {
   try { return Boolean(new URL(value)); } catch { return false; }
@@ -351,7 +355,13 @@ export function HostDashboard() {
     setError('');
     setMessage('');
     try { await action(); }
-    catch (reason) { setError(errorMessage(reason)); }
+    catch (reason) {
+      setError(reason instanceof ApiError && reason.status === 401 && editing
+        ? tr('Je sessie is verlopen. Open Roundmates in een nieuw tabblad, meld je aan en kom hier terug om op te slaan. Laad deze pagina niet opnieuw: dan raak je je wijzigingen kwijt.',
+          'Your session has expired. Open Roundmates in a new tab, sign in and come back here to save. Do not reload this page, or you will lose your changes.',
+          'Tu sesión ha caducado. Abre Roundmates en una pestaña nueva, inicia sesión y vuelve aquí para guardar. No recargues esta página o perderás tus cambios.')
+        : errorMessage(reason));
+    }
     finally { setBusy(false); }
   }
 
@@ -581,9 +591,11 @@ export function HostDashboard() {
         'Only the administrator can invite quizmasters. Open “I am the administrator” below and sign in first.', 'Solo el administrador puede invitar a anfitriones. Abre «Soy el administrador» más abajo e inicia sesión primero.')}</p>}
       <form className="grid gap-4 mt-4" onSubmit={accountLogin}>
         <label>{tr('Gebruikersnaam', 'Username', 'Nombre de usuario')}<input name="name" autoComplete="username" autoCapitalize="none" spellCheck={false}
-          required maxLength={32} pattern={hostNamePattern} title={hostNameHint} aria-describedby="login-name-hint" /></label>
-        <small className="muted font-normal" id="login-name-hint">{hostNameHint}</small>
-        <label>{tr('Wachtwoord', 'Password', 'Contraseña')}<input name="password" type="password" autoComplete="current-password" required maxLength={256} /></label>
+          required maxLength={32} pattern={hostNamePattern} title={hostNameHint} /></label>
+        <label>{tr('Wachtwoord', 'Password', 'Contraseña')}<input name="password" type="password" autoComplete="current-password" required maxLength={256} aria-describedby="login-forgot-hint" /></label>
+        <small className="muted font-normal" id="login-forgot-hint">        {tr('Wachtwoord kwijt? Vraag de beheerder om een nieuwe uitnodiging en vul de code daarvan hieronder in.',
+                  'Forgot your password? Ask the administrator for a new invitation and enter its code below.',
+          '¿Olvidaste tu contraseña? Pide al administrador una nueva invitación e introduce su código más abajo.')}</small>
         <button className="button primary" disabled={busy}>{tr('Aanmelden', 'Sign in', 'Iniciar sesión')}</button>
       </form>
       {auth.development && <a className="text-link" href="/?host=new">{tr('Snel één vraag spelen', 'Play one quick question', 'Jugar una pregunta rápida')}</a>}
@@ -700,8 +712,9 @@ export function HostDashboard() {
           </form>
         </details>}
         {loaded && <HostQuickstart hasQuiz={quizzes.length > 0} canPlay={quizzes.some(item => !item.quiz.draft)} busy={busy} onChooseTemplate={showTemplates}
+          playTitle={latestPublished(quizzes)?.quiz.title}
           onPlay={() => {
-            const first = quizzes.find(item => !item.quiz.draft);
+            const first = latestPublished(quizzes);
             if (first && mayLeave()) void act(async () => { const room = await hostApi.play(first.id); openEditor(null); enterHostRoom(room); });
           }} />}
         {loaded && !editing && (quizzes.length === 0 || startChoice) && <Suspense fallback={null}><QuickstartChoice busy={busy} assistant={Boolean(auth?.assistant && auth.assistantSession)}
@@ -1026,6 +1039,7 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
   const total = countQuestions(quiz);
   const photos = quiz.rounds.reduce((sum, round) => sum + round.questions.filter(question => question.media?.kind === 'memory').length, 0);
   const issues = publishIssues(quiz, miniGames);
+  const live = !quiz.draft && !!editing.id;
   const invalid = (field: string) => attempted && issues.some(issue => issue.field === field) ? true : undefined;
   function publish() {
     if (issues.length > 0) {
@@ -1180,14 +1194,19 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
             <button type="button" className="button" aria-label={`${tr('Ronde omlaag', 'Move round down', 'Bajar ronda')} ${ri + 1}`} disabled={ri === quiz.rounds.length - 1} onClick={() => setQuiz({ ...quiz, rounds: moved(quiz.rounds, ri, ri + 1) })}><span aria-hidden="true">↓</span></button>
             <button type="button" className="button danger" disabled={quiz.rounds.length < 2}
               aria-label={`${tr('Verwijder ronde', 'Delete round', 'Eliminar ronda')} ${ri + 1}`}
-              onClick={() => setQuiz({ ...quiz, rounds: quiz.rounds.filter((_, index) => index !== ri) })}>{tr('Verwijder ronde', 'Delete round', 'Eliminar ronda')}</button>
+              onClick={() => {
+                const count = round.questions.length;
+                if (!window.confirm(tr(`Ronde ${ri + 1} met ${count} ${count === 1 ? 'vraag' : 'vragen'} verwijderen?`, `Delete round ${ri + 1} with ${count} ${count === 1 ? 'question' : 'questions'}?`,
+                  `¿Eliminar la ronda ${ri + 1} con ${count} ${count === 1 ? 'pregunta' : 'preguntas'}?`))) return;
+                setQuiz({ ...quiz, rounds: quiz.rounds.filter((_, index) => index !== ri) });
+              }}>{tr('Verwijder ronde', 'Delete round', 'Eliminar ronda')}</button>
           </div>
           <div className="round-fields">
             <div className="editor-grid">
               <label>{tr('Rondenaam', 'Round name', 'Nombre de la ronda')}<input value={round.name} maxLength={60} data-field={`round-${ri}-name`} aria-invalid={invalid(`round-${ri}-name`)}
                 placeholder={tr('Bijvoorbeeld: Gekke vragen', 'For example: Silly questions', 'Por ejemplo: Preguntas divertidas')}
                 onChange={event => changeRound(ri, { ...round, name: event.target.value })} /></label>
-              <label>{tr('Ronde multiplier', 'Round multiplier', 'Multiplicador de la ronda')}<input value={round.multiplier} type="number" min={1} max={5}
+              <label>{tr('Puntenvermenigvuldiger', 'Round multiplier', 'Multiplicador de la ronda')}<input value={round.multiplier} type="number" min={1} max={5}
                 data-field={`round-${ri}-multiplier`} aria-invalid={invalid(`round-${ri}-multiplier`)}
                 onChange={event => changeRound(ri, { ...round, multiplier: event.target.valueAsNumber || 1 })} /></label>
             </div>
@@ -1215,7 +1234,10 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
               <button type="button" className="button" disabled={qi === round.questions.length - 1} aria-label={`${tr('Vraag omlaag', 'Move question down', 'Bajar pregunta')} ${qi + 1}`}
                 onClick={() => changeRound(ri, { ...round, questions: moved(round.questions, qi, qi + 1) })}><span aria-hidden="true">↓</span></button>
               <button type="button" className="button danger" disabled={round.questions.length < 2} aria-label={`${tr('Verwijder vraag', 'Delete question', 'Eliminar pregunta')} ${qi + 1}`}
-                onClick={() => changeRound(ri, { ...round, questions: round.questions.filter((_, index) => index !== qi) })}>{tr('Verwijder vraag', 'Delete question', 'Eliminar pregunta')}</button>
+                onClick={() => {
+                  if (question.text.trim() && !window.confirm(tr(`Vraag ${qi + 1} verwijderen?`, `Delete question ${qi + 1}?`, `¿Eliminar la pregunta ${qi + 1}?`))) return;
+                  changeRound(ri, { ...round, questions: round.questions.filter((_, index) => index !== qi) });
+                }}>{tr('Verwijder vraag', 'Delete question', 'Eliminar pregunta')}</button>
             </div>
           </div>
           <label>{tr('Vraag', 'Question', 'Pregunta')} {qi + 1}<input value={question.text} maxLength={160} data-field={`q-${ri}-${qi}-text`} aria-invalid={invalid(`q-${ri}-${qi}-text`)}
@@ -1291,7 +1313,7 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
               ? tr('Juiste volgorde (3 tot 6 antwoorden, één per regel)', 'Correct order (3 to 6 answers, one per line)', 'Orden correcto (de 3 a 6 respuestas, una por línea)')
               : question.mode === 'trivia' ? tr('Trivia-antwoorden (één per regel)', 'Trivia answers (one per line)', 'Respuestas de conocimientos (una por línea)')
                 : tr('Eigen antwoorden (één per regel)', 'Custom answers (one per line)', 'Respuestas propias (una por línea)')}
-              <textarea rows={3} maxLength={650} value={question.answers.join('\n')} data-field={`q-${ri}-${qi}-answers`} aria-invalid={invalid(`q-${ri}-${qi}-answers`)}
+              <textarea rows={currentMode === 'ranking' ? 6 : 3} maxLength={650} value={question.answers.join('\n')} data-field={`q-${ri}-${qi}-answers`} aria-invalid={invalid(`q-${ri}-${qi}-answers`)}
                 onChange={event => changeQuestion(ri, qi, { ...question, mode: currentMode, answers: event.target.value === '' ? [] : event.target.value.split('\n') })} /></label>}
             {question.mode === 'trivia' && <label>{tr('Juiste antwoord', 'Correct answer', 'Respuesta correcta')}
               <select value={question.correctAnswer ?? ''} data-field={`q-${ri}-${qi}-correct`} aria-invalid={invalid(`q-${ri}-${qi}-correct`)}
@@ -1466,8 +1488,9 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
           </p>
           : <p className="pb-reason" id="publish-reason" data-state={issues.length === 0 ? 'ready' : 'blocked'} data-attempted={attempted && issues.length > 0 ? true : undefined}>
             <span className="glyph" aria-hidden="true">{issues.length === 0 ? '✓' : '!'}</span>
-            <span>{issues.length === 0 ? tr('Klaar om te publiceren.', 'Ready to publish.', 'Listo para publicar.')
-              : <><span className="sr-only">{tr('Nog te doen', 'Still to do', 'Pendiente')}: </span>{issues[0].text}{issues.length > 1 ? ` (+${issues.length - 1})` : ''}</>}</span>
+            <span>{issues.length === 0 ? (live ? (dirty ? tr('Je wijzigingen zijn nog niet opgeslagen.', 'Your changes are not saved yet.', 'Tus cambios aún no están guardados.')
+              : tr('Alles bewaard. Klaar om te spelen.', 'Everything is saved. Ready to play.', 'Todo guardado. Listo para jugar.')) : tr('Klaar om te publiceren.', 'Ready to publish.', 'Listo para publicar.'))
+              : <><span className="sr-only">{tr('Nog te doen', 'Still to do', 'Pendiente')}: </span>{issues[0].text}{issues.length > 1 ? tr(` (nog ${issues.length - 1} te doen)`, ` (${issues.length - 1} more to do)`, ` (${issues.length - 1} más por hacer)`) : ''}</>}</span>
           </p>}
         {support
           ? <button type="button" className="button primary pb-publish" disabled={busy || !!conflict || !dirty} aria-describedby="publish-reason"
@@ -1477,7 +1500,7 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
               {quiz.draft ? tr('Concept opslaan', 'Save draft', 'Guardar borrador') : tr('Terugzetten naar concept', 'Return to draft', 'Volver al borrador')}
             </button>
             <button type="button" className="button primary pb-publish" disabled={busy || !!conflict} aria-describedby="publish-reason"
-              onClick={publish}>{tr('Publiceren', 'Publish', 'Publicar')}</button>
+              onClick={publish}>{live && dirty ? tr('Wijzigingen opslaan', 'Save changes', 'Guardar cambios') : tr('Publiceren', 'Publish', 'Publicar')}</button>
           </>}
       </div>
     </div>
