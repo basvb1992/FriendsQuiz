@@ -43,7 +43,23 @@ Controleren: `az monitor metrics alert list -g rg-friendsquiz-prod -o table`. De
 
 ### 2. Externe uptime-check (`.github/workflows/uptime.yml`)
 
-Een GitHub Actions-workflow die elke 15 minuten `/health/ready`, `/api/site` en `/` op `https://roundmates.net` aanroept (3 pogingen per pad) en de levensduur van het TLS-certificaat controleert (fout bij minder dan 14 dagen). Een mislukte run stuurt GitHub-mail naar de repo-eigenaar. Dit werkt buiten Azure: ook als Azure Monitor of de hele App Service-omgeving stuk is, merk je het. Kosten: nul (publieke repository). GitHub kan geplande runs enkele minuten vertragen; behandel de check dus als vangnet, niet als SLA.
+Een GitHub Actions-workflow die elke 15 minuten `/health/ready`, `/api/site` en `/` op `https://roundmates.net` aanroept (3 pogingen per pad), de levensduur van het TLS-certificaat controleert (fout bij minder dan 14 dagen) en de mailwachtrij via `/health/mail` (zie hieronder). Een mislukte run stuurt GitHub-mail naar de repo-eigenaar. Dit werkt buiten Azure: ook als Azure Monitor of de hele App Service-omgeving stuk is, merk je het. Kosten: nul (publieke repository). GitHub kan geplande runs enkele minuten vertragen; behandel de check dus als vangnet, niet als SLA.
+
+### 3. Vastgelopen mail (`GET /health/mail`, issue #8)
+
+Een anonieme check die alleen `200` (in orde) of `503` antwoordt: een lege body, geen aantallen, adressen of reden. Het antwoord wordt 1 minuut hergebruikt (`Cache-Control: no-store` naar de bezoeker), zodat bezoekers geen opslagverkeer kunnen opjagen. Hij werkt ook als de site achter het slot zit.
+
+`503` betekent één van:
+
+- mail die al 30 minuten of langer aan de beurt is, terwijl er in die 30 minuten niets is geaccepteerd (worker staat stil, mail niet ingesteld terwijl er mail wacht, of verzenden hangt);
+- een mislukte verzending in de laatste 24 uur zonder geslaagde verzending erna, terwijl een accountmail definitief is mislukt of een wachtende mail al twee keer is geprobeerd. Een ongeldig adres telt niet;
+- de wachtrij kon niet uit de opslag worden gelezen.
+
+Een uitgeput uurbudget, één mislukte poging of mail die minder dan 30 minuten wacht geven dus geen melding; de Mailstatus-kaart in de admin-console is bewust gevoeliger. Een opgegeven contactmail laat geen spoor na en telt alleen zolang er nog een andere wachtende mail met twee pogingen is.
+
+De workflow keurt ook `404` goed (release zonder dit endpoint). Een release van vóór dit endpoint antwoordt `200` met de startpagina; ook dat slaagt.
+
+Bij een melding: open de admin-console (Overzicht, kaart Mailstatus) voor de laatste foutreden en de wachtrij, controleer de mailinstellingen (`FRIENDSQUIZ_EMAIL_*`) en de applicatielogs. Definitief mislukte goedkeuringsmails kun je in de console opnieuw versturen.
 
 ## Wat je bij een melding doet
 

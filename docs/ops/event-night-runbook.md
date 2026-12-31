@@ -50,6 +50,6 @@ Een proef met 30 spelers gaf geen verloren, dubbele of foute antwoorden en de ro
 ## 5. Waar je op let tijdens de avond
 
 - De Azure Monitor-alarmen ([monitoring](monitoring.md)): healthcheck, 5xx vanaf 20, beschikbaarheid van opslag, trage antwoorden boven 5 s, CPU boven 90% en geheugen boven 90%. Ze kijken elke 5 minuten over een venster van 15 minuten en zijn dus traag: kijk zelf naar de grafieken.
-- `uptime.yml` elke 15 minuten vanuit GitHub Actions: `/health/ready`, `/api/site`, `/` en een certificaat dat minstens 14 dagen geldig is.
+- `uptime.yml` elke 15 minuten vanuit GitHub Actions: `/health/ready`, `/api/site`, `/`, `/health/mail` en een certificaat dat minstens 14 dagen geldig is.
 - Beheer, Systeem: tellers voor verzoeken, 5xx, 429 en verbindingen. Vroege signalen: elke 429, elke 5xx, of meer dan 40 verbindingen bij 30 spelers.
 - Eigen vroege waarschuwing: responstijd boven 2 s of CPU boven 70% in het portaal.

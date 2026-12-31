@@ -130,9 +130,9 @@ internal sealed partial class HostAccountStore
         var items = new List<MailQueueItem>();
         var filter = TableClient.CreateQueryFilter($"PartitionKey eq {Partition} and RowKey ge {"u_"} and RowKey lt {"u`"}");
         await foreach (var account in table.QueryAsync<TableEntity>(filter,
-            select: ["MailStatus", "MailKind", "State", "MailDueUtc", "MailLeaseUtc"], cancellationToken: ct))
+            select: ["MailStatus", "MailKind", "State", "MailDueUtc", "MailLeaseUtc", "MailAttempts"], cancellationToken: ct))
             if (MailQueueItem.FromAccount(account.GetString("MailStatus"), account.GetString("MailKind"), account.GetString("State"),
-                account.GetDateTimeOffset("MailDueUtc"), account.GetDateTimeOffset("MailLeaseUtc"), now) is { } item)
+                account.GetDateTimeOffset("MailDueUtc"), account.GetDateTimeOffset("MailLeaseUtc"), now, account.GetInt32("MailAttempts") ?? 0) is { } item)
                 items.Add(item);
         return [.. items];
     }

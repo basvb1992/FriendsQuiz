@@ -2,17 +2,17 @@ namespace FriendsQuiz;
 
 internal enum MailQueueState { Queued, Retry, Sending, Sent, Failed }
 
-// One mail in a queue as the health summary sees it: its state and when it may be sent, never who it is for.
-internal readonly record struct MailQueueItem(MailQueueState State, DateTimeOffset? DueUtc)
+// One mail in a queue as the health summary sees it: its state, when it may be sent and how often it was tried, never who it is for.
+internal readonly record struct MailQueueItem(MailQueueState State, DateTimeOffset? DueUtc, int Attempts = 0)
 {
     // Quizmaster mail sits on the account row. A lease that ran out means the worker died mid-send, so the mail is due again.
     public static MailQueueItem? FromAccount(string? status, string? kind, string? accountState, DateTimeOffset? dueUtc,
-        DateTimeOffset? leaseUtc, DateTimeOffset now) => status switch
+        DateTimeOffset? leaseUtc, DateTimeOffset now, int attempts = 0) => status switch
     {
-        "queued" => new(MailQueueState.Queued, dueUtc),
-        "retry" => new(MailQueueState.Retry, dueUtc),
-        "sending" when leaseUtc is { } lease && lease > now => new(MailQueueState.Sending, dueUtc),
-        "sending" => new(MailQueueState.Queued, leaseUtc ?? dueUtc),
+        "queued" => new(MailQueueState.Queued, dueUtc, attempts),
+        "retry" => new(MailQueueState.Retry, dueUtc, attempts),
+        "sending" when leaseUtc is { } lease && lease > now => new(MailQueueState.Sending, dueUtc, attempts),
+        "sending" => new(MailQueueState.Queued, leaseUtc ?? dueUtc, attempts),
         "accepted" => new(MailQueueState.Sent, null),
         // A failed mail only matters while someone can still act on it: the approval mail of an active account, the mail with the
         // password link of an approved request, or the confirmation of a request that is still open.
@@ -27,8 +27,8 @@ internal readonly record struct MailQueueItem(MailQueueState State, DateTimeOffs
     {
         if (!pending) return null;
         if (nextUtc is { } next && next > now)
-            return new(attempts == 0 ? MailQueueState.Sending : MailQueueState.Retry, next);
-        return new(attempts > 0 ? MailQueueState.Retry : MailQueueState.Queued, nextUtc);
+            return new(attempts == 0 ? MailQueueState.Sending : MailQueueState.Retry, next, attempts);
+        return new(attempts > 0 ? MailQueueState.Retry : MailQueueState.Queued, nextUtc, attempts);
     }
 }
 
@@ -75,6 +75,13 @@ internal sealed record MailHealthSummary(DateTimeOffset GeneratedUtc, string Sta
             configured, counts, oldest is { } age ? (int)age.TotalSeconds : null, marks.LastSentUtc, marks.LastFailedUtc,
             MailFailure.Known(marks.LastFailureReason), usedThisHour, hourlyCap, transport);
     }
+
+    // What the anonymous uptime check counts as down: mail waiting too long while nothing goes out, or sends that keep failing
+    // without any success since. One failure that may still recover, or one bad address, is not an outage.
+    public bool Outage(IEnumerable<MailQueueItem> queue) =>
+        Reasons.Contains("stuck") && (LastSentUtc is not { } sent || GeneratedUtc - sent >= Stuck) ||
+        Reasons.Contains("recent-failure") && LastFailureReason != "address" &&
+            (Counts.Failed > 0 || queue.Any(item => item.State == MailQueueState.Retry && item.Attempts >= 2));
 }
 
 // Why a send failed, as one fixed word. Message text, addresses and provider responses never reach the summary or the log.
