@@ -1,0 +1,18 @@
+/* The announcement and maintenance strips. Every class carries the noticebar prefix. The stack sits in normal flow above the page (never fixed),
+   so it cannot meet the fixed bottom bars of the quizmaster or the visitor page. Colours are fixed here so the strip reads the same on every theme. */
+
+.noticebar-stack { display: grid; gap: 0; }
+.noticebar { display: flex; align-items: flex-start; justify-content: center; gap: .5rem; padding: .55rem .75rem .55rem 1rem; border-bottom: 3px solid #3036B5; background: #EEF0FF; color: #1C1F5C; font-size: .95rem; line-height: 1.4; font-weight: 500; }
+.noticebar[data-severity=warning] { border-bottom-color: #B45309; background: #FFF1C9; color: #4A3200; }
+.noticebar-text { flex: 0 1 64rem; margin: 0; padding-block: .3rem; overflow-wrap: anywhere; text-align: start; }
+.noticebar-close { flex: none; width: 2.75rem; height: 2.75rem; margin: -.3rem -.4rem -.3rem 0; padding: 0; border: 0; border-radius: .5rem; background: transparent; color: inherit; font-family: inherit; font-size: 1.6rem; font-weight: 700; line-height: 1; cursor: pointer; }
+.noticebar-close:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.noticebar-close:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
+@media (prefers-color-scheme: dark) {
+  .noticebar { border-bottom-color: #9AA5FF; background: #2B2F6B; color: #F0F1FF; }
+  .noticebar[data-severity=warning] { border-bottom-color: #FFC94D; background: #4A3A12; color: #FFF3D1; }
+}
+@media (forced-colors: active) {
+  .noticebar { border-bottom: 3px solid CanvasText; }
+}
+@media print { .noticebar-stack { display: none; } }

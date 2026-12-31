@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, errorMessage, hostApi, type MiniGameDefinition } from './api';
 import { locale, tr } from './language';
+import { noticeSectionLabel, noticeTrailText } from './noticeText';
 import { answerStyleOptions, revealStyleOptions } from './presentation';
 import './sitecfg.css';
 
@@ -351,8 +352,8 @@ export function SiteAuditList() {
     {!entries && !failed && <p role="status" className="muted">{t('Laden…', 'Loading…', 'Cargando…')}</p>}
     {entries?.length === 0 && <p className="muted">{t('Nog geen wijzigingen.', 'No changes yet.', 'Todavía no hay cambios.')}</p>}
     {entries && entries.length > 0 && <ul className="admin-list sitecfg-log">{entries.map((entry, index) => <li key={index} className="sitecfg-log-row" data-kind={entry.kind}>
-      <strong data-part="field">{fieldText(entry.field).label}</strong>
-      <span data-part="change">{auditValue(entry.old)} → {auditValue(entry.new)}</span>
+      <strong data-part="field">{entry.kind === 'notice' ? noticeSectionLabel(entry.section) : fieldText(entry.field).label}</strong>
+      <span data-part="change">{entry.kind === 'notice' ? `${noticeTrailText(entry.old)} → ${noticeTrailText(entry.new)}` : `${auditValue(entry.old)} → ${auditValue(entry.new)}`}</span>
       <span className="muted" data-part="actor">{t('Beheerder', 'Administrator', 'Administrador')} {entry.actor}</span>
       <time dateTime={entry.occurredUtc}>{when(entry.occurredUtc)}</time>
     </li>)}</ul>}

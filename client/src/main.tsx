@@ -4,6 +4,7 @@ import './fonts';
 import { App } from './App';
 import { language } from './language';
 import { AppearanceProvider } from './Appearance';
+import { NoticeMount } from './NoticeMount';
 import './styles.css';
 import './presentation.css';
 import './room.css';
@@ -18,4 +19,4 @@ const practiceRound = new URLSearchParams(location.search).get('demo') === '1';
 document.documentElement.lang = language;
 createRoot(document.getElementById('root')!).render(<StrictMode><AppearanceProvider remote={!practiceRound}>{previewFrame
   ? <Suspense fallback={null}><PreviewFrame /></Suspense>
-  : <App />}</AppearanceProvider></StrictMode>);
+  : <><NoticeMount /><App /></>}</AppearanceProvider></StrictMode>);

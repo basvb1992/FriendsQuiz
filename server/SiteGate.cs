@@ -10,13 +10,25 @@ internal static class SiteGate
     public const string PausedMiniGames = "paused-minigames";
     public const string PausedContact = "paused-contact";
     public const string FeatureOff = "feature-off";
+    public const string Maintenance = "maintenance";
 
-    public static IReadOnlyList<string> Codes { get; } = [PausedRooms, PausedJoining, PausedMiniGames, PausedContact, FeatureOff];
+    public static IReadOnlyList<string> Codes { get; } = [PausedRooms, PausedJoining, PausedMiniGames, PausedContact, FeatureOff, Maintenance];
 
     public static void RequireNewRooms()
     {
+        RequireNoMaintenance();
         if (Site.Current.PauseRooms)
             throw Refuse(PausedRooms, "Nieuwe kamers worden tijdelijk niet aangemaakt. Lopende avonden gaan gewoon door; probeer het later opnieuw.");
+    }
+
+    // New access requests stop during maintenance; an administrator signing in, and everything of a running evening, is never gated.
+    public static void RequireAccessRequests() => RequireNoMaintenance();
+
+    private static void RequireNoMaintenance()
+    {
+        if (Notices.Current.ActiveMaintenance(DateTimeOffset.UtcNow) is { } maintenance)
+            throw new GameError(503, "Roundmates is in onderhoud. Nieuwe kamers en nieuwe aanvragen zijn tijdelijk niet mogelijk; lopende avonden gaan gewoon door.", Maintenance)
+            { Until = maintenance.UntilUtc };
     }
 
     public static void RequireJoining()

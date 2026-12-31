@@ -25,6 +25,7 @@
     <Compile Include="..\..\server\AccessLimiter.cs" Link="AccessLimiter.cs" />
     <Compile Include="..\..\server\SiteSettings.cs" Link="SiteSettings.cs" />
     <Compile Include="..\..\server\SiteGate.cs" Link="SiteGate.cs" />
+    <Compile Include="..\..\server\SiteNotice.cs" Link="SiteNotice.cs" />
     <Compile Include="..\..\server\MailTransport.cs" Link="MailTransport.cs" />
     <Compile Include="..\..\server\PilotFeedbackRules.cs" Link="PilotFeedbackRules.cs" />
     <Compile Include="..\..\server\ScoreboardToken.cs" Link="ScoreboardToken.cs" />

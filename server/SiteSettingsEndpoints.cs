@@ -9,6 +9,7 @@ internal static class SiteSettingsEndpoints
 {
     public static void Map(RouteGroupBuilder host)
     {
+        SiteNoticeEndpoints.Map(host);
         host.MapGet("/admin/settings", async (HttpContext http, HostAccess access, SiteSettingsStore store, CancellationToken ct) =>
         {
             access.RequireAdministrator(http);
@@ -34,12 +35,14 @@ internal static class SiteSettingsEndpoints
         app.MapGet("/api/site", (HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "public, max-age=15";
-            return Results.Ok(PublicView(Site.Current));
+            return Results.Ok(PublicView(Site.Current, Notices.Current, DateTimeOffset.UtcNow));
         });
     }
 
-    internal static object PublicView(SiteSettings settings) => new
+    internal static object PublicView(SiteSettings settings, SiteNotice notice, DateTimeOffset now) => new
     {
+        notice = SiteNoticeEndpoints.PublicNotice(notice, now),
+        maintenance = SiteNoticeEndpoints.PublicMaintenance(notice, now),
         miniGamesOff = settings.Set("miniGamesOff"),
         answerStylesOff = settings.Set("answerStylesOff"),
         revealStylesOff = settings.Set("revealStylesOff"),

@@ -290,12 +290,12 @@ async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
     throw reason instanceof TypeError ? new Error(connectionLostMessage()) : reason;
   });
   if (!response.ok) {
-    const problem: { title?: string; code?: string } | null = response.headers.get('content-type')?.includes('application/problem+json')
+    const problem: { title?: string; code?: string; until?: string } | null = response.headers.get('content-type')?.includes('application/problem+json')
       ? await response.json().catch(() => null) : null;
     // A 429 with a code is an assistant allowance the caller explains itself; any other 429 is the generic rate limit.
     if (response.status === 429 && !problem?.code)
       throw new ApiError(429, tr('Te veel verzoeken. Wacht even en probeer het opnieuw.', 'Too many requests. Wait a moment and try again.', 'Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.'));
-    if (problem?.title) throw new ApiError(response.status, gateMessage(problem.code) ?? localizeBonusError(problem.title), problem.code);
+    if (problem?.title) throw new ApiError(response.status, gateMessage(problem.code, problem.until) ?? localizeBonusError(problem.title), problem.code);
     throw new ApiError(response.status, tr(`Het verzoek is mislukt (${response.status}).`, `The request failed (${response.status}).`, `La solicitud ha fallado (${response.status}).`));
   }
   return response;
@@ -395,6 +395,11 @@ export const hostApi = {
   saveSiteSettings: (section: string, values: Record<string, unknown>, version: string) =>
     hostJson<SiteSettingsView>(`/admin/settings/${section}`, 'PUT', { values }, version),
   siteAudit: () => hostJson<SiteAuditEntry[]>('/admin/settings/audit'),
+  notice: () => hostJson<NoticeView>('/admin/notice'),
+  previewNotice: (draft: NoticeDraft) => hostJson<NonNullable<NoticeView['announcement']>>('/admin/notice/announcement/preview', 'POST', draft),
+  publishNotice: (draft: NoticeDraft, version: string) => hostJson<NoticeView>('/admin/notice/announcement', 'PUT', draft, version),
+  startMaintenance: (untilUtc: string | null, version: string) => hostJson<NoticeView>('/admin/notice/maintenance', 'PUT', { untilUtc }, version),
+  stopNotice: () => hostJson<NoticeView>('/admin/notice/stop', 'POST'),
   auth: () => hostJson<HostAuth>('/auth'),
   login: async (key: string) => { await request('/host/login', 'POST', undefined, { key }); },
   logout: async () => { await request('/host/logout', 'POST'); clearAssistantHistory(); },
@@ -505,6 +510,7 @@ export function enterHostRoom(room: RoomAccess) {
 import { english, localizeError, tr } from './language';
 import { gateMessage } from './siteGate';
 import type { SiteAuditEntry, SiteSettingsView } from './AdminSettings';
+import type { NoticeDraft, NoticeView } from './AdminNotice';
 
 function localizeBonusError(message: string) {
   const errors: Record<string, string> = {

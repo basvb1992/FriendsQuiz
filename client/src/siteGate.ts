@@ -1,8 +1,10 @@
+import { maintenanceText } from './maintenanceText';
 import { tr } from './language';
 
 /** The friendly text for a refusal by the site gate (an emergency switch or a changed setting), by the stable code the server sends. */
-export function gateMessage(code?: string): string | undefined {
+export function gateMessage(code?: string, until?: string | null): string | undefined {
   switch (code) {
+    case 'maintenance': return maintenanceText(until);
     case 'paused-rooms': return tr('Nieuwe kamers worden tijdelijk niet aangemaakt. Lopende avonden gaan gewoon door; probeer het later opnieuw.',
       'New rooms are paused for a moment. Evenings that are already running carry on; please try again later.',
       'La creación de salas nuevas está en pausa un momento. Las veladas en curso continúan; inténtalo de nuevo más tarde.');

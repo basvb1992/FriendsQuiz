@@ -152,6 +152,7 @@ internal static class HostEndpoints
         host.MapPost("/account/request", async (AccountRequest request, HttpContext http, HostAccountStore accounts, AccessSettings settings,
             InvitationEmail email, ContactMailer mailer, HostAccess access, AccessLimiter limiter, CancellationToken ct) =>
         {
+            SiteGate.RequireAccessRequests();
             if (!await settings.RequestsOpen(ct)) throw new GameError(403, "Aanvragen zijn momenteel gesloten.");
             // A filled-in honeypot field means a bot: pretend it worked without storing anything.
             if (!string.IsNullOrWhiteSpace(request.LeaveEmpty)) return Results.NoContent();

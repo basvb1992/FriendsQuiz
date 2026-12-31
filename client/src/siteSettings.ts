@@ -5,7 +5,11 @@ export type PublicSite = {
   miniGamesOff: string[]; answerStylesOff: string[]; revealStylesOff: string[];
   reactions: boolean; cast: boolean; contactForm: boolean; pilotFeedback: boolean;
   pauseRooms: boolean; pauseJoining: boolean; pauseMiniGames: boolean;
+  notice: PublicNotice | null; maintenance: { untilUtc: string | null } | null;
 };
+
+/** The announcement that is live right now, as every visitor may read it: plain texts per language, no admin data. */
+export type PublicNotice = { text: Record<string, string>; severity: 'info' | 'warning'; audience: 'quizmasters' | 'players' | 'everyone'; endsUtc: string | null; revision: string };
 
 let loading: Promise<PublicSite | null> | undefined;
 
@@ -15,6 +19,11 @@ export function loadSite() {
     .then(response => response.ok ? response.json() as Promise<PublicSite> : null)
     .catch(() => null)
     .then(site => { if (!site) loading = undefined; return site; });
+}
+
+export function refreshSite() {
+  loading = undefined;
+  return loadSite();
 }
 
 /** Null until known (and when the read fails): callers treat that as "everything on", which is what the server enforces anyway. */

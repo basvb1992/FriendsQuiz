@@ -3,6 +3,7 @@ import { type AccountApproval, type AdminHost, type AdminOverview, type AdminPro
   type HostAudit, type HostAuth, hostApi, type HostInvite, type Quiz, type SupportItem } from './api';
 import { AdminPilotFeedback } from './AdminPilotFeedback';
 import { AdminSettings, SiteAuditList } from './AdminSettingsLazy';
+import { AdminNotice } from './AdminNoticeLazy';
 import { AppearanceEditor } from './Appearance';
 import { Assistant } from './Assistant';
 import { EmptyArt } from './BrandArt';
@@ -15,7 +16,7 @@ import { NorthStarCard } from './NorthStar';
 import { SupportDesk, useSupportSession } from './SupportDesk';
 import './admin.css';
 
-const tabs = ['overview', 'requests', 'support', 'quizmasters', 'assistant', 'contacts', 'feedback', 'appearance', 'activity', 'settings'] as const;
+const tabs = ['overview', 'requests', 'support', 'quizmasters', 'assistant', 'contacts', 'feedback', 'appearance', 'activity', 'settings', 'notice'] as const;
 type Tab = typeof tabs[number];
 const tabLabels: Record<Tab, string> = {
   overview: tr('Overzicht', 'Overview', 'Resumen'),
@@ -28,6 +29,7 @@ const tabLabels: Record<Tab, string> = {
   appearance: tr('Weergave', 'Appearance', 'Apariencia'),
   activity: tr('Activiteit', 'Activity', 'Actividad'),
   settings: tr('Instellingen', 'Settings', 'Ajustes'),
+  notice: tr('Aankondiging', 'Announcement', 'Anuncio'),
 };
 const auditActions: Record<HostAudit['action'], string> = {
   created: tr('Uitgenodigd', 'Invited', 'Invitado'),
@@ -339,6 +341,7 @@ export function AdminConsole() {
         </section>}
         {tab === 'appearance' && <AppearanceEditor />}
         {tab === 'settings' && <AdminSettings />}
+        {tab === 'notice' && <AdminNotice />}
         {tab === 'assistant' && <AssistantUsage />}
         {tab === 'contacts' && <Contacts />}
         {tab === 'feedback' && <AdminPilotFeedback />}

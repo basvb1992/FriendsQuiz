@@ -1,0 +1,21 @@
+/* The announcement and maintenance tab of the admin console. Every class carries the noticeadm prefix. */
+
+.noticeadm-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-content: start; }
+.noticeadm-section { display: grid; gap: .75rem; align-content: start; }
+.noticeadm-state { display: grid; gap: .5rem; margin: 0; }
+.noticeadm-state > div { display: grid; gap: .1rem .75rem; padding: .6rem .85rem; border: 1px solid var(--cp-border); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
+.noticeadm-state dt { font-weight: 700; }
+.noticeadm-state dd { margin: 0; overflow-wrap: anywhere; }
+.noticeadm-state dd[data-status=live] strong { color: var(--cp-accent); }
+.noticeadm-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+.noticeadm-field { display: grid; gap: .3rem; align-content: start; font-weight: 600; }
+.noticeadm-field textarea, .noticeadm-field select, .noticeadm-field input { width: 100%; max-width: 100%; }
+.noticeadm-field small[data-over] { color: var(--cp-bad); font-weight: 700; }
+.noticeadm-problems { margin: 0; padding-inline-start: 1.25rem; }
+.noticeadm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
+.noticeadm-preview { display: grid; gap: .5rem; padding: .75rem; border: 2px dashed var(--cp-border-strong); border-radius: var(--app-radius); }
+.noticeadm-preview .noticebar { border-radius: var(--app-radius); }
+@media (min-width: 48rem) {
+  .noticeadm-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .noticeadm-form > .noticeadm-field:nth-child(-n + 3) { grid-column: 1 / -1; }
+}

@@ -113,6 +113,7 @@ internal sealed class SiteSettingsStore(TableClient table, ILogger<SiteSettingsS
         Site.Configure(SiteBaseline.From(configuration, development));
         services.AddSingleton(provider => new SiteSettingsStore(settingsTable, provider.GetRequiredService<ILogger<SiteSettingsStore>>()));
         services.AddHostedService<SiteSettingsRefresh>();
+        SiteNoticeStore.Register(services, settingsTable);
     }
 }
 

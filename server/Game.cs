@@ -970,6 +970,8 @@ internal sealed class GameError(int status, string message, string? code = null)
     public int Status { get; } = status;
     // A short machine-readable reason (for example "daily") that lets the client explain a refusal in the player's language.
     public string? Code { get; } = code;
+    // When the refused thing is expected to work again (maintenance), so the client can say so in the visitor's own time zone.
+    public DateTimeOffset? Until { get; init; }
 }
 
 internal static class Tokens

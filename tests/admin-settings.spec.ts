@@ -124,7 +124,7 @@ async function open(page: Page, route = '/?host=admin&tab=settings', language: '
 
 const allOn = {
   miniGamesOff: [], answerStylesOff: [], revealStylesOff: [], reactions: true, cast: true, contactForm: true, pilotFeedback: true,
-  pauseRooms: false, pauseJoining: false, pauseMiniGames: false,
+  pauseRooms: false, pauseJoining: false, pauseMiniGames: false, notice: null, maintenance: null,
 };
 
 test('starts with exactly the values that were hard-coded before, and publishes only switches', async ({ request }) => {
@@ -288,7 +288,7 @@ test('the public read follows the switches and carries nothing else', async ({ r
   });
   expect(await (await request.get('/api/site')).json()).toEqual({
     miniGamesOff: [game], answerStylesOff: ['gameshow'], revealStylesOff: ['podium'], reactions: false, cast: false, contactForm: true,
-    pilotFeedback: false, pauseRooms: true, pauseJoining: true, pauseMiniGames: true,
+    pilotFeedback: false, pauseRooms: true, pauseJoining: true, pauseMiniGames: true, notice: null, maintenance: null,
   });
   await restore();
   await apply({ pauseContact: true });

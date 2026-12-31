@@ -18,12 +18,12 @@ Meetpunt van de publieke pagina's `/`, `/borrel/`, `/privacy/`, `/voorwaarden/`,
 | `/`, `/en/`, `/es/` (prerender, `home.html` en `en/`, `es/`) | 122,6 KiB (5 bestanden) | 9,4 KiB | 128 / 9,9 |
 | app-shell `index.html` (alle andere routes) | 354,6 KiB (9 bestanden) | 39,5 KiB | 365 / 41 |
 | `/borrel/` | 105,9 KiB | 10,6 KiB | 111 / 11,2 |
-| `/vriendenavond/`, `/en/game-night/`, `/es/noche-de-amigos/` (gelegenheidspagina's, prerender) | 97,8 KiB (4 bestanden) | 10,2 KiB | 99 / 10,6 |
+| `/vriendenavond/`, `/en/game-night/`, `/es/noche-de-amigos/` (gelegenheidspagina's, prerender) | 99,3 KiB (4 bestanden) | 10,2 KiB | 100 / 10,6 |
 | `/privacy/`, `/voorwaarden/`, `/contact/` | 88,4 KiB | 8,9 KiB | 93 / 9,4 |
 
 Voor R12 (prerender) was `/` de app-shell: 349,9 KiB JS en 39,1 KiB CSS. De publieke homepage (`/`, `/en/`, `/es/`) laadt nu 122,6 KiB JS en 9,4 KiB CSS: circa 65% minder JS en 76% minder CSS, omdat zij alleen de promotiepagina laadt en niet de hele app. De prerendered HTML is circa 18 KiB gzip groter (74 KiB ongecomprimeerd), de hero, kernteksten en links staan er zonder JS al in (`node tests/support/prerender-check.mjs`, ook een CI-stap). De app-shell groeide met 3,6 KiB JS en 0,2 KiB CSS door de taalroute-logica; het budget bleef 365 / 41. Een gebruiker die via `/?room=...`, `/?join=1` of `/?demo=1` binnenkomt krijgt `index.html` (de app) en dus de oude bundel; de server kiest in `SearchIndexing.cs` per verzoek tussen `home.html` en `index.html`.
 
-De budgetten staan circa 4-6% boven de gemeten waarde. Wie ze verhoogt, doet dat bewust in dezelfde wijziging en werkt deze tabel bij. De app-shell is zwaar omdat de hele app (`App` chunk, circa 230 KiB gzip) vooraf geladen wordt; verder lazy laden is een vervolgstap.
+De budgetten staan circa 4-6% boven de gemeten waarde. Wie ze verhoogt, doet dat bewust in dezelfde wijziging en werkt deze tabel bij. Het budget van de gelegenheidspagina's ging van 99 naar 100 KiB JS: ze laden de gedeelde `api` chunk, die door de instellingen en de meldingen (aankondiging en onderhoud) iets groeide; de banner zelf is een lazy chunk en telt niet mee. De app-shell is zwaar omdat de hele app (`App` chunk, circa 230 KiB gzip) vooraf geladen wordt; verder lazy laden is een vervolgstap.
 
 ## Labmetingen
 

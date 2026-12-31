@@ -155,8 +155,9 @@ app.Use(async (context, next) =>
     }
     catch (GameError error)
     {
-        await Results.Problem(title: error.Message, statusCode: error.Status,
-            extensions: error.Code is null ? null : new Dictionary<string, object?> { ["code"] = error.Code }).ExecuteAsync(context);
+        var extensions = error.Code is null ? null : new Dictionary<string, object?> { ["code"] = error.Code };
+        if (extensions is not null && error.Until is { } until) extensions["until"] = until;
+        await Results.Problem(title: error.Message, statusCode: error.Status, extensions: extensions).ExecuteAsync(context);
     }
 });
 
