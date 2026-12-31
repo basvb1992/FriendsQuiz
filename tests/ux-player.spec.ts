@@ -1,0 +1,113 @@
+import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
+import type { Game, Quiz, QuizQuestion, RoomAccess, SavedQuiz } from '../client/src/api';
+
+// Player phone UX on small screens: answers and the primary action must be reachable without scrolling.
+const csrf = { 'X-FriendsQuiz-Request': '1' };
+const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
+const roomHeader = (token: string) => ({ ...csrf, 'X-FriendsQuiz-Room': token });
+const live = { timeout: 15_000 };
+test.use({ actionTimeout: 20_000 });
+
+type Context = NonNullable<Parameters<Browser['newContext']>[0]>;
+const phone = (width: number, height: number): Context =>
+  ({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const question = (text: string, extra: Partial<QuizQuestion> = {}): QuizQuestion =>
+  ({ text, seconds: 90, doublePoints: false, unanimityBonus: false, answers: [], excludedNames: [], ...extra });
+
+let editorSession: Awaited<ReturnType<APIRequestContext['storageState']>>;
+test.beforeAll(async ({ playwright, baseURL }) => {
+  const request = await playwright.request.newContext({ baseURL });
+  expect((await request.post('/api/host/login', { headers: csrf, data: { key } })).status()).toBe(204);
+  editorSession = await request.storageState();
+  await request.dispose();
+});
+
+const quiz = (title: string, questions: QuizQuestion[], jokers = false): Quiz => ({
+  title, language: 'nl', theme: 'party', draft: false, anonymous: false, hostVotes: false, doubleFinale: false, jokers,
+  rounds: [{ name: 'Ronde 1', description: '', multiplier: 1, questions }],
+});
+
+async function openRoom(editor: APIRequestContext, anonymous: APIRequestContext, quizData: Quiz, people: string[]) {
+  const save = await editor.post('/api/host/quizzes', { headers: csrf, data: quizData });
+  expect(save.ok(), `saving the quiz: ${save.status()}`).toBe(true);
+  const saved = await save.json() as SavedQuiz;
+  const played = await editor.post(`/api/host/quizzes/${saved.id}/play`, { headers: csrf });
+  expect(played.ok(), `opening the room: ${played.status()}`).toBe(true);
+  const room = await played.json() as RoomAccess;
+  const tokens: string[] = [];
+  for (const name of people) {
+    const joined = await anonymous.post(`/api/rooms/${room.code}/join`, { headers: csrf, data: { name, avatar: 'star' } });
+    expect(joined.ok(), `${name} joins`).toBe(true);
+    tokens.push((await joined.json() as { token: string }).token);
+  }
+  const control = async (action: string) =>
+    expect((await editor.post(`/api/rooms/${room.code}/control`, { headers: roomHeader(room.hostToken), data: { action } })).ok(), action).toBe(true);
+  const dispose = async () => {
+    await editor.delete(`/api/host/sessions/${room.code}`, { headers: csrf });
+    await editor.delete(`/api/host/quizzes/${saved.id}`, { headers: csrf });
+  };
+  return { ...room, tokens, control, dispose };
+}
+
+async function playerPhone(browser: Browser, baseURL: string | undefined, code: string, token: string, options: Context) {
+  const context = await browser.newContext({ ...options, baseURL });
+  await context.addInitScript(([room, secret]) => {
+    localStorage.setItem(`friendsquiz:player:${room}`, secret);
+    localStorage.setItem('friendsquiz:language', 'nl');
+  }, [code, token]);
+  const page = await context.newPage();
+  await page.goto(`/?room=${code}`);
+  return { context, page };
+}
+
+const fullyVisible = async (page: Page, target: Locator) => {
+  const box = await target.boundingBox();
+  const height = page.viewportSize()!.height;
+  return box !== null && box.y >= 0 && box.y + box.height <= height;
+};
+const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+
+const sizes: [string, Context][] = [['320x568', phone(320, 568)], ['360x640', phone(360, 640)], ['375x667', phone(375, 667)]];
+const names = Array.from({ length: 10 }, (_, index) => ['Anna', 'Bram', 'Chris', 'Daan', 'Eva', 'Fleur', 'Gijs', 'Hanna', 'Iris', 'Joep'][index]);
+
+for (const [label, size] of sizes) {
+  test(`small phone ${label}: ready button, answers and minigame start are reachable without scrolling`, async ({ browser, playwright, baseURL }) => {
+    test.setTimeout(120_000);
+    const editor = await playwright.request.newContext({ baseURL, storageState: editorSession });
+    const anonymous = await playwright.request.newContext({ baseURL });
+    const room = await openRoom(editor, anonymous, quiz(`Klein scherm ${label} ${Date.now()}`, [
+      question('Wat eten we straks?', { mode: 'poll', answers: ['Pizza', 'Pasta', 'Patat', 'Sushi'] }),
+      question('Zeven seconden zen', { mode: 'minigame', miniGame: 'clock', seconds: 60 }),
+    ], true), names);
+    const { context, page } = await playerPhone(browser, baseURL, room.code, room.tokens[0], size);
+    try {
+      const ready = page.getByRole('button', { name: 'Ik ben klaar', exact: true });
+      await expect(ready).toBeVisible(live);
+      expect(await fullyVisible(page, ready), 'the ready button is on screen in a long lobby').toBe(true);
+
+      await room.control('start');
+      await room.control('open');
+      const answers = page.locator('button.answer');
+      await expect(answers.first()).toBeEnabled(live);
+      expect(await page.getByLabel(/^Zet mijn joker in/).count(), 'the joker option is still offered').toBe(1);
+      let visible = 0;
+      for (let index = 0; index < await answers.count(); index++) if (await fullyVisible(page, answers.nth(index))) visible++;
+      expect(visible, 'answers visible without scrolling').toBeGreaterThanOrEqual(2);
+      expect(await noOverflow(page)).toBe(true);
+
+      await room.control('close');
+      await room.control('reveal');
+      await room.control('next');
+      await room.control('open');
+      const start = page.locator('.mini-start');
+      await expect(start).toBeVisible(live);
+      expect(await fullyVisible(page, start), 'the minigame start button is on screen').toBe(true);
+      expect(await noOverflow(page)).toBe(true);
+    } finally {
+      await context.close();
+      await room.dispose();
+      await editor.dispose();
+      await anonymous.dispose();
+    }
+  });
+}
