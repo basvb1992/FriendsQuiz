@@ -37,11 +37,13 @@ jobs:
         run: node tests/support/prerender-check.mjs
       - name: Build the API
         run: dotnet build server
+      - name: Build the restore tool
+        run: dotnet build tools/restore-tables --nologo -v q
       - name: Run the game engine checks
         run: dotnet run --project tests/engine --nologo
       - name: Validate the Bicep templates
         run: |
-          for template in main invitation-email assistant; do
+          for template in main backup invitation-email assistant; do
             az bicep build --file "infra/${template}.bicep" --stdout > /dev/null
           done
       - name: Check that the regression shards run every test exactly once

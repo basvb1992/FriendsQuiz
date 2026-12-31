@@ -21,6 +21,13 @@ var castSettings = empty(castApplicationId) ? [] : [
   { name: 'Cast__ApplicationId', value: castApplicationId }
 ]
 
+@description('Turns the nightly table backup on in the app (FRIENDSQUIZ_BACKUP_ENABLED). The container, the protection and the role assignment of backup.bicep are always deployed; they change nothing until the app runs with the switch on.')
+param backupEnabled bool = false
+
+var backupSettings = backupEnabled ? [
+  { name: 'FRIENDSQUIZ_BACKUP_ENABLED', value: 'true' }
+] : []
+
 var tableContributor = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3')
 
 resource store 'Microsoft.Storage/storageAccounts@2023-05-01' = {
@@ -78,7 +85,7 @@ resource site 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'FRIENDSQUIZ_HOST_OBJECT_IDS', value: hostObjectIds }
         { name: 'FRIENDSQUIZ_ENTRA_CLIENT_SECRET', value: hostEntraClientSecret }
         { name: 'WEBSITE_RUN_FROM_PACKAGE', value: '1' }
-      ], castSettings)
+      ], castSettings, backupSettings)
     }
   }
 }
@@ -115,6 +122,17 @@ resource storageAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
     principalType: 'ServicePrincipal'
     roleDefinitionId: tableContributor
   }
+}
+
+// The private backups container, its soft delete, versioning and 45-day lifecycle rule, the CanNotDelete lock on the account and the
+// Storage Blob Data Contributor role of the app on that container. The same template can be deployed on its own to an existing app.
+module backup 'backup.bicep' = {
+  name: 'backup'
+  params: {
+    appName: appName
+    storageAccountName: store.name
+  }
+  dependsOn: [ site ]
 }
 
 resource scmCredentials 'Microsoft.Web/sites/basicPublishingCredentialsPolicies@2024-04-01' = {
