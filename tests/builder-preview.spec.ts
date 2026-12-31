@@ -282,6 +282,7 @@ test('a question can show its own live style preview', async ({ page }) => {
   await button(page, 'Nieuwe quiz').click();
   const form = editor(page);
   await form.getByLabel('Vraag 1', { exact: true }).fill('Wat eten we?');
+  await form.locator('details.q-advanced > summary').first().click();
   await form.getByText('Weergave en onthulling van deze vraag').click();
   await form.getByLabel('Antwoordweergave').nth(1).selectOption('bubbles');
   const toggle = button(form, 'Toon live voorbeeld');

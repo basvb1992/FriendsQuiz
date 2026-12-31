@@ -76,3 +76,15 @@ test('the ranking answers box shows all six lines', async ({ page }) => {
   await signedIn(page, `/?host=dashboard&quiz=${saved.id}`);
   await expect(page.locator('#quiz-editor textarea[data-field="q-0-0-answers"]')).toHaveAttribute('rows', '6');
 });
+
+test('rarely used question settings sit in a closed Geavanceerd section that opens when customised', async ({ page }) => {
+  await signedIn(page);
+  await page.getByRole('button', { name: 'Nieuwe quiz' }).click();
+  const editor = page.locator('#quiz-editor');
+  const advanced = editor.locator('details.q-advanced').first();
+  await expect(advanced).not.toHaveAttribute('open', '');
+  await expect(editor.getByRole('checkbox', { name: 'Geen persoonlijke uitlichting bij deze vraag' })).toBeHidden();
+  await editor.locator('details.q-advanced > summary').first().click();
+  await editor.getByRole('checkbox', { name: 'Geen persoonlijke uitlichting bij deze vraag' }).check();
+  await expect(editor.locator('details.q-advanced > summary .more-state').first()).toHaveText('Aangepast');
+});

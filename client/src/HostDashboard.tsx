@@ -1393,13 +1393,6 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
           {question.media?.kind === 'youtube' && <p className="muted mode-hint">{tr(
             'Plak een link naar één video die YouTube op andere websites mag afspelen, geen afspeellijst.',
             'Paste a link to one video that YouTube allows on other sites, not a playlist.', 'Pega un enlace a un único vídeo que YouTube permita reproducir en otros sitios, no a una lista de reproducción.')}</p>}
-          {currentMode !== 'minigame' && currentMode !== 'ranking' && <QuestionPresentation question={question} answerDisplay={currentMode !== 'herd'} quiz={quiz}
-            change={next => changeQuestion(ri, qi, next)} />}
-          {currentMode !== 'minigame' && <CheckRow id={`q-${ri}-${qi}-privacy`} checked={question.anonymousResults ?? false}
-            label={tr('Geen persoonlijke uitlichting bij deze vraag', 'No personal callouts for this question', 'Sin menciones personales en esta pregunta')}
-            hint={tr('Verbergt stemnamen, stemavatars en Eigenwijs-uitlichting, ook in de recap. Antwoordnamen en het scorebord blijven zichtbaar; punten veranderen niet.',
-              'Hides voter names, voter avatars and Bold callouts, including the recap. Answer names and the scoreboard remain visible; scoring stays unchanged.', 'Oculta los nombres y avatares de quienes votan y las menciones de Audaz, también en el resumen. Los nombres de las respuestas y el marcador siguen visibles; la puntuación no cambia.')}
-            onChange={anonymousResults => changeQuestion(ri, qi, { ...question, anonymousResults })} />}
           <details className="editor-more" open={pointsActive ? true : undefined}>
             <summary>{tr('Punten voor deze vraag', 'Points for this question', 'Puntos de esta pregunta')}
               <span className="more-state">{pointsActive ? tr('Extra punten aan', 'Bonus points on', 'Bonificación activada') : tr('Standaard', 'Standard', 'Estándar')}</span></summary>
@@ -1418,6 +1411,21 @@ export function QuizEditor({ editing, setQuiz, save, close, busy, conflict, mini
                 onChange={speedBonus => changeQuestion(ri, qi, { ...question, speedBonus })} />}
             </div>
           </details>
+          {currentMode !== 'minigame' && <details className="editor-more q-advanced"
+            open={Boolean(question.answerStyle || question.revealStyle || question.anonymousResults) || undefined}>
+            <summary>{tr('Geavanceerd', 'Advanced', 'Avanzado')}
+              <span className="more-state">{question.answerStyle || question.revealStyle || question.anonymousResults
+                ? tr('Aangepast', 'Customised', 'Personalizado') : tr('Standaard', 'Standard', 'Estándar')}</span></summary>
+            <div className="more-body">
+              {currentMode !== 'ranking' && <QuestionPresentation question={question} answerDisplay={currentMode !== 'herd'} quiz={quiz}
+                change={next => changeQuestion(ri, qi, next)} />}
+              <CheckRow id={`q-${ri}-${qi}-privacy`} checked={question.anonymousResults ?? false}
+                label={tr('Geen persoonlijke uitlichting bij deze vraag', 'No personal callouts for this question', 'Sin menciones personales en esta pregunta')}
+                hint={tr('Verbergt stemnamen, stemavatars en Eigenwijs-uitlichting, ook in de recap. Antwoordnamen en het scorebord blijven zichtbaar; punten veranderen niet.',
+                  'Hides voter names, voter avatars and Bold callouts, including the recap. Answer names and the scoreboard remain visible; scoring stays unchanged.', 'Oculta los nombres y avatares de quienes votan y las menciones de Audaz, también en el resumen. Los nombres de las respuestas y el marcador siguen visibles; la puntuación no cambia.')}
+                onChange={anonymousResults => changeQuestion(ri, qi, { ...question, anonymousResults })} />
+            </div>
+          </details>}
           </div>;
         })}
         <div className="editor-round-add">
