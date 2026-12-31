@@ -48,6 +48,7 @@ builder.Services.AddSingleton(new SupportChatStore(supportChatTable));
 builder.Services.AddSingleton<SupportDesk>();
 builder.Services.AddSingleton<SupportChatDesk>();
 builder.Services.AddSingleton<AdminAssistant>();
+builder.Services.AddSingleton<AdminInsights>();
 builder.Services.AddSingleton(new MailBudget(hourlyMail, ContactRules.MailGap(hourlyMail)));
 builder.Services.AddSingleton(new MailHealthLog(settingsTable));
 builder.Services.AddSingleton<ContactMailer>();

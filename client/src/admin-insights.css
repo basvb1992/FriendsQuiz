@@ -1,0 +1,88 @@
+/* Insights tab, loaded together with its lazy chunk. Every class carries the insight- prefix, so none of it can collide with the other admin cards. */
+.admin .insight, .admin .insight-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-content: start; }
+.admin .insight-body[data-stale] { opacity: .55; }
+.admin .insight-head-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem 1.5rem; }
+.admin .insight-head h2, .admin .insight-section h2 { margin: 0 0 .35rem; overflow-wrap: anywhere; }
+.admin .insight-head p, .admin .insight-section p { overflow-wrap: anywhere; }
+.admin .insight-section h3 { margin: 1.5rem 0 .5rem; font-size: 1.125rem; overflow-wrap: anywhere; }
+.admin .insight-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.admin .insight-periods { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1rem; }
+.admin .insight-choice { min-height: 2.75rem; padding: .35rem 1rem; border: 2px solid var(--cp-border-strong); border-radius: var(--r-pill); background: var(--cp-surface); color: var(--cp-text); font: inherit; font-weight: 700; cursor: pointer; }
+.admin .insight-choice:hover { background: var(--cp-accent-soft); }
+.admin .insight-choice[aria-pressed=true], .admin .insight-choice[aria-expanded=true] { border-color: var(--cp-accent); background: var(--cp-accent-soft); box-shadow: inset 0 -4px 0 var(--cp-accent); }
+.admin .insight-choice:focus-visible { outline: 3px solid var(--cp-you); outline-offset: 2px; }
+.admin .insight-error { margin: .75rem 0 0; padding: .6rem .9rem; border: 2px solid var(--cp-bad); border-radius: var(--app-radius); }
+.admin .insight-window { margin: 1rem 0 0; }
+.admin .insight-notes { display: grid; gap: .4rem; margin: .75rem 0 0; padding: 0; list-style: none; }
+.admin .insight-notes li, .admin .insight-note { margin: .5rem 0 0; padding: .45rem .8rem; border-left: 4px solid var(--cp-lamp); border-radius: .4rem; background: var(--cp-surface-soft); font-size: .9375rem; overflow-wrap: anywhere; }
+.admin .insight-empty { margin: .75rem 0 0; padding: 1rem; border: 1px dashed var(--cp-border-strong); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
+.admin .insight-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 1rem 0 0; }
+@media (min-width: 40rem) { .admin .insight-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 64rem) { .admin .insight-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.admin .insight-kpi { display: grid; align-content: start; gap: .2rem; min-width: 0; padding: .9rem 1rem; border: 1px solid var(--cp-border); border-radius: var(--app-radius); background: var(--cp-surface-soft); }
+.admin .insight-kpi dt { font-size: .9375rem; font-weight: 700; color: var(--cp-text-muted); overflow-wrap: anywhere; }
+.admin .insight-kpi dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.admin .insight-kpi-value { font: 800 2rem/1.1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--cp-text); }
+.admin .insight-kpi-change, .admin .insight-kpi-hint { font-size: .875rem; }
+.admin .insight-kpi-hint { color: var(--cp-text-muted); }
+.admin .insight-delta { font-weight: 800; }
+.admin .insight-delta[data-trend=good] { color: var(--cp-ok); }
+.admin .insight-delta[data-trend=bad] { color: var(--cp-bad); }
+.admin .insight-delta[data-direction=none], .admin .insight-delta[data-trend=neutral] { color: var(--cp-text-muted); font-weight: 700; }
+.admin .insight-kpi small { color: var(--cp-text-muted); font-weight: 400; }
+.admin .insight-funnel { display: grid; gap: .8rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.admin .insight-funnel li { display: grid; gap: .25rem; min-width: 0; }
+.admin .insight-funnel-head { display: flex; justify-content: space-between; gap: 1rem; font-size: 1rem; }
+.admin .insight-funnel small, .admin .insight-axis, .admin .insight-legend { color: var(--cp-text-muted); font-size: .875rem; }
+.admin .insight-meter { display: block; height: .8rem; overflow: hidden; border: 1px solid var(--cp-border-strong); border-radius: var(--r-pill); background: var(--cp-surface-soft); }
+.admin .insight-meter > span { display: block; height: 100%; min-width: 2px; background: var(--cp-accent); }
+.admin .insight-pair, .admin .insight-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 2rem; }
+@media (min-width: 56rem) { .admin .insight-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 40rem) { .admin .insight-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.admin .insight-bars { display: grid; grid-template-columns: repeat(var(--insight-count, 14), minmax(0, 1fr)); align-items: end; gap: 2px; height: 9rem; margin-top: .75rem; padding: 0; border-bottom: 1px solid var(--cp-border-strong); }
+.admin .insight-bar-slot { display: flex; align-items: end; height: 100%; min-width: 0; }
+.admin .insight-bar { position: relative; display: block; width: 100%; max-width: 2rem; margin-inline: auto; border-radius: .25rem .25rem 0 0; background: var(--cp-accent-soft); outline: 1px solid var(--cp-accent); outline-offset: -1px; }
+.admin .insight-bar-done { position: absolute; inset: auto 0 0; display: block; background: var(--cp-accent); border-radius: inherit; }
+.admin .insight-axis { display: flex; justify-content: space-between; margin: .25rem 0 0; }
+.admin .insight-legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: .5rem 0 0; }
+.admin .insight-legend span::before { content: ''; display: inline-block; width: .9rem; height: .9rem; margin-right: .35rem; vertical-align: -.1rem; border: 1px solid var(--cp-accent); border-radius: .2rem; }
+.admin .insight-legend [data-kind=started]::before, .admin .insight-legend [data-kind=less]::before { background: var(--cp-accent-soft); }
+.admin .insight-legend [data-kind=finished]::before, .admin .insight-legend [data-kind=more]::before { background: var(--cp-accent); }
+.admin .insight-legend [data-kind=hidden]::before { border-style: dashed; border-color: var(--cp-text-muted); background: repeating-linear-gradient(45deg, transparent 0 2px, var(--cp-border-strong) 2px 4px); }
+.admin .insight-hist { display: grid; gap: .45rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+.admin .insight-hist li { display: grid; grid-template-columns: minmax(5rem, 9rem) minmax(0, 1fr) 3.25rem; align-items: center; gap: .6rem; font-size: .9375rem; }
+.admin .insight-hist strong { text-align: right; font-variant-numeric: tabular-nums; }
+.admin .insight-heat { display: grid; grid-template-columns: 2.4rem repeat(24, minmax(0, 1fr)); gap: 2px; margin-top: 1rem; }
+.admin .insight-heat-hour, .admin .insight-heat-day { color: var(--cp-text-muted); font-size: .75rem; line-height: 1.2; overflow: visible; white-space: nowrap; }
+.admin .insight-heat-hour { text-align: left; }
+.admin .insight-heat-cell { position: relative; display: block; min-width: 0; aspect-ratio: 1; border-radius: 2px; background: var(--cp-surface-soft); overflow: hidden; }
+.admin .insight-heat-cell::after { content: ''; position: absolute; inset: 0; background: var(--cp-accent); opacity: var(--insight-level, 0); }
+.admin .insight-heat-cell[data-hidden] { outline: 1px dashed var(--cp-text-muted); outline-offset: -1px; background: repeating-linear-gradient(45deg, transparent 0 2px, var(--cp-border-strong) 2px 4px); }
+.admin .insight-details { margin-top: .75rem; }
+.admin .insight-details summary { display: flex; align-items: center; min-height: 2.75rem; font-weight: 700; cursor: pointer; }
+.admin .insight-scroll { position: relative; margin-top: .75rem; overflow-x: auto; border: 1px solid var(--cp-border); border-radius: var(--app-radius); }
+.admin .insight-scroll:focus-visible { outline: 3px solid var(--cp-you); outline-offset: 3px; }
+.admin .insight-table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+.admin .insight-table th, .admin .insight-table td { padding: .55rem .75rem; border-bottom: 1px solid var(--cp-border); text-align: left; vertical-align: middle; }
+.admin .insight-table thead th { background: var(--cp-surface-soft); color: var(--cp-text-muted); font-size: .8125rem; font-weight: 700; }
+.admin .insight-table tbody tr:last-child > * { border-bottom: 0; }
+.admin .insight-table :is(td, th):not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin .insight-table tbody th { font-weight: 700; overflow-wrap: anywhere; }
+.admin .insight-table[data-table=hosts] { min-width: 36rem; }
+.admin .insight-table[data-table=minigames] { min-width: 30rem; }
+.admin .insight-table th small { display: block; color: var(--cp-text-muted); font-weight: 400; }
+.admin .insight-table tr[data-selected] > * { background: var(--cp-accent-soft); }
+.admin .insight-host { margin-top: 1.25rem; padding: 1rem 1.1rem; border: 2px solid var(--cp-accent); border-radius: var(--r-card); background: var(--cp-surface-soft); }
+.admin .insight-host h3 { margin-top: 0; }
+.admin .insight-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem 1rem; margin: .75rem 0 0; }
+@media (min-width: 48rem) { .admin .insight-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.admin .insight-facts > div { display: grid; gap: .1rem; min-width: 0; }
+.admin .insight-facts dt { color: var(--cp-text-muted); font-size: .875rem; font-weight: 700; }
+.admin .insight-facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+@media (forced-colors: active) {
+  .admin .insight-bar, .admin .insight-bar-done, .admin .insight-meter > span { background: Highlight; }
+  .admin .insight-heat-cell { border: 1px solid CanvasText; }
+  .admin .insight-heat-cell::after { background: Highlight; }
+  .admin .insight-choice[aria-pressed=true] { border: 4px solid Highlight; box-shadow: none; }
+}
