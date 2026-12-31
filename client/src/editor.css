@@ -160,7 +160,7 @@
   .publish-bar { gap: .25rem .5rem; padding: .5rem .625rem; }
   .publish-bar .pb-close, .publish-bar .pb-rehearse { padding-inline: .625rem; }
   .publish-bar .pb-save, .publish-bar .pb-publish { min-height: 2.75rem; }
-  .pb-reason { font-size: .8125rem; }
+  .pb-reason { font-size: var(--fs-read); }
   /* "Ready" repeats the status and buttons: keep it for screen readers only, to free screen space. */
   .pb-reason[data-state=ready] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }

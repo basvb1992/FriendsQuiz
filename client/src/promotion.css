@@ -27,7 +27,11 @@
   --cp-accent-hover: color-mix(in srgb, var(--cp-accent) 88%, var(--cp-text));
   --cp-accent-soft: color-mix(in srgb, var(--cp-accent) 10%, var(--cp-surface));
   --cp-highlight: color-mix(in srgb, var(--cp-accent) 12%, var(--cp-surface));
+  --fs-label: .75rem;
+  --fs-badge: .8125rem;
+  --fs-read: .875rem;
 }
+small { font-size: max(var(--fs-read), 80%); }
 html[data-theme="dark"] {
   color-scheme: dark;
   --cp-bg: #2A1230;

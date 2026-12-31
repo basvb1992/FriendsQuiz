@@ -36,7 +36,7 @@
 .lab-qr-text { font-size: .9375rem; line-height: 1.35; }
 .lab-url { max-width: 100%; }
 .lab-url code { display: block; max-width: 100%; padding: .4rem .6rem; border-radius: .4rem; background: var(--cp-surface-soft); color: var(--cp-text);
-  font-family: var(--font-mono); font-size: .8125rem; line-height: 1.35; overflow-wrap: anywhere; user-select: all; }
+  font-family: var(--font-mono); font-size: var(--fs-read); line-height: 1.35; overflow-wrap: anywhere; user-select: all; }
 .lab-qr .actions { justify-content: center; margin-top: 0; }
 .lab-copied { min-height: 1.25em; font-size: .875rem; font-weight: 700; }
 

@@ -133,7 +133,7 @@
   border-radius: var(--app-radius) var(--app-radius) 0 0; transform-origin: bottom; animation: column-rise .7s cubic-bezier(.2, .9, .3, 1.15) var(--d) both; }
 .podium-columns .is-winner .column { background: var(--mint); }
 .podium-columns strong { font-size: 1.4rem; animation: stage-in .3s ease-out calc(var(--d) + .5s) both; }
-.podium-columns .column-name { font-size: .85em; font-weight: 700; overflow-wrap: anywhere; animation: stage-in .3s ease-out var(--d) both; }
+.podium-columns .column-name { font-size: max(var(--fs-read), .85em); font-weight: 700; overflow-wrap: anywhere; animation: stage-in .3s ease-out var(--d) both; }
 @keyframes column-rise { from { transform: scaleY(0); } }
 
 .flip-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); gap: .7rem; perspective: 900px; }
@@ -173,7 +173,7 @@
 .preset-device[data-device=phone] { aspect-ratio: 9 / 16; }
 .preset-device.appearance-preview.screen { width: 100%; --tv-question-size: initial; }
 .preset-device[data-device=tv] { aspect-ratio: 16 / 9; }
-.preset-device-label { display: block; color: var(--cp-accent-ink); font: 700 .6rem/1.2 var(--font-mono); letter-spacing: .06em; }
+.preset-device-label { display: block; color: var(--cp-accent-ink); font: 700 var(--fs-label)/1.2 var(--font-mono); letter-spacing: .06em; }
 .preset-device-question { display: -webkit-box; margin: .35rem 0 0; overflow: hidden; color: var(--cp-text); font: 800 clamp(.7rem, 2vw, 1rem)/1.1 var(--font-display);
   -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .preset-device .answer-grid { gap: .35rem; margin: .45rem 0 0; padding: 0; }
