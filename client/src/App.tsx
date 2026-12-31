@@ -466,6 +466,7 @@ function Room({ role, code }: { role: Role; code: string }) {
               onType={(text, joker) => void act(() => typeAnswerInRoom(code, token, text, joker))} />;
 
   const roomGone = role === 'player' && !game && errorStatus === 404;
+  const tvLinkLost = screen && Boolean(error) && !(errorStatus !== null && [401, 403, 404].includes(errorStatus));
   const errorAlert = error && <p className="error" role="alert">{role === 'player' && !game && errorStatus === 401
     ? tr('Je opgeslagen deelname is niet meer geldig. Je kunt opnieuw meedoen als de kamer nog open is.', 'Your saved player session is no longer valid. You can rejoin if the room is still open.', "Tu sesión de participante guardada ya no es válida. Puedes volver a entrar si la sala sigue abierta.")
     : role === 'player' && !game && errorStatus === 403
@@ -491,13 +492,15 @@ function Room({ role, code }: { role: Role; code: string }) {
           <p className="muted">{tr('Vraag de quizmaster om de code.', 'Ask the quizmaster for the code.', "Pide el código al anfitrión.")}</p>
           {rejoinButton}</div>
       </div>
-      : <>{errorAlert}{rejoinButton}</>}
+      : <>{!tvLinkLost && errorAlert}{rejoinButton}</>}
     {token && !game && !error && <p role="status">{tr('Kamer laden...', 'Loading room...', "Cargando sala...")}</p>}
   </>;
 
   if (screen) return <Shell screen bare theme={game?.theme} stage={lightStage ? 'light' : undefined}>
     <div className="tv-stage" data-phase={game?.phase} data-review={game?.reviewAnswer ? '' : undefined} data-panel={showCorner ? undefined : 'off'}>
       <ReactionDisplay event={reaction} enabled={Boolean(game?.reactions && isReactionPhase(game.phase))} />
+      {(tvLinkLost || (started && !live)) && <p className="tv-link" role="status"><i aria-hidden="true" />
+        {tr('Verbinding wordt hersteld…', 'Restoring the connection…', "Restableciendo la conexión…")}</p>}
       <div className="tv-main">
         {statusBlocks}
         <div ref={phaseTarget} className="room-phase" data-transitions={transitions.enabled ? 'on' : 'off'}>{phaseView}{fragmentView}</div>
@@ -1066,9 +1069,9 @@ function Round({ game, role, remaining, busy, onVote, onType }: {
       {(game.canUseJoker || game.myJokerPlayed) && <p>{tr('Een joker verdubbelt je vraagpunten en wordt ook bij nul punten verbruikt.',
         'A joker doubles your points for this question and is used even if you score zero.', "Un comodín duplica tus puntos en esta pregunta y se consume aunque no puntúes.")}</p>}
     </details>}
-    {game.phase === 'Paused' && <p className="notice" role="status">{tr('De vraag is gepauzeerd.', 'The question is paused.', "La pregunta está en pausa.")}</p>}
+    {game.phase === 'Paused' && <p className={tv ? 'notice tv-banner' : 'notice'} role="status">{tr('De vraag is gepauzeerd.', 'The question is paused.', "La pregunta está en pausa.")}</p>}
     {(game.phase === 'VotingClosed' || (game.phase === 'QuestionActive' && !answersOpen)) &&
-      <p className="notice" role="status">{herd
+      <p className={tv ? 'notice tv-banner' : 'notice'} role="status">{herd
         ? tr('Antwoorden gesloten. Wacht op de uitslag.', 'Answers are closed. Wait for the reveal.', "Las respuestas han terminado. Espera a que se revelen los resultados.")
         : tr('Stemmen gesloten. Wacht op de uitslag.', 'Voting is closed. Wait for the reveal.', "La votación ha terminado. Espera a que se revelen los resultados.")}</p>}
     {game.phase !== 'ResultsRevealed' && <div className="vote-progress">
@@ -1100,7 +1103,7 @@ function Round({ game, role, remaining, busy, onVote, onType }: {
     {interactive &&
       <AnswerChoices style={game.answerStyle} answers={game.answers} busy={busy} chosenId={game.myVote ?? undefined} onPick={submitVote} />}
     {game.questionMode !== 'ranking' && !player && !game.result && game.answers.length > 0 &&
-      <AnswerDisplay style={game.answerStyle} answers={game.answers} />}
+      <AnswerDisplay style={game.answerStyle} answers={game.answers} people={tv ? game.players : undefined} />}
     {game.result && <Results key={`${game.roundNumber}-${game.questionNumber}`} game={game} result={game.result} tv={tv} />}
   </section>;
 }
@@ -1163,8 +1166,8 @@ function Ranking({ answers, busy, onSubmit }: { answers: Game['answers']; busy: 
 function Results({ game, result, tv }: { game: Game; result: NonNullable<Game['result']>; tv: boolean }) {
   const winners = result.distribution.filter(entry => entry.winner);
   const mine = result.leaderboard.find(entry => entry.playerId === game.myPlayerId);
-  const style = game.revealStyle;
   const herd = game.questionMode === 'herd';
+  const style = tv && (result.distribution.length > 4 || result.distribution.some(entry => entry.name.length > 20)) ? 'bars' : game.revealStyle;
   const [staged] = useState(() => style !== 'bars' && winners.length > 0 && !result.correctOrder && !prefersReducedMotion());
   const [phase, setPhase] = useState<'playing' | 'finished' | 'skipped'>(staged ? 'playing' : 'skipped');
   const playing = phase === 'playing';
@@ -1193,7 +1196,7 @@ function Results({ game, result, tv }: { game: Game; result: NonNullable<Game['r
       </>}
       {!playing && (result.correctOrder ? <>
         <h3 className="mt-3 font-bold">{tr('Juiste volgorde', 'Correct order', "Orden correcto")}</h3>
-        <ol className={`list-decimal pl-6 ${style === 'bars' ? '' : 'reveal-cascade'}`}>{result.correctOrder.map((answer, index) =>
+        <ol className={`list-decimal list-inside ${style === 'bars' ? '' : 'reveal-cascade'}`}>{result.correctOrder.map((answer, index) =>
           <li key={answer} style={{ '--i': index } as CSSProperties}>{answer}</li>)}</ol>
         <p className="notice">{tr(`${result.correctCount} van ${game.voteCount} juist`, `${result.correctCount} of ${game.voteCount} correct`, `${result.correctCount} de ${game.voteCount} respuestas correctas`)}</p>
       </> : <>
@@ -1219,8 +1222,8 @@ function Results({ game, result, tv }: { game: Game; result: NonNullable<Game['r
     <div hidden={playing}>
       <h2>{tr('Scorebord', 'Leaderboard', "Clasificación")}</h2>
       {mine && <p className="notice">{tr('Jouw score', 'Your score', "Tu puntuación")}: {mine.score}{game.prepared && <> (+{game.myPoints})</>}</p>}
-      <Scoreboard rows={standings} all={result.leaderboard} you={game.myPlayerId} />
-      {tv && unseen > 0 && <p className="muted">{tr(`en nog ${unseen} anderen`, `and ${unseen} more`, `y ${unseen} más`)}</p>}
+      <Scoreboard rows={standings} all={result.leaderboard} you={game.myPlayerId} players={tv ? game.players : undefined} />
+      {tv && unseen > 0 && <p className="muted">{tr(`en nog ${unseen} andere spelers`, `and ${unseen} more players`, `y ${unseen} jugadores más`)}</p>}
       {!tv && <TeamScores rows={game.teamLeaderboard} />}
       {!tv && result.individualVotes && result.individualVotes.length > 0 && <details className="mt-4">
         <summary>{tr('Individuele stemmen', 'Individual votes', "Votos individuales")}</summary>
@@ -1260,8 +1263,8 @@ function FinalStandings({ game, tv, player }: { game: Game; tv: boolean; player:
         `up ${comeback.count} ${comeback.count === 1 ? 'place' : 'places'}`, `ha subido ${comeback.count} puesto${comeback.count === 1 ? '' : 's'}`)}</p>}
     {final && rows.length > 0 && <div className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, index) =>
       <i key={index} style={{ left: `${7 * index}%`, animationDelay: `${(index % 5) * 90}ms` }} />)}</div>}
-    <Scoreboard rows={tv ? tvRows : rows} all={rows} you={game.myPlayerId} crowns={!final} />
-    {tv && unseen > 0 && <p className="muted">{tr(`en nog ${unseen} anderen`, `and ${unseen} more`, `y ${unseen} más`)}</p>}
+    <Scoreboard rows={tv ? tvRows : rows} all={rows} you={game.myPlayerId} crowns={!final} players={tv ? game.players : undefined} />
+    {tv && unseen > 0 && <p className="muted">{tr(`en nog ${unseen} andere spelers`, `and ${unseen} more players`, `y ${unseen} jugadores más`)}</p>}
     <TeamScores rows={game.teamLeaderboard} />
     {final && !tv && game.evening && <EveningOverview stats={game.evening} highlights={game.highlights ?? []} />}
     {final && !tv && game.evening && <FinaleCard stats={game.evening} />}

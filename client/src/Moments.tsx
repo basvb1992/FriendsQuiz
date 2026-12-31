@@ -23,8 +23,19 @@ function RankMove({ entry }: { entry: Standing }) {
 export const wearsCrown = (entry: Standing, all: Standing[]) =>
   entry.rank === 1 && entry.score > 0 && all.filter(other => other.rank === 1).length <= 3;
 
+const ordinal = (rank: number) => {
+  const tens = rank % 100;
+  const suffix = tens >= 11 && tens <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][rank % 10] ?? 'th';
+  return `${rank}${suffix}`;
+};
+
+function avatarOf(players: Player[] | undefined, playerId: string) {
+  const player = players?.find(entry => entry.id === playerId);
+  return player ? <AvatarIcon avatar={player.avatar} seed={player.id} size={44} /> : null;
+}
+
 // Ties only count once someone has points: at 0 pt everybody shares first place, and nobody is leading yet.
-export function Scoreboard({ rows, all = rows, you, crowns = true }: { rows: Standing[]; all?: Standing[]; you?: string | null; crowns?: boolean }) {
+export function Scoreboard({ rows, all = rows, you, crowns = true, players }: { rows: Standing[]; all?: Standing[]; you?: string | null; crowns?: boolean; players?: Player[] }) {
   const sharing = new Map<number, number>();
   for (const entry of all) sharing.set(entry.rank, (sharing.get(entry.rank) ?? 0) + 1);
   return <ol className="leaderboard">{rows.map(entry => {
@@ -34,8 +45,8 @@ export function Scoreboard({ rows, all = rows, you, crowns = true }: { rows: Sta
     return <li key={entry.playerId} data-rank={entry.rank} data-leader={leader || undefined} data-you={me || undefined}>
       <span className="rank">{entry.rank}</span>
       <span className="who">
-        <span className="who-name"><span className="who-text">{entry.name}</span>{crowns && wearsCrown(entry, all) && <Crown />}{me && <em className="you-tag">{tr('Jij', 'You', "Tú")}</em>}</span>
-        {tied && <small className="tie-note">{tr(`gedeeld ${entry.rank}e`, `tied for ${entry.rank}`, `empate en el puesto ${entry.rank}`)}</small>}
+        <span className="who-name">{avatarOf(players, entry.playerId)}<span className="who-text">{entry.name}</span>{crowns && wearsCrown(entry, all) && <Crown />}{me && <em className="you-tag">{tr('Jij', 'You', "Tú")}</em>}</span>
+        {tied && <small className="tie-note">{tr(`gedeeld ${entry.rank}e`, `tied ${ordinal(entry.rank)}`, `empate en el puesto ${entry.rank}`)}</small>}
       </span>
       <span className="points"><RankMove entry={entry} /><strong>{entry.score} pt</strong></span>
     </li>;
@@ -55,7 +66,7 @@ export function voterFaces(result: Result, players: Player[]) {
 export function Faces({ people, limit }: { people: Player[]; limit: number }) {
   if (people.length === 0) return null;
   const shown = people.slice(0, limit);
-  return <span className="faces" aria-label={people.map(person => person.name).join(', ')}>
+  return <span className="faces" role="img" aria-label={people.map(person => person.name).join(', ')}>
     {shown.map(person => <AvatarIcon key={person.id} avatar={person.avatar} seed={person.id} size={24} />)}
     {people.length > shown.length && <span className="faces-more" aria-hidden="true">+{people.length - shown.length}</span>}
   </span>;
@@ -134,7 +145,7 @@ export function Podium({ rows, players, limit }: { rows: Standing[]; players: Pl
         {player && <AvatarIcon avatar={player.avatar} seed={player.id} size={56} />}
         <span className="podium-name">{person.name}</span>
       </span>;
-    })}{step.people.length > limit && <span className="podium-more">{tr(`en nog ${step.people.length - limit}`, `and ${step.people.length - limit} more`, `y ${step.people.length - limit} más`)}</span>}</span>
+    })}{step.people.length > limit && <span className="podium-more">{tr(`+${step.people.length - limit} met dezelfde score`, `+${step.people.length - limit} with the same score`, `+${step.people.length - limit} con la misma puntuación`)}</span>}</span>
     <span className="podium-step"><strong>{step.rank}</strong><span>{step.score} pt</span>
       {step.people.length > 1 && step.score > 0 && <small>{tr('gedeeld', 'shared', "compartido")}</small>}</span>
   </li>)}</ol>;
