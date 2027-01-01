@@ -282,7 +282,7 @@ export function RulesStep({ context }: { context: GuideContext }) {
     <p>{tr('Dertig seconden is genoeg. Zeg dit hardop:', 'Thirty seconds is enough. Say this out loud:', 'Con treinta segundos basta. Dilo en voz alta:')}</p>
     <ul className="guide-list">
       <li>{tr('Iedereen speelt op de eigen telefoon.', 'Everyone plays on their own phone.', 'Cada uno juega con su móvil.')}</li>
-      <li>{tr('Je eerste antwoord staat vast. Geen antwoord, geen punten.', 'Your first answer is final. No answer, no points.', 'Tu primera respuesta es definitiva. Sin respuesta, no hay puntos.')}</li>
+      <li>{tr('Je kunt wijzigen tot het stemmen sluit. Geen antwoord, geen punten.', 'You can change it until voting closes. No answer, no points.', 'Puedes cambiarlo hasta que termine la votación. Sin respuesta, no hay puntos.')}</li>
       <li>{tr('Bij een gelijke stand scoren alle bovenste antwoorden.', 'With a tie, every top answer scores.', 'Si hay empate, puntúan todas las respuestas empatadas en primer lugar.')}</li>
       <li>{anonymous
         ? tr('Stemmen en antwoorden blijven anoniem.', 'Votes and answers stay anonymous.', 'Los votos y las respuestas son anónimos.')

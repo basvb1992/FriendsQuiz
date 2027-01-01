@@ -61,8 +61,9 @@ export function AdminNotice() {
     setView(next);
     setConflict(false);
     if (fill) {
-      setForm(formOf(next.announcement));
-      setUntil(toInput(next.maintenance?.active ? next.maintenance.untilUtc : null));
+      // The first load must not wipe text typed while it was still on its way.
+      setForm(old => old === blank ? formOf(next.announcement) : old);
+      setUntil(old => old || toInput(next.maintenance?.active ? next.maintenance.untilUtc : null));
     }
   }
   useEffect(() => { void load(true).catch(reason => setError(errorMessage(reason))); }, []);

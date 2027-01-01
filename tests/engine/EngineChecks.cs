@@ -314,13 +314,13 @@ Check(resumed.Game.View("ABCDEF", resumed.Player, now.AddSeconds(300)).Phase == 
 var memory = Room("parade");
 var identity = memory.Player.PlayerId!.Value;
 var attempt = memory.Game.MiniAttempts[identity];
-Check(MiniGames.View("parade", attempt, now.AddSeconds(4), true).Sequence is { Length: 6 }, "Memory sequence must be visible during study.");
-Check(MiniGames.View("parade", attempt, now.AddSeconds(5), true).Sequence is null, "Memory sequence must disappear at five seconds.");
+Check(MiniGames.View("parade", attempt, now.AddSeconds(7), true).Sequence is { Length: 6 }, "Memory sequence must be visible during study.");
+Check(MiniGames.View("parade", attempt, now.AddSeconds(8), true).Sequence is null, "Memory sequence must disappear at eight seconds.");
 Reject(409, () => memory.Game.PlayMiniGame(memory.Player, new(1, 1, "choose", attempt.Solutions[0]), now.AddSeconds(4)));
 for (var i = 0; i < 2; i++)
-    memory.Game.PlayMiniGame(memory.Player, new(1, i + 1, "choose", attempt.Solutions[i]), now.AddSeconds(6 + i));
-memory.Game.Control(host, "close", now.AddSeconds(8));
-memory.Game.Control(host, "reveal", now.AddSeconds(8));
+    memory.Game.PlayMiniGame(memory.Player, new(1, i + 1, "choose", attempt.Solutions[i]), now.AddSeconds(9 + i));
+memory.Game.Control(host, "close", now.AddSeconds(11));
+memory.Game.Control(host, "reveal", now.AddSeconds(11));
 Check(memory.Game.Scores[identity] == 4, "Two of six correct should award one base point with question and round multipliers.");
 
 var boundaries = Room("sandwich");
@@ -526,6 +526,14 @@ Reject(400, () => AssistantDraft.Propose(null, "nl"));
     Check(room.FastVotes.Count == 0, "Votes in the last seconds must not earn the speed bonus.");
     room.Control(host, "close", deadline.AddMilliseconds(500));
     Reject(409, () => room.Vote(viewer(2), answer, null, deadline.AddMilliseconds(-5_000), false));
+}
+{
+    var (room, ids) = graceRoom();
+    var voter = new Viewer(Audience.Player, ids[0]);
+    room.Vote(voter, room.Options[0].Id, null, now.AddSeconds(1), false);
+    room.Vote(voter, room.Options[1].Id, null, now.AddSeconds(25), false);
+    Check(room.Votes.Count == 1 && room.Votes[ids[0]] == room.Options[1].Id && room.FastVotes.Count == 0,
+        "Changing a vote replaces it, and the speed bonus follows the final answer.");
 }
 {
     var (room, ids) = graceRoom();
@@ -1231,10 +1239,12 @@ await AssistantBudgetChecks.Run();
     herdStrict.Room.Join(new(herdLate, "Laat", Tokens.Hash("laat")));
     Reject(409, () => herdType(herdStrict.Room, herdLate, "Rood"));
     Check(herdStrict.Room.TypedAnswers.Count == 0, "A refused answer must not be stored.");
-    herdType(herdStrict.Room, herdStrict.Ids[0], "  Rood  ");
-    Reject(409, () => herdType(herdStrict.Room, herdStrict.Ids[0], "Blauw"));
-    Check(herdStrict.Room.TypedAnswers.Count == 1 && herdStrict.Room.TypedAnswers[herdStrict.Ids[0]] == "Rood",
-        "An answer is stored trimmed and cannot be changed once it is in.");
+    var answered = herdStrict.Ids[0];
+    herdType(herdStrict.Room, answered, "  Rood  ");
+    Check(herdStrict.Room.TypedAnswers[answered] == "Rood", "A typed answer is stored trimmed.");
+    herdType(herdStrict.Room, answered, "Blauw");
+    Check(herdStrict.Room.TypedAnswers.Count == 1 && herdStrict.Room.TypedAnswers[answered] == "Blauw",
+        "A typed answer may be changed while voting is open.");
 
     var herdPoll = new Game("test", 30, false, false, "host", "screen")
     {

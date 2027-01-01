@@ -29,8 +29,8 @@ export function PlayerWarmup({ game, busy, onReady }: {
           aria-pressed={choice === id} onClick={() => setChoice(id)}>{label}</button>)}
       </div>
       <p className="notice" role="status">{choice === 'duck'
-        ? tr('Kwak! Goed gekozen. In het echte spel staat je eerste antwoord vast; hier mag je oefenen.',
-          'Quack! Good choice. In the real game your first answer is final; here you can practise.', "¡Cuac! Buena elección. En la partida real tu primera respuesta es definitiva; aquí puedes practicar.")
+        ? tr('Kwak! Goed gekozen. In het echte spel kun je je antwoord wijzigen tot het stemmen sluit.',
+          'Quack! Good choice. In the real game you can change your answer until voting closes.', "¡Cuac! Buena elección. En la partida real puedes cambiar tu respuesta hasta que termine la votación.")
         : choice ? tr('Een originele kwak. Probeer de eend eens; dit oefenantwoord telt niet mee.',
           'An unusual quack. Try the duck; this practice answer does not count.', "Un cuac poco habitual. Prueba con el pato; esta respuesta de práctica no cuenta.")
         : tr('Kies een antwoord. Je kunt dit proefrondje zo vaak proberen als je wilt.',

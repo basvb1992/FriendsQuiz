@@ -372,14 +372,14 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         if (viewer.PlayerId is not { } playerId) throw new GameError(403, "Alleen spelers kunnen stemmen.");
         if (CurrentPhase(now - AnswerGrace) != Phase.QuestionActive) throw new GameError(409, "Stemmen is niet meer mogelijk.");
         if (!CanVote(playerId)) throw new GameError(409, "Je kunt vanaf de volgende vraag stemmen.");
-        if (joker && (Quiz?.Jokers != true || JokersUsed.ContainsKey(playerId)))
+        // A player may change their answer while voting is open; a joker played on this question stays played.
+        if (joker && (Quiz?.Jokers != true || (JokersUsed.TryGetValue(playerId, out var used) && used != Number)))
             throw new GameError(409, "Je joker is niet beschikbaar.");
         if (CurrentQuestion.Mode == "herd")
         {
             if (answerId is not null || order is not null) throw new GameError(400, "Gebruik een antwoord van 1 tot 50 tekens.");
-            var typed = QuizRules.Text(text, 50, "Gebruik een antwoord van 1 tot 50 tekens.");
-            if (!TypedAnswers.TryAdd(playerId, typed)) throw new GameError(409, "Je hebt al gestemd.");
-            if (joker) JokersUsed.Add(playerId, Number);
+            TypedAnswers[playerId] = QuizRules.Text(text, 50, "Gebruik een antwoord van 1 tot 50 tekens.");
+            if (joker) JokersUsed[playerId] = Number;
             return;
         }
         if (text is not null) throw new GameError(400, "Kies een geldig antwoord.");
@@ -388,18 +388,20 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             if (answerId is not null || order is null || order.Length != Options.Length ||
                 order.Distinct().Count() != order.Length || order.Any(id => !Options.Any(option => option.Id == id)))
                 throw new GameError(400, "Zet elk antwoord precies één keer in de volgorde.");
-            if (!Rankings.TryAdd(playerId, order)) throw new GameError(409, "Je hebt al gestemd.");
-            if (joker) JokersUsed.Add(playerId, Number);
+            Rankings[playerId] = order;
+            if (joker) JokersUsed[playerId] = Number;
             return;
         }
         if (order is not null || answerId is not { } answer ||
             !(Options.Length == 0 && Quiz is null ? ActivePlayers.Any(player => player.Id == answer)
                 : Options.Any(option => option.Id == answer)))
             throw new GameError(400, "Kies een geldig antwoord.");
-        if (!Votes.TryAdd(playerId, answer)) throw new GameError(409, "Je hebt al gestemd.");
-        if (joker) JokersUsed.Add(playerId, Number);
+        Votes[playerId] = answer;
+        if (joker) JokersUsed[playerId] = Number;
+        // The speed bonus follows the final answer.
         if (CurrentQuestion.SpeedBonus && DeadlineUtc - now >= TimeSpan.FromSeconds(CurrentQuestion.Seconds / 2.0))
             FastVotes.Add(playerId);
+        else FastVotes.Remove(playerId);
     }
 
     public bool PlayMiniGame(Viewer viewer, MiniGameRequest request, DateTimeOffset now)

@@ -19,9 +19,9 @@ const clock = [
   level('hard', 1, 'Kleine marge rond de zeven seconden.', 'A narrow margin around seven seconds.', 'Un margen estrecho alrededor de siete segundos.'),
 ];
 const parade = [
-  level('easy', 4, 'Onthoud vier voorwerpen; je krijgt langer kijktijd.', 'Remember four items with more study time.', 'Recuerda cuatro objetos con más tiempo para observar.', { minimumDelayMilliseconds: 8000 }),
-  level('medium', 6, 'Onthoud zes voorwerpen in de standaard kijktijd.', 'Remember six items in the standard study time.', 'Recuerda seis objetos con el tiempo de observación estándar.', { minimumDelayMilliseconds: 5000 }),
-  level('hard', 8, 'Onthoud acht voorwerpen met minder kijktijd.', 'Remember eight items with less study time.', 'Recuerda ocho objetos con menos tiempo para observar.', { minimumDelayMilliseconds: 3500 }),
+  level('easy', 4, 'Onthoud vier voorwerpen; je krijgt langer kijktijd.', 'Remember four items with more study time.', 'Recuerda cuatro objetos con más tiempo para observar.', { minimumDelayMilliseconds: 10000 }),
+  level('medium', 6, 'Onthoud zes voorwerpen in de standaard kijktijd.', 'Remember six items in the standard study time.', 'Recuerda seis objetos con el tiempo de observación estándar.', { minimumDelayMilliseconds: 8000 }),
+  level('hard', 8, 'Onthoud acht voorwerpen met minder kijktijd.', 'Remember eight items with less study time.', 'Recuerda ocho objetos con menos tiempo para observar.', { minimumDelayMilliseconds: 6000 }),
 ];
 const color = [
   level('easy', 4, 'Vier korte kleurvragen.', 'Four short colour challenges.', 'Cuatro retos breves de colores.'),
@@ -39,9 +39,9 @@ const mole = [
   level('hard', 10, 'Tien kansen op 5×5; de eend verspringt elke 1–3 seconden.', 'Ten chances on 5×5; the duck moves every 1–3 seconds.', 'Diez oportunidades en 5×5; el pato cambia cada 1–3 segundos.', { boardSize: 5, minimumDelayMilliseconds: 1000, maximumDelayMilliseconds: 3000 }),
 ];
 const socks = [
-  level('easy', 3, 'Vind drie paren met twaalf flips.', 'Find three pairs with twelve flips.', 'Encuentra tres parejas en doce giros.', { moveLimit: 12 }),
-  level('medium', 6, 'Vind zes paren met 24 flips.', 'Find six pairs with 24 flips.', 'Encuentra seis parejas en 24 giros.', { moveLimit: 24 }),
-  level('hard', 8, 'Vind acht paren met 32 flips.', 'Find eight pairs with 32 flips.', 'Encuentra ocho parejas en 32 giros.', { moveLimit: 32 }),
+  level('easy', 3, 'Vind drie paren met twaalf kaartjes omdraaien.', 'Find three pairs with twelve card flips.', 'Encuentra tres parejas girando doce cartas.', { moveLimit: 12 }),
+  level('medium', 6, 'Vind zes paren; je mag 24 kaartjes omdraaien.', 'Find six pairs; you may flip 24 cards.', 'Encuentra seis parejas; puedes girar 24 cartas.', { moveLimit: 24 }),
+  level('hard', 8, 'Vind acht paren; je mag 32 kaartjes omdraaien.', 'Find eight pairs; you may flip 32 cards.', 'Encuentra ocho parejas; puedes girar 32 cartas.', { moveLimit: 32 }),
 ];
 const maze = [
   level('easy', 1, 'Een 5×5-doolhof met maximaal honderd stappen.', 'A 5×5 maze with up to one hundred moves.', 'Un laberinto de 5×5 con hasta cien movimientos.', { boardSize: 5, moveLimit: 100 }),
@@ -111,9 +111,9 @@ export const miniGameCatalog: readonly MiniGameDefinition[] = [
     spanishDescription: 'Recorre el laberinto hasta la fiesta, abajo a la derecha. Usa las flechas y evita las paredes. Llegar da de 1 a 3 puntos; cuantos menos rodeos, más puntos.',
     seconds: 90, difficulty: 'hard', goal: 1, minimumSeconds: 5, levels: maze },
   { id: 'luggage', name: 'Kofferkomedie', englishName: 'Luggage shuffle', spanishName: 'Maletas revueltas',
-    description: 'Zet de koffers van licht naar zwaar. Verplaats ze met de pijlen en lever je volgorde één keer in. Ook een deels juiste volgorde verdient punten.',
-    englishDescription: 'Arrange the suitcases from lightest to heaviest. Move them with the arrows and submit once. A partly correct order also earns points.',
-    spanishDescription: 'Ordena las maletas de la más ligera a la más pesada. Muévelas con las flechas y envía el orden una sola vez. Un orden parcialmente correcto también da puntos.',
+    description: 'Tik de koffers van licht naar zwaar aan, of verplaats ze met de pijlen. Lever je volgorde in; als de tijd om is, telt wat je hebt. Ook een deels juiste volgorde verdient punten.',
+    englishDescription: 'Tap the suitcases from lightest to heaviest, or move them with the arrows. Submit your order; when time runs out, what you have counts. A partly correct order also earns points.',
+    spanishDescription: 'Toca las maletas de la más ligera a la más pesada, o muévelas con las flechas. Envía tu orden; si se acaba el tiempo, cuenta lo que tengas. Un orden parcialmente correcto también da puntos.',
     seconds: 60, difficulty: 'medium', goal: 8, minimumSeconds: 5, levels: luggage },
   { id: 'sandwich', name: 'Broodje bizar', englishName: 'Absurd sandwich', spanishName: 'Bocadillo absurdo',
     description: 'Bouw het denkbeeldige broodje volgens het rare recept. Tik de ingrediënten in de juiste volgorde. Een sok op brood? Alleen in dit spel!',
@@ -125,10 +125,10 @@ export const miniGameCatalog: readonly MiniGameDefinition[] = [
     englishDescription: 'Work out the total: add the extra charge to the base price and subtract the discount. For example: €20 + €5 − €3 = €22. Enter one whole-euro amount and submit it once. The closer to the correct price, the more points you earn. The item and prices are fictional.',
     spanishDescription: 'Calcula el total: suma el suplemento al precio base y resta el descuento. Por ejemplo: 20 € + 5 € − 3 € = 22 €. Introduce una cantidad en euros enteros y envíala una sola vez. Cuanto más te acerques al precio correcto, más puntos obtendrás. El artículo y los precios son ficticios.',
     seconds: 45, difficulty: 'easy', goal: 1, minimumSeconds: 5, levels: price },
-  { id: 'blitz', name: 'Bliksemrangschikking', englishName: 'Lightning timeline', spanishName: 'Cronología relámpago',
-    description: 'Zet de gebeurtenissen van vroeger naar later met de pijlen. Lever één keer in. Geen slepen of geluid nodig.',
-    englishDescription: 'Order the events from earliest to latest using the arrows. Submit once. No dragging or audio needed.',
-    spanishDescription: 'Ordena los acontecimientos del más antiguo al más reciente con las flechas. Envía el orden una sola vez. No hace falta arrastrar ni usar sonido.',
+  { id: 'blitz', name: 'Bliksemtijdlijn', englishName: 'Lightning timeline', spanishName: 'Cronología relámpago',
+    description: 'Tik de gebeurtenissen van oud naar nieuw aan, of verplaats ze met de pijlen. Lever één keer in. Geen slepen of geluid nodig.',
+    englishDescription: 'Tap the events from oldest to newest, or move them with the arrows. Submit once. No dragging or audio needed.',
+    spanishDescription: 'Toca los acontecimientos del más antiguo al más reciente, o muévelos con las flechas. Envía el orden una sola vez. No hace falta arrastrar ni usar sonido.',
     seconds: 60, difficulty: 'medium', goal: 3, minimumSeconds: 5, levels: blitz },
 ];
 

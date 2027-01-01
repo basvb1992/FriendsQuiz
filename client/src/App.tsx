@@ -601,7 +601,7 @@ function Room({ role, code }: { role: Role; code: string }) {
               onRefresh={reload} onPlay={action => act(() => playMiniGame(code, token, action))} />
             : <Round key={game.questionNumber} game={game} role={role} remaining={remaining} busy={busy || Boolean(error)}
               onVote={(id, joker) => act(() => voteInRoom(code, token, id, joker))}
-              onType={(text, joker) => void act(() => typeAnswerInRoom(code, token, text, joker))} />;
+              onType={(text, joker) => act(() => typeAnswerInRoom(code, token, text, joker))} />;
 
   const roomGone = role === 'player' && !game && errorStatus === 404;
   const tvLinkLost = screen && Boolean(error) && !(errorStatus !== null && [401, 403, 404].includes(errorStatus));
@@ -1212,22 +1212,31 @@ function Lobby({ game, role, showCode, busy, onTeam }: { game: Game; role: Role;
 
 function Round({ game, role, remaining, busy, onVote, onType }: {
   game: Game; role: Role; remaining: number | null; busy: boolean; onVote: (choice: string | string[], joker: boolean) => Promise<unknown> | void;
-  onType: (text: string, joker: boolean) => void;
+  onType: (text: string, joker: boolean) => Promise<unknown> | void;
 }) {
   const [joker, setJoker] = useState(false);
+  // Only one answer form is edited at a time; the key keeps it to the current question.
+  const questionKey = `${game.roundNumber}-${game.questionNumber}`;
+  const [editingKey, setEditingKey] = useState<string | null>(null);
   const submitVote = (choice: string | string[]) => {
-    if (Array.isArray(choice)) sessionStorage.setItem(sentKey(game), JSON.stringify(choice));
-    return onVote(choice, joker && game.canUseJoker);
+    const key = sentKey(game), previous = sessionStorage.getItem(key);
+    if (Array.isArray(choice)) sessionStorage.setItem(key, JSON.stringify(choice));
+    return Promise.resolve(onVote(choice, joker && game.canUseJoker)).then(ok => {
+      if (ok !== false) setEditingKey(null);
+      else if (previous !== null) sessionStorage.setItem(key, previous);
+    });
   };
   const herd = game.questionMode === 'herd';
   const player = role === 'player' || (role === 'host' && game.myPlayerId !== null);
   const answersOpen = game.phase === 'QuestionActive' && remaining !== 0;
+  const editing = editingKey === questionKey && answersOpen;
   const chosen = game.answers.find(option => option.id === game.myVote);
   const timer = game.phase === 'Paused' && game.pausedMilliseconds !== null
     ? Math.ceil(game.pausedMilliseconds / 1_000) : remaining;
   const tv = role === 'screen';
   const interactive = game.questionMode !== 'ranking' && !herd && player && game.mayVote && ((answersOpen && !chosen) || Boolean(chosen));
-  const typing = herd && player && game.mayVote && !game.myAnswer && (game.phase === 'QuestionActive' || game.phase === 'Paused');
+  const typing = herd && player && game.mayVote && (!game.myAnswer || editing) && (game.phase === 'QuestionActive' || game.phase === 'Paused');
+  const canRevise = player && game.mayVote && answersOpen && !editing && (game.hasRanked || Boolean(game.myAnswer));
   const fill = timer !== null && game.questionSeconds > 0 ? Math.max(0, Math.min(1, timer / game.questionSeconds)) : 0;
 
   // Players see the answers first; the turnout moves below them so the tiles stay in view on a small phone.
@@ -1287,10 +1296,10 @@ function Round({ game, role, remaining, busy, onVote, onType }: {
           : tr('Kies een van de antwoorden met de meeste stemmen voor één punt. Bij een gelijke stand scoren alle bovenste antwoorden.',
             'Choose one of the answers with the most votes to earn one point. All tied top answers score.', "Elige una de las respuestas más votadas para sumar un punto. Todas las respuestas empatadas en primer lugar puntúan.")}</p>
       <p>{herd
-        ? tr('Je eerste antwoord staat vast. Zonder antwoord krijg je geen punten.',
-          'Your first answer is final. Without an answer, you earn no points.', 'Tu primera respuesta es definitiva. Si no respondes, no sumas puntos.')
-        : tr('Je eerste stem staat vast. Zonder stem krijg je geen punten.',
-          'Your first vote is final. Without a vote, you earn no points.', "Tu primer voto es definitivo. Si no votas, no sumas puntos.")}</p>
+        ? tr('Je kunt je antwoord wijzigen tot het stemmen sluit; je laatste antwoord telt. Zonder antwoord krijg je geen punten.',
+          'You can change your answer until voting closes; your last answer counts. Without an answer, you earn no points.', 'Puedes cambiar tu respuesta hasta que termine la votación; cuenta la última. Si no respondes, no sumas puntos.')
+        : tr('Je kunt je stem wijzigen tot het stemmen sluit; je laatste stem telt. Zonder stem krijg je geen punten.',
+          'You can change your vote until voting closes; your last vote counts. Without a vote, you earn no points.', 'Puedes cambiar tu voto hasta que termine la votación; cuenta el último. Si no votas, no sumas puntos.')}</p>
       {game.unanimityBonus && <p>{herd
         ? tr('Typt iedereen hetzelfde antwoord en scoor je, dan krijg je één bonuspunt.',
           'If everyone types the same answer and you score, you earn one bonus point.', 'Si todos escriben la misma respuesta y tú puntúas, sumas un punto extra.')
@@ -1318,27 +1327,31 @@ function Round({ game, role, remaining, busy, onVote, onType }: {
       'Type a short answer on your phone. Everyone who matches the most common answer scores.',
       'Escribe una respuesta corta en tu teléfono. Puntúan quienes coinciden con la respuesta más común.')}</p>}
     {player && game.hasRanked && <p className="notice" role="status">{tr('Je volgorde is ingestuurd.', 'Your order was submitted.', "Tu orden se ha enviado.")}</p>}
-    {player && game.hasRanked && !game.result && sentOrder(game).length > 0 && <>
+    {player && game.hasRanked && !editing && !game.result && sentOrder(game).length > 0 && <>
       <p className="muted mt-2">{tr('Jouw volgorde', 'Your order', 'Tu orden')}</p>
       <ol className="list-decimal list-inside break-words" aria-label={tr('Jouw volgorde', 'Your order', 'Tu orden')}>
         {sentOrder(game).map(answer => <li key={answer.id}>{answer.name}</li>)}
       </ol>
     </>}
+    {canRevise && <button type="button" className="button mt-2" onClick={() => setEditingKey(questionKey)}>
+      {herd ? tr('Wijzig antwoord', 'Change answer', 'Cambiar respuesta') : tr('Wijzig volgorde', 'Change order', 'Cambiar orden')}</button>}
     {game.myJokerPlayed && <p className="notice" role="status">{tr('Joker ingezet voor deze vraag.', 'Joker played for this question.', "Comodín usado en esta pregunta.")}</p>}
     {player && answersOpen && game.canUseJoker && !chosen && !game.hasRanked && !game.myAnswer &&
       <label className="check mt-4"><input type="checkbox" checked={joker} disabled={busy} onChange={event => setJoker(event.target.checked)} />
         {tr('Zet mijn joker in (×2)', 'Play my joker (×2)', "Usar mi comodín (×2)")}</label>}
     {player && !game.mayVote && answersOpen && <p className="notice">{tr('Je kunt vanaf de volgende vraag stemmen.', 'You can vote starting with the next question.', "Podrás votar a partir de la siguiente pregunta.")}</p>}
-    {game.questionMode === 'ranking' && !game.result && (player && game.mayVote && !game.hasRanked
-      ? <Ranking answers={game.answers} busy={busy || !answersOpen} onSubmit={submitVote} />
+    {game.questionMode === 'ranking' && !game.result && (player && game.mayVote && (!game.hasRanked || editing)
+      ? <Ranking answers={editing && sentOrder(game).length ? sentOrder(game) : game.answers} busy={busy || !answersOpen} onSubmit={submitVote} />
       : !player && <ul className="chips">{game.answers.map(answer => <li key={answer.id}>{answer.name}</li>)}</ul>)}
-    {typing && <HerdForm busy={busy || !answersOpen} onSubmit={text => onType(text, joker && game.canUseJoker)} />}
+    {typing && <HerdForm busy={busy || !answersOpen} initial={game.myAnswer ?? ''}
+      onSubmit={text => void Promise.resolve(onType(text, joker && game.canUseJoker)).then(ok => { if (ok !== false) setEditingKey(null); })} />}
     {player && verdict}
     {player && results}
-    {player && interactive && !game.myVote && game.questionMode !== 'ranking' && game.questionMode !== 'open' &&
-      <p className="muted vote-final">{tr('Je eerste keuze staat vast.', 'Your first choice is final.', 'Tu primera elección es definitiva.')}</p>}
+    {interactive && answersOpen && game.questionMode !== 'open' &&
+      <p className="muted vote-final">{tr('Je kunt je keuze nog wijzigen tot het stemmen sluit.', 'You can change your choice until voting closes.', 'Puedes cambiar tu elección hasta que termine la votación.')}</p>}
     {interactive &&
       <AnswerChoices style={game.answerStyle} answers={game.answers} busy={busy} chosenId={game.myVote ?? undefined} onPick={submitVote}
+        changeable={answersOpen}
         correctIds={game.questionMode === 'trivia' && game.result ? game.result.distribution.filter(entry => entry.winner).map(entry => entry.playerId) : undefined} />}
     {player && progress}
     {game.questionMode !== 'ranking' && !player && !game.result && game.answers.length > 0 &&

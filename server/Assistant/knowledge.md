@@ -97,7 +97,7 @@ Add one in an editor round with "Minigame toevoegen", or change a question's typ
 | luggage | Kofferkomedie / Luggage shuffle | 60 | order illustrated suitcases from light to heavy |
 | sandwich | Broodje bizar / Absurd sandwich | 60 | build the sandwich in the recipe order |
 | price | Prijsgevoel / Price sense | 45 | base price + extra - discount; enter one whole-euro total |
-| blitz | Bliksemrangschikking / Lightning timeline | 60 | order historical events early to late |
+| blitz | Bliksemtijdlijn / Lightning timeline | 60 | order historical events early to late |
 
 Difficulty details (easy / medium / hard):
 - banana: signal after 2.5-5 s / 2-4 s / 1-2.5 s.

@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { tr } from './language';
 
 // A "same answer" question: every player types a short answer of their own. The server groups equal answers once voting closes.
-export function HerdForm({ busy, onSubmit }: { busy: boolean; onSubmit: (text: string) => void }) {
-  const [text, setText] = useState('');
+export function HerdForm({ busy, initial = '', onSubmit }: { busy: boolean; initial?: string; onSubmit: (text: string) => void }) {
+  const [text, setText] = useState(initial);
   return <form className="grid gap-4 mt-4" onSubmit={event => {
     event.preventDefault();
     if (!busy && text.trim()) onSubmit(text.trim());

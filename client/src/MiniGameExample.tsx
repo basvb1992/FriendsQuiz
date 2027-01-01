@@ -51,7 +51,7 @@ export function MiniGameExample({ id }: { id: string }) {
     },
     luggage: {
       visual: <>{[4, 9, 12].map((kg, index) => <Fragment key={kg}>{index > 0 && <span className="example-arrow">→</span>}<span className="example-tile"><GameIcon name="suitcase" /> {kg} kg</span></Fragment>)}</>,
-      explanation: tr('Met de pijlen van licht naar zwaar: 4, 9 en 12 kg.', 'Use the arrows to sort from lightest to heaviest: 4, 9 and 12 kg.', 'Usa las flechas para ordenar de menor a mayor peso: 4, 9 y 12 kg.'),
+      explanation: tr('Tik de koffers van licht naar zwaar aan: 4, 9 en dan 12 kg.', 'Tap the suitcases from lightest to heaviest: 4, 9, then 12 kg.', 'Toca las maletas de menor a mayor peso: 4, 9 y luego 12 kg.'),
     },
     sandwich: {
       visual: <><Tile icon="bread" /><span className="example-arrow">→</span><Tile icon="sock" /><span className="example-arrow">→</span><Tile icon="cheese" /></>,
@@ -63,7 +63,7 @@ export function MiniGameExample({ id }: { id: string }) {
     },
     blitz: {
       visual: <><span className="example-tile">1900</span><span className="example-arrow">→</span><span className="example-tile">1950</span><span className="example-arrow">→</span><span className="example-tile">2000</span></>,
-      explanation: tr('Zet gebeurtenissen van vroeger naar later, bijvoorbeeld 1900, 1950, 2000.', 'Put events in chronological order, for example 1900, 1950, 2000.', 'Ordena los acontecimientos del más antiguo al más reciente, por ejemplo 1900, 1950, 2000.'),
+      explanation: tr('Tik gebeurtenissen van oud naar nieuw aan, bijvoorbeeld 1900, 1950, 2000.', 'Tap events from oldest to newest, for example 1900, 1950, 2000.', 'Toca los acontecimientos del más antiguo al más reciente, por ejemplo 1900, 1950, 2000.'),
     },
   };
   const example = examples[id];

@@ -239,7 +239,7 @@ test('tapping an answer shows "sending" at once, ignores a second tap and restor
     await room.control('open');
     const pizza = page.getByRole('button', { name: /Pizza/ });
     await expect(pizza).toBeEnabled(live);
-    await expect(page.getByText('Je eerste keuze staat vast.')).toBeVisible();
+    await expect(page.getByText('Je kunt je keuze nog wijzigen tot het stemmen sluit.')).toBeVisible();
 
     await page.route('**/api/rooms/*/vote', route => route.abort('connectionfailed'));
     await pizza.click();
@@ -263,6 +263,14 @@ test('tapping an answer shows "sending" at once, ignores a second tap and restor
     await expect(page.getByText('Je koos Pizza ✓')).toBeVisible({ timeout: 20_000 });
     expect(votes, 'extra taps while sending are ignored').toBe(1);
     await expect(pizza).toContainText('Jouw keuze');
+
+    // While voting is open another tile replaces the choice; it still counts as one vote.
+    await page.unroute('**/api/rooms/*/vote');
+    await page.getByRole('button', { name: /Pasta/ }).click();
+    await expect(page.getByText('Je koos Pasta ✓')).toBeVisible(live);
+    await expect(page.getByRole('button', { name: /Pasta/ })).toContainText('Jouw keuze');
+    await expect(pizza).not.toContainText('Jouw keuze');
+    await expect(page.getByText('1 van 2 stemmen binnen')).toBeVisible();
   } finally {
     await context.close();
     await room.dispose();

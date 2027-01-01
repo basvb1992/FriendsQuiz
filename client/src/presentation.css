@@ -34,7 +34,7 @@
 .answer-gameshow .answer:nth-child(4n+3) { --disc: #7BDCB5; }
 .answer-gameshow .answer:nth-child(4n) { --disc: #8FC8FF; }
 .answer-gameshow .answer .answer-glyph { background: var(--disc); color: #2A1230; border-color: #2A1230; }
-.answer-gameshow .answer:hover:enabled { background: var(--cp-text); filter: brightness(1.12); }
+.answer-gameshow .answer:hover:enabled:not([aria-pressed=true]) { background: var(--cp-text); filter: brightness(1.12); }
 .answer-gameshow .answer[aria-pressed=true] { background: var(--cp-lamp); color: var(--cp-lamp-fg); border-color: var(--cp-lamp); }
 .answer-gameshow .answer[aria-pressed=true] .answer-glyph { background: var(--disc); color: #2A1230; }
 .answer-gameshow .avatar { display: none; }
@@ -42,17 +42,22 @@
 
 /* Bubbles: round, popping in when the question opens. */
 .answer-bubbles { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1.1rem; padding-block: .75rem; }
-.answer-bubbles .answer { --ring: var(--cp-accent); flex-direction: column; gap: .25rem; flex: none; inline-size: clamp(7rem, 20vw, 9.5rem); min-height: clamp(7rem, 20vw, 9.5rem); padding: .75rem;
-  border: 3px solid var(--ring); border-radius: 50%; overflow-wrap: anywhere; text-align: center; font-size: .95rem;
+/* Always a true circle: content never stretches it and the "your pick" tag overlaps the rim. */
+.answer-bubbles .answer { --ring: var(--cp-accent); position: relative; flex-direction: column; gap: .25rem; flex: none; inline-size: clamp(7rem, 20vw, 9.5rem); aspect-ratio: 1; min-height: 0; padding: .6rem;
+  border: 3px solid var(--ring); border-radius: 50%; overflow-wrap: anywhere; text-align: center; font-size: .95rem; line-height: 1.15;
   background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .3), transparent 38%), var(--cp-surface-soft);
   box-shadow: none; transition: scale var(--t-tick) var(--ease-out); }
 .answer-bubbles .answer:nth-child(4n+2) { --ring: var(--cp-you); }
 .answer-bubbles .answer:nth-child(4n+3) { --ring: var(--cp-ok); }
 .answer-bubbles .answer:nth-child(4n) { --ring: var(--cp-lamp); }
-.answer-bubbles .answer:hover:enabled { background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .4), transparent 38%), var(--cp-accent-soft); scale: 1.05; }
+.answer-bubbles .answer:hover:enabled:not([aria-pressed=true]) { background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .4), transparent 38%), var(--cp-accent-soft); scale: 1.05; }
 .answer-bubbles .answer[aria-pressed=true] { background: var(--cp-accent); }
 .answer-bubbles .answer-name { flex: none; max-inline-size: 100%; text-align: center; }
-.answer-bubbles .answer-picked { max-inline-size: 100%; }
+.answer-bubbles .answer-picked { position: absolute; inset-block-end: -.5rem; inset-inline-start: 50%; translate: -50% 0; inline-size: max-content; max-inline-size: calc(100% + .5rem);
+  padding: .1rem .5rem; border-radius: var(--r-pill); background: var(--cp-text); color: var(--cp-bg); font-size: .75rem; }
+.answer-bubbles:has(> :nth-child(7)) { gap: .75rem; }
+.answer-bubbles:has(> :nth-child(7)) .answer { inline-size: min(8rem, calc((100% - 1.5rem) / 3)); padding: .3rem; font-size: .8rem; }
+.answer-bubbles:has(> :nth-child(7)) .answer-picked { z-index: 1; inset-block-end: -.75rem; max-inline-size: none; padding-inline: .35rem; white-space: nowrap; font-size: .65rem; }
 
 /* Wanted: cream posters with a crimson stamp, made for questions about friends. */
 .answer-wanted { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 1.1rem; padding: .5rem; }
@@ -63,7 +68,7 @@
 .answer-wanted .answer:nth-child(3n) { --tilt: .4deg; }
 .answer-wanted .answer-tag { padding: .1rem .5rem; margin-bottom: .2rem; border: 2px solid #B11F4B; border-radius: 3px; color: #B11F4B; rotate: -4deg;
   font: 800 .8rem/1.2 var(--font-display); letter-spacing: .28em; text-transform: uppercase; }
-.answer-wanted .answer:hover:enabled { background: #FFFDF8; rotate: 0deg; scale: 1.03; }
+.answer-wanted .answer:hover:enabled:not([aria-pressed=true]) { background: #FFFDF8; rotate: 0deg; scale: 1.03; }
 .answer-wanted .answer-name { flex: none; text-align: center; }
 .answer-wanted .answer[aria-pressed=true] { background: #B11F4B; color: #fff; }
 .answer-wanted .answer .answer-glyph { background: #FFFDF8; color: #2A1230; }

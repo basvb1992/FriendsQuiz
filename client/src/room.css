@@ -217,7 +217,8 @@ body:has(.tv-stage) { overflow: hidden; }
 .tv-stage .answer-classic .answer { min-height: 8.4vh; padding: .8vh 2.4vh .8vh 1.2vh; }
 .tv-stage .answer-gameshow .answer { min-height: 13vh; gap: 1vh; }
 /* Four bubbles share the TV row, leaving room for its three 1.4vh gaps. */
-.tv-stage .answer-bubbles .answer { inline-size: min(30vh, calc((100% - 4.2vh) / 4)); min-height: 30vh; font-size: 3.8vh; }
+.tv-stage .answer-bubbles .answer { inline-size: min(30vh, calc((100% - 4.2vh) / 4)); font-size: 3.8vh; }
+.tv-stage .answer-bubbles:has(> :nth-child(7)) .answer { inline-size: min(19vh, calc((100% - 8.4vh) / 7)); font-size: 2.4vh; }
 .tv-stage .answer-wanted { grid-template-columns: repeat(auto-fit, minmax(30vh, 1fr)); }
 .tv-stage .answer-wanted .answer { min-height: 16vh; font-size: 4.6vh; }
 .tv-stage .answer-wanted .answer-tag { font-size: 2.2vh; }

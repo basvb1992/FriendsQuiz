@@ -176,12 +176,13 @@ for (const { theme, level, count, language } of luggageCases) {
       const up = (weight: number) => language === 'es' ? `Subir maleta ${weight}` : language === 'en' ? `Move suitcase ${weight} up` : `Koffer ${weight} omhoog`;
       const down = (weight: number) => language === 'es' ? `Bajar maleta ${weight}` : language === 'en' ? `Move suitcase ${weight} down` : `Koffer ${weight} omlaag`;
       await control('start'); await control('open');
-      await expect(player.locator('.mini-baggage-scene .mini-case')).toHaveCount(3);
-      await expect(player.locator('.mini-baggage-scene')).toBeVisible();
+      await expect(player.locator('.mini-example[data-example="luggage"]')).toBeVisible();
       await expect(tv.locator('.mini-example[data-example="luggage"]')).toBeVisible();
       await expect(tv.locator('.tv-stage .mini-round')).toBeInViewport({ ratio: 1 });
       await audit.check(tv, `${theme}/luggage/TV-briefing`);
       await control('resume');
+      await expect(player.locator('.mini-baggage-scene .mini-case')).toHaveCount(3);
+      await expect(player.locator('.mini-baggage-scene')).toBeVisible();
       await player.getByRole('button', { name: language === 'es' ? 'Empezar mi juego' : language === 'en' ? 'Start my game' : 'Start mijn spel', exact: true }).click();
       await expect(player.locator('.mini-conveyor .mini-case')).toHaveCount(count);
       await expect(player.locator('.room-phase')).toHaveAttribute('data-transitions', 'on');
@@ -447,7 +448,7 @@ for (const scenario of [
         await expect.poll(async () => (await player.locator('.mini-briefing-text .mini-rule').allTextContents()).join(' ')).toBe(description);
         await expect(player.locator('.mini-level-note')).toBeVisible();
         await expect(player.getByRole('button', { name: scenario.playerStart, exact: true })).toBeDisabled();
-        await expect(player.locator('.mini-example')).toHaveCount(0);
+        await expect(player.locator('.mini-example')).toHaveAttribute('data-example', definition.id);
         await expect(page.locator('.mini-example')).toHaveCount(0);
         await expect(tv.locator('.mini-example')).toHaveAttribute('data-example', definition.id);
         await expect(tv.locator('.mini-example-label')).toHaveText(scenario.example);
@@ -957,7 +958,7 @@ test('game instructions remain readable and card controls fit across all quiz th
       await player.goto(`/?room=${room.code}`);
       await player.getByRole('button',{ name: en ? 'Start my game' : 'Start mijn spel',exact: true }).click();
       const hint=player.locator('.mini-hint');
-      await expect(hint).toHaveText(en ? 'Turn over two cards and find the pairs.' : 'Draai twee kaartjes om en vind de paren.');
+      await expect(hint).toHaveText(en ? 'Tap two cards. Two matching ones make a pair.' : 'Tik twee kaartjes. Twee dezelfde vormen een paar.');
       const ratio=await hint.evaluate(element => {
         const canvas=document.createElement('canvas');
         canvas.width=1; canvas.height=1;

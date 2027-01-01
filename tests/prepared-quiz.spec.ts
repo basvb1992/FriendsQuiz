@@ -939,7 +939,8 @@ test('question media, team scores and jokers stay private until their reveal', a
     const submitOther = (order: string[]) => players.request.post(`${url}/vote`, { headers: hostHeader(otherToken), data: { order } });
     expect((await submitOther([shuffledIds[0], shuffledIds[0], shuffledIds[1]])).status()).toBe(400);
     expect((await submitOther(shuffledIds)).status()).toBe(204);
-    expect((await submitOther(shuffledIds)).status()).toBe(409);
+    // The same order may be sent again while voting is open; it still counts once.
+    expect((await submitOther(shuffledIds)).status()).toBe(204);
     for (const [index, color] of ['Rood', 'Groen'].entries()) {
       const up = guest.getByRole('button', { name: `Verplaats ${color} omhoog` });
       for (let move = 0; move < 2 && !(await guest.locator('.ranking-list li').nth(index).innerText()).includes(color); move++)
@@ -950,6 +951,11 @@ test('question media, team scores and jokers stay private until their reveal', a
     await expect(guest.getByText('Je volgorde is ingestuurd.')).toBeVisible();
     await guest.reload();
     await expect(guest.getByText('Je volgorde is ingestuurd.')).toBeVisible();
+    await expect(guest.getByText('Joker ingezet voor deze vraag.')).toBeVisible();
+    // The order can be rearranged and sent again; the joker stays on this question.
+    await guest.getByRole('button', { name: 'Wijzig volgorde' }).click();
+    await guest.getByRole('button', { name: 'Volgorde insturen' }).click();
+    await expect(guest.getByRole('button', { name: 'Wijzig volgorde' })).toBeVisible();
     await expect(guest.getByText('Joker ingezet voor deze vraag.')).toBeVisible();
     await page.getByRole('button', { name: 'Stemmen sluiten' }).click();
     expect((await state()).result).toBeNull();
