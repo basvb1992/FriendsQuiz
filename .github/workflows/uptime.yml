@@ -47,11 +47,11 @@ jobs:
       - name: Check the mail outbox
         shell: bash
         run: |
-          # 503: account or contact mail is not going out (docs/ops/monitoring.md). 404 passes: a release without this endpoint.
+          # 503: account or contact mail is not going out (docs/ops/monitoring.md).
           set -u
           for attempt in 1 2 3; do
             code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://roundmates.net/health/mail || echo 000)
-            if [ "$code" = "200" ] || [ "$code" = "404" ]; then echo "/health/mail -> ${code}"; exit 0; fi
+            if [ "$code" = "200" ]; then echo "/health/mail -> ${code}"; exit 0; fi
             echo "attempt ${attempt}: /health/mail -> ${code}"
             # The app reuses one answer for a minute, so the last attempt has to come after that.
             sleep 35

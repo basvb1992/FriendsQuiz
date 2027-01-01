@@ -25,7 +25,7 @@
   border: .35vh solid var(--cp-border-strong); border-radius: var(--r-card); background: var(--cp-surface-soft); color: var(--cp-text); }
 .mini-round .mini-example p { margin: 0; }
 .mini-round .mini-example-label { justify-self: start; padding: .5vh 1vh; border-radius: var(--r-pill);
-  background: var(--cp-lamp); color: var(--cp-lamp-fg); font: 800 2.4vh/1.2 var(--font-display); }
+  background: var(--cp-lamp); color: var(--cp-lamp-fg); font: 800 2.6vh/1.2 var(--font-display); }
 .mini-round .mini-example-visual { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6vh; }
 .mini-round .example-tile { display: inline-flex; align-items: center; justify-content: center; min-width: 5vh; min-height: 6vh;
   padding: .6vh; border: .3vh solid var(--cp-border-strong); border-radius: 1vh; background: var(--cp-surface); color: var(--cp-text);

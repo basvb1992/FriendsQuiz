@@ -57,7 +57,7 @@ Een anonieme check die alleen `200` (in orde) of `503` antwoordt: een lege body,
 
 Een uitgeput uurbudget, één mislukte poging of mail die minder dan 30 minuten wacht geven dus geen melding; de Mailstatus-kaart in de admin-console is bewust gevoeliger. Een opgegeven contactmail laat geen spoor na en telt alleen zolang er nog een andere wachtende mail met twee pogingen is.
 
-De workflow keurt ook `404` goed (release zonder dit endpoint). Een release van vóór dit endpoint antwoordt `200` met de startpagina; ook dat slaagt.
+Sinds r44 staat dit endpoint in productie; de workflow keurt alleen `200` goed. Let op: een release van vóór dit endpoint antwoordt `200` met de startpagina en slaagt dus ook.
 
 Bij een melding: open de admin-console (Overzicht, kaart Mailstatus) voor de laatste foutreden en de wachtrij, controleer de mailinstellingen (`FRIENDSQUIZ_EMAIL_*`) en de applicatielogs. Definitief mislukte goedkeuringsmails kun je in de console opnieuw versturen.
 

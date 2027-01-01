@@ -6,7 +6,7 @@ export interface LegalPageText { title: string; description: string; intro: stri
 interface LegalChrome { draft: string; draftTitle: string; updated: string; nav: string; home: string; labels: Record<LegalPageId, string>; footer: string }
 
 /** Date the drafts were last checked against the code. Change it together with any wording change. */
-export const legalVersion = '2026-12-30';
+export const legalVersion = '2027-01-01';
 
 export const legalPaths: Record<LegalPageId, string> = { privacy: '/privacy/', voorwaarden: '/voorwaarden/', contact: '/contact/' };
 
@@ -62,8 +62,8 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
           heading: 'Quizmasters en beheerders',
           paragraphs: ['Quizmasters worden handmatig goedgekeurd. Voor een aanvraag en account verwerken we:'],
           items: [
-            'quizmasternaam, weergavenaam, de reden van je aanvraag en eventueel contactgegevens die je zelf invult;',
-            'je e-mailadres, de verificatie daarvan en de mailstatus; van je wachtwoord bewaren we alleen een hash;',
+            'quizmasternaam, weergavenaam en de reden van je aanvraag;',
+            'je e-mailadres (verplicht bij een aanvraag), de verificatie daarvan en de mailstatus; de beheerder kan dit adres zien. Van je wachtwoord bewaren we alleen een hash;',
             'je quizzen, sjablonen, uitslagen en feedback; deze verdwijnen bij het verwijderen van het account.',
           ],
         },
@@ -73,7 +73,7 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
         },
         {
           heading: 'Nieuws en accountinteresse per e-mail',
-          paragraphs: ['Op de website en na afloop van een quiz kun je optioneel je e-mailadres achterlaten voor nieuws of voor interesse in een toekomstig account. Dit staat los van de quiz en van de quizmaster. Voor nieuws sturen we eerst een bevestigingsmail (dubbele aanmelding). Elke mail bevat links om te bevestigen, af te melden of al je gegevens te verwijderen. Bevestigde nieuwsaanmeldingen blijven bewaard tot je je afmeldt of je gegevens verwijdert; een adres dat alleen voor accountinteresse is bewaard, vervalt na twee jaar zonder activiteit.'],
+          paragraphs: ['Op de website en na afloop van een quiz kun je optioneel je e-mailadres achterlaten voor nieuws, tips en aanbiedingen of voor interesse in een toekomstig account. Dit staat los van de quiz en van de quizmaster. Voor nieuws sturen we eerst een bevestigingsmail (dubbele aanmelding). De mails over nieuws en accountinteresse bevatten links om te bevestigen, af te melden of al je gegevens te verwijderen. Bevestigde nieuwsaanmeldingen blijven bewaard tot je je afmeldt of je gegevens verwijdert; een adres dat alleen voor accountinteresse is bewaard, vervalt na twee jaar zonder activiteit.'],
         },
         {
           heading: 'Assistent voor quizmasters',
@@ -87,8 +87,8 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
           heading: 'Verwerkers en hosting',
           items: [
             'Microsoft Azure: hosting (App Service), opslag van sessies, accounts en instellingen (Table Storage) en het versturen van e-mail (Azure Communication Services Email).',
-            'Azure OpenAI: alleen voor de assistent voor quizmasters. In welke Azure-regio dit wordt verwerkt hangt van de ingestelde implementatie af.',
-            'Muziekfragmenten die een quizmaster instelt, worden afgespeeld vanaf YouTube of een audiolink. Die partij kan dan je apparaat zien.',
+            'Azure OpenAI: alleen voor de assistent voor quizmasters. Het model draait als wereldwijde implementatie (Global Standard): een bericht kan in elke Azure-regio ter wereld worden verwerkt, ook buiten de EU.',
+            'Afbeeldingen, audio en video die een quizmaster als link toevoegt, haalt je apparaat rechtstreeks bij die website op; fragmenten kunnen van YouTube komen. Bij casten wordt Google Cast van Google geladen. Die partijen zien dan onder meer je IP-adres.',
             'We gebruiken geen Google Analytics, advertentiepixels of andere trackers en laden geen externe lettertypen.',
           ],
         },
@@ -96,9 +96,9 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
           heading: 'Cookies en lokale opslag',
           paragraphs: ['We plaatsen geen tracking- of advertentiecookies. Alleen noodzakelijke opslag wordt gebruikt:'],
           items: [
-            'een inlogcookie voor quizmasters (alleen via HTTPS, niet leesbaar voor scripts, 12 uur geldig);',
-            'lokale opslag: taalkeuze, licht/donker, sessiesleutels van spelers, quizmaster en scherm per kamer, de instelling voor schermovergangen en de keuze om voorstellen van de assistent automatisch toe te passen, en dat je de feedbackvraag al hebt beantwoord;',
-            'tabbladopslag: het gesprek met de assistent, de voortgang van de startgids en afvinklijst en een eendenbadge per kamer. Deze verdwijnt als je het tabblad sluit.',
+            'een inlogcookie voor quizmasters (alleen via HTTPS, niet leesbaar voor scripts; vervalt uiterlijk 12 uur na je laatste gebruik). Beheerders loggen in via Microsoft, met een eigen inlogcookie van 8 uur;',
+            'lokale opslag: taalkeuze, licht/donker, sessiesleutels van spelers, quizmaster en scherm per kamer, de instelling voor schermovergangen, de keuze om voorstellen van de assistent automatisch toe te passen, de startchecklist, gesloten meldingen, dat je de feedbackvraag al hebt beantwoord en een reservekopie van nog niet opgeslagen quizwerk (weg na opslaan, weggooien of uitloggen);',
+            'tabbladopslag: het gesprek met de assistent, de voortgang van de startgids en afvinklijst per kamer, sleutels uit een koppellink, je verzonden antwoorden, dat je scherm wakker mag blijven en een eendenbadge. Deze verdwijnt als je het tabblad sluit.',
           ],
         },
         {
@@ -112,7 +112,7 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
         },
         {
           heading: 'Jouw rechten',
-          paragraphs: ['Je kunt vragen om inzage, correctie of verwijdering van je gegevens, bezwaar maken en een klacht indienen bij de Autoriteit Persoonsgegevens. Een e-mailadres verwijder je zelf met de link in elke mail van ons. Voor gegevens uit een quiz kun je terecht bij de quizmaster, die sessies kan verwijderen, of via de contactpagina.'],
+          paragraphs: ['Je kunt vragen om inzage, correctie of verwijdering van je gegevens, bezwaar maken en een klacht indienen bij de Autoriteit Persoonsgegevens. Een e-mailadres voor nieuws of accountinteresse verwijder je zelf met de link in die mails. Quizmasters vragen de beheerder om hun account te verwijderen. Voor gegevens uit een quiz kun je terecht bij de quizmaster, die sessies kan verwijderen, of via de contactpagina.'],
         },
         {
           heading: 'Kinderen en 18+',
@@ -139,7 +139,7 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
       description: 'Hoe je Roundmates bereikt, gegevens laat verwijderen, je afmeldt voor nieuws, een quizmasteraccount aanvraagt of een melding doet.',
       intro: 'Zo kom je met Roundmates in contact en zo regel je verzoeken over je gegevens.',
       sections: [
-        { heading: 'Gegevens verwijderen of je afmelden', items: ['Je e-mailadres verwijderen of je afmelden voor nieuws: gebruik de link onderaan elke mail van Roundmates.', 'Gegevens uit een quiz (naam, foto, antwoorden): vraag de quizmaster van die avond de sessie te verwijderen.', 'Quizmasters verwijderen zelf sessies en quizzen in hun dashboard.'] },
+        { heading: 'Gegevens verwijderen of je afmelden', items: ['Je e-mailadres verwijderen of je afmelden voor nieuws: gebruik de link onderaan de mails over nieuws of accountinteresse.', 'Gegevens uit een quiz (naam, foto, antwoorden): vraag de quizmaster van die avond de sessie te verwijderen.', 'Quizmasters verwijderen zelf sessies en quizzen in hun dashboard. Je account laten verwijderen: vraag het de beheerder via ‘hulp vragen’ bij een quiz.'] },
         { heading: 'Een quizmasteraccount aanvragen', paragraphs: ['Dat kan met het aanvraagformulier op de inlogpagina. De aanvraag wordt handmatig beoordeeld.'] },
         { heading: 'Hulp en meldingen', paragraphs: ['Quizmasters kunnen in hun bibliotheek feedback sturen en hulp van de beheerder vragen. Voor vragen over privacy of een melding over een quiz is een algemeen contactadres nog in voorbereiding; het wordt hier toegevoegd zodra het bekend is.'] },
       ],
@@ -166,8 +166,8 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
           heading: 'Quizmasters and administrators',
           paragraphs: ['Quizmasters are approved by hand. For a request and account we process:'],
           items: [
-            'quizmaster name, display name, the reason for your request and any contact details you enter yourself;',
-            'your email address, its verification and the mail status; for your password we only keep a hash;',
+            'quizmaster name, display name and the reason for your request;',
+            'your email address (required for a request), its verification and the mail status; the administrator can see this address. For your password we only keep a hash;',
             'your quizzes, templates, results and feedback; these are removed when the account is deleted.',
           ],
         },
@@ -177,7 +177,7 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
         },
         {
           heading: 'News and account interest by email',
-          paragraphs: ['On the website and after a quiz you can optionally leave your email address for news or for interest in a future account. This is separate from the quiz and from the quizmaster. For news we first send a confirmation email (double opt-in). Every email contains links to confirm, unsubscribe or delete all your data. Confirmed news subscriptions are kept until you unsubscribe or delete your data; an address kept only for account interest lapses after two years without activity.'],
+          paragraphs: ['On the website and after a quiz you can optionally leave your email address for news, tips and offers or for interest in a future account. This is separate from the quiz and from the quizmaster. For news we first send a confirmation email (double opt-in). The emails about news and account interest contain links to confirm, unsubscribe or delete all your data. Confirmed news subscriptions are kept until you unsubscribe or delete your data; an address kept only for account interest lapses after two years without activity.'],
         },
         {
           heading: 'Assistant for quizmasters',
@@ -191,8 +191,8 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
           heading: 'Processors and hosting',
           items: [
             'Microsoft Azure: hosting (App Service), storage of sessions, accounts and settings (Table Storage) and sending email (Azure Communication Services Email).',
-            'Azure OpenAI: only for the quizmaster assistant. The Azure region where this is processed depends on the configured deployment.',
-            'Music fragments set by a quizmaster play from YouTube or an audio link. That party can then see your device.',
+            'Azure OpenAI: only for the quizmaster assistant. The model runs as a global deployment (Global Standard): a message can be processed in any Azure region in the world, including outside the EU.',
+            'Images, audio and video that a quizmaster adds as a link are fetched by your device straight from that website; fragments can come from YouTube. Casting loads Google Cast from Google. Those parties then see, among other things, your IP address.',
             'We use no Google Analytics, advertising pixels or other trackers and load no external fonts.',
           ],
         },
@@ -200,9 +200,9 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
           heading: 'Cookies and local storage',
           paragraphs: ['We set no tracking or advertising cookies. Only necessary storage is used:'],
           items: [
-            'a sign-in cookie for quizmasters (HTTPS only, not readable by scripts, valid for 12 hours);',
-            'local storage: language, light/dark, session keys for players, quizmaster and screen per room, the screen-transition setting, the choice to apply assistant proposals automatically, and that you already answered the feedback question;',
-            'tab storage: the assistant conversation, the progress of the start guide and checklist, and a duck badge per room. It disappears when you close the tab.',
+            'a sign-in cookie for quizmasters (HTTPS only, not readable by scripts; expires at most 12 hours after your last use). Administrators sign in through Microsoft, with their own 8-hour sign-in cookie;',
+            'local storage: language, light/dark, session keys for players, quizmaster and screen per room, the screen-transition setting, the choice to apply assistant proposals automatically, the start checklist, closed notices, that you already answered the feedback question, and a backup copy of unsaved quiz work (removed after saving, discarding or signing out);',
+            'tab storage: the assistant conversation, the progress of the start guide and checklist per room, keys from a pairing link, your submitted answers, that your screen may stay awake and a duck badge. It disappears when you close the tab.',
           ],
         },
         {
@@ -216,7 +216,7 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
         },
         {
           heading: 'Your rights',
-          paragraphs: ['You can ask for access to, correction or deletion of your data, object to processing and lodge a complaint with your data protection authority. You delete an email address yourself with the link in every email from us. For data from a quiz, ask the quizmaster, who can delete sessions, or use the contact page.'],
+          paragraphs: ['You can ask for access to, correction or deletion of your data, object to processing and lodge a complaint with your data protection authority. You delete an email address for news or account interest yourself with the link in those emails. Quizmasters ask the administrator to delete their account. For data from a quiz, ask the quizmaster, who can delete sessions, or use the contact page.'],
         },
         { heading: 'Children and 18+', paragraphs: ['The social edition is for adults only (18+). For younger players, parental consent and the quizmaster’s role still need legal review.'] },
         { heading: 'Legal bases', paragraphs: ['The legal basis for each purpose (such as consent, performing the service and legitimate interest) will be set during the legal review and added here.'] },
@@ -240,7 +240,7 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
       description: 'How to reach Roundmates, have your data deleted, unsubscribe from news, request a quizmaster account or report a problem.',
       intro: 'This is how to get in touch with Roundmates and how to handle requests about your data.',
       sections: [
-        { heading: 'Deleting data or unsubscribing', items: ['To delete your email address or unsubscribe from news: use the link at the bottom of every Roundmates email.', 'For data from a quiz (name, photo, answers): ask the quizmaster of that evening to delete the session.', 'Quizmasters delete sessions and quizzes themselves in their dashboard.'] },
+        { heading: 'Deleting data or unsubscribing', items: ['To delete your email address or unsubscribe from news: use the link at the bottom of the emails about news or account interest.', 'For data from a quiz (name, photo, answers): ask the quizmaster of that evening to delete the session.', 'Quizmasters delete sessions and quizzes themselves in their dashboard. To have your account deleted, ask the administrator through ‘ask for help’ on a quiz.'] },
         { heading: 'Requesting a quizmaster account', paragraphs: ['Use the request form on the sign-in page. Requests are reviewed by hand.'] },
         { heading: 'Help and reports', paragraphs: ['Quizmasters can send feedback and ask the administrator for help from their library. A general contact address for privacy questions or reports about a quiz is still being prepared; it will be added here as soon as it is known.'] },
       ],
@@ -267,8 +267,8 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
           heading: 'Anfitriones y administradores',
           paragraphs: ['Los anfitriones se aprueban manualmente. Para una solicitud y una cuenta tratamos:'],
           items: [
-            'nombre de anfitrión, nombre visible, el motivo de tu solicitud y los datos de contacto que escribas tú mismo;',
-            'tu correo electrónico, su verificación y el estado del envío; de tu contraseña solo guardamos un hash;',
+            'nombre de anfitrión, nombre visible y el motivo de tu solicitud;',
+            'tu correo electrónico (obligatorio para solicitar), su verificación y el estado del envío; el administrador puede ver esa dirección. De tu contraseña solo guardamos un hash;',
             'tus concursos, plantillas, resultados y comentarios; se eliminan al borrar la cuenta.',
           ],
         },
@@ -278,7 +278,7 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
         },
         {
           heading: 'Novedades e interés en una cuenta por correo',
-          paragraphs: ['En el sitio y tras un concurso puedes dejar opcionalmente tu correo para recibir novedades o por interés en una futura cuenta. Esto es independiente del concurso y del anfitrión. Para las novedades enviamos primero un correo de confirmación (doble confirmación). Cada correo incluye enlaces para confirmar, darte de baja o borrar todos tus datos. Las suscripciones confirmadas se conservan hasta que te des de baja o borres tus datos; una dirección guardada solo por interés en una cuenta caduca tras dos años sin actividad.'],
+          paragraphs: ['En el sitio y tras un concurso puedes dejar opcionalmente tu correo para recibir novedades, consejos y ofertas o por interés en una futura cuenta. Esto es independiente del concurso y del anfitrión. Para las novedades enviamos primero un correo de confirmación (doble confirmación). Los correos sobre novedades e interés en una cuenta incluyen enlaces para confirmar, darte de baja o borrar todos tus datos. Las suscripciones confirmadas se conservan hasta que te des de baja o borres tus datos; una dirección guardada solo por interés en una cuenta caduca tras dos años sin actividad.'],
         },
         {
           heading: 'Asistente para anfitriones',
@@ -292,8 +292,8 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
           heading: 'Encargados y alojamiento',
           items: [
             'Microsoft Azure: alojamiento (App Service), almacenamiento de sesiones, cuentas y ajustes (Table Storage) y envío de correo (Azure Communication Services Email).',
-            'Azure OpenAI: solo para el asistente de anfitriones. La región de Azure donde se procesa depende del despliegue configurado.',
-            'Los fragmentos de música que elige un anfitrión se reproducen desde YouTube o un enlace de audio. Ese proveedor puede ver tu dispositivo.',
+            'Azure OpenAI: solo para el asistente de anfitriones. El modelo funciona como implementación global (Global Standard): un mensaje puede procesarse en cualquier región de Azure del mundo, también fuera de la UE.',
+            'Las imágenes, el audio y el vídeo que un anfitrión añade como enlace los descarga tu dispositivo directamente de ese sitio; los fragmentos pueden venir de YouTube. Al enviar a la tele con Cast se carga Google Cast de Google. Esos proveedores ven, entre otras cosas, tu dirección IP.',
             'No usamos Google Analytics, píxeles publicitarios ni otros rastreadores, y no cargamos tipografías externas.',
           ],
         },
@@ -301,9 +301,9 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
           heading: 'Cookies y almacenamiento local',
           paragraphs: ['No colocamos cookies de seguimiento ni publicitarias. Solo se usa almacenamiento necesario:'],
           items: [
-            'una cookie de inicio de sesión para anfitriones (solo HTTPS, no legible por scripts, válida 12 horas);',
-            'almacenamiento local: idioma, claro/oscuro, claves de sesión de participantes, anfitrión y pantalla por sala, el ajuste de transiciones de pantalla, la elección de aplicar automáticamente las propuestas del asistente y que ya respondiste a la pregunta de opinión;',
-            'almacenamiento de pestaña: la conversación con el asistente, el progreso de la guía de inicio y la lista de comprobación, y una insignia de pato por sala. Desaparece al cerrar la pestaña.',
+            'una cookie de inicio de sesión para anfitriones (solo HTTPS, no legible por scripts; caduca como máximo 12 horas después de tu último uso). Los administradores inician sesión con Microsoft, con su propia cookie de 8 horas;',
+            'almacenamiento local: idioma, claro/oscuro, claves de sesión de participantes, anfitrión y pantalla por sala, el ajuste de transiciones de pantalla, la elección de aplicar automáticamente las propuestas del asistente, la lista de inicio, avisos cerrados, que ya respondiste a la pregunta de opinión y una copia de seguridad del trabajo sin guardar (se borra al guardar, descartar o cerrar sesión);',
+            'almacenamiento de pestaña: la conversación con el asistente, el progreso de la guía de inicio y la lista de comprobación por sala, claves de un enlace de emparejamiento, tus respuestas enviadas, que la pantalla puede seguir encendida y una insignia de pato. Desaparece al cerrar la pestaña.',
           ],
         },
         {
@@ -317,7 +317,7 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
         },
         {
           heading: 'Tus derechos',
-          paragraphs: ['Puedes pedir acceso, rectificación o supresión de tus datos, oponerte al tratamiento y presentar una reclamación ante tu autoridad de protección de datos. Tú mismo borras tu correo con el enlace de cada correo nuestro. Para datos de un concurso, pídeselo al anfitrión, que puede borrar sesiones, o usa la página de contacto.'],
+          paragraphs: ['Puedes pedir acceso, rectificación o supresión de tus datos, oponerte al tratamiento y presentar una reclamación ante tu autoridad de protección de datos. Tú mismo borras un correo de novedades o interés en una cuenta con el enlace de esos correos. Los anfitriones piden al administrador que borre su cuenta. Para datos de un concurso, pídeselo al anfitrión, que puede borrar sesiones, o usa la página de contacto.'],
         },
         { heading: 'Menores y 18+', paragraphs: ['La edición social es solo para adultos (18+). Para participantes más jóvenes, el consentimiento de los padres y el papel del anfitrión aún requieren revisión legal.'] },
         { heading: 'Bases jurídicas', paragraphs: ['La base jurídica de cada finalidad (como consentimiento, prestación del servicio e interés legítimo) se fijará en la revisión legal y se añadirá aquí.'] },
@@ -341,7 +341,7 @@ export const legalText: Record<Language, Record<LegalPageId, LegalPageText>> = {
       description: 'Cómo contactar con Roundmates, borrar tus datos, darte de baja de las novedades, pedir una cuenta de anfitrión o avisar de un problema.',
       intro: 'Así puedes ponerte en contacto con Roundmates y gestionar solicitudes sobre tus datos.',
       sections: [
-        { heading: 'Borrar datos o darte de baja', items: ['Para borrar tu correo o darte de baja de las novedades: usa el enlace al final de cada correo de Roundmates.', 'Para datos de un concurso (nombre, foto, respuestas): pide al anfitrión de esa velada que borre la sesión.', 'Los anfitriones borran ellos mismos sesiones y concursos en su panel.'] },
+        { heading: 'Borrar datos o darte de baja', items: ['Para borrar tu correo o darte de baja de las novedades: usa el enlace al final de los correos sobre novedades o interés en una cuenta.', 'Para datos de un concurso (nombre, foto, respuestas): pide al anfitrión de esa velada que borre la sesión.', 'Los anfitriones borran ellos mismos sesiones y concursos en su panel. Para borrar tu cuenta, pídeselo al administrador con «pedir ayuda» en un concurso.'] },
         { heading: 'Pedir una cuenta de anfitrión', paragraphs: ['Usa el formulario de solicitud de la página de inicio de sesión. Las solicitudes se revisan manualmente.'] },
         { heading: 'Ayuda y avisos', paragraphs: ['Los anfitriones pueden enviar comentarios y pedir ayuda al administrador desde su biblioteca. Una dirección de contacto general para preguntas de privacidad o avisos sobre un concurso aún está en preparación; se añadirá aquí en cuanto se conozca.'] },
       ],

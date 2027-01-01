@@ -57,11 +57,12 @@ internal static class SecurityHeaders
     // permission, but it is the one feature the app has a reason to use. What the app does not use is switched off for the page and
     // for every frame in it. Left out on purpose: fullscreen, autoplay and encrypted-media (the YouTube frames are given those
     // through their allow attribute, and listing a feature here would take that away), clipboard-write, screen-wake-lock and web-share.
-    // bluetooth is not listed either: Chromium builds without Web Bluetooth (the headless one in CI) report it as an unrecognised feature.
+    // bluetooth and browsing-topics are not listed either: Chromium reports them as unrecognised features (browsing-topics since the
+    // Topics API was removed).
     public const string PermissionsPolicy =
         "camera=(self), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), " +
         "display-capture=(), accelerometer=(), gyroscope=(), magnetometer=(), gamepad=(), idle-detection=(), " +
-        "browsing-topics=(), xr-spatial-tracking=(), clipboard-read=()";
+        "xr-spatial-tracking=(), clipboard-read=()";
 
     // Cross-Origin-Opener-Policy: same-origin cuts the page off from any window it did not open itself. Nothing relies on that:
     // signing in with Microsoft Entra is a full-page navigation to /.auth/login/aad and back (no popup), the app never calls
