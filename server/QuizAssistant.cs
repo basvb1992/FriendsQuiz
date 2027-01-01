@@ -68,7 +68,7 @@ internal sealed partial class QuizAssistant
             throw new InvalidOperationException("FRIENDSQUIZ_ASSISTANT_REASONING must be minimal, low, medium or high.");
         // A loopback http endpoint is a local stand-in for the model and has no authentication.
         if (uri.Scheme == Uri.UriSchemeHttps)
-            _credential = environment.IsDevelopment() ? new AzureCliCredential() : new ManagedIdentityCredential();
+            _credential = environment.IsDevelopment() ? new AzureCliCredential() : new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned);
     }
 
     public bool Enabled => _endpoint is not null;

@@ -15,7 +15,7 @@ var hostAccess = new HostAccess(builder.Environment, builder.Configuration);
 var tables = hostAccess.Development
     ? new TableServiceClient(builder.Configuration["FRIENDSQUIZ_STORAGE_CONNECTION"] ?? "UseDevelopmentStorage=true")
     : new TableServiceClient(new Uri(builder.Configuration["FRIENDSQUIZ_TABLE_ENDPOINT"]
-        ?? throw new InvalidOperationException("Set FRIENDSQUIZ_TABLE_ENDPOINT.")), new ManagedIdentityCredential());
+        ?? throw new InvalidOperationException("Set FRIENDSQUIZ_TABLE_ENDPOINT.")), new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned));
 var gamesTable = tables.GetTableClient("FriendsQuizGames");
 var quizzesTable = tables.GetTableClient("FriendsQuizQuizzes");
 var quizSharesTable = tables.GetTableClient("FriendsQuizQuizShares");

@@ -4,6 +4,8 @@ De admin-login draait op App Service Easy Auth met de Entra-app-registratie `Rou
 
 Er zijn twee manieren. Kies er één en doe het **vóór 2027-06-01**.
 
+> **Stand 2027-01-01:** optie B is in productie ingesteld. Het oude geheim blijft staan tot de eigenaar de admin-login heeft bevestigd; daarna het geheim in Entra en de app-setting verwijderen.
+
 ## Optie A: het geheim vernieuwen (5 minuten, geen nieuwe onderdelen)
 
 ```powershell

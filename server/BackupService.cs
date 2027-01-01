@@ -26,7 +26,7 @@ internal sealed class BackupService(BackupExporter exporter, BackupMonitor monit
             ? new BlobContainerClient(config["FRIENDSQUIZ_STORAGE_CONNECTION"] ?? "UseDevelopmentStorage=true", settings.Container)
             : new BlobContainerClient(new Uri(settings.BlobEndpoint ?? throw new InvalidOperationException(
                 "Set FRIENDSQUIZ_BACKUP_BLOB_ENDPOINT when the backup is enabled and the blob endpoint cannot be derived from FRIENDSQUIZ_TABLE_ENDPOINT."),
-                settings.Container), new ManagedIdentityCredential()),
+                settings.Container), new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned)),
             createContainer: development);
         services.AddSingleton(sp => new BackupExporter(new AzureBackupTables(tables), blobs, settings, monitor, TimeProvider.System,
             sp.GetRequiredService<ILogger<BackupExporter>>()));

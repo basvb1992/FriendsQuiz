@@ -13,7 +13,7 @@ internal sealed class AcsMailTransport : IMailTransport
     {
         var options = new EmailClientOptions();
         options.Retry.MaxRetries = 0;
-        _client = new(endpoint, new ManagedIdentityCredential(), options);
+        _client = new(endpoint, new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned), options);
     }
 
     public string Name => MailTransports.Acs;

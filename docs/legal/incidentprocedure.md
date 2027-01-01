@@ -24,7 +24,7 @@ Heeft iets een **beveiligingsincident** zonder persoonsgegevens (bijv. kosten do
 
 | Signaal | Waar | Bron in de code |
 |---|---|---|
-| Mails mislukken, vertraagd of vastgelopen (mogelijk misbruik of storing) | Admin-console → *Overzicht* → *Mailstatus* (alleen aantallen en redencodes, geen adressen; "vertraagd" na 10 min, "vast" na 30 min, "recente fout" 24 uur) | `server/MailHealth.cs`, `GET /api/host/admin/mail-health`; de uptime-workflow meldt vastgelopen mail via `GET /health/mail` (branch p/privacy, nog niet live) |
+| Mails mislukken, vertraagd of vastgelopen (mogelijk misbruik of storing) | Admin-console → *Overzicht* → *Mailstatus* (alleen aantallen en redencodes, geen adressen; "vertraagd" na 10 min, "vast" na 30 min, "recente fout" 24 uur) | `server/MailHealth.cs`, `GET /api/host/admin/mail-health`; de uptime-workflow meldt vastgelopen mail via `GET /health/mail` |
 | Onverwachte piek in sessies, spelers, aanvragen of accounts | *Overzicht* → *North Star: echte quizavonden* (dagtellers) | `server/NorthStar.cs`, `server/NorthStarRules.cs`, `GET /api/host/admin/north-star` |
 | Plotselinge stroom accountaanvragen | *Aanvragen* (maximaal 50 openstaand; `MaxOpenRequests`), teller op *Overzicht* | `server/HostAccountStore.cs`, `GET /api/host/accounts` |
 | Onverwachte accountacties | *Activiteit* (auditlog: uitgenodigd, goedgekeurd, afgewezen, ingetrokken, verwijderd, wachtwoordherstel, aanvraag verlopen) | `HostAccountStore.Audit`, `GET /api/host/accounts/audit` |
