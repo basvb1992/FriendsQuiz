@@ -335,10 +335,11 @@ test('a full evening with only phones: host plus five players, every question ty
     await serveTone(host.context);
 
     const check = async (moment: string, who: Phone[] = everyone) => { for (const person of who) await ux.inspect(person.page, person.who, moment); };
-    // The timer bar restarts a one-second transition every tick, so it is never "finished"; contrast is about colours, not that bar.
+    // The timer bar restarts a one-second transition every tick, so it is never "finished"; a button that becomes enabled during the
+    // measurement is caught halfway through its colour change. Contrast is about the final colours, so both transitions are off.
     const contrast = async (moment: string, who: Phone[] = [host, anna, wide]) => {
       for (const person of who) {
-        await person.page.addStyleTag({ content: '.timer-bar > i { transition: none !important; }' });
+        await person.page.addStyleTag({ content: '.timer-bar > i, .button, .answer { transition: none !important; }' });
         await audit.check(person.page, `${moment} (${person.who})`);
       }
     };
