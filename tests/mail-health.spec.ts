@@ -133,6 +133,14 @@ test('the real summary is administrator-only, carries no addresses and counts a 
   }
 });
 
+test('the anonymous uptime check answers with a status and nothing else', async ({ request }) => {
+  const response = await request.get('/health/mail');
+  // Mail that earlier tests queued on this server without a sender only turns stale after half an hour; the rules are in the engine checks.
+  expect([200, 503]).toContain(response.status());
+  expect(await response.text()).toBe('');
+  expect(response.headers()['cache-control']).toBe('no-store');
+});
+
 test('the summary is read-only', async ({ playwright, baseURL }) => {
   const admin = await playwright.request.newContext({ baseURL, storageState: adminSession });
   try {

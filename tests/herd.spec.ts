@@ -2,6 +2,7 @@ import { expect, test, type Browser, type PlaywrightWorkerArgs } from '@playwrig
 import { randomUUID } from 'node:crypto';
 import type { Game, Quiz, QuizQuestion, RoomAccess, SavedQuiz } from '../client/src/api';
 import type { Language } from '../client/src/language';
+import { answerConfirm } from './support/confirm';
 
 type Playwright = PlaywrightWorkerArgs['playwright'];
 
@@ -98,7 +99,8 @@ test('the biggest group of identical typed answers scores, ties share the win an
     expect(await game.vote(bram, ' kersenrood! ')).toBe(204);
     expect(await game.vote(cato, 'KERSENROOD')).toBe(204);
     expect(await game.vote(dana, 'Marineblauw')).toBe(204);
-    expect(await game.vote(anna, 'Marineblauw')).toBe(409);
+    // Sending again while voting is open replaces the answer; it does not add a second one.
+    expect(await game.vote(anna, 'Kersenrood')).toBe(204);
     for (const attempt of [{ text: '' }, { text: 'x'.repeat(51) }, { text: 'Bad\u0007' }, {}, { text: 'Mosgroen', answerId: randomUUID() }])
       expect((await game.send(eva, 'vote', attempt)).status()).toBe(400);
     expect((await game.state(eva)).myAnswer ?? null).toBeNull();
@@ -285,6 +287,15 @@ test('players type their own answer on their phone and the biggest group is show
     await annaPhone.page.getByRole('button', { name: 'Antwoord insturen', exact: true }).click();
     await expect(annaPhone.page.getByText('Je antwoord: Kersenrood ✓')).toBeVisible();
     await expect(annaForm).toHaveCount(0);
+    // While answers are open a player can rewrite theirs; the count does not grow.
+    for (const [before, after] of [['Kersenrood', 'Scharlaken'], ['Scharlaken', 'Kersenrood']]) {
+      await annaPhone.page.getByRole('button', { name: 'Wijzig antwoord' }).click();
+      await expect(annaForm).toHaveValue(before);
+      await annaForm.fill(after);
+      await annaPhone.page.getByRole('button', { name: 'Antwoord insturen', exact: true }).click();
+      await expect(annaPhone.page.getByText(`Je antwoord: ${after} ✓`)).toBeVisible();
+      await expect(annaForm).toHaveCount(0);
+    }
     await catoPhone.page.getByLabel('Jouw antwoord', { exact: true }).fill('Marineblauw');
     await catoPhone.page.getByRole('button', { name: 'Antwoord insturen', exact: true }).click();
     await expect(catoPhone.page.getByText('Je antwoord: Marineblauw ✓')).toBeVisible();
@@ -392,8 +403,8 @@ test('the editor offers the same-answer type and drops the answers it cannot use
     const type = page.getByLabel('Vraagtype').first();
     await type.selectOption('poll');
     await page.getByLabel('Eigen antwoorden (één per regel)').fill('Rood\nBlauw');
-    page.once('dialog', dialog => void dialog.accept());
     await type.selectOption('herd');
+    await answerConfirm(page, true);
     await expect(page.getByLabel('Eigen antwoorden (één per regel)')).toHaveCount(0);
     await expect(page.getByText('Antwoorden aanpassen')).toHaveCount(0);
     await expect(page.getByText(/^Spelers typen zelf een kort antwoord\./)).toBeVisible();

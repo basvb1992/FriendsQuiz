@@ -5,8 +5,8 @@
 .lobby-music-settings form { display: grid; gap: .75rem; margin-top: .75rem; }
 .tv-corner:has(.lobby-music) { gap: .7vh; }
 .tv-corner:has(.lobby-music) .tv-hint { margin-top: 0; }
-.tv-corner .lobby-music { font-size: .8rem; padding: .65rem; gap: .4rem; margin-top: 0; text-align: left; }
-.tv-corner .lobby-music .button { font-size: .85rem; }
+.tv-corner .lobby-music { font-size: var(--fs-read); padding: .65rem; gap: .4rem; margin-top: 0; text-align: left; }
+.tv-corner .lobby-music .button { font-size: var(--fs-read); }
 .tv-stage[data-phase="Lobby"]:has(.lobby-music) { --qr: 32vh; }
 .tv-stage[data-phase="Lobby"]:has(.lobby-music .error) { --qr: 24vh; }
 @media (min-height: 900px) {

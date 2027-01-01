@@ -74,7 +74,6 @@ for (const [label, options] of screens) {
         page.on('pageerror', error => problems.push(`${who}: ${error.message}`));
         page.on('response', response => { if (response.status() >= 500) problems.push(`${who}: ${response.status()} ${response.url()}`); });
       }
-      host.on('dialog', dialog => void dialog.accept());
       const title = `Schermen ${slug} ${Date.now()}`;
       saved = await (await editor.post('/api/host/quizzes', { headers: csrf, data: quizOf(title) })).json();
 

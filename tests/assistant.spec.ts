@@ -295,6 +295,7 @@ test('shares the quiz that is open in the editor, unless the quizmaster unchecks
   await launcher(page).click();
   const share = panel(page).getByRole('checkbox', { name: /Mijn eigen quiz/ });
   await expect(share).toBeChecked();
+  await expect(share).toHaveAccessibleDescription('Zet geen gegevens van spelers in de quiz die je deelt of in je vraag.');
   await ask(page, 'CONTEXT');
   await expect(panel(page).getByRole('log')).toContainText('De geopende quiz heet Mijn eigen quiz.');
   const [shared] = await recorded(request);

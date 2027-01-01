@@ -2,6 +2,7 @@ import { type FormEvent, lazy, Suspense, useEffect, useState } from 'react';
 import { type AccountApproval, type AdminHost, type AdminOverview, type AdminProposal, type AssistantAccount, type AssistantBudget, type AssistantMonitor, clearAssistantHistory, type ContactSummary, errorMessage, type HostAccount,
   type HostAudit, type HostAuth, hostApi, type HostInvite, type Quiz, type SupportItem } from './api';
 import { AdminPilotFeedback } from './AdminPilotFeedback';
+import { confirmDialog } from './confirm';
 import { AdminSettings, SiteAuditList } from './AdminSettingsLazy';
 import { AdminNotice } from './AdminNoticeLazy';
 import { AdminSystemTab } from './AdminSystemTab';
@@ -9,6 +10,7 @@ import { AppearanceEditor } from './Appearance';
 import { Assistant } from './Assistant';
 import { EmptyArt } from './BrandArt';
 import type { BrandArtId } from './brandArt.generated';
+import { clearBackups } from './editorBackup';
 import { hostDisplayNameHint, hostNameHint, hostNamePattern } from './hostNames';
 import { InvitationDetails } from './InvitationDetails';
 import { locale, tr } from './language';
@@ -154,10 +156,11 @@ export function AdminConsole() {
 
   useEffect(() => { void load().catch(reason => setError(errorMessage(reason))); }, []);
 
-  function choose(next: Tab) {
+  async function choose(next: Tab) {
     // The quiz being helped with lives in the support tab; leaving it ends the session like closing the editor.
     if (next !== tab && desk.session) {
-      if (desk.dirty && !window.confirm(tr('Niet-opgeslagen wijzigingen weggooien?', 'Discard unsaved changes?', '¿Descartar los cambios sin guardar?'))) return;
+      if (desk.dirty && !await confirmDialog(tr('Niet-opgeslagen wijzigingen weggooien?', 'Discard unsaved changes?', '¿Descartar los cambios sin guardar?'),
+        tr('Weggooien', 'Discard', 'Descartar'))) return;
       desk.end();
     }
     setTab(next);
@@ -241,10 +244,10 @@ export function AdminConsole() {
             <a className="button" href="/?host=dashboard">{tr('Quizbibliotheek', 'Quiz library', 'Biblioteca de concursos')}</a>
             <button className="button" disabled={busy} onClick={() => void act(load)}>{tr('Ververs', 'Refresh', 'Actualizar')}</button>
             {auth.development
-              ? <button className="button" disabled={busy} onClick={() => void act(async () => { await hostApi.logout(); await load(); })}>
+              ? <button className="button" disabled={busy} onClick={() => void act(async () => { await hostApi.logout(); clearBackups(); await load(); })}>
                 {tr('Afmelden', 'Sign out', 'Cerrar sesión')}
               </button>
-              : <a className="button" href="/.auth/logout?post_logout_redirect_uri=%2F" onClick={clearAssistantHistory}>{tr('Afmelden', 'Sign out', 'Cerrar sesión')}</a>}
+              : <a className="button" href="/.auth/logout?post_logout_redirect_uri=%2F" onClick={() => { clearAssistantHistory(); clearBackups(); }}>{tr('Afmelden', 'Sign out', 'Cerrar sesión')}</a>}
           </div>
         </div>
         <div className="admin-tabs" role="tablist" aria-label={tr('Beheeronderdelen', 'Admin sections', 'Secciones de administración')}>
@@ -325,31 +328,35 @@ export function AdminConsole() {
               {account.state === 'requested' && <button className="button" onClick={() => choose('requests')}>
                 {tr('Bekijk aanvraag', 'View request', 'Ver solicitud')}
               </button>}
-              {account.state === 'pending' && <button className="button" disabled={busy} onClick={() => {
-                if (!window.confirm(tr('De vorige code wordt ongeldig. Nieuwe code maken?', 'The previous code will stop working. Create a new code?', 'El código anterior dejará de funcionar. ¿Crear un código nuevo?'))) return;
+              {account.state === 'pending' && <button className="button" disabled={busy} onClick={async () => {
+                if (!await confirmDialog(tr('De vorige code wordt ongeldig. Nieuwe code maken?', 'The previous code will stop working. Create a new code?', 'El código anterior dejará de funcionar. ¿Crear un código nuevo?'),
+                  tr('Nieuwe code', 'New code', 'Nuevo código'))) return;
                 setInvite(null);
                 void act(async () => { setInvite({ details: await hostApi.reissueInvite(account.name), reset: false }); await load(); });
               }}>{tr('Nieuwe code', 'New code', 'Nuevo código')}</button>}
-              {account.state === 'active' && <button className="button" disabled={busy} onClick={() => {
-                if (!window.confirm(tr(`Wachtwoord van ${account.name} herstellen? De huidige toegang stopt direct.`,
-                  `Reset ${account.name}'s password? Current access stops immediately.`, `¿Restablecer la contraseña de ${account.name}? El acceso actual se revocará de inmediato.`))) return;
+              {account.state === 'active' && <button className="button" disabled={busy} onClick={async () => {
+                if (!await confirmDialog(tr(`Wachtwoord van ${account.name} herstellen? De huidige toegang stopt direct.`,
+                  `Reset ${account.name}'s password? Current access stops immediately.`, `¿Restablecer la contraseña de ${account.name}? El acceso actual se revocará de inmediato.`),
+                  tr('Wachtwoord herstellen', 'Reset password', 'Restablecer contraseña'))) return;
                 setInvite(null);
                 void act(async () => { const created = await hostApi.resetAccount(account.name); setInvite({ details: created, reset: true }); await load(); });
               }}>{tr('Wachtwoord herstellen', 'Reset password', 'Restablecer contraseña')}</button>}
-              {(account.state === 'active' || account.state === 'pending') && <button className="button danger" disabled={busy} onClick={() => {
-                if (!window.confirm(tr(`Toegang van ${account.name} intrekken?`, `Revoke access for ${account.name}?`, `¿Revocar el acceso de ${account.name}?`))) return;
+              {(account.state === 'active' || account.state === 'pending') && <button className="button danger" disabled={busy} onClick={async () => {
+                if (!await confirmDialog(tr(`Toegang van ${account.name} intrekken?`, `Revoke access for ${account.name}?`, `¿Revocar el acceso de ${account.name}?`),
+                  tr('Toegang intrekken', 'Revoke access', 'Revocar acceso'))) return;
                 void act(async () => { await hostApi.revokeAccount(account.name); setInvite(null); await load(); });
               }}>{tr('Toegang intrekken', 'Revoke access', 'Revocar acceso')}</button>}
-              {(account.state === 'revoked' || account.state === 'declined') && <button className="button danger" disabled={busy} onClick={() => {
-                if (!window.confirm(tr(`${account.name} definitief verwijderen, met alle quizzen, avonden en spelersgegevens?`,
-                  `Permanently delete ${account.name}, including their quizzes, sessions and player data?`, `¿Eliminar definitivamente a ${account.name}, incluidos sus concursos, sesiones y datos de participantes?`))) return;
+              {(account.state === 'revoked' || account.state === 'declined') && <button className="button danger" disabled={busy} onClick={async () => {
+                if (!await confirmDialog(tr(`${account.name} definitief verwijderen, met alle quizzen, avonden en spelersgegevens?`,
+                  `Permanently delete ${account.name}, including their quizzes, sessions and player data?`, `¿Eliminar definitivamente a ${account.name}, incluidos sus concursos, sesiones y datos de participantes?`),
+                  tr('Account en gegevens verwijderen', 'Delete account and data', 'Eliminar cuenta y datos'))) return;
                 void act(async () => { await hostApi.deleteAccount(account.name); setInvite(null); await load(); });
               }}>{tr('Account en gegevens verwijderen', 'Delete account and data', 'Eliminar cuenta y datos')}</button>}
             </div>
             {(account.requestId || account.message) && <RequestHistory key={`${account.name}-${account.state}`} name={account.name} requestId={account.requestId} />}
           </li>)}</ul>
         </section>}
-        {tab === 'appearance' && <AppearanceEditor />}
+        {tab === 'appearance' && <AppearanceEditor confirm={confirmDialog} />}
         {tab === 'settings' && <AdminSettings />}
         {tab === 'notice' && <AdminNotice />}
         {tab === 'assistant' && <AssistantUsage />}
@@ -363,7 +370,7 @@ export function AdminConsole() {
             {tr('Goedkeuren, uitnodigen en afwijzen verschijnt hier.', 'Approvals, invitations and declines show up here.', 'Las aprobaciones, invitaciones y solicitudes rechazadas aparecen aquí.')}
           </Empty>}
           <ul className="admin-list admin-log">{audit.map((entry, index) => <li key={index} className="admin-row">
-            <strong className="admin-who">{entry.name}</strong>
+            <strong className="admin-who">{entry.name.startsWith('#') ? `${tr('Verwijderd account', 'Deleted account', 'Cuenta eliminada')} ${entry.name}` : entry.name}</strong>
             <span className="admin-action">{auditActions[entry.action]}</span>
             <time dateTime={entry.occurredUtc}>{when(entry.occurredUtc)}</time>
           </li>)}</ul>
@@ -665,8 +672,9 @@ function Contacts() {
     event.preventDefault();
     const form = event.currentTarget;
     const email = String(new FormData(form).get('email')).trim();
-    if (!window.confirm(tr('Dit adres en alle bijbehorende toestemmingen definitief verwijderen?',
-      'Permanently delete this address and all its consents?', '¿Eliminar definitivamente esta dirección y todos sus consentimientos?'))) return;
+    if (!await confirmDialog(tr('Dit adres en alle bijbehorende toestemmingen definitief verwijderen?',
+      'Permanently delete this address and all its consents?', '¿Eliminar definitivamente esta dirección y todos sus consentimientos?'),
+      tr('Verwijderen', 'Delete', 'Eliminar'))) return;
     setNotice('');
     setProblem('');
     setBusy(true);
@@ -888,11 +896,11 @@ function Requests({ accounts, open, busy, decide, toggle }: {
         : <p className="muted">{tr('Geen motivatie opgegeven.', 'No motivation given.', 'No se ha indicado motivación.')}</p>}
       <RequestHistory name={account.name} requestId={account.requestId} />
       <div className="admin-decision">
-        <button className="button primary" disabled={busy || Boolean(account.email && !account.emailConfirmedUtc)} aria-label={tr(`Keur ${account.name} goed`, `Approve ${account.name}`, `Aprobar a ${account.name}`)} onClick={() => {
-          if (window.confirm(tr(`${account.name} goedkeuren als quizmaster?`, `Approve ${account.name} as a quizmaster?`, `¿Aprobar a ${account.name} como anfitrión?`))) decide(account.name, true);
+        <button className="button primary" disabled={busy || Boolean(account.email && !account.emailConfirmedUtc)} aria-label={tr(`Keur ${account.name} goed`, `Approve ${account.name}`, `Aprobar a ${account.name}`)} onClick={async () => {
+          if (await confirmDialog(tr(`${account.name} goedkeuren als quizmaster?`, `Approve ${account.name} as a quizmaster?`, `¿Aprobar a ${account.name} como anfitrión?`), tr('Goedkeuren', 'Approve', 'Aprobar'), false)) decide(account.name, true);
         }}>{tr('Goedkeuren', 'Approve', 'Aprobar')}</button>
-        <button className="button danger" disabled={busy} aria-label={tr(`Wijs ${account.name} af`, `Decline ${account.name}`, `Rechazar a ${account.name}`)} onClick={() => {
-          if (window.confirm(tr(`Aanvraag van ${account.name} afwijzen?`, `Decline the request from ${account.name}?`, `¿Rechazar la solicitud de ${account.name}?`))) decide(account.name, false);
+        <button className="button danger" disabled={busy} aria-label={tr(`Wijs ${account.name} af`, `Decline ${account.name}`, `Rechazar a ${account.name}`)} onClick={async () => {
+          if (await confirmDialog(tr(`Aanvraag van ${account.name} afwijzen?`, `Decline the request from ${account.name}?`, `¿Rechazar la solicitud de ${account.name}?`), tr('Afwijzen', 'Decline', 'Rechazar'))) decide(account.name, false);
         }}>{tr('Afwijzen', 'Decline', 'Rechazar')}</button>
       </div>
     </li>)}</ul>

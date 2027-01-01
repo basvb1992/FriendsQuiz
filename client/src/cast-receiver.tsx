@@ -22,7 +22,8 @@ function Waiting({ view }: { view: ReceiverView }) {
         detail: tr('De quizmaster kan het opnieuw proberen via Cast naar tv.', 'The quizmaster can try again with Cast to TV.', "El anfitrión puede volver a intentarlo con Enviar a TV.") }
       : view.kind === 'pairing'
         ? { title: tr('Verbinden…', 'Connecting…', "Conectando…"), detail: '' }
-        : { title: tr('Wacht op de quizmaster…', 'Waiting for the quizmaster…', "Esperando al anfitrión…"), detail: '' };
+        : { title: tr('Wacht op de quizmaster…', 'Waiting for the quizmaster…', "Esperando al anfitrión…"),
+          detail: tr('Open Roundmates als quizmaster en kies Cast naar tv.', 'Open Roundmates as the quizmaster and choose Cast to TV.', "Abre Roundmates como anfitrión y elige Enviar a TV.") };
   return <main className="cast-wait" role="status" aria-busy={view.kind === 'loading'}>
     {view.kind !== 'loading' && <div className="cast-drift">
       <p className="cast-brand">ROUND<span>MATES</span></p>

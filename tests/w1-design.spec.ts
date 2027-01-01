@@ -156,7 +156,7 @@ test('the phone keeps the question and the answers in view, and pills stay after
     await expect(pills).toHaveCount(3);
     await expect(player.locator('button.answer[aria-pressed=true]')).toHaveCount(1);
     await expect(player.locator('button.answer[aria-pressed=true]')).toContainText('Jouw keuze');
-    for (const pill of await pills.all()) await expect(pill).toBeDisabled();
+    for (const pill of await pills.all()) await expect(pill).toBeEnabled();
     expect(await player.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await snap(player, 'phone-voted');
 

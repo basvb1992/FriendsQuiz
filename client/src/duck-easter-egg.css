@@ -90,7 +90,7 @@
 .duck-egg__note {
   margin: .5rem 0 0;
   color: #584a39;
-  font-size: .75rem;
+  font-size: var(--fs-read);
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {

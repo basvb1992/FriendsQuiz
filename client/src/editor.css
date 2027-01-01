@@ -14,11 +14,13 @@
 #host-feedback > .error { border-color: var(--cp-bad); }
 #host-feedback > .notice { border-color: var(--cp-accent); }
 
-.editor-basics { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.editor-basics { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .editor-settings { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 40rem) { .editor-basics { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
-@media (min-width: 60rem) { .editor-settings { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (min-width: 60rem) { .editor-settings { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .editor-basics { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); } }
 .editor-basics .title-field input { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; }
+.editor label small, .editor small.muted { font-size: .875rem; line-height: 1.4; }
+.editor .bonus-finale-block input[type=checkbox] { flex: none; width: 1.5rem; height: 1.5rem; }
 
 .editor .editor-block { min-width: 0; margin: 0; padding: 1rem; border: 2px solid var(--cp-border); border-radius: var(--r-card); background: var(--panel); }
 .editor .editor-block > legend { padding: 0 .5rem; font-family: var(--font-display); font-size: 1.125rem; font-weight: 800; }
@@ -67,6 +69,7 @@
 .editor-tools { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .editor-tools .button { min-width: 3rem; min-height: 3rem; padding-inline: .75rem; }
 .editor-tools .button.danger { margin-left: auto; padding-inline: 1rem; }
+.editor-tools .tool-icon { display: none; }
 .editor .drag-handle { display: grid; place-items: center; width: 2.75rem; height: 3rem; padding: 0; border-radius: var(--app-radius); color: var(--cp-text-muted); }
 .editor .drag-handle:hover { background: var(--cp-surface-soft); }
 @media (pointer: coarse) { .editor .drag-handle { display: none; } }
@@ -88,6 +91,7 @@
 .q-meta { display: grid; gap: .875rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 34rem) { .q-meta { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
 .editor .editor-question .notice, .editor .editor-question .mode-hint { margin: 0; }
+.editor .editor-question .notice > label { display: grid; gap: .35rem; max-width: 28rem; font-weight: 700; }
 .editor .mode-hint { font-size: .9375rem; }
 .editor .mini-difficulty-label { display: grid; gap: .35rem; max-width: 28rem; font-weight: 700; }
 .editor .mini-difficulty-description { margin: .5rem 0 0; padding: .65rem .8rem; border-left: 3px solid var(--cp-accent);
@@ -96,9 +100,10 @@
 
 /* Collapsed advanced options */
 .editor details.editor-more { margin: 0; padding: 0; border: 0; border-top: 2px dashed var(--cp-border); }
-.editor details.editor-more > summary { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .5rem; min-height: 2.75rem; list-style: none; cursor: pointer; font-weight: 700; }
+.editor details.editor-more > summary { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .5rem; min-height: 2.75rem; padding-left: 1.5rem; list-style: none; cursor: pointer; font-weight: 700; }
 .editor details.editor-more > summary::-webkit-details-marker { display: none; }
-.editor details.editor-more > summary::before { content: ''; flex: none; width: .5rem; height: .5rem; margin-inline: .25rem .35rem; border: solid currentColor; border-width: 0 2px 2px 0;
+/* Positioned, so a long summary wraps next to the arrow instead of below it. */
+.editor details.editor-more > summary::before { content: ''; position: absolute; left: .25rem; top: calc(50% - .25rem); width: .5rem; height: .5rem; border: solid currentColor; border-width: 0 2px 2px 0;
   transform: rotate(-45deg); transition: transform var(--t-tick) var(--ease-out); }
 .editor details.editor-more[open] > summary::before { transform: rotate(45deg); }
 .editor .more-state { color: var(--muted); font-size: .875rem; font-weight: 400; }
@@ -108,38 +113,56 @@
 .editor-add { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 0; }
 .editor .preview-region { margin: 1.25rem 0 0; scroll-margin-bottom: 9rem; }
 
-/* Sticky publish bar */
-.publish-bar { position: sticky; bottom: max(.5rem, env(safe-area-inset-bottom)); z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: "state close" "reason reason" "save publish"; align-items: center; gap: .375rem .625rem; margin-top: 1.5rem; padding: .625rem .75rem;
+/* Sticky publish bar: a wrapping flex row below 48rem (status + Sluiten/Proefrun, reason, save/publish), a grid above. */
+.publish-bar { position: sticky; bottom: max(.5rem, env(safe-area-inset-bottom)); z-index: 30; display: flex; flex-wrap: wrap;
+  align-items: center; gap: .375rem .625rem; margin-top: 1.5rem; padding: .625rem .75rem;
   border: 2px solid var(--cp-text); border-radius: var(--r-card); background: var(--cp-surface);
   box-shadow: 0 .9rem 1.8rem -.9rem rgb(42 18 48 / .6), 0 0 0 .5rem color-mix(in srgb, var(--cp-surface) 85%, transparent); }
-.pb-state { grid-area: state; display: flex; align-items: center; gap: .5rem; margin: 0; font-size: .9375rem; font-weight: 700; min-width: 0; }
+.pb-state { grid-area: state; flex: 1 1 0; display: flex; align-items: center; gap: .5rem; margin: 0; font-size: .9375rem; font-weight: 700; min-width: 0; }
 .pb-dot { flex: none; width: .75rem; height: .75rem; border-radius: 50%; background: var(--cp-ok); }
 .pb-state[data-dirty=true] .pb-dot { background: var(--cp-lamp); box-shadow: 0 0 0 2px var(--cp-text); }
 .publish-bar .button { min-height: 3rem; padding-inline: .5rem; font-size: .9375rem; }
-.publish-bar .pb-close { grid-area: close; justify-self: end; min-height: 2.75rem; padding-inline: 1rem; }
-.publish-bar .pb-save { grid-area: save; }
-.publish-bar .pb-publish { grid-area: publish; }
-.pb-reason { grid-area: reason; display: flex; align-items: baseline; gap: .5rem; margin: 0; font-size: .875rem; line-height: 1.3; }
+.publish-bar .pb-close, .publish-bar .pb-rehearse { justify-self: end; min-height: 2.75rem; padding-inline: .875rem; }
+.publish-bar .pb-close { grid-area: close; }
+.publish-bar .pb-rehearse { grid-area: rehearse; }
+.publish-bar .pb-save { grid-area: save; flex: 1 1 40%; }
+.publish-bar .pb-publish { grid-area: publish; flex: 1 1 40%; }
+.pb-reason { grid-area: reason; flex: 1 0 100%; display: flex; align-items: baseline; gap: .5rem; margin: 0; font-size: .875rem; line-height: 1.3; }
 .pb-reason .glyph { flex: none; font-weight: 800; }
 .pb-reason[data-state=ready] { color: var(--cp-ok); font-weight: 700; }
 .pb-reason[data-state=blocked] { color: var(--cp-text); }
 .pb-reason[data-state=blocked] .glyph { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--cp-bad); color: var(--cp-bad-fg); font-size: .8125rem; line-height: 1; }
 .pb-reason[data-attempted=true] { padding: .4rem .65rem; border-left: 4px solid var(--cp-bad); border-radius: .4rem; background: color-mix(in srgb, var(--cp-bad) 12%, var(--cp-surface)); font-weight: 700; }
 /* An administrator helping a quizmaster only saves the setup: no draft or publish buttons. */
-.publish-bar[data-support] { grid-template-areas: "state close" "reason reason" "publish publish"; }
 .publish-bar[data-support] .pb-reason span { min-width: 0; overflow-wrap: anywhere; }
 .pb-reason[data-state=info] { color: var(--cp-text); }
 @media (min-width: 48rem) {
-  .publish-bar { grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "state close save publish" "reason close save publish"; column-gap: .75rem; padding: .75rem .875rem; }
-  .publish-bar[data-support] { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "state close publish" "reason close publish"; }
+  .publish-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "state close rehearse" "reason save publish"; column-gap: .75rem; padding: .75rem .875rem; }
+  .publish-bar[data-support] { grid-template-areas: "state close rehearse" "reason publish publish"; }
   .pb-reason { font-size: .9375rem; }
-  .publish-bar .pb-close, .publish-bar .pb-save, .publish-bar .pb-publish { min-height: 3.25rem; padding-inline: 1.5rem; }
+  .publish-bar .pb-close, .publish-bar .pb-rehearse, .publish-bar .pb-save, .publish-bar .pb-publish { min-height: 3.25rem; padding-inline: 1.5rem; }
+}
+@media (min-width: 64rem) {
+  .publish-bar { grid-template-columns: minmax(0, 1fr) auto auto auto auto; grid-template-areas: "state close rehearse save publish" "reason close rehearse save publish"; }
+  .publish-bar[data-support] { grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "state close rehearse publish" "reason close rehearse publish"; }
 }
 @media (max-width: 39.99rem) {
   .editor .editor-round { padding: .75rem; }
   .editor .editor-question { padding: .75rem; }
   .editor .drag-handle { display: none; }
+  /* One row per question toolbar: the type chip repeats the "Vraagtype" field just below. */
+  .q-head { gap: .5rem; }
+  .q-head .q-mode { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .q-head .editor-tools { flex: 1 1 0; min-width: 12rem; gap: .375rem; }
+  .q-head .editor-tools .button { min-width: 2.75rem; min-height: 2.75rem; padding-inline: .5rem; }
+  .q-head .editor-tools .tool-icon { display: block; }
+  .q-head .editor-tools .tool-text { display: none; }
+  .publish-bar { gap: .25rem .5rem; padding: .5rem .625rem; }
+  .publish-bar .pb-close, .publish-bar .pb-rehearse { padding-inline: .625rem; }
+  .publish-bar .pb-save, .publish-bar .pb-publish { min-height: 2.75rem; }
+  .pb-reason { font-size: var(--fs-read); }
+  /* "Ready" repeats the status and buttons: keep it for screen readers only, to free screen space. */
+  .pb-reason[data-state=ready] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   .editor .check-row input[type=checkbox]::after, .editor details.editor-more > summary::before, .editor .check-field { transition: none; }

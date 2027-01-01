@@ -103,7 +103,7 @@ test('an unsaved draft can be tried out as a dry run without a room or any write
   const state = await form.locator('.pb-state').innerText();
   const writes = writesOf(page);
 
-  const opener = button(form, 'Voorbeeld bekijken');
+  const opener = button(form, 'Proefrun starten');
   await opener.click();
   const dialog = dialogOf(page);
   await expect(dialog).toBeVisible();
@@ -155,7 +155,7 @@ test('an empty draft opens a friendly preview instead of failing', async ({ page
   await signedIn(page);
   await button(page, 'Nieuwe quiz').click();
   const writes = writesOf(page);
-  await button(editor(page), 'Voorbeeld bekijken').click();
+  await button(editor(page), 'Proefrun starten').click();
   await expect(dialogOf(page)).toBeVisible();
   await expect(dialogOf(page).getByRole('status').first()).toBeVisible();
   await button(dialogOf(page), 'Voorbeeld sluiten').click();
@@ -175,7 +175,7 @@ test('the dry run starts at a chosen question and covers every question type, es
   await page.keyboard.press('Escape');
   await expect(dialogOf(page)).toHaveCount(0);
 
-  await button(editor(page), 'Voorbeeld bekijken').click();
+  await button(editor(page), 'Proefrun starten').click();
   const dialog = dialogOf(page);
   const options = await dialog.getByLabel('Ga naar').locator('option').evaluateAll(all => all.map(option => (option as HTMLOptionElement).value));
   expect(options.length).toBe(10);
@@ -214,7 +214,7 @@ test('the dry run starts at a chosen question and covers every question type, es
 test('play auto-advances through the quiz and pause stops it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openSaved(page, `Afspelen ${name}`);
-  await button(editor(page), 'Voorbeeld bekijken').click();
+  await button(editor(page), 'Proefrun starten').click();
   const dialog = dialogOf(page);
   await button(dialog, 'Afspelen').click();
   await expect(button(dialog, 'Pauzeer')).toBeVisible();
@@ -301,7 +301,7 @@ for (const [width, height] of [[320, 640], [390, 844]]) {
     await page.setViewportSize({ width, height });
     await openSaved(page, `Telefoon ${width} ${name}`);
     expect(await overflowOf(page), 'editor before the preview').toBeLessThanOrEqual(0);
-    await button(editor(page), 'Voorbeeld bekijken').click();
+    await button(editor(page), 'Proefrun starten').click();
     const dialog = dialogOf(page);
     await expect(dialog).toBeVisible();
     const box = await dialog.boundingBox();
@@ -340,7 +340,7 @@ for (const theme of ['party', 'neon'] as const) {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openSaved(page, `Toegankelijk ${theme} ${name}`, theme);
     const audit = new ContrastAudit(testInfo);
-    await button(editor(page), 'Voorbeeld bekijken').click();
+    await button(editor(page), 'Proefrun starten').click();
     const dialog = dialogOf(page);
     await expect(dialog).toBeVisible();
     for (const label of ['Lobby', 'Beantwoorden', 'Uitslag', 'Scorebord', 'Finale']) {
@@ -365,8 +365,8 @@ for (const theme of ['party', 'neon'] as const) {
 }
 
 for (const [language, opener, heading, badge, close] of [
-  ['en', 'Preview the quiz', 'Dry run of your quiz', 'Preview', 'Close preview'],
-  ['es', 'Ver vista previa del concurso', 'Ensayo de tu concurso', 'Vista previa', 'Cerrar vista previa'],
+  ['en', 'Start dry run', 'Dry run of your quiz', 'Preview', 'Close preview'],
+  ['es', 'Iniciar ensayo', 'Ensayo de tu concurso', 'Vista previa', 'Cerrar vista previa'],
 ]) {
   test(`the preview texts follow the interface language (${language})`, async ({ page }) => {
     test.setTimeout(90_000);

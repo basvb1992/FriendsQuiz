@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import type { AdminOverview, HostAccount, HostAuth, HostInvite, Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
 import { approveAndSetPassword, approveRequest, confirmSignup, setPassword } from './support/account-signup';
+import { answerConfirm } from './support/confirm';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
@@ -119,15 +120,20 @@ test('applicants wait for approval, approved ones choose a password and declined
     expect((await admin.delete(`/api/host/accounts/${approved}/data`, { headers: csrf })).status()).toBe(409);
     expect((await admin.delete(`/api/host/accounts/${approved}`, { headers: csrf })).status()).toBe(204);
     expect((await login(approved)).status()).toBe(401);
+    const before = await (await admin.get('/api/host/accounts/audit')).json() as { name: string; requestId: string }[];
+    const requestIdOf = (name: string) => before.find(entry => entry.name === name)!.requestId;
+    const approvedId = requestIdOf(approved), declinedId = requestIdOf(declined);
     expect((await admin.delete(`/api/host/accounts/${approved}/data`, { headers: csrf })).status()).toBe(204);
     expect((await admin.delete(`/api/host/accounts/${declined}/data`, { headers: csrf })).status()).toBe(204);
     expect(await accountsOf(admin)).not.toContainEqual(expect.objectContaining({ name: declined }));
 
-    const audit = await (await admin.get('/api/host/accounts/audit')).json() as { name: string; action: string }[];
-    expect(audit.filter(entry => entry.name === approved).map(entry => entry.action))
-      .toEqual(['deleted', 'revoked', 'password-set', 'approved', 'email-confirmed', 'requested']);
-    expect(audit.filter(entry => entry.name === declined).map(entry => entry.action))
-      .toEqual(['deleted', 'declined', 'email-confirmed', 'requested']);
+    // The trail keeps what happened and when, but the name of a removed account is gone from every entry.
+    const audit = await (await admin.get('/api/host/accounts/audit')).json() as { name: string; action: string; requestId: string }[];
+    expect(audit.filter(entry => [approved, declined].includes(entry.name))).toEqual([]);
+    expect(audit.filter(entry => entry.requestId === approvedId).map(entry => [entry.name, entry.action]))
+      .toEqual(['deleted', 'revoked', 'password-set', 'approved', 'email-confirmed', 'requested'].map(action => [`#${approvedId}`, action]));
+    expect(audit.filter(entry => entry.requestId === declinedId).map(entry => [entry.name, entry.action]))
+      .toEqual(['deleted', 'declined', 'email-confirmed', 'requested'].map(action => [`#${declinedId}`, action]));
   } finally {
     for (const name of [approved, declined, robot, plain]) await remove(admin, name).catch(() => undefined);
     await applicant.dispose();
@@ -254,17 +260,17 @@ test('the admin console shows usage and lets the administrator approve and decli
     await expect(yesRow).toContainText(`${yes}@example.test`);
     await expect(page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: no }) })).toContainText('Ik wil graag een eigen quiz');
 
-    page.once('dialog', dialog => void dialog.dismiss());
     await yesRow.getByRole('button', { name: `Keur ${yes} goed` }).click();
+    await answerConfirm(page, false);
     await expect(yesRow).toBeVisible();
     expect((await accountsOf(admin)).find(account => account.name === yes)).toMatchObject({ state: 'requested' });
 
-    page.once('dialog', dialog => void dialog.accept());
     await yesRow.getByRole('button', { name: `Keur ${yes} goed` }).click();
+    await answerConfirm(page, true);
     await expect(page.getByRole('status').filter({ hasText: `${yes} is goedgekeurd` })).toBeVisible();
     await expect(yesRow).toHaveCount(0);
-    page.once('dialog', dialog => void dialog.accept());
     await page.getByRole('button', { name: `Wijs ${no} af` }).click();
+    await answerConfirm(page, true);
     await expect(page.getByRole('status').filter({ hasText: `De aanvraag van ${no} is afgewezen.` })).toBeVisible();
     await expect(page.getByText('Geen openstaande aanvragen.')).toBeVisible();
     const state = (name: string) => accountsOf(admin).then(list => list.find(account => account.name === name)?.state);
@@ -277,8 +283,8 @@ test('the admin console shows usage and lets the administrator approve and decli
     const activeRow = page.getByRole('listitem').filter({ hasText: yes });
     await expect(activeRow).toContainText('Goedgekeurd, kiest wachtwoord');
     await expect(activeRow).toContainText('Quizmaster van Breda');
-    page.once('dialog', dialog => void dialog.accept());
     await noRow.getByRole('button', { name: 'Account en gegevens verwijderen' }).click();
+    await answerConfirm(page, true);
     await expect(noRow).toHaveCount(0);
 
     await page.getByRole('tab', { name: 'Activiteit' }).click();

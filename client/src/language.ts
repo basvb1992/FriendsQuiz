@@ -10,8 +10,15 @@ const routeMatch = typeof location === 'undefined' ? null : /^\/(?:(en|es)(?:\/(
 const routeCode = routeMatch ? (routeMatch[2] ? 'nl' : routeMatch[1].toLowerCase()) as Language : null;
 export const publicRoute = (code: Language) => code === 'nl' ? '/' : `/${code}/`;
 const onPublicHome = () => /^\/(?:(?:en|es)\/?)?$/i.test(location.pathname) && !opensApp(location.search);
+// On other URLs, ?lang=nl|en|es (for links shared in one language) also wins over the stored choice, and is remembered.
+const queryLanguage = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('lang') ?? '').toLowerCase();
+const queryCode = ['nl', 'en', 'es'].includes(queryLanguage) && !routeCode ? queryLanguage as Language : null;
+if (queryCode) {
+  try { localStorage.setItem('friendsquiz:language', queryCode); }
+  catch (error) { console.warn('Could not save the language preference.', error); }
+}
 const savedLanguage = typeof window === 'undefined' ? null : localStorage.getItem('friendsquiz:language');
-const personalLanguage: Language = routeCode ?? (savedLanguage === 'en' || savedLanguage === 'es' ? savedLanguage : 'nl');
+const personalLanguage: Language = routeCode ?? queryCode ?? (savedLanguage === 'en' || savedLanguage === 'es' ? savedLanguage : 'nl');
 export let language: Language = personalLanguage;
 export let english = language === 'en';
 export let spanish = language === 'es';
@@ -29,8 +36,14 @@ export function setScreenLanguage(value?: Language | null) {
 
 export function switchLanguage(next: Language = language === 'nl' ? 'en' : language === 'en' ? 'es' : 'nl') {
   localStorage.setItem('friendsquiz:language', next);
+  // A ?lang= in the address would override the new choice, so it goes.
+  const url = new URL(location.href);
+  const forced = url.searchParams.has('lang');
+  url.searchParams.delete('lang');
+  const search = forced ? url.search : location.search;
   // On the public home page the language is a route; app screens and rooms keep the stored choice and reload.
-  if (onPublicHome() && location.pathname !== publicRoute(next)) location.assign(`${publicRoute(next)}${location.search}${location.hash}`);
+  if (onPublicHome() && location.pathname !== publicRoute(next)) location.assign(`${publicRoute(next)}${search}${location.hash}`);
+  else if (forced) location.replace(`${location.pathname}${search}${location.hash}`);
   else location.reload();
 }
 

@@ -254,7 +254,7 @@ function AssistmateMark() {
 export function Assistant({ account, context = null, contextId, baseOf, onOpenDraft, onApplyRevision, onRestoreQuiz, administrator = false, support = null, onAdminAction, request = null, miniGames = [] }: {
   account: string; context?: Quiz | null; contextId?: string; baseOf?: (id?: string) => Quiz | null;
   onOpenDraft: (quiz: Quiz, options?: DraftOptions) => Promise<boolean>;
-  onApplyRevision?: (revision: QuizRevision, target: RevisionTarget, quiet?: boolean) => boolean;
+  onApplyRevision?: (revision: QuizRevision, target: RevisionTarget, quiet?: boolean) => boolean | Promise<boolean>;
   onRestoreQuiz?: (target: RevisionTarget, expected: string, quiz: Quiz) => boolean;
   administrator?: boolean; support?: { owner: string; label: string } | null; onAdminAction?: (proposal: AdminProposal) => Promise<void>;
   request?: AssistantRequest | null; miniGames?: MiniGameDefinition[];
@@ -309,12 +309,12 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
   }, [request, context, contextId, pending]);
 
   // Applies a revision to the editor and remembers how to take it back. `quiet` keeps the editor from scrolling or taking the focus.
-  function commit(revision: QuizRevision, target: RevisionTarget, quiet: boolean): RevisionSummary | null {
+  async function commit(revision: QuizRevision, target: RevisionTarget, quiet: boolean): Promise<RevisionSummary | null> {
     const { baseOf: current, onApplyRevision: apply } = latest.current;
     const before = current?.(target.id) ?? null;
     if (!apply || !before || fingerprint(before) !== target.fingerprint) return null;
     const changes = summarize(before, revision);
-    if (!changes.lines.length || !apply(revision, target, quiet)) return null;
+    if (!changes.lines.length || !await apply(revision, target, quiet)) return null;
     undoable.current.set(revision, { before, after: fingerprint(revised(before, revision)) });
     return changes;
   }
@@ -344,7 +344,7 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
       });
       // Applied right away only while the editor still shows the quiz the question was about; otherwise the card offers it (or says it is out of date).
       const changes = direct && target && answer.revision && latest.current.open && latest.current.contextId === contextId
-        ? commit(answer.revision, target, true) : null;
+        ? await commit(answer.revision, target, true) : null;
       setTurns(current => [...current, { role: 'assistant', content: answer.reply, draft: answer.draft ?? undefined,
         ...(target && answer.revision ? { revision: answer.revision, target, ...(changes ? { applied: true, changes } : {}) } : {}),
         ...(answer.proposal ? { proposal: answer.proposal } : {}) }]);
@@ -404,8 +404,8 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
     finally { setReading(false); }
   }
 
-  function applyRevision(index: number, revision: QuizRevision, target: RevisionTarget) {
-    const changes = commit(revision, target, false);
+  async function applyRevision(index: number, revision: QuizRevision, target: RevisionTarget) {
+    const changes = await commit(revision, target, false);
     if (!changes) return;
     setTurns(current => current.map((turn, position) => position === index ? { ...turn, applied: true, changes } : turn));
     setOpen(false);
@@ -530,7 +530,7 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
         </button>
       </div>}
       <form className="assistant-form" onSubmit={submit}>
-        {context && <label className="assistant-share"><input type="checkbox" checked={share} onChange={event => setShare(event.target.checked)} />
+        {context && <label className="assistant-share"><input type="checkbox" checked={share} aria-describedby="assistant-share-note" onChange={event => setShare(event.target.checked)} />
           <span>{support
             ? tr(`Laat Assistmate meekijken in “${context.title || 'zonder titel'}” van ${support.label}`,
               `Let Assistmate look at “${context.title || 'untitled'}” by ${support.label}`,
@@ -538,6 +538,8 @@ export function Assistant({ account, context = null, contextId, baseOf, onOpenDr
             : tr(`Deel de geopende quiz “${context.title || 'zonder titel'}” met Assistmate`,
               `Share the open quiz “${context.title || 'untitled'}” with Assistmate`,
               `Compartir el concurso abierto “${context.title || 'sin título'}” con Assistmate`)}</span></label>}
+        {context && <p id="assistant-share-note" className="assistant-note assistant-share-note muted">{tr('Zet geen gegevens van spelers in de quiz die je deelt of in je vraag.',
+          'Don’t put player data in the quiz you share or in your question.', 'No incluyas datos de jugadores en el concurso que compartas ni en tu pregunta.')}</p>}
         {context && share && onApplyRevision && <label className="assistant-share"><input type="checkbox" checked={auto} onChange={event => changeAuto(event.target.checked)} />
           <span>{tr('Wijzigingen direct toepassen in de editor', 'Apply changes directly in the editor', 'Aplicar los cambios directamente en el editor')}</span></label>}
         <label className="assistant-field"><span className="sr-only">{tr('Je vraag', 'Your question', 'Tu pregunta')}</span>

@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import type { Game, Quiz, RoomAccess, SavedQuiz } from '../client/src/api';
+import { answerConfirm } from './support/confirm';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
@@ -87,8 +88,18 @@ test('ten independent windows verify scores, reconnect, TV, private history, ful
     const read = async (token: string): Promise<Game> =>
       (await page.request.get(url, { headers: hostHeader(token) })).json();
     expect(new Set((await Promise.all(tokens.map(read))).map(game => game.myPlayerId)).size).toBe(10);
-    expect((await read(tokens[0])).players.find(player => player.name === 'Speler0')!.avatar).toBe(photo);
+    // The photo is linked from the view and served as a cacheable image instead of travelling with every room read.
+    const link = (await read(tokens[0])).players.find(player => player.name === 'Speler0')!.avatar;
+    expect(link).toMatch(new RegExp(`^${url}/avatars/[0-9a-f]{32}/[0-9a-f]{32}$`));
+    const served = await page.request.get(link);
+    expect(served.headers()['cache-control']).toBe('private, max-age=31536000, immutable');
+    expect(served.headers()['content-type']).toBe(photo.slice(5, photo.indexOf(';')));
+    expect((await served.body()).equals(image)).toBe(true);
+    expect((await page.request.get(link.replace(/[0-9a-f]{32}$/, '0'.repeat(32)))).status()).toBe(404);
     await expect(players[1].locator('.seats img')).toHaveCount(1);
+    for (const surface of [players[1].locator('.seats img'), tv.locator('img.avatar-photo').first()]) {
+      await expect.poll(() => surface.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    }
     await page.goto('/');
     await page.evaluate(({ code, token }) => localStorage.setItem(`friendsquiz:host:${code}`, token),
       { code, token: room!.hostToken });
@@ -261,16 +272,16 @@ test('a quizmaster can save a draft, prepare and reorder questions, and publish'
   await page.getByLabel('Quiztitel').press('Enter');
   await expect(page.getByLabel('Quiztitel')).toBeFocused();
   await expect(play).toBeDisabled();
-  await page.getByRole('button', { name: 'Voorbeeld', exact: true }).click();
+  await page.getByRole('button', { name: 'Samenvatting', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Quizvoorbeeld' }).getByRole('listitem').first()).toContainText('Wie komt altijd te laat?');
   await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
   await expect(page.getByText('Quiz gepubliceerd.')).toBeVisible();
   const unpublish = page.getByRole('button', { name: 'Terugzetten naar concept' });
-  page.once('dialog', dialog => dialog.dismiss());
   await unpublish.click();
+  await answerConfirm(page, false);
   await expect(play).toBeEnabled();
-  page.once('dialog', dialog => dialog.accept());
   await unpublish.click();
+  await answerConfirm(page, true);
   await expect(play).toBeDisabled();
   await page.getByRole('button', { name: 'Publiceren', exact: true }).click();
   await expect(play).toBeEnabled();
@@ -328,8 +339,8 @@ test('open answers are reviewed privately before players vote', async ({ page, b
     await page.evaluate(({ code, token }) => localStorage.setItem(`friendsquiz:host:${code}`, token), { code: room.code, token: room.hostToken });
     await page.goto(`/?host=${room.code}`);
     await expect(page.getByText('2 van 3 antwoorden ontvangen')).toBeVisible();
-    page.once('dialog', dialog => dialog.dismiss());
     await page.getByRole('button', { name: 'Antwoorden controleren' }).click();
+    await answerConfirm(page, false);
     expect((await state(room.screenToken)).phase).toBe('CollectingAnswers');
     expect((await suggest(players[2], 'naar het strand')).status()).toBe(204);
     expect((await state(room.screenToken)).suggestions).toBeNull();
@@ -365,8 +376,8 @@ test('open answers are reviewed privately before players vote', async ({ page, b
     expect((await state(room.screenToken)).suggestions).toBeNull();
     await page.setViewportSize({ width: 768, height: 1024 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
-    page.once('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'Verwijderen: Niet geschikt' }).click();
+    await answerConfirm(page, true);
     await expect(page.getByRole('button', { name: 'Open de stemronde' })).toBeDisabled();
     await page.getByLabel('Antwoord toevoegen').fill('Naar het park');
     await expect(page.getByRole('button', { name: 'Open de stemronde' })).toBeDisabled();
@@ -543,8 +554,8 @@ test('a quizmaster can invite another host through the dashboard', async ({ page
     await guest.getByRole('button', { name: 'Concept opslaan' }).click();
     await expect(guest.getByRole('alert')).toContainText('Je wijzigingen staan nog in de editor.');
     await expect(guest.getByLabel('Quiztitel')).toHaveValue('Eigen concept na conflict');
-    guest.once('dialog', dialog => dialog.dismiss());
     await guest.getByRole('button', { name: 'Laad nieuwste versie' }).click();
+    await answerConfirm(guest, false);
     await expect(guest.getByLabel('Quiztitel')).toHaveValue('Eigen concept na conflict');
     await guest.getByRole('button', { name: 'Bewaar mijn versie als concept' }).click();
     await expect(guest.getByText('De oorspronkelijke quiz is niet gewijzigd.', { exact: false })).toBeVisible();
@@ -559,7 +570,6 @@ test('a quizmaster can invite another host through the dashboard', async ({ page
     await guest.getByLabel('Quiztitel').fill('Samen aangepast');
     await guest.getByRole('button', { name: 'Concept opslaan' }).click();
     await expect(guest.getByRole('alert')).toContainText('Je wijzigingen staan nog in de editor.');
-    guest.once('dialog', dialog => dialog.accept());
     await guest.getByRole('button', { name: 'Laad nieuwste versie' }).click();
     await expect(guest.getByLabel('Quiztitel')).toHaveValue('Samen, nieuwste versie');
     await guest.getByLabel('Quiztitel').fill('Samen gecontroleerd');
@@ -624,8 +634,8 @@ test('a quizmaster can invite another host through the dashboard', async ({ page
     expect(history.status()).toBe(200);
     expect(await history.json()).toMatchObject({ title: 'Mijn eigen quiz', questions: [{ total: 2 }] });
     await page.goto('/?host=admin&tab=quizmasters');
-    page.once('dialog', dialog => dialog.accept());
     await page.getByRole('listitem').filter({ hasText: 'browser-host_1' }).getByRole('button', { name: 'Wachtwoord herstellen' }).click();
+    await answerConfirm(page, true);
     await expect(page.locator('code')).not.toHaveText(code);
     const resetCode = await page.locator('code').innerText();
     expect(resetCode).not.toBe(code);
@@ -929,7 +939,8 @@ test('question media, team scores and jokers stay private until their reveal', a
     const submitOther = (order: string[]) => players.request.post(`${url}/vote`, { headers: hostHeader(otherToken), data: { order } });
     expect((await submitOther([shuffledIds[0], shuffledIds[0], shuffledIds[1]])).status()).toBe(400);
     expect((await submitOther(shuffledIds)).status()).toBe(204);
-    expect((await submitOther(shuffledIds)).status()).toBe(409);
+    // The same order may be sent again while voting is open; it still counts once.
+    expect((await submitOther(shuffledIds)).status()).toBe(204);
     for (const [index, color] of ['Rood', 'Groen'].entries()) {
       const up = guest.getByRole('button', { name: `Verplaats ${color} omhoog` });
       for (let move = 0; move < 2 && !(await guest.locator('.ranking-list li').nth(index).innerText()).includes(color); move++)
@@ -940,6 +951,11 @@ test('question media, team scores and jokers stay private until their reveal', a
     await expect(guest.getByText('Je volgorde is ingestuurd.')).toBeVisible();
     await guest.reload();
     await expect(guest.getByText('Je volgorde is ingestuurd.')).toBeVisible();
+    await expect(guest.getByText('Joker ingezet voor deze vraag.')).toBeVisible();
+    // The order can be rearranged and sent again; the joker stays on this question.
+    await guest.getByRole('button', { name: 'Wijzig volgorde' }).click();
+    await guest.getByRole('button', { name: 'Volgorde insturen' }).click();
+    await expect(guest.getByRole('button', { name: 'Wijzig volgorde' })).toBeVisible();
     await expect(guest.getByText('Joker ingezet voor deze vraag.')).toBeVisible();
     await page.getByRole('button', { name: 'Stemmen sluiten' }).click();
     expect((await state()).result).toBeNull();
@@ -1028,6 +1044,7 @@ test('built-in quiz templates open as editable copies and can be published', asy
   await page.context().addCookies(editorSession.cookies);
   await page.goto('/?host=dashboard');
   await page.getByText('Kies een quizsjabloon', { exact: true }).click();
+  await page.getByRole('button', { name: 'Alle sjablonen tonen', exact: true }).click();
   for (const title of ['Vriendenavond', 'Wereldreis', 'Muziek & film', 'Feestdagen']) {
     const useTemplate = page.getByRole('button', { name: `Gebruik ${title}`, exact: true });
     await useTemplate.click();
@@ -1052,8 +1069,8 @@ test('templates import as independent drafts and unsaved edits can be kept', asy
   await page.goto('/?host=dashboard');
   await page.getByRole('button', { name: 'Nieuwe quiz' }).click();
   await page.getByLabel('Quiztitel').fill('Nog niet opgeslagen');
-  page.once('dialog', dialog => dialog.dismiss());
   await page.getByRole('button', { name: 'Sluiten', exact: true }).click();
+  await answerConfirm(page, false);
   await expect(page.getByLabel('Quiztitel')).toHaveValue('Nog niet opgeslagen');
   await page.getByLabel('Quiztitel').fill('Te delen quiz');
   await page.getByRole('button', { name: 'Concept opslaan' }).click();
@@ -1061,7 +1078,7 @@ test('templates import as independent drafts and unsaved edits can be kept', asy
   const row = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Te delen quiz' }) });
   await row.getByLabel('Meer acties voor Te delen quiz').click();
   const [download] = await Promise.all([page.waitForEvent('download'), row.getByRole('button', { name: 'Download sjabloon' }).click()]);
-  await page.getByText('Quizsjabloon importeren').click();
+  await page.getByText('Roundmates-bestand (.json) importeren').click();
   await page.getByLabel('Roundmates JSON-bestand').setInputFiles(await download.path());
   await expect(page.getByText('Sjabloon geïmporteerd als concept.')).toBeVisible();
   await expect(row).toHaveCount(2);
@@ -1288,6 +1305,8 @@ test('invited quizmasters run isolated sessions and revocation removes access', 
     expect((await guest.get('/api/host/quizzes')).status()).toBe(401);
     expect((await guest.get(`/api/rooms/${room.code}`, { headers: hostHeader(room.hostToken) })).status()).toBe(401);
     expect((await guest.delete('/api/host/accounts/guesthost/data', { headers: csrf })).status()).toBe(403);
+    const before = await (await request.get('/api/host/accounts/audit')).json();
+    const alias = `#${before.find((entry: { name: string }) => entry.name === 'guesthost').requestId}`;
     expect((await request.delete('/api/host/accounts/guesthost/data', { headers: csrf })).status()).toBe(204);
     expect((await request.get('/api/host/feedback')).json()).resolves.not.toContainEqual(
       expect.objectContaining({ id: feedback.id }));
@@ -1295,7 +1314,8 @@ test('invited quizmasters run isolated sessions and revocation removes access', 
     expect((await secondHost.get(`/api/host/sessions/${secondRoom.code}`)).status()).toBe(200);
     expect(await (await request.get('/api/host/accounts')).json()).not.toContainEqual(expect.objectContaining({ name: 'guesthost' }));
     const audit = await (await request.get('/api/host/accounts/audit')).json();
-    expect(audit.filter((entry: { name: string }) => entry.name === 'guesthost').map((entry: { action: string }) => entry.action))
+    expect(audit.filter((entry: { name: string }) => entry.name === 'guesthost')).toEqual([]);
+    expect(audit.filter((entry: { name: string }) => entry.name === alias).map((entry: { action: string }) => entry.action))
       .toEqual(['deleted', 'revoked', 'password-set', 'reset', 'password-set', 'reissued', 'created']);
     expect(JSON.stringify(audit)).not.toContain(recovery.code);
     expect((await request.post('/api/host/accounts', { headers: csrf, data: { name: 'guesthost' } })).status()).toBe(200);

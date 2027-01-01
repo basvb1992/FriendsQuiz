@@ -4,6 +4,7 @@ import { expect, test, type APIRequestContext, type Browser, type BrowserContext
 import type { Game, Quiz, QuizQuestion, RoomAccess, SavedQuiz } from '../client/src/api';
 import { ContrastAudit } from './contrast-helper';
 import { layoutProblems } from './layout-helpers';
+import { answerConfirm } from './support/confirm';
 
 // A whole quiz evening with phones only: the quizmaster hosts from a phone and the players join on theirs. No TV, no HDMI, no Chromecast.
 // Every screen is measured on every phone (overflow, clipping, overlap, touch targets, field size, hidden controls, contrast)
@@ -692,7 +693,7 @@ test('a full evening with only phones: host plus five players, every question ty
     await ux.a11y(anna.page, 'anna', 'highlights');
     await advance('Naar het podium', 'GameFinished');
 
-    ux.note(`confirm dialogs shown: ${dialogs.length ? dialogs.join(' | ') : 'none'}`);
+    ux.note(`native dialogs shown: ${dialogs.length ? dialogs.join(' | ') : 'none'}`);
     await audit.finish();
     expect(problems).toEqual([]);
   } finally {
@@ -1068,8 +1069,6 @@ test('the quizmaster can block latecomers and stop the game, and every phone is 
   const anonymous = await playwright.request.newContext({ baseURL });
   const room = await openRoom(editor, anonymous, pollQuiz(`Blokkeren ${Date.now()}`), [names.anna, names.bram]);
   const host = await hostPhone(browser, baseURL, room, regular);
-  const messages: string[] = [];
-  host.page.on('dialog', dialog => { messages.push(dialog.message()); void dialog.accept(); });
   const latecomer = await browser.newContext({ ...se, baseURL });
   try {
     const menu = host.page.getByRole('dialog', { name: 'Menu' });
@@ -1108,7 +1107,7 @@ test('the quizmaster can block latecomers and stop the game, and every phone is 
     await ux.inspect(host.page, 'host', 'menu during a question', true);
     await ux.snap(host.page, 'host', 'menu-during-question');
     await button(menu, 'Stop spel').click();
-    expect(messages).toContain('Dit spel vroegtijdig beëindigen?');
+    expect(await answerConfirm(host.page, true)).toBe('Dit spel vroegtijdig beëindigen?');
     await expect.poll(async () => (await (await editor.get(`/api/rooms/${room.code}`, { headers: roomHeader(room.hostToken) })).json() as Game).phase, live).toBe('GameFinished');
     await expect(page.getByRole('heading', { name: 'Jullie podium' })).toBeVisible(live);
     await expect(host.page.getByRole('heading', { name: 'Jullie podium' })).toBeVisible(live);

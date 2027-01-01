@@ -141,6 +141,44 @@ internal static class QuizRules
         return width is >= 1 and <= 128 && height is >= 1 and <= 128;
     }
 
+    // Removes EXIF (including GPS), XMP, comments, other application blocks and anything appended after the picture from a
+    // JPEG. The JFIF header, the color profile and Adobe's color transform stay, so the picture looks the same.
+    private static byte[]? WithoutPhotoMetadata(ReadOnlySpan<byte> jpeg)
+    {
+        using var clean = new MemoryStream(jpeg.Length);
+        clean.Write(jpeg[..2]);
+        var scanned = false;
+        for (var position = 2; position + 1 < jpeg.Length;)
+        {
+            if (jpeg[position] != 0xff) return null;
+            var marker = jpeg[position + 1];
+            if (marker == 0xff) { position++; continue; }
+            if (marker == 0xd9)
+            {
+                clean.Write(jpeg.Slice(position, 2));
+                return scanned ? clean.ToArray() : null;
+            }
+            if (position + 3 >= jpeg.Length) return null;
+            var size = jpeg[position + 2] * 256 + jpeg[position + 3];
+            var end = position + 2 + size;
+            if (size < 2 || end > jpeg.Length) return null;
+            var data = jpeg[(position + 4)..end];
+            if (marker is not ((>= 0xe0 and <= 0xef) or 0xfe) ||
+                marker == 0xe0 && data.StartsWith("JFIF\0"u8) ||
+                marker == 0xe2 && data.StartsWith("ICC_PROFILE\0"u8) ||
+                marker == 0xee && data.StartsWith("Adobe"u8))
+                clean.Write(jpeg[position..end]);
+            position = end;
+            if (marker != 0xda) continue;
+            // The picture data runs until the next marker that is neither a stuffed zero byte nor a restart marker.
+            while (position + 1 < jpeg.Length && !(jpeg[position] == 0xff && jpeg[position + 1] is not (0 or (>= 0xd0 and <= 0xd7))))
+                position++;
+            clean.Write(jpeg[end..position]);
+            scanned = true;
+        }
+        return null;
+    }
+
     public static Quiz Validate(Quiz quiz, Quiz? previous = null)
     {
         var site = Site.Current;
@@ -307,8 +345,10 @@ internal static class QuizRules
                 var bytes = new byte[24_576];
                 if (!Convert.TryFromBase64Chars(encoded, bytes, out var length) || length < 4 ||
                     bytes[0] != 0xff || bytes[1] != 0xd8 || bytes[length - 2] != 0xff || bytes[length - 1] != 0xd9 ||
-                    !encoded.SequenceEqual(Convert.ToBase64String(bytes, 0, length)))
+                    !encoded.SequenceEqual(Convert.ToBase64String(bytes, 0, length)) ||
+                    WithoutPhotoMetadata(bytes.AsSpan(0, length)) is not { } photo)
                     throw new GameError(400, "Voeg een geldige herinneringsfoto toe.");
+                media = media with { Url = prefix + Convert.ToBase64String(photo) };
             }
             return media with { Description = Text(media.Description, 180, "Beschrijf de media in maximaal 180 tekens.", optional: draft) };
         }

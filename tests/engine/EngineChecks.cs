@@ -314,13 +314,13 @@ Check(resumed.Game.View("ABCDEF", resumed.Player, now.AddSeconds(300)).Phase == 
 var memory = Room("parade");
 var identity = memory.Player.PlayerId!.Value;
 var attempt = memory.Game.MiniAttempts[identity];
-Check(MiniGames.View("parade", attempt, now.AddSeconds(4), true).Sequence is { Length: 6 }, "Memory sequence must be visible during study.");
-Check(MiniGames.View("parade", attempt, now.AddSeconds(5), true).Sequence is null, "Memory sequence must disappear at five seconds.");
+Check(MiniGames.View("parade", attempt, now.AddSeconds(7), true).Sequence is { Length: 6 }, "Memory sequence must be visible during study.");
+Check(MiniGames.View("parade", attempt, now.AddSeconds(8), true).Sequence is null, "Memory sequence must disappear at eight seconds.");
 Reject(409, () => memory.Game.PlayMiniGame(memory.Player, new(1, 1, "choose", attempt.Solutions[0]), now.AddSeconds(4)));
 for (var i = 0; i < 2; i++)
-    memory.Game.PlayMiniGame(memory.Player, new(1, i + 1, "choose", attempt.Solutions[i]), now.AddSeconds(6 + i));
-memory.Game.Control(host, "close", now.AddSeconds(8));
-memory.Game.Control(host, "reveal", now.AddSeconds(8));
+    memory.Game.PlayMiniGame(memory.Player, new(1, i + 1, "choose", attempt.Solutions[i]), now.AddSeconds(9 + i));
+memory.Game.Control(host, "close", now.AddSeconds(11));
+memory.Game.Control(host, "reveal", now.AddSeconds(11));
 Check(memory.Game.Scores[identity] == 4, "Two of six correct should award one base point with question and round multipliers.");
 
 var boundaries = Room("sandwich");
@@ -526,6 +526,14 @@ Reject(400, () => AssistantDraft.Propose(null, "nl"));
     Check(room.FastVotes.Count == 0, "Votes in the last seconds must not earn the speed bonus.");
     room.Control(host, "close", deadline.AddMilliseconds(500));
     Reject(409, () => room.Vote(viewer(2), answer, null, deadline.AddMilliseconds(-5_000), false));
+}
+{
+    var (room, ids) = graceRoom();
+    var voter = new Viewer(Audience.Player, ids[0]);
+    room.Vote(voter, room.Options[0].Id, null, now.AddSeconds(1), false);
+    room.Vote(voter, room.Options[1].Id, null, now.AddSeconds(25), false);
+    Check(room.Votes.Count == 1 && room.Votes[ids[0]] == room.Options[1].Id && room.FastVotes.Count == 0,
+        "Changing a vote replaces it, and the speed bonus follows the final answer.");
 }
 {
     var (room, ids) = graceRoom();
@@ -1158,6 +1166,16 @@ await AssistantBudgetChecks.Run();
     Check(herdOpen.Room.Recap().First(item => item.Key == "unanimous") is { Value: "Noem een kleur van de regenboog", Count: 60 },
         "The recap must read the biggest group as the agreement on a same-answer question.");
 
+    var herdPending = herdRoom(3);
+    herdType(herdPending.Room, herdPending.Ids[1], "Rood");
+    var pendingElsewhere = JsonSerializer.Serialize(herdPending.Room.View("HERD01", new(Audience.Player, herdPending.Ids[0]), now), herdJson) +
+        JsonSerializer.Serialize(herdPending.Room.View("HERD01", new(Audience.Screen), now), herdJson);
+    Check(herdPending.Room.View("HERD01", host, now).PendingPlayerIds is { } waiting &&
+        waiting.SequenceEqual([herdPending.Ids[0], herdPending.Ids[2]]) && !pendingElsewhere.Contains("pendingPlayerIds"),
+        "Only the quizmaster may see who has not answered yet.");
+    herdReveal(herdPending.Room);
+    Check(herdPending.Room.View("HERD01", host, now).PendingPlayerIds is null, "Nobody is waited for once voting is closed.");
+
     var herdTied = herdPlayed(["Rood", "rood", "Blauw", "BLAUW", "Geel", "Groen"]);
     Check(herdTied.Room.Result!.Distribution.Where(entry => entry.Winner).Select(entry => entry.Name).Order().SequenceEqual(["Blauw", "Rood"]) &&
         herdTied.Room.Scores.Count == 4 && herdTied.Ids[..4].All(id => herdTied.Room.Scores[id] == 1),
@@ -1221,10 +1239,12 @@ await AssistantBudgetChecks.Run();
     herdStrict.Room.Join(new(herdLate, "Laat", Tokens.Hash("laat")));
     Reject(409, () => herdType(herdStrict.Room, herdLate, "Rood"));
     Check(herdStrict.Room.TypedAnswers.Count == 0, "A refused answer must not be stored.");
-    herdType(herdStrict.Room, herdStrict.Ids[0], "  Rood  ");
-    Reject(409, () => herdType(herdStrict.Room, herdStrict.Ids[0], "Blauw"));
-    Check(herdStrict.Room.TypedAnswers.Count == 1 && herdStrict.Room.TypedAnswers[herdStrict.Ids[0]] == "Rood",
-        "An answer is stored trimmed and cannot be changed once it is in.");
+    var answered = herdStrict.Ids[0];
+    herdType(herdStrict.Room, answered, "  Rood  ");
+    Check(herdStrict.Room.TypedAnswers[answered] == "Rood", "A typed answer is stored trimmed.");
+    herdType(herdStrict.Room, answered, "Blauw");
+    Check(herdStrict.Room.TypedAnswers.Count == 1 && herdStrict.Room.TypedAnswers[answered] == "Blauw",
+        "A typed answer may be changed while voting is open.");
 
     var herdPoll = new Game("test", 30, false, false, "host", "screen")
     {
@@ -1273,6 +1293,39 @@ await AssistantBudgetChecks.Run();
         "Turning a question into a same-answer question must drop its answers, its correct answer and its speed bonus.");
 }
 
+{
+    Game loneRoom(out Guid lone)
+    {
+        var room = new Game("test", 30, false, false, "host", "screen")
+        {
+            Quiz = QuizRules.Validate(new("Lone", "party", false, false, false, false,
+                [new("Round", "", 1, [new("Koffie of thee?", 30, false, false, ["Koffie", "Thee"], [], "poll"),
+                    new("Nog een keer?", 30, false, false, ["Koffie", "Thee"], [], "poll")])])),
+        };
+        var ids = Enumerable.Range(1, 4).Select(_ => Guid.NewGuid()).ToArray();
+        for (var index = 0; index < ids.Length; index++)
+            room.Join(new(ids[index], $"Speler {index + 1}", Tokens.Hash($"lone{index + 1}")));
+        room.Control(host, "start", now);
+        room.Control(host, "open", now);
+        for (var index = 0; index < ids.Length; index++)
+            room.Vote(new(Audience.Player, ids[index]), room.Options[index == 3 ? 1 : 0].Id, null, now, false);
+        room.Control(host, "close", now);
+        room.Control(host, "reveal", now);
+        lone = ids[3];
+        return room;
+    }
+
+    foreach (var after in new[] { "leaderboard", "finish", "next" })
+    {
+        var room = loneRoom(out var voter);
+        Check(room.View("LONE01", new(Audience.Player, voter), now).Result?.LonePick is { Mine: true, VoterId: null },
+            "The lone voter must see that it was them during the reveal, without the id leaving the server.");
+        Check(room.Result?.LonePick?.VoterId == voter, "The lone voter stays known while the reveal is shown.");
+        room.Control(host, after, now);
+        Check(room.Result?.LonePick?.VoterId is null, $"After {after} the room must no longer hold who cast the lone vote.");
+    }
+}
+
 await StaticEntriesChecks.Run();
 await SecurityHeadersChecks.Run();
 CanonicalHostChecks.Run();
@@ -1291,5 +1344,6 @@ await BackupChecks.Run();
 SiteSettingsChecks.Run();
 SiteNoticeChecks.Run();
 HostLoginChecks.Run();
+await RoomChecks.Run();
 
 Console.WriteLine("Engine checks passed: pause/restart, five-minute cap, exact scoring, replay, privacy, partial awards, pair cooldown, presentation styles, assistant drafts, assistant revisions, assistant limits, music fragments, social moods, same-answer questions, contact opt-ins, static page routes, the security headers, the www redirect, the support chat rules, the pilot feedback rules, the site settings and the quizmaster sign-in rules.");

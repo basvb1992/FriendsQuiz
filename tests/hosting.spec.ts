@@ -399,7 +399,7 @@ for (const lang of ['nl', 'en'] as const) {
       await player.getByRole('button', { name: en ? 'Robot' : 'Robot', exact: true }).click();
       await expect(player.locator('.practice-board [role="status"]')).toContainText(en ? 'does not count' : 'telt niet mee');
       await player.getByRole('button', { name: en ? 'Duck' : 'Eend', exact: true }).click();
-      await expect(player.locator('.practice-board [role="status"]')).toContainText(en ? 'first answer is final' : 'eerste antwoord vast');
+      await expect(player.locator('.practice-board [role="status"]')).toContainText(en ? 'change your answer until voting closes' : 'wijzigen tot het stemmen sluit');
       const practiceShot = testInfo.outputPath(`practice-${lang}.png`);
       await player.screenshot({ path: practiceShot, fullPage: true });
       await testInfo.attach('practice-phone', { path: practiceShot, contentType: 'image/png' });

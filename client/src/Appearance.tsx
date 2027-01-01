@@ -100,7 +100,8 @@ export function AppearanceProvider({ children, remote = true }: { children: Reac
   return <AppearanceContext.Provider value={{ saved, loadError, update }}>{children}</AppearanceContext.Provider>;
 }
 
-export function AppearanceEditor() {
+// The dialog is passed in: the public pages and the tests import this module, and they need neither it nor its stylesheet.
+export function AppearanceEditor({ confirm }: { confirm: (message: string, confirmLabel: string) => Promise<boolean> }) {
   const { saved, loadError, update } = useContext(AppearanceContext);
   const [draft, setDraft] = useState<Appearance | null>(null);
   const [busy, setBusy] = useState(false);
@@ -130,7 +131,8 @@ export function AppearanceEditor() {
     } finally { setBusy(false); }
   }
   async function reload() {
-    if (dirty && !window.confirm(tr('Niet-opgeslagen huisstijl weggooien en de nieuwste versie laden?', 'Discard unsaved appearance and load the latest version?', "¿Descartar la apariencia sin guardar y cargar la última versión?"))) return;
+    if (dirty && !await confirm(tr('Niet-opgeslagen huisstijl weggooien en de nieuwste versie laden?', 'Discard unsaved appearance and load the latest version?', "¿Descartar la apariencia sin guardar y cargar la última versión?"),
+      tr('Weggooien en laden', 'Discard and load', 'Descartar y cargar'))) return;
     setBusy(true); setError('');
     try { update(await hostApi.appearance()); setDraft(null); setConflict(false); setMessage(''); }
     catch (reason) { setError(errorMessage(reason)); }

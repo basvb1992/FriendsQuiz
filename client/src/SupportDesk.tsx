@@ -7,6 +7,7 @@ import type { BrandArtId } from './brandArt.generated';
 import { questionsLabel, QuizEditor, roundsLabel } from './HostDashboard';
 import { locale, tr } from './language';
 import { ChatBadge, SupportChatPanel } from './SupportChat';
+import { confirmDialog } from './confirm';
 
 type Working = {
   owner: string; ownerName: string; id: string; version: string; status: SupportStatus; adminHelp: AdminHelp | null;
@@ -84,7 +85,8 @@ const viaLabels: Record<SupportEvent['via'], string> = {
   owner: '',
 };
 
-const confirmDiscard = () => window.confirm(tr('Niet-opgeslagen wijzigingen weggooien?', 'Discard unsaved changes?', '¿Descartar los cambios sin guardar?'));
+const confirmDiscard = () => confirmDialog(tr('Niet-opgeslagen wijzigingen weggooien?', 'Discard unsaved changes?', '¿Descartar los cambios sin guardar?'),
+  tr('Weggooien', 'Discard', 'Descartar'));
 // Longest waiting first, with unread messages and quizzes nobody has opened yet ahead of the rest.
 const waited = (item: SupportItem) => Date.parse(item.sharedUtc ?? item.updatedUtc);
 const sorters: Record<Sort, (a: SupportItem, b: SupportItem) => number> = {
@@ -291,9 +293,9 @@ export function SupportDesk({ items, desk, busy, act, notify, refresh }: {
     });
   }
 
-  function reload() {
+  async function reload() {
     const current = desk.session;
-    if (!current || (desk.dirty && !confirmDiscard())) return;
+    if (!current || (desk.dirty && !await confirmDiscard())) return;
     void act(async () => {
       try { desk.begin(await hostApi.openSupport(current.owner, current.id)); }
       catch (reason) {
@@ -304,8 +306,8 @@ export function SupportDesk({ items, desk, busy, act, notify, refresh }: {
     });
   }
 
-  function close() {
-    if (desk.dirty && !confirmDiscard()) return;
+  async function close() {
+    if (desk.dirty && !await confirmDiscard()) return;
     desk.end();
     void act(refresh);
   }

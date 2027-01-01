@@ -54,6 +54,9 @@ internal sealed record GameView(
     Guid[]? Excluded, bool CanExclude, DateTimeOffset? HighlightsStartedUtc)
 {
     public Guid[]? ConnectedPlayers { get; init; }
+    // Only for the quizmaster: who still has to answer, never what anyone answered.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[]? PendingPlayerIds { get; init; }
     public string QuestionMode { get; init; } = "majority";
     public PlayerOption[]? Suggestions { get; init; }
     public int SuggestionCount { get; init; }
@@ -261,6 +264,7 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             Reactions = (Quiz?.Reactions ?? false) && Site.Current.ReactionsOn,
             ComebackSpotlight = Quiz?.ComebackSpotlight ?? false,
             JoiningLocked = JoiningLocked,
+            PendingPlayerIds = viewer.Audience == Audience.Host ? PendingPlayers(phase) : null,
             TvPanel = TvPanel && viewer.Audience is Audience.Host or Audience.Screen,
             ReadyPlayers = phase == Phase.Lobby ? ActivePlayers.Where(player => ReadyPlayers.Contains(player.Id)).Select(player => player.Id).ToArray() : [],
             HostOutline = viewer.Audience == Audience.Host && Quiz is { } outlineQuiz
@@ -368,14 +372,14 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         if (viewer.PlayerId is not { } playerId) throw new GameError(403, "Alleen spelers kunnen stemmen.");
         if (CurrentPhase(now - AnswerGrace) != Phase.QuestionActive) throw new GameError(409, "Stemmen is niet meer mogelijk.");
         if (!CanVote(playerId)) throw new GameError(409, "Je kunt vanaf de volgende vraag stemmen.");
-        if (joker && (Quiz?.Jokers != true || JokersUsed.ContainsKey(playerId)))
+        // A player may change their answer while voting is open; a joker played on this question stays played.
+        if (joker && (Quiz?.Jokers != true || (JokersUsed.TryGetValue(playerId, out var used) && used != Number)))
             throw new GameError(409, "Je joker is niet beschikbaar.");
         if (CurrentQuestion.Mode == "herd")
         {
             if (answerId is not null || order is not null) throw new GameError(400, "Gebruik een antwoord van 1 tot 50 tekens.");
-            var typed = QuizRules.Text(text, 50, "Gebruik een antwoord van 1 tot 50 tekens.");
-            if (!TypedAnswers.TryAdd(playerId, typed)) throw new GameError(409, "Je hebt al gestemd.");
-            if (joker) JokersUsed.Add(playerId, Number);
+            TypedAnswers[playerId] = QuizRules.Text(text, 50, "Gebruik een antwoord van 1 tot 50 tekens.");
+            if (joker) JokersUsed[playerId] = Number;
             return;
         }
         if (text is not null) throw new GameError(400, "Kies een geldig antwoord.");
@@ -384,18 +388,20 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
             if (answerId is not null || order is null || order.Length != Options.Length ||
                 order.Distinct().Count() != order.Length || order.Any(id => !Options.Any(option => option.Id == id)))
                 throw new GameError(400, "Zet elk antwoord precies één keer in de volgorde.");
-            if (!Rankings.TryAdd(playerId, order)) throw new GameError(409, "Je hebt al gestemd.");
-            if (joker) JokersUsed.Add(playerId, Number);
+            Rankings[playerId] = order;
+            if (joker) JokersUsed[playerId] = Number;
             return;
         }
         if (order is not null || answerId is not { } answer ||
             !(Options.Length == 0 && Quiz is null ? ActivePlayers.Any(player => player.Id == answer)
                 : Options.Any(option => option.Id == answer)))
             throw new GameError(400, "Kies een geldig antwoord.");
-        if (!Votes.TryAdd(playerId, answer)) throw new GameError(409, "Je hebt al gestemd.");
-        if (joker) JokersUsed.Add(playerId, Number);
+        Votes[playerId] = answer;
+        if (joker) JokersUsed[playerId] = Number;
+        // The speed bonus follows the final answer.
         if (CurrentQuestion.SpeedBonus && DeadlineUtc - now >= TimeSpan.FromSeconds(CurrentQuestion.Seconds / 2.0))
             FastVotes.Add(playerId);
+        else FastVotes.Remove(playerId);
     }
 
     public bool PlayMiniGame(Viewer viewer, MiniGameRequest request, DateTimeOffset now)
@@ -665,6 +671,9 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
         }
         if (action is "pause" or "close" or "review" or "reveal" or "leaderboard" or "next" or "finish" or "bonusFinale")
             StopFragment();
+        // Who cast a lone vote only matters for their own "this was you" flag during this reveal, so it is dropped after it.
+        if (Stage != Phase.ResultsRevealed && Result?.LonePick is { VoterId: not null } lone)
+            Result = Result with { LonePick = lone with { VoterId = null } };
         if (Stage != phase || action == "conversation") { ReviewQuestion = null; ReviewPage = 0; }
         if (!Facilitation.BetweenQuestions(Stage)) ConversationId = null;
     }
@@ -963,6 +972,21 @@ internal sealed class Game(string question, int seconds, bool doublePoints, bool
     }
 
     private bool CanVote(Guid id) => Quiz is null ? ActivePlayers.Any(player => player.Id == id) : Eligible.Contains(id);
+
+    private Guid[]? PendingPlayers(Phase phase)
+    {
+        var minigame = CurrentQuestion.Mode == "minigame";
+        var collecting = CurrentQuestion.Mode == "open" && Options.Length == 0;
+        // Nobody can answer before a mini-game or music question has been resumed for the first time.
+        var open = phase is Phase.QuestionActive or Phase.CollectingAnswers || phase == Phase.Paused &&
+            (minigame ? MiniStartedUtc is not null
+                : CurrentQuestion.Media?.FragmentStartSeconds is null || PausedMilliseconds < CurrentQuestion.Seconds * 1000L);
+        if (!open) return null;
+        bool Answered(Guid id) => collecting ? SubmittedAnswers.Contains(id)
+            : minigame ? MiniAttempts.TryGetValue(id, out var attempt) && attempt.Done
+            : Votes.ContainsKey(id) || Rankings.ContainsKey(id) || TypedAnswers.ContainsKey(id);
+        return ActivePlayers.Where(player => CanVote(player.Id) && !Answered(player.Id)).Select(player => player.Id).ToArray();
+    }
 
     private void RequirePlayers()
     {

@@ -130,9 +130,9 @@ internal sealed partial class HostAccountStore
         var items = new List<MailQueueItem>();
         var filter = TableClient.CreateQueryFilter($"PartitionKey eq {Partition} and RowKey ge {"u_"} and RowKey lt {"u`"}");
         await foreach (var account in table.QueryAsync<TableEntity>(filter,
-            select: ["MailStatus", "MailKind", "State", "MailDueUtc", "MailLeaseUtc"], cancellationToken: ct))
+            select: ["MailStatus", "MailKind", "State", "MailDueUtc", "MailLeaseUtc", "MailAttempts"], cancellationToken: ct))
             if (MailQueueItem.FromAccount(account.GetString("MailStatus"), account.GetString("MailKind"), account.GetString("State"),
-                account.GetDateTimeOffset("MailDueUtc"), account.GetDateTimeOffset("MailLeaseUtc"), now) is { } item)
+                account.GetDateTimeOffset("MailDueUtc"), account.GetDateTimeOffset("MailLeaseUtc"), now, account.GetInt32("MailAttempts") ?? 0) is { } item)
                 items.Add(item);
         return [.. items];
     }
@@ -262,23 +262,31 @@ internal sealed partial class HostAccountStore
             }
             catch (RequestFailedException error) when (error.Status is 404 or 412) { /* A concurrent password choice or new link takes precedence. */ }
         }
+        // Unconfirmed requests are removed after 14 days, as the privacy text says, with their links and their name in the trail.
+        // The same goes for requests that an older version only marked as declined, or that were declined before confirmation.
         var staleRequests = TableClient.CreateQueryFilter(
-            $"PartitionKey eq {Partition} and RowKey ge {"u_"} and RowKey lt {"u`"} and State eq {"requested"} and CreatedUtc lt {now.AddDays(-14)}");
+            $"PartitionKey eq {Partition} and RowKey ge {"u_"} and RowKey lt {"u`"} and (State eq {"requested"} or State eq {"declined"}) and CreatedUtc lt {now.AddDays(-14)}");
         await foreach (var account in table.QueryAsync<TableEntity>(staleRequests, cancellationToken: ct))
         {
-            if (account.GetString("Email") is null || account.GetDateTimeOffset("EmailConfirmedUtc") is not null) continue;
-            account["State"] = "declined";
-            account.Remove("Email");
-            account.Remove("VerificationHash");
-            account.Remove("PasswordHash");
-            ClearLoginFailures(account);
-            ClearMail(account);
+            var requested = account.GetString("State") == "requested";
+            // A request from before email confirmation has nothing to confirm and keeps waiting for the administrator.
+            var unverified = account.GetDateTimeOffset("EmailConfirmedUtc") is null && (requested
+                ? account.GetString("Email") is not null
+                : account.GetInt32("ConfirmationCount") is not null || account.GetDateTimeOffset("DecidedUtc") is null);
             try
             {
-                await table.SubmitTransactionAsync([
-                    new(TableTransactionActionType.UpdateReplace, account, account.ETag),
-                    Audit(account, "request-expired", "system", now)
-                ], ct);
+                if (unverified)
+                {
+                    var links = new List<TableTransactionAction>();
+                    var own = TableClient.CreateQueryFilter(
+                        $"PartitionKey eq {Partition} and RowKey ge {"v_"} and RowKey lt {"v`"} and Account eq {account.RowKey}");
+                    await foreach (var link in table.QueryAsync<TableEntity>(own, cancellationToken: ct))
+                        links.Add(new(TableTransactionActionType.Delete, link, link.ETag));
+                    await RemoveAccount(account, links, "request-expired", "system", now, ct);
+                }
+                // A declined request from before passwords were chosen after approval still holds a hash.
+                else if (!requested && account.Remove("PasswordHash"))
+                    await table.UpdateEntityAsync(account, account.ETag, TableUpdateMode.Replace, ct);
             }
             catch (RequestFailedException error) when (error.Status is 404 or 412) { /* A concurrent confirmation or decision takes precedence. */ }
         }

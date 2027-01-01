@@ -8,6 +8,7 @@ import { regularTemplatesPerTopic, socialTemplateCount, templatesPerLanguage } f
 import { sampleQuiz } from '../client/src/sample';
 import { eveningPackIds } from '../client/src/eveningPacks';
 import { approveAndSetPassword, confirmSignup } from './support/account-signup';
+import { answerConfirm } from './support/confirm';
 
 const csrf = { 'X-FriendsQuiz-Request': '1' };
 const key = process.env.FRIENDSQUIZ_E2E_HOST_KEY!;
@@ -108,8 +109,12 @@ for (const language of ['nl', 'en'] as const) {
     await page.getByText(en ? 'Choose a quiz template' : 'Kies een quizsjabloon', { exact: true }).click();
     const chooser = page.locator('#quiz-templates');
     const useButtons = chooser.getByRole('button', { name: en ? /^Use / : /^Gebruik / });
-    await expect(useButtons).toHaveCount(templatesPerLanguage);
     const filter = chooser.getByLabel(en ? 'Topic' : 'Onderwerp');
+    // The chooser starts on the evening packs; the full list is one tap away.
+    await expect(filter).toHaveValue('packs');
+    await expect(useButtons).toHaveCount(0);
+    await chooser.getByRole('button', { name: en ? 'Show all templates' : 'Alle sjablonen tonen', exact: true }).click();
+    await expect(useButtons).toHaveCount(templatesPerLanguage);
     for (const topic of quizTemplateTopics) {
       await filter.selectOption(topic.id);
       await expect(chooser.getByRole('region')).toHaveCount(1);
@@ -151,6 +156,7 @@ for (const [interfaceLanguage, label, topicLabel, use, titleLabel, quizLanguageL
     const languageFilter = chooser.getByRole('combobox', { name: label, exact: true });
     const topicFilter = chooser.getByRole('combobox', { name: topicLabel, exact: true });
     await expect(languageFilter).toHaveValue(interfaceLanguage);
+    await topicFilter.selectOption('all');
     const buttons = chooser.getByRole('button', { name: new RegExp(`^${use} `) });
     await expect(buttons).toHaveCount(templatesPerLanguage);
     await languageFilter.selectOption('all');
@@ -212,6 +218,7 @@ test.describe('a brand-new quizmaster', () => {
     const useFriends = page.getByRole('button', { name: 'Gebruik Vriendenavond', exact: true });
     await expect(useFriends).toBeHidden();
     await page.getByRole('button', { name: 'Kies een sjabloon', exact: true }).click();
+    await page.getByRole('button', { name: 'Alle sjablonen tonen', exact: true }).click();
     await expect(useFriends).toBeVisible();
 
     // Feedback is tucked away below the history until opened.
@@ -307,14 +314,14 @@ test.describe('the game history', () => {
       return route.fulfill({ status: 204 });
     });
     await menu.click();
-    page.once('dialog', dialog => void dialog.dismiss());
     await remove.click();
+    await answerConfirm(page, false);
     await expect(remove).toBeHidden();
     expect(deleted).toEqual([]);
 
     await menu.click();
-    page.once('dialog', dialog => void dialog.accept());
     await remove.click();
+    await answerConfirm(page, true);
     await expect(page.getByRole('heading', { name: 'Zondagquiz' })).toHaveCount(0);
     expect(deleted).toEqual(['DELETE']);
   });
@@ -404,13 +411,13 @@ for (const [language, labels] of [
       await expect(card.getByRole('progressbar')).toHaveAttribute('value', '4');
       await editor.locator('.preparation-next').click();
       await expect(page.getByLabel(labels.question, { exact: true })).toBeFocused();
-      page.once('dialog', dialog => void dialog.accept());
       await page.getByRole('button', { name: labels.close, exact: true }).click();
+      await answerConfirm(page, true);
       await card.getByRole('button', { name: labels.edit, exact: true }).click();
       await expect(progress).toHaveAttribute('value', '4');
       await expect(page.getByLabel(labels.question, { exact: true })).toHaveValue('Who knows everyone?');
-      page.once('dialog', dialog => void dialog.accept());
       await page.getByRole('button', { name: labels.unpublish, exact: true }).click();
+      await answerConfirm(page, true);
       await expect(progress).toHaveAttribute('value', '3');
       await expect(card.getByRole('progressbar')).toHaveAttribute('value', '3');
       await expect(card.getByRole('button', { name: labels.play, exact: true })).toBeDisabled();
@@ -514,12 +521,12 @@ test('quiz cards adapt to desktop and phone, respect themes and keep management 
     await expect(page.locator('#quiz-editor').getByRole('progressbar')).toHaveAttribute('value', '3');
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await menu.click();
-    page.once('dialog', dialog => void dialog.dismiss());
     await card.getByRole('button', { name: 'Delete', exact: true }).click();
+    await answerConfirm(page, false);
     await expect(card).toBeVisible();
     await menu.click();
-    page.once('dialog', dialog => void dialog.accept());
     await card.getByRole('button', { name: 'Delete', exact: true }).click();
+    await answerConfirm(page, true);
     await expect(card).toHaveCount(0);
     await audit.finish();
   } finally {
@@ -541,6 +548,7 @@ test('the template chooser shows the evening packs with tags, sensitivity, pace 
   await expect(weekend.locator('[data-sensitivity="medium"]')).toHaveText('Playful teasing');
   await expect(weekend.locator('[data-pace="normal"]')).toHaveText('Normal pace');
   await expect(weekend).toContainText(/~\d+ min · \d+ questions/);
+  await chooser.getByRole('button', { name: 'Show all templates', exact: true }).click();
   await expect(chooser.getByRole('button', { name: /^Use /})).toHaveCount(templatesPerLanguage);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await weekend.getByRole('button', { name: /^Open pack / }).click();

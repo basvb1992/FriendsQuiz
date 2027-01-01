@@ -93,7 +93,6 @@ for (const scenario of scenarios) {
       const players = await Promise.all(playerContexts.map(context => context.newPage()));
       watch(host, 'quizmaster'); watch(tv, 'tv');
       players.forEach((player, index) => watch(player, `Speler${index} (${scenario.players[index].name})`));
-      host.on('dialog', dialog => void dialog.accept());
       const windowIds = await Promise.all([host, tv, ...players].map(async window => {
         const cdp = await window.context().newCDPSession(window);
         try { return (await cdp.send('Browser.getWindowForTarget')).windowId; } finally { await cdp.detach(); }

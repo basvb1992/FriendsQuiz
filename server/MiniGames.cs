@@ -72,9 +72,9 @@ internal static class MiniGameDifficultyLevels
         ],
         "parade" =>
         [
-            Level("easy", 4, "Onthoud vier voorwerpen; je krijgt langer kijktijd.", "Remember four items with more study time.", "Recuerda cuatro objetos con más tiempo para observar.", minimumDelay: 8000),
-            Level("medium", 6, "Onthoud zes voorwerpen in de standaard kijktijd.", "Remember six items in the standard study time.", "Recuerda seis objetos con el tiempo de observación estándar.", minimumDelay: 5000),
-            Level("hard", 8, "Onthoud acht voorwerpen met minder kijktijd.", "Remember eight items with less study time.", "Recuerda ocho objetos con menos tiempo para observar.", minimumDelay: 3500),
+            Level("easy", 4, "Onthoud vier voorwerpen; je krijgt langer kijktijd.", "Remember four items with more study time.", "Recuerda cuatro objetos con más tiempo para observar.", minimumDelay: 10000),
+            Level("medium", 6, "Onthoud zes voorwerpen in de standaard kijktijd.", "Remember six items in the standard study time.", "Recuerda seis objetos con el tiempo de observación estándar.", minimumDelay: 8000),
+            Level("hard", 8, "Onthoud acht voorwerpen met minder kijktijd.", "Remember eight items with less study time.", "Recuerda ocho objetos con menos tiempo para observar.", minimumDelay: 6000),
         ],
         "color" =>
         [
@@ -96,9 +96,9 @@ internal static class MiniGameDifficultyLevels
         ],
         "socks" =>
         [
-            Level("easy", 3, "Vind drie paren met twaalf flips.", "Find three pairs with twelve flips.", "Encuentra tres parejas en doce giros.", moveLimit: 12),
-            Level("medium", 6, "Vind zes paren met 24 flips.", "Find six pairs with 24 flips.", "Encuentra seis parejas en 24 giros.", moveLimit: 24),
-            Level("hard", 8, "Vind acht paren met 32 flips.", "Find eight pairs with 32 flips.", "Encuentra ocho parejas en 32 giros.", moveLimit: 32),
+            Level("easy", 3, "Vind drie paren met twaalf kaartjes omdraaien.", "Find three pairs with twelve card flips.", "Encuentra tres parejas girando doce cartas.", moveLimit: 12),
+            Level("medium", 6, "Vind zes paren; je mag 24 kaartjes omdraaien.", "Find six pairs; you may flip 24 cards.", "Encuentra seis parejas; puedes girar 24 cartas.", moveLimit: 24),
+            Level("hard", 8, "Vind acht paren; je mag 32 kaartjes omdraaien.", "Find eight pairs; you may flip 32 cards.", "Encuentra ocho parejas; puedes girar 32 cartas.", moveLimit: 32),
         ],
         "maze" =>
         [
@@ -175,9 +175,9 @@ internal static class MiniGames
             "Walk through the maze to the party at the bottom right. Use the arrows; walls are walls. Reach the party for 1 to 3 points, with more points for fewer detours.",
             "Recorre el laberinto hasta la fiesta, abajo a la derecha. Usa las flechas y evita las paredes. Llegar da de 1 a 3 puntos; cuantos menos rodeos, más puntos.", 90, "hard", 1),
         new("luggage", "Kofferkomedie", "Luggage shuffle", "Maletas revueltas",
-            "Zet de koffers van licht naar zwaar. Verplaats ze met de pijlen en lever je volgorde één keer in. Ook een deels juiste volgorde verdient punten.",
-            "Arrange the suitcases from lightest to heaviest. Move them with the arrows and submit once. A partly correct order also earns points.",
-            "Ordena las maletas de la más ligera a la más pesada. Muévelas con las flechas y envía el orden una sola vez. Un orden parcialmente correcto también da puntos.", 60, "medium", 8),
+            "Tik de koffers van licht naar zwaar aan, of verplaats ze met de pijlen. Lever je volgorde in; als de tijd om is, telt wat je hebt. Ook een deels juiste volgorde verdient punten.",
+            "Tap the suitcases from lightest to heaviest, or move them with the arrows. Submit your order; when time runs out, what you have counts. A partly correct order also earns points.",
+            "Toca las maletas de la más ligera a la más pesada, o muévelas con las flechas. Envía tu orden; si se acaba el tiempo, cuenta lo que tengas. Un orden parcialmente correcto también da puntos.", 60, "medium", 8),
         new("sandwich", "Broodje bizar", "Absurd sandwich", "Bocadillo absurdo",
             "Bouw het denkbeeldige broodje volgens het rare recept. Tik de ingrediënten in de juiste volgorde. Een sok op brood? Alleen in dit spel!",
             "Build an imaginary sandwich following the strange recipe. Tap the ingredients in order. A sock in a sandwich? Only in this game!",
@@ -186,10 +186,10 @@ internal static class MiniGames
             "Bereken de totaalprijs: tel de extra kosten bij de basisprijs op en trek de korting eraf. Bijvoorbeeld: €20 + €5 − €3 = €22. Vul één bedrag in hele euro's in en stuur het één keer in. Hoe dichter bij de juiste prijs, hoe meer punten. Het artikel en de prijzen zijn verzonnen.",
             "Work out the total: add the extra charge to the base price and subtract the discount. For example: €20 + €5 − €3 = €22. Enter one whole-euro amount and submit it once. The closer to the correct price, the more points you earn. The item and prices are fictional.",
             "Calcula el total: suma el suplemento al precio base y resta el descuento. Por ejemplo: 20 € + 5 € − 3 € = 22 €. Introduce una cantidad en euros enteros y envíala una sola vez. Cuanto más te acerques al precio correcto, más puntos obtendrás. El artículo y los precios son ficticios.", 45, "easy", 1),
-        new("blitz", "Bliksemrangschikking", "Lightning timeline", "Cronología relámpago",
-            "Zet de gebeurtenissen van vroeger naar later met de pijlen. Lever één keer in. Geen slepen of geluid nodig.",
-            "Order the events from earliest to latest using the arrows. Submit once. No dragging or audio needed.",
-            "Ordena los acontecimientos del más antiguo al más reciente con las flechas. Envía el orden una sola vez. No hace falta arrastrar ni usar sonido.", 60, "medium", 3),
+        new("blitz", "Bliksemtijdlijn", "Lightning timeline", "Cronología relámpago",
+            "Tik de gebeurtenissen van oud naar nieuw aan, of verplaats ze met de pijlen. Lever één keer in. Geen slepen of geluid nodig.",
+            "Tap the events from oldest to newest, or move them with the arrows. Submit once. No dragging or audio needed.",
+            "Toca los acontecimientos del más antiguo al más reciente, o muévelos con las flechas. Envía el orden una sola vez. No hace falta arrastrar ni usar sonido.", 60, "medium", 3),
     ];
 
     private static readonly MiniGameClue[] PriceItems =

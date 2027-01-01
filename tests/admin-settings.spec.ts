@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import type { HostAccount, RoomAccess, SavedQuiz } from '../client/src/api';
 import type { SiteAuditEntry, SiteFieldView, SiteSettingsView } from '../client/src/AdminSettings';
 import { approveAndSetPassword, confirmSignup } from './support/account-signup';
+import { answerConfirm } from './support/confirm';
 
 // The adjustable site settings: what a field defaults to, which values the server accepts, that a stale save conflicts, that a change is
 // really applied (and audited), and that a lowered limit or a switched-off option only restricts what is new. Every spec of a shard shares one
@@ -508,8 +509,8 @@ test.describe('in the admin console', () => {
     await page.locator('button[data-save=game]').click();
     await expect(page.getByRole('alert').filter({ hasText: 'De instellingen zijn intussen gewijzigd' })).toBeVisible();
     expect(find(await read(), 'maxPlayers').value).toBe(10);
-    page.once('dialog', dialog => void dialog.accept());
     await page.getByRole('button', { name: 'Nieuwste instellingen laden' }).click();
+    await answerConfirm(page, true);
     await expect(input).toHaveValue('10');
     await expect(page.getByRole('alert').filter({ hasText: 'De instellingen zijn intussen gewijzigd' })).toHaveCount(0);
   });

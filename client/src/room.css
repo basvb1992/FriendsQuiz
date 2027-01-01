@@ -21,7 +21,7 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
   .brand { gap: .3rem; }
   .brand .wordmark { --wordmark-size: 1rem; }
   .brand-end { gap: .35rem; }
-  .brand-end .room-code { padding-inline: .4rem; font-size: .8125rem; }
+  .brand-end .room-code { padding-inline: .4rem; font-size: var(--fs-read); }
 }
 .connection { display: inline-flex; align-items: center; gap: .5rem; }
 .connection i { display: inline-block; flex: none; width: .75rem; height: .75rem; border: 2px solid var(--cp-bad); border-radius: 50%; background: transparent; }
@@ -41,10 +41,16 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
 .sheet-list > .cast-control .button { width: 100%; }
 .sheet details { border: 1px solid var(--cp-border); border-radius: var(--app-radius); padding: .5rem .8rem; }
 .sheet details > summary { min-height: 2.75rem; display: flex; align-items: center; }
+.host-help { margin: .25rem 0; font-size: .9375rem; }
+.host-help dt { margin-top: .6rem; font-weight: 800; }
+.host-help dd { margin: .15rem 0 0; overflow-wrap: anywhere; }
+.host-wrapup { margin-top: 1rem; }
+.host-wrapup > summary { min-height: 2.75rem; padding-block: .6rem; cursor: pointer; font-weight: 700; }
 @keyframes sheet-in { from { transform: translateY(2rem); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* Host cockpit: one primary action, always in reach of the thumb */
 .cockpit-spacer { height: 6.5rem; }
+.shell:has(.cockpit-hint) .cockpit-spacer { height: 9rem; }
 .cockpit { position: fixed; inset: auto 0 0 0; z-index: 20; padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom));
   background: var(--cp-surface); border-top: 1px solid var(--cp-border-strong); box-shadow: 0 -8px 24px -16px rgb(0 0 0 / .45); }
 .cockpit-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; width: min(100%, 64rem); margin-inline: auto; }
@@ -59,11 +65,20 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
 .cockpit-hint.is-ready { font-size: 1rem; font-weight: 800; color: var(--cp-text); }
 .cockpit-hint.is-ready::before { content: "✓ "; color: var(--cp-ok); }
 .cockpit-hint.cockpit-offline { padding: .4rem .75rem; border: 2px solid var(--cp-bad); border-radius: var(--r-pill); font-weight: 700; color: var(--cp-text); }
+.cockpit-pending strong { color: var(--cp-text); }
 .cockpit-row > .button.is-ready { animation: ready-pulse 1.2s ease-in-out 2; }
 @keyframes ready-pulse { 50% { box-shadow: 0 0 0 6px var(--cp-accent-soft); } }
 @media (prefers-reduced-motion: reduce) { .cockpit-row > .button.is-ready { animation: none; } }
 .brand-end { flex-wrap: wrap; justify-content: flex-end; min-width: 0; max-width: 100%; }
-.brand-end .connection span { font-size: .8125rem; font-weight: 700; }
+.brand-end .connection span { font-size: var(--fs-read); font-weight: 700; }
+.lock-badge { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.75rem; padding: .3rem .7rem; border: 2px solid var(--cp-bad); border-radius: var(--r-pill);
+  background: var(--panel); color: var(--cp-text); font: 700 .8125rem/1.2 var(--font-display); cursor: pointer; }
+/* On phones the padlock alone carries "Kamer op slot" (the label stays for screen readers). */
+@media (max-width: 30rem) {
+  .lock-badge { min-width: 2.75rem; justify-content: center; padding: .3rem; }
+  .lock-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 22rem) { .brand-end:has(.lock-badge) .connection.live > span { display: none; } }
 /* On a player phone the dot, with its accessible name, carries "Live", so the header keeps to one row. */
 @media (max-width: 26rem) { [data-participant] .brand-end .connection.live > span { display: none; } }
 /* On the narrowest phones the bold status text must not push the menu button onto a second header row. */
@@ -71,8 +86,8 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
   .brand { gap: .1rem; }
   .brand-end { gap: .2rem; }
   .brand-end .connection { gap: .3rem; }
-  .brand-end .connection span { font-size: .75rem; }
-  .brand-end .room-code { padding-inline: .3rem; font-size: .75rem; }
+  .brand-end .connection span { font-size: var(--fs-label); }
+  .brand-end .room-code { padding-inline: .3rem; }
   .brand-end .icon-button { width: 2.75rem; height: 2.75rem; }
 }
 /* On a short phone screen the answers need the room the language bar takes while a question is open; it is back on every other screen. */
@@ -82,6 +97,8 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
 @media (max-height: 30rem) { .shell[data-compact] > .language-selector { display: none; } }
 .sheet-danger { display: grid; gap: .6rem; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 2px solid var(--cp-border-strong); }
 .sheet-danger > .button { width: 100%; }
+/* The warning after "back" floats above the answers without taking their taps. */
+.back-hint { position: fixed; z-index: 30; inset: auto 1rem calc(1rem + env(safe-area-inset-bottom)); max-width: 30rem; margin: 0 auto; background: var(--cp-surface); box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .35); pointer-events: none; }
 .library-list .actions .button-remove { margin-left: auto; border-color: transparent; background: transparent; box-shadow: none; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
 .review-list .review-buttons .button { white-space: nowrap; }
 .bonus-zero { margin-top: 1rem; }
@@ -111,7 +128,12 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
 .seat { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .6rem; min-height: 3.5rem; padding: .45rem 1rem .45rem .5rem; border-radius: var(--r-pill); background: var(--cp-surface-soft); }
 .seat > .avatar { margin-right: -.1rem; }
 .seat-name { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+/* Long names wrap at a syllable or hyphen rather than one letter past the edge. */
+.seat .seat-name, .answer .answer-name, .podium-person .podium-name { overflow-wrap: break-word; hyphens: auto; }
+.seat .seat-name[data-long] { font-size: .875em; }
 .seat small { font-size: .875rem; }
+.seat-offline { font-weight: 700; }
+.seat-offline::before { content: ""; display: inline-block; width: .6rem; height: .6rem; margin-right: .3rem; border: 2px solid var(--cp-bad); border-radius: 50%; }
 .seat-you { font-weight: 800; color: var(--cp-accent-ink); }
 .seat.is-me { background: var(--cp-accent-soft); box-shadow: inset 0 0 0 2px var(--cp-you); }
 
@@ -146,10 +168,14 @@ label.button[aria-disabled=true] { opacity: .6; cursor: progress; }
 
 /* TV stage: no chrome, everything sized by screen height so it reads from the sofa */
 body:has(.tv-stage) { overflow: hidden; }
-.tv-stage { --qr: 16vh; position: fixed; inset: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4vw; align-items: start;
+.tv-stage { --qr: 16vh; position: fixed; inset: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); gap: 4vw; align-items: start;
   padding: 5vh 5vw; overflow: hidden; background: var(--cp-bg); color: var(--cp-text); font-size: 3.8vh; line-height: 1.25; text-wrap: pretty; }
 .tv-stage[data-phase=Lobby] { --qr: 42vh; }
-.tv-stage .tv-main { min-width: 0; min-height: 0; max-height: 100%; overflow: hidden; }
+.tv-stage .tv-main { min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+/* The phase is never squeezed: useFitStage scales it down when it is taller than the stage. */
+.tv-stage .tv-main > * { flex: none; }
+.tv-stage .tv-main > .room-phase { flex: 1 0 auto; display: flex; flex-direction: column; }
+.tv-stage .room-phase > * { flex: none; }
 .tv-stage .panel { padding: 0; border: 0; background: none; box-shadow: none; }
 .tv-stage .stage, .tv-stage .recap-slide { animation: none; }
 .tv-stage .eyebrow { font-size: 2.8vh; }
@@ -175,13 +201,13 @@ body:has(.tv-stage) { overflow: hidden; }
 .tv-stage .avatar > svg, .tv-stage .avatar > img { width: 100%; height: 100%; }
 .tv-stage .seats { grid-template-columns: repeat(auto-fill, minmax(32vh, 1fr)); gap: 1.4vh; margin-top: 2vh; }
 .tv-stage .seat { min-height: 8vh; padding: .8vh 2vh .8vh .8vh; font-size: 3.8vh; }
-.tv-stage .seat small { font-size: 2.4vh; }
+.tv-stage .seat small { font-size: 2.6vh; }
 .tv-stage .seats[data-crowd] { display: flex; flex-wrap: wrap; gap: .8vh; margin-top: 1.2vh; }
 .tv-stage .seats[data-crowd] .seat { flex-wrap: nowrap; max-width: calc((100% - 1.6vh) / 3); min-height: 0; gap: 1vh; padding: .4vh 1.4vh .4vh .4vh; font-size: 2.7vh; }
 .tv-stage .seats[data-crowd] .avatar { width: 4.2vh; height: 4.2vh; }
 .tv-stage .seats[data-crowd] .seat-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tv-stage .seats[data-crowd] small { font-size: 2vh; }
-.tv-stage .seats[data-crowd=packed] .seat { max-width: calc((100% - 2.4vh) / 4); gap: .6vh; font-size: 2.2vh; }
+.tv-stage .seats[data-crowd] small { font-size: 2.6vh; }
+.tv-stage .seats[data-crowd=packed] .seat { max-width: calc((100% - 2.4vh) / 4); gap: .6vh; font-size: 2.6vh; }
 .tv-stage .seats[data-crowd=packed] .avatar { width: 3.3vh; height: 3.3vh; }
 .tv-stage .lobby-grid { margin-top: 1vh; }
 .tv-stage .answer-grid { margin-top: 2vh; gap: 1.4vh; }
@@ -191,7 +217,8 @@ body:has(.tv-stage) { overflow: hidden; }
 .tv-stage .answer-classic .answer { min-height: 8.4vh; padding: .8vh 2.4vh .8vh 1.2vh; }
 .tv-stage .answer-gameshow .answer { min-height: 13vh; gap: 1vh; }
 /* Four bubbles share the TV row, leaving room for its three 1.4vh gaps. */
-.tv-stage .answer-bubbles .answer { inline-size: min(30vh, calc((100% - 4.2vh) / 4)); min-height: 30vh; font-size: 3.8vh; }
+.tv-stage .answer-bubbles .answer { inline-size: min(30vh, calc((100% - 4.2vh) / 4)); font-size: 3.8vh; }
+.tv-stage .answer-bubbles:has(> :nth-child(7)) .answer { inline-size: min(19vh, calc((100% - 8.4vh) / 7)); font-size: 2.4vh; }
 .tv-stage .answer-wanted { grid-template-columns: repeat(auto-fit, minmax(30vh, 1fr)); }
 .tv-stage .answer-wanted .answer { min-height: 16vh; font-size: 4.6vh; }
 .tv-stage .answer-wanted .answer-tag { font-size: 2.2vh; }
@@ -209,7 +236,33 @@ body:has(.tv-stage) { overflow: hidden; }
 .tv-stage .final-stage .leaderboard li { padding-block: .4vh; font-size: 3.4vh; }
 .tv-stage .final-stage .leaderboard li strong { font-size: 3.6vh; }
 .tv-stage .recap-count { font-size: 14vh; margin-top: 2vh; }
-.tv-stage[data-phase=Highlights] .tv-main { align-self: center; }
+.tv-stage:is([data-phase=Highlights], [data-phase=RoundIntroduction], [data-phase=QuestionReady], [data-phase=Leaderboard], [data-phase=GameFinished]):not([data-review]) .room-phase { justify-content: center; }
+/* Up to four answers have room to spare: make them readable from the back of the room. Beside a music fragment the column is narrower, so the normal size stays. */
+.tv-stage .room-phase:not(:has(> .music-fragment)) section.panel:not(:has(> .question-media)) > .answer-static:not(:has(> :nth-child(5))) .answer { font-size: 6.2vh; }
+.tv-stage .room-phase:not(:has(> .music-fragment)) section.panel:not(:has(> .question-media)) > .answer-classic.answer-static:not(:has(> :nth-child(5))) .answer { min-height: 15vh; }
+.tv-stage .room-phase:not(:has(> .music-fragment)) section.panel:not(:has(> .question-media)) > .answer-gameshow.answer-static:not(:has(> :nth-child(5))) .answer { min-height: 18vh; }
+.tv-stage .room-phase:not(:has(> .music-fragment)) section.panel:not(:has(> .question-media)) > .answer-arcade.answer-static:not(:has(> :nth-child(5))) .answer { min-height: 14vh; font-size: 5.4vh; }
+.tv-stage .room-phase:not(:has(> .music-fragment)) section.panel:not(:has(> .question-media)) > .answer-wanted.answer-static:not(:has(> :nth-child(5))) .answer { min-height: 22vh; font-size: 5.4vh; }
+.tv-stage .room-phase:not(:has(> .music-fragment)) section.panel:not(:has(> .question-media)) > .answer-bubbles.answer-static:not(:has(> :nth-child(5))) .answer { font-size: 4.4vh; }
+.tv-stage .room-phase:has(> .music-fragment) .answer-static:is(.answer-classic, .answer-gameshow):not(:has(> :nth-child(5))) .answer { font-size: 4.6vh; }
+.tv-stage .chart li > div > strong { flex: none; white-space: nowrap; }
+/* Media: on the question it keeps to the upper part, on the reveal it moves beside the result. */
+.tv-stage .question-media { margin-top: 1.6vh; }
+.tv-stage .question-media :is(img, video) { max-height: 38vh; margin-inline: auto; }
+.tv-stage .question-media iframe { width: min(100%, 70vh); margin-inline: auto; }
+.tv-stage .room-phase > .panel:has(> .question-media :is(img, video, iframe)):has(> .results) { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 2fr); column-gap: 3vw; align-content: start; }
+.tv-stage .room-phase > .panel:has(> .question-media :is(img, video, iframe)):has(> .results) > * { grid-column: 1 / -1; }
+.tv-stage .room-phase > .panel:has(> .results) > .question-media:has(:is(img, video, iframe)) { grid-column: 1; order: 1; align-self: start; }
+.tv-stage .room-phase > .panel:has(> .question-media :is(img, video, iframe)) > .results { grid-column: 2; order: 2; gap: 2vw; }
+.tv-stage .room-phase > .panel:has(> .results) > .question-media :is(img, video) { width: 100%; max-height: 55vh; }
+.tv-stage .room-phase > .panel:has(> .results) > .question-media iframe { width: 100%; }
+/* A music fragment sits beside the question instead of pushing the answers down, and leaves the screen when the night moves on. */
+.tv-stage:is([data-phase=Paused], [data-phase=QuestionActive], [data-phase=CollectingAnswers], [data-phase=ReviewingAnswers], [data-phase=VotingClosed], [data-phase=ResultsRevealed]) .room-phase:has(> .music-fragment) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 30%); column-gap: 3vw; align-content: start; }
+.tv-stage .room-phase:has(> .music-fragment) > * { grid-column: 1; }
+.tv-stage .room-phase > .music-fragment { grid-column: 2; grid-row: 1; align-self: start; margin-top: 0; }
+.tv-stage:is([data-phase=Leaderboard], [data-phase=GameFinished], [data-phase=Highlights], [data-phase=BonusFinale]) .music-fragment { display: none; }
+.tv-stage .recap-slide .recap-explanation { font-size: 2.8vh; }
+.tv-stage .shared-chart li span { font-size: 1em; }
 .tv-stage .recap-slide h1 { font-size: 9vh; }
 .tv-stage .recap-slide .lead { font-size: 4.2vh; }
 .tv-stage .review-list, .tv-stage .library-list { gap: 1vh; }
@@ -225,16 +278,30 @@ body:has(.tv-stage) { overflow: hidden; }
 .tv-stage[data-phase=Lobby] .tv-corner .room-code { font-size: 12vh; }
 .tv-url { margin: 0; font-size: 2.8vh; color: var(--muted); }
 .tv-corner .connection { font-size: 2.8vh; }
-.tv-hint { display: grid; gap: .4vh; margin: 2vh 0 0; font-size: 2.4vh; color: var(--muted); }
+.tv-hint { display: grid; gap: .4vh; margin: 2vh 0 0; font-size: 2.6vh; color: var(--muted); }
+/* With the lobby music panel the column is full: the key hints share a line. Low specificity, so the Cast receiver can still hide them. */
+:where(.tv-stage .tv-corner:has(.lobby-music)) .tv-hint { display: flex; flex-wrap: wrap; justify-content: center; gap: .2vh 1.8vh; }
+/* The lobby can stay up for a long time: the bright QR block moves a few pixels now and then so it does not burn in. */
+.tv-stage[data-phase=Lobby] .tv-corner { position: relative; animation: tv-shift 480s steps(1, end) infinite; }
+@keyframes tv-shift {
+  0%, 100% { left: 0; top: 0; }
+  20% { left: -6px; top: 0; }
+  40% { left: -6px; top: 6px; }
+  60% { left: 0; top: 6px; }
+  80% { left: -3px; top: 3px; }
+}
 .tv-effects { display: flex; flex-wrap: wrap; justify-content: center; gap: .6vh; }
-.tv-effects .button { min-height: 3.5vh; padding: .5vh 1vh; font-size: clamp(.75rem, 1.8vh, 1.25rem); }
+.tv-effects .button { min-height: 3.5vh; padding: .5vh 1vh; font-size: clamp(var(--fs-read), 1.8vh, 1.25rem); }
 
-/* The TV layout is sized by height for 16:9. On squarer screens (16:10 laptops, 4:3 projectors) the same layout is scaled down so nothing is cut off. */
-@media (max-aspect-ratio: 8/5) { .tv-stage { zoom: .92; } }
-@media (max-aspect-ratio: 3/2) { .tv-stage { zoom: .84; } }
-@media (max-aspect-ratio: 4/3) { .tv-stage { zoom: .74; } }
-@media (max-aspect-ratio: 5/4) { .tv-stage { zoom: .68; } }
+/* The TV layout is sized by height for 16:9. On squarer screens (16:10 laptops, 4:3 projectors) it is scaled down a little; useFitStage shrinks a crowded phase further. */
+@media (max-aspect-ratio: 8/5) { .tv-stage { zoom: .95; } }
+@media (max-aspect-ratio: 3/2) { .tv-stage { zoom: .9; } }
+@media (max-aspect-ratio: 4/3) { .tv-stage { zoom: .85; } }
+@media (max-aspect-ratio: 5/4) { .tv-stage { zoom: .8; } }
+/* Ultrawide: keep the content together in the middle instead of hugging the left edge. */
+@media (min-aspect-ratio: 2/1) { .tv-stage .room-phase { width: min(100%, 170vh); margin-inline: auto; } }
 
 @media (prefers-reduced-motion: reduce) {
   .timer-bar > i, .icon-button, .sheet[open] { transition: none; animation: none; }
+  .tv-stage[data-phase=Lobby] .tv-corner { animation: none; }
 }

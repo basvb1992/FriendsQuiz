@@ -54,7 +54,7 @@ test.describe('quickstart for a brand-new host', () => {
     await expect(quickstart.getByRole('button', { name: copy.nl.start })).toBeDisabled();
 
     await quickstart.getByRole('button', { name: copy.nl.templates }).click();
-    await expect(page.getByRole('button', { name: 'Gebruik Vriendenavond', exact: true })).toBeVisible();
+    await expect(page.locator('#quiz-templates [data-pack]').first()).toBeVisible();
 
     const checklist = quickstart.locator('summary', { hasText: copy.nl.checklist });
     await checklist.click();

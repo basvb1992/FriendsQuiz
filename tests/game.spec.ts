@@ -340,7 +340,7 @@ test('the host, two mobile players, and the TV complete a private round', async 
     await expect(noor.getByRole('heading', { name: 'Wie komt altijd te laat?' })).toBeVisible();
     await noor.getByText('Hoe werkt de puntentelling?').click();
     await expect(noor.getByText('Kies een van de antwoorden met de meeste stemmen', { exact: false })).toBeVisible();
-    await expect(noor.getByText('Je eerste stem staat vast.', { exact: false })).toBeVisible();
+    await expect(noor.getByText('Je kunt je stem wijzigen tot het stemmen sluit', { exact: false })).toBeVisible();
     await noor.getByRole('button', { name: 'Noortje', exact: true }).click();
     await expect(noor.getByText('Je koos Noortje ✓', { exact: true })).toBeVisible();
     await openMenu(page);
@@ -390,7 +390,7 @@ test('50 simultaneous votes produce one tied result without crossing room bounda
   const { players: [answerA, answerB] } = await snapshot(request, game);
   const votes = await Promise.all(tokens.map((token, index) => vote(request, game, token, index % 2 ? answerA.id : answerB.id)));
   expect(votes.map(response => response.status())).toEqual(Array<number>(50).fill(204));
-  expect((await vote(request, game, tokens[0], answerA.id)).status()).toBe(409);
+  expect((await vote(request, game, tokens[0], answerB.id)).status()).toBe(204);
   expect((await command(request, game, 'close')).status()).toBe(204);
   const hidden = await snapshot(request, game, game.hostToken);
   expect(hidden).toMatchObject({ voteCount: 50, result: null, myVote: null });

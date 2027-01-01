@@ -78,6 +78,12 @@
 .mini-round .mini-meter { display: block; height: .75rem; overflow: hidden; border: 2px solid var(--cp-text); border-radius: var(--r-pill); background: var(--cp-surface-soft); }
 .mini-round .mini-meter > i { display: block; height: 100%; background: var(--cp-accent); transition: width var(--t-move) var(--ease-out); }
 .mini-round .mini-cover { font-weight: 700; }
+.mini-round .mini-hit { float: right; padding: .1rem .7rem; border-radius: var(--r-pill); background: var(--cp-ok); color: var(--cp-bg); font-weight: 800; }
+.mini-round .mini-hit[data-hit=false] { background: var(--cp-text); }
+@media (max-width: 40rem) { .mini-round .mini-title h1.question { font-size: clamp(1.35rem, 6vw, 1.75rem); } }
+.mini-round .mini-pick { min-width: 0; min-height: 3rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.mini-round .mini-pick:focus-visible { outline: 3px solid var(--cp-you); outline-offset: 2px; }
+.mini-round .mini-luggage li[data-placed] { border-color: var(--cp-ok); }
 
 .mini-round .mini-price { display: grid; gap: .8rem; min-width: 0; }
 .mini-round .mini-price p { margin: 0; }
@@ -125,7 +131,7 @@
 .mini-round .mini-sequence span { position: relative; display: grid; place-items: center; gap: .1rem; padding: 1.25rem .25rem .5rem; counter-increment: step;
   border-radius: var(--app-radius); background: var(--cp-surface); font-size: 2.25rem; line-height: 1.1; text-align: center; }
 .mini-round .mini-sequence span::before { content: counter(step); position: absolute; top: .3rem; left: .5rem; color: var(--cp-text-muted); font: 800 .75rem var(--font-mono); }
-.mini-round .mini-sequence small { font-size: .75rem; font-weight: 700; }
+.mini-round .mini-sequence small { font-size: var(--fs-read); font-weight: 700; }
 .mini-round .mini-recipe { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; list-style: none; }
 .mini-round .mini-recipe li { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.5rem; padding: .3rem .8rem;
   border: 2px solid var(--cp-border-strong); border-radius: var(--r-pill); background: var(--cp-surface-soft); font-weight: 600; }
@@ -163,15 +169,16 @@
 .mini-round .mini-grid.mole .mini-tile { min-width: 0; min-height: 3.25rem; aspect-ratio: 1; padding: .2rem; }
 .mini-round[data-game=mole] .mini-grid { border-radius: var(--r-card); }
 .mini-round .mini-grid.pairs .mini-tile { min-width: 0; min-height: 3rem; aspect-ratio: 1; }
-.mini-round .mini-grid.catalog .mini-tile { min-width: 0; min-height: 3.5rem; padding: .2rem; aspect-ratio: auto; }
+.mini-round .mini-grid.catalog .mini-tile { min-width: 0; min-height: 3.5rem; padding: .2rem 0; aspect-ratio: auto; }
 .mini-round .mini-grid.catalog .mini-glyph { font-size: 1.65rem; }
-.mini-round .mini-grid.catalog .mini-tile small { font-size: .7rem; white-space: nowrap; }
+.mini-round .mini-grid.catalog .mini-tile small { white-space: nowrap; }
 .mini-round .mini-tile > .icon { position: absolute; top: .25rem; right: .25rem; width: 1.1rem; height: 1.1rem; color: var(--cp-ok); }
 .mini-round .mini-glyph { font-size: 2rem; }
 .mini-round .mini-word { font-size: 1.125rem; font-weight: 800; }
-.mini-round .mini-tile small { display: block; color: var(--cp-text-muted); font-size: .75rem; font-weight: 700; }
+/* Four tiles across a 320px phone are about 54px wide, too narrow for a one-word label at the reading size. */
+.mini-round .mini-tile small { display: block; color: var(--cp-text-muted); font-size: clamp(var(--fs-label), 3.6vw, var(--fs-read)); font-weight: 700; }
 .mini-round .mini-grid.odd .mini-tile { min-width: 0; min-height: 3.25rem; aspect-ratio: 1; padding: .2rem; }
-.mini-round .odd-pattern { width: min(100%, 2.75rem); height: auto; overflow: visible; color: var(--cp-text); }
+.mini-round .odd-pattern { width: min(100%, 3.5rem); height: auto; overflow: visible; color: var(--cp-text); }
 .mini-round .odd-pattern circle, .mini-round .odd-pattern rect, .mini-round .odd-pattern ellipse { fill: currentColor; }
 .mini-round .odd-pattern .odd-pattern-hollow { fill: none; }
 .mini-round .odd-pattern line { stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
@@ -227,6 +234,7 @@
 .mini-round .mini-conveyor .button:focus-visible { outline: 3px solid var(--cp-you); outline-offset: 2px; }
 .mini-round .mini-baggage-feedback { min-height: 2.5em; color: var(--cp-text-muted); font-size: .875rem; line-height: 1.35; }
 .mini-round .mini-case { --case-color: var(--cp-accent); position: relative; display: block; min-width: 0; height: 5.75rem; }
+.mini-round .mini-pick .mini-case { height: 4rem; }
 .mini-round .mini-case[data-variant="1"] { --case-color: var(--cp-you); }
 .mini-round .mini-case[data-variant="2"] { --case-color: var(--cp-lamp); }
 .mini-round .mini-case-handle { position: absolute; top: 0; left: 35%; width: 30%; height: .75rem; border: 3px solid var(--cp-text); border-radius: .3rem .3rem 0 0; }

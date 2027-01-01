@@ -12,10 +12,10 @@ html, body { overflow: hidden; cursor: none; }
 .cast-wait .cast-detail { margin: 4vh 0 0; font-size: clamp(1.25rem, 2.4vw, 2.5rem); line-height: 1.4; color: #FBF3E4; opacity: .85; }
 
 @keyframes cast-drift {
-  0%, 100% { transform: translate(-6vw, -5vh); }
-  25% { transform: translate(6vw, -3vh); }
-  50% { transform: translate(5vw, 6vh); }
-  75% { transform: translate(-5vw, 4vh); }
+  0%, 100% { transform: translate(-4vw, -4vh); }
+  25% { transform: translate(4vw, -2vh); }
+  50% { transform: translate(3vw, 4vh); }
+  75% { transform: translate(-3vw, 3vh); }
 }
 
 /* The live view moves a few pixels every few minutes; left/top (not transform) keeps fixed-position children intact. */
